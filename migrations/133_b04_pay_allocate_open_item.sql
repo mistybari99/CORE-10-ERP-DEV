@@ -109,7 +109,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); amt numeric := (p_
 BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     -- the bill and every advance the tender has now, in id order (the key of 087). Only these are used: an advance that a reversal commits while this waits
-    -- is the youngest, was not locked here, and serves the next request
+    -- was not locked here, and serves the next request
     SELECT array_agg(x.i ORDER BY x.i::text COLLATE "C") INTO held FROM (SELECT a.open_item_id AS i FROM api._advance_items(p_tenant, tid) a UNION SELECT (p_q->>'open_item_id')::uuid) x;
     FOREACH id IN ARRAY held LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||p_tenant::text||':'||id::text, 0));

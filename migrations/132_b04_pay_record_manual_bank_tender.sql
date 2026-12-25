@@ -22,8 +22,8 @@
 --     amount, date, reference, document, bills and what each gets. The person who records holds the grant at the root too (K-157 (1)).
 --   * DOCUMENT: one BANK_PAYMENT_ADVICE (131) registered at that legal entity. Its bank account, reference, amount, currency and time must equal the payment's.
 --   * ADVANCE: it belongs to the business and shop of the bills paid. When they are of several shops nobody has said whose it is: HELD.
---   * BEFORE THE BILL: a bill is in the books from the moment it is entered (129). When the bank paid earlier, the payment is HELD: until payments on account
---     exist (K-161 (1)) it cannot be recorded against that bill, and the books of the bank stay behind the bank by it.
+--   * BEFORE THE BILL: a bill is in the books from the moment it is entered (129), or released when it was held (130). When the bank paid earlier, the payment
+--     is HELD: until payments on account exist (proposed to control in K-162 (2)) it cannot be recorded against that bill, and the books stay behind the bank.
 --   * NOT IN THE APPROVAL, because it follows from the request and the settings at the payment's date: the advance account, its business and shop.
 --   * Bills, dates, over-payment, currency, one tender for each bank reference: judged by 128, with its own refusals.
 -- Lock order: request key, account roles (shared), 'pay.bank_account', 'pay.ledger_account' in id order, the bills in id order (128).
@@ -75,13 +75,15 @@ BEGIN
     IF k IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
     IF (t->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'supplier_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
 
-    -- a bill of another legal entity is answered like one that does not exist: the grant of this command says nothing about that entity
-    IF EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid WHERE i.entity_id <> ba.entity_id) THEN
+    -- a bill of another legal entity and one that does not exist get one and the same answer: the grant of this command says nothing about that entity
+    -- (an INFLOW is refused by 128 whatever its bills are)
+    IF t->>'direction' = 'OUTFLOW' AND EXISTS (SELECT FROM jsonb_array_elements(al) e LEFT JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
+                WHERE i.id IS NULL OR i.entity_id <> ba.entity_id) THEN
         RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503'; END IF;
-    IF EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
+    IF t->>'direction' = 'OUTFLOW' AND EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
                  JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
                 WHERE i.party_id = (t->>'party_id')::uuid AND l.credit_base > 0 AND j.posted_at > paid_at) THEN
-        RAISE EXCEPTION 'HELD: PAYMENT_BEFORE_BILL_HELD: the bank paid before this bill was entered; re-entry a payment on account for a named shop, used for the bill afterwards (C-202)'
+        RAISE EXCEPTION 'HELD: PAYMENT_BEFORE_BILL_HELD: the bank paid before this bill was in the books; re-entry a payment on account for a named shop, used for the bill afterwards (C-202)'
             USING ERRCODE='55000'; END IF;
     b := jsonb_build_object('bank_ledger_account_id', ba.ledger_account_id);
     SELECT (t->>'amount')::numeric - coalesce(sum((e->>'amount')::numeric), 0) INTO rest FROM jsonb_array_elements(al) e;
@@ -92,7 +94,7 @@ BEGIN
             RAISE EXCEPTION 'HELD: PAYMENT_ADVANCE_SITE_HELD: more was paid than the bills take, and the bills are of several shops; re-entry a payment that names bills of one shop, or whose bills take it whole'
                 USING ERRCODE='55000'; END IF;
         IF n = 1 THEN b := b || jsonb_build_object('advance_account_id', api._account_role_at(p_tenant, ba.entity_id, biz, 'SUPPLIER_ADVANCE', paid_at), 'business_id', biz, 'site_id', si); END IF;
-    END IF;                                                                          -- n = 0: no such bill, 128 says which
+    END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.bank_account:'||p_tenant::text||':'||ba.id::text, 0));
     FOR k IN SELECT x.value FROM jsonb_each_text(b) x WHERE x.key IN ('bank_ledger_account_id','advance_account_id') ORDER BY 1 LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||k, 0));

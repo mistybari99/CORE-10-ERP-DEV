@@ -13,7 +13,8 @@
 --     place, api._bank_account_needs_review; nothing can turn it OFF yet: that needs the shared store of such options, which is for control.
 --   * pay.bank_account loses its CHECK (false) and takes the ledger account: one bank account, one ledger account, and that one is new to the
 --     books and gets no other use here: no journal line yet, no other bank account, no account role (in either order). That other writers of journals leave it
---     alone (an opening may name any asset account) is not checked in r1. A payment must credit the ledger account of its own bank account (foreign key).
+--     alone (an opening may name any asset account) is not checked in r1. So the bank account comes first and its opening
+--     balance after it: an account that already carries one is refused as in use. A payment must credit the ledger account of its own bank account (foreign key).
 --   * the pair BANK_PAYMENT_ADVICE / BANK_PAYMENT_INTENT on C/301 and C/299 (K-145 (6)), authority key RegisterBankPaymentEvidence, synthetic only.
 --
 -- The document, c261.bank-payment-advice.synthetic.r1: ONE UTF-8 JSON object, 1 byte .. 64 KiB, with exactly the members schema, label, bank_account_id,
@@ -95,7 +96,7 @@ RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replay
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); uu text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
-        q jsonb := p_request; ok boolean; h char(64); sc uuid; ent uuid; led uuid; w record; prior ops.command_receipt; acc record; at timestamptz; s bigint; res jsonb;
+        q jsonb := p_request; ok boolean; h char(64); sc uuid; ent uuid; led uuid; w record; prior ops.command_receipt; acc record; at timestamptz; s bigint; res jsonb; k text;
         bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); rv uuid; d pol.review_decision; r pol.action_request;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -110,8 +111,9 @@ BEGIN
               AND (q->>'masked_reference') COLLATE "C" ~ '^[A-Za-z0-9* .-]{1,64}$';
     END IF;
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'bank_account_request_invalid' USING ERRCODE='23514'; END IF;
-    IF length(regexp_replace(q->>'masked_reference', '[^0-9]', '', 'g')) > 4 OR length(regexp_replace(q->>'account_alias', '[^0-9]', '', 'g')) > 4 THEN
-        RAISE EXCEPTION 'bank_account_reference_not_masked' USING ERRCODE='23514'; END IF;
+    FOREACH k IN ARRAY ARRAY['masked_reference','account_alias'] LOOP   -- at most four digits in each: neither may carry an account number
+        IF length(regexp_replace(q->>k, '[^0-9]', '', 'g')) > 4 THEN RAISE EXCEPTION 'bank_account_reference_not_masked' USING ERRCODE='23514', DETAIL=k; END IF;
+    END LOOP;
     IF sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterBankAccount acts only inside a live synthetic isolation context (H-20.3); re-entry Operational Activation'
             USING ERRCODE='55000'; END IF;
