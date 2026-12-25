@@ -170,6 +170,9 @@ await test('CS-10',async(o,ok)=>{
   o.b={X:W,sh:await F.openShift(B,W.S,'cash3',W.a.CASH),item:bi,unit:bp};const pol=o.pol=await withDetail(()=>sell('other',B,W.order(o.b.sh,[[bi,bp,'1']])));o.def=await F.hasDefaultRoute();
   // where the chain has the default route of K-158 it serves a tenant without a setting, and the next thing missing is named: the period
   ok(o.def?!pol.includes('SALE_POLICY_HELD')&&pol!=='OK':pol.startsWith(H5('SALE_POLICY_HELD')),'no setting: '+pol.slice(0,90));globalThis.W=o.b;delete o.b;
+  // an adopted setting that is not in force: HELD, and the default route of K-158 never stands in for it
+  const late=await F.outOfForce(A,'CommitOrder',()=>n('its setting has ended',H5('SALE_POLICY_HELD: no approval policy is in force for CommitOrder; re-entry its settings at the tenant root'),()=>sell('seller',A,one())));o.ended=late.out;
+  ok(late.ended,'the setting was adopted and is not in force');ok(await refusal(()=>sell('seller',A,one()))==='OK','in force again: the sale is made');
 });
 
 await test('CS-11',async(o,ok)=>{

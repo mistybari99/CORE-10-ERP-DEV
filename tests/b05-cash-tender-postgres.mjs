@@ -162,6 +162,9 @@ await test('CT-10',async(o,ok)=>{
   if(!o.def)o.policy=await n('no policy','55000:HELD: CASH_TENDER_POLICY_HELD: no approval policy is in force for RecordCashTender; re-entry its settings at the tenant root',pay5);
   else{await pay5();[o.route]=await admin`SELECT count(*)::int n, bool_and(to_jsonb(j)->>'policy_version_id' IS NULL AND to_jsonb(j)->>'default_route_id' IS NOT NULL) ok FROM fin.journal j WHERE j.tenant_id=${B.T} AND j.effect_slot LIKE 'pay.allocation:%'`;
     ok(o.route.n===1&&o.route.ok,'no setting: the cash posts under the default route of K-158 and its journal names that route');}
+  // an adopted setting that is not in force: HELD, and the default route never stands in for it
+  const e=await F.outOfForce(A,'RecordCashTender',()=>n('its setting has ended','55000:HELD: CASH_TENDER_POLICY_HELD: no approval policy is in force for RecordCashTender; re-entry its settings at the tenant root',()=>tender('kash2',A,cash(1,{cash_shift_id:SH2,order_id:uuid()}))));
+  o.ended=e.out;ok(e.ended,'the setting was adopted and is not in force');
   o.foreign=await n('a sale of another tenant','23503:cash_tender_order_unknown',()=>tender('kash',A,cash(1,{order_id:s.order_id})));
 });
 

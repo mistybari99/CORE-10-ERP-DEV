@@ -118,7 +118,7 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // ================================================================ pinned census (the whole migration chain) ================================================================
 const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
-const CONSUMER=['fin.account_plan','inv.movement_reversal','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
+const CONSUMER=['com.order_cancellation','fin.account_plan','inv.movement_reversal','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
   'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','pur.purchase_order','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
 const AUD=['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution','aud.verification_case'];
@@ -186,6 +186,7 @@ const WRITERS={
   'api.apply_resource_policy/2':['sas.resource_degradation_policy'],
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
+  'api.cancel_order/4':['com.order_cancellation'],                          // 159 C-268: a whole sale taken back, with its approval
   'api.authorize_purchase/4':['pur.purchase_line','pur.purchase_order'],      // 131 C-024 (K-149 (2)): the approved order
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.compose_profile/8':['pro.activation_plan'],
@@ -292,6 +293,7 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.cancel_order/4':{via:'api._enforce_native_effect'},         // 159 C-268: an approval of exactly this sale taken back
   'api.authorize_purchase/4':{via:'api._enforce_native_effect'},   // 131 C-024: an approval of exactly this order
   'api.record_receipt_evidence/4':{via:'api._enforce_native_effect'},   // 133 C-025: its own approval above the order, else the order's
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
@@ -315,8 +317,8 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-25 RecordReceiptEvidence r1 (133) and C-040 CommitOrder (156) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.commit_order/4','api.record_cash_tender/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.commit_order/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 156 and 157: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit)
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-25 RecordReceiptEvidence r1 (133), C-040 CommitOrder (156) and C-268 CancelOrder (159) only)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_verified_refund/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 156 and 157: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 159 and 160: the sale taken back has its approval, the money given back is bound to it
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_request/7','api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',

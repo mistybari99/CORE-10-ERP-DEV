@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
 import later from '../web/app-sales-text.js';
 import {unpackBundle} from '../web/app-main.js';
+import {deskOps,salesPages,stepOps} from '../web/app-actions.js';
 
 test('P0 signed-in static pack matches both locale sources and stays below 160 KiB',()=>{
   assert.ok(text.length<160*1024);
@@ -14,7 +15,9 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
   const [app,shared]=JSON.parse(gunzipSync(Buffer.from(text,'base64')));
-  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages || !key.startsWith('ap.sale.')),[],'a word is in one place only');
+  // Only the words of the sales pages wait: their own, and the names of the steps inside them.
+  const steps=stepOps.filter(op=>salesPages.includes(deskOps[op])).map(op=>'ap.read.'+op);
+  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages || !(key.startsWith('ap.sale.') || steps.includes(key))),[],'a word is in one place only');
   Object.assign(app.messages,later);
   assert.deepEqual([app,shared].map(unpackBundle),sources,
     'Run node tools/gen-app-text.mjs after locale changes');

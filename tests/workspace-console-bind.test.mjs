@@ -103,7 +103,8 @@ test('UI-B06 every SUPPORTED console op names the api functions it calls; no HEL
   const extras = {request_budget_approval: ['api.publish_budget'], request_reserve_approval: ['api.reserve_headroom'], request_credit_approval: ['api.publish_credit_policy'],
     request_opening_approval: ['api.approve_opening'], request_purchase_approval: ['api.authorize_purchase'], request_receipt_approval: ['api.record_receipt_evidence'],
     request_waste_approval: ['api.record_disposition'], request_count_approval: ['api.approve_count_adjustment'],
-    request_supplier_payment_approval: ['api.record_manual_bank_tender'], request_advance_use_approval: ['api.allocate_open_item']};
+    request_supplier_payment_approval: ['api.record_manual_bank_tender'], request_advance_use_approval: ['api.allocate_open_item'],
+    request_sale_return_approval: ['api.cancel_order']};
   for (const op of Object.keys(OP_FUNCTIONS)) {
     const seen = [];
     const row = {subject: 'subject-1', f: true, amount: '1', currency: 'XTS', effect_digest: 'd', request: {}, request_id: 'r', result: {}};

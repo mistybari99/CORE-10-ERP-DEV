@@ -143,9 +143,10 @@ await test('CR-11',async(o,ok)=>{
 
 await test('CR-12',async(o,ok)=>{
   o.def=await F.hasDefaultRoute();const n=no(ok),s=await paid(1);
-  // the setting is taken out of force by hand, inside this throwaway database, and put back
   const [p]=await admin`SELECT to_jsonb(x) j FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'RecordVerifiedRefund',clock_timestamp()) x`;ok(p.j.policy_version_id===POLR,'its own setting is in force');
   if(!o.def){const W=await refusal(()=>F.inside(B.T,tx=>tx`SELECT api._effect_rule(${B.T}::uuid,'RecordVerifiedRefund',clock_timestamp()) r`.then(r=>{if(r[0].r===null)throw new Error('none');})));ok(W.includes('none'),'a tenant without a setting has no rule: the command is HELD there');}
+  const x=await F.outOfForce(A,'RecordVerifiedRefund',()=>n('its setting has ended','55000:HELD: CASH_REFUND_POLICY_HELD: no approval policy is in force for RecordVerifiedRefund; re-entry its settings at the tenant root',()=>refund('kash',A,s.q())));
+  o.ended=x.out;ok(x.ended,'the setting was adopted and is not in force: HELD, and the default route never stands in for it');
   await refund('kash',A,s.q());
 });
 

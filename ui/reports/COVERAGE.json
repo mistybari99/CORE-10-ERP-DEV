@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "1703405f77588b6613597a3217a49d1d43afb1ee4f544c1812233d4b575d14a9",
+ "source_sha256": "b71c39b03f35c98c1460dc989f21cda980a97806adbdfa4218d3f034f24519a1",
  "inputs": 225,
- "app_places_sha256": "a24cd31048e87a25a4e88e6aea0b5b5507d42ad46dba9b8ed71246ee656c187e",
+ "app_places_sha256": "3396a3b6b50f4e0a5b0ef2c685afe165bb7604361563bbc95dc85d59ed7e4549",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 237,
-  "covered": 229,
+  "covered": 231,
   "held": 86,
   "gap_functions": 121
  },
@@ -8863,6 +8863,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.takeBack",
      "all_profiles": true
     },
@@ -8883,7 +8887,7 @@
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "cancel_order",
@@ -8909,6 +8913,14 @@
      "all_profiles": true
     },
     {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.takeBack",
      "all_profiles": true
     },
@@ -8929,7 +8941,7 @@
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "journals",
@@ -10453,7 +10465,7 @@
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true

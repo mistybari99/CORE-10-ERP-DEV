@@ -88,7 +88,7 @@ await test('PCP-01',async(o,ok)=>{
   ok(eq(o.cons,['tender_actor_id_fkey','tender_approver_id_fkey','tender_cash_other_approver','tender_cash_positive','tender_facts_of_one_source']),'a tender is a bank\'s, a drawer\'s or neither; the hold on cash_shift_id is gone');
   o.ix=(await admin`SELECT pg_get_indexdef('pay.tender_cash_voucher_once'::regclass) d`)[0].d;ok(o.ix.startsWith('CREATE UNIQUE INDEX')&&o.ix.endsWith('(tenant_id, evidence_id) WHERE (cash_shift_id IS NOT NULL)'),'one voucher, one cash payment');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?tender\\M'} ORDER BY 1`).map(r=>r.f);
-  ok(eq(o.writers,['api._post_supplier_cash_payment','api._post_supplier_payment','api.record_cash_tender']),'three writers of a tender: from a drawer, from a bank account, and into a drawer (157)');
+  ok(eq(o.writers,['api._post_supplier_cash_payment','api._post_supplier_payment','api.record_cash_tender','api.record_verified_refund']),'four writers of a tender: from a drawer, from a bank account, into a drawer (157), and back to a customer (160)');
 });
 
 // ======================================================================== the request form
