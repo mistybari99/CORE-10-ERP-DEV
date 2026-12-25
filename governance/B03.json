@@ -20403,6 +20403,16 @@
         "required_by": "migrations/164_b04_eng_default_request.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-164 (8) (a refusal for a missing right gives no reason), synthetic-only",
         "reason": "R-06 read the word of detail beside 42501; 164 removes it, so the case now requires an empty detail and reads the reason from iam.resolve_scope_fact, which the refusal follows. No case id changes."
+      },
+      {
+        "id": "SA-066",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "7bf2f193c91c51b59599a775add4572829e436eab3b1dc6d27cd5f5f52bfe81c",
+        "sha256_after": "32fafd3d15ee3ca071b4583d7e4afea3efe3ada2a27928070928659300e77c2e",
+        "required_by": "migrations/166_b04_eng_lots_fefo.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-153, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a stock account and a waste name a lot of their own item (inv.stock_account, inv.disposition), so the pin moves 0/1480 -> 0/1482, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
