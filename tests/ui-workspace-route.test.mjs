@@ -412,6 +412,14 @@ test('UI-R13 goods used, waste, a count and its differences forward exactly thei
   await passes('b04_record_count',{location_id:U,snapshot_at:at,observations:[seen],sheet_id:U},[{observations:[]},{observations:[seen,seen]},{observations:[{...seen,observed_qty:0}]},{snapshot_at:'now'},{observer_id:U}]);
   await passes('b04_approve_count_adjustment',{count_id:U,discrepancy_ids:[U],reason:'Counted twice'},[{discrepancy_ids:[]},{discrepancy_ids:[U,U]},{discrepancy_ids:U},{review_id:U},{approved_limit:'5'}]);
 });
+test('UI-R14 a running cost and its voucher forward exactly their fields; malformed ones never reach the database',async()=>{
+  const at='2026-12-24T10:00:00Z',cost={site_id:U,expense_account_id:U,amount:'120.5',currency:'XTS',actual_at:at,paid_from:'CASH',description:'Synthetic fare',custodian_id:U};
+  const bad=[{amount:5},{amount:'-5'},{paid_from:'CARD'},{description:''},{actual_at:'today'},{due_date:'31-12-2026'},{custodian_id:'x'},{site_id:undefined},{evidence_id:U}];
+  await passes('open_expense_voucher',{...cost,expires_at:at},bad);
+  await passes('register_expense_voucher',{...cost,intent_id:U,captured_at:at},[...bad,{intent_id:undefined}]);
+  await passes('b04_record_operating_expense',{...cost,voucher_id:U},[...bad,{voucher_id:undefined}]);
+  await passes('b04_record_operating_expense',{site_id:U,expense_account_id:U,amount:'1',currency:'XTS',actual_at:at,paid_from:'PAYABLE',description:'Synthetic rent',party_id:U,due_date:'2026-12-31',voucher_id:U},[{due_date:'2026-02-30'},{party_id:1}]);
+});
 test('UI-R12 a purchase slip and a purchase at the market forward exactly their fields; malformed ones never reach the database',async()=>{
   const line={line_key:'1',item_id:U,uom_id:U,qty:'1.5',unit_price:'10.25',location_id:U};
   await passes('open_purchase_slip',{supplier_id:U,slip_no:'M-1',total:'15.375',expires_at:'2026-12-24T10:00:00Z'},[{total:15},{slip_no:''},{supplier_id:'x'},{po_id:U}]);
@@ -422,6 +430,7 @@ test('UI-R11 a bill, a payment and the use of an advance forward exactly their f
   const part={receipt_line_id:U,quantity:'4',uom_id:U},line={po_line_id:U,qty:'4',unit_price:'5.5',tax_amount:'0',receipt_allocations:[part]};
   await passes('b04_match_supplier_invoice',{po_id:U,supplier_id:U,invoice_number:'INV-1',invoice_date:'2026-12-24',currency:'XTS',receipt_ids:[U],invoice_lines:[line]},
     [{invoice_lines:[]},{invoice_lines:[{...line,receipt_allocations:[]}]},{invoice_lines:[{...line,qty:4}]},{invoice_date:'24-12-2026'},{receipt_ids:U},{supplier_id:undefined},{due_date:'2026-12-31'}]);
+  await passes('b04_record_manual_bank_tender',{bank_account_id:U,party_id:U,external_ref:'TXN-1',amount:'22',currency:'XTS',actual_at:'2026-12-24T10:00:00Z',evidence_id:U,allocations:[],site_id:U},[{site_id:undefined},{site_id:'x'},{allocations:undefined},{allocations:[{open_item_id:U,amount:'22'}]}]);
   await passes('b04_record_manual_bank_tender',{bank_account_id:U,party_id:U,external_ref:'TXN-1',amount:'22',currency:'XTS',actual_at:'2026-12-24T10:00:00Z',evidence_id:U,allocations:[{open_item_id:U,amount:'22'}]},
     [{allocations:[]},{allocations:[{open_item_id:U,amount:'0'}]},{allocations:[{open_item_id:U,amount:'1'},{open_item_id:U,amount:'1'}]},{amount:22},{evidence_id:undefined},{direction:'INFLOW'}]);
   await passes('b04_allocate_open_item',{open_item_id:U,tender_id:U,amount:'5',currency:'XTS'},[{amount:'x'},{tender_id:undefined},{allocation_kind:'X'}]);
