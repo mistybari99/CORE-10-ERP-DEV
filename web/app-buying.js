@@ -815,12 +815,13 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
-  // Only who asked may open it. The server's can_finish does not yet ask whether the reader holds the right, so nobody gets a button from it.
+  // Who asked may open it, and once it is approved also who the server says can finish it: somebody with the right who did not approve it.
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
       const text=[el('span',{className:'ap-row-name'},...line(x)),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+x.state)})];
-      return el('li',{},x.mine ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
-        x.mine ? null : el('small',{className:'ap-card-note',text:t('ap.desk.askerFinishes')}));
+      const may=x.mine || x.state==='APPROVED' && x.can_finish===true;
+      return el('li',{},may ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
+        x.mine ? null : el('small',{className:'ap-card-note',text:t(may ? 'ap.desk.youFinish' : 'ap.desk.askerFinishes')}));
     }))) : null;
   const askedOrders=open=>askedCards('ap.desk.askedOrders',state.requests ?? [],x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(orderTotal(x.order.lines),x.order.currency),
     el('small',{className:'ap-card-note',text:[publicName(x.entity_label),stamp(x.asked_at)].join(' · ')})],open);
@@ -874,7 +875,9 @@ export function deskPage(ctx) {
       lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
   }),lines.length<1000 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null];
   // What the server says now about the request this page waits for.
-  const checkAsked=()=>button('ap.desk.checkApproval',()=>void work(async()=>{
+  // Another person's request is not in the reader's own list, and is not the reader's to change.
+  const theirs=()=>state.request?.mine===false;
+  const checkAsked=()=>theirs() ? null : button('ap.desk.checkApproval',()=>void work(async()=>{
     state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null;
   }));
   const writing=r.op!=='purchase_orders', billing=r.op==='b04_match_supplier_invoice';
@@ -935,7 +938,7 @@ export function deskPage(ctx) {
             state.done=await send('b04_authorize_purchase',draft.asked);
             state.draft={};
           }))]),
-        button('ap.buy.change',()=>{
+        theirs() ? button('ap.back',()=>{ state.draft={}; Object.assign(state,{request:null,error:null}); draw(); }) : button('ap.buy.change',()=>{
           const {supplier_id,entity_id,approved_limit,lines}=draft.asked;
           Object.assign(draft,{supplier:supplier_id,entity:entity_id,limit:approved_limit,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price}))});
           delete draft.asked;
@@ -1333,12 +1336,12 @@ export function deskPage(ctx) {
     bill:x=>[code(x.bill_number),publicName(x.site_label),ctx.day(x.bill_date)].filter(Boolean).join(' · '),
     // The approval covers exactly this request. Nothing in it can be changed any more, only asked again.
     locked:(summary,word,op,finished)=>wrap(summary,waiting(state.request,[
-      button('ap.desk.checkApproval',()=>void work(async()=>{ state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null; })),
+      checkAsked(),
       submit(word,()=>void work(async()=>{
         state.done=await send(op,draft.asked,state.scope);
         state.doneWord=finished;
         state.draft={entity:draft.entity};
-      }))]),button('ap.desk.askNew',()=>{ delete draft.asked; delete draft.request; Object.assign(state,{review:null,request:null,error:null}); draw(); }),el('small',{text:t('ap.desk.sameRequest')})),
+      }))]),theirs() ? desk.back() : button('ap.desk.askNew',()=>{ delete draft.asked; delete draft.request; Object.assign(state,{review:null,request:null,error:null}); draw(); }),el('small',{text:t('ap.desk.sameRequest')})),
     // An open request comes back from the server with its content, when the server keeps it (K-156).
     asked:(part,party,line)=>askedCards('ap.desk.askedPayments',openRequests(state.book.requests,part),line,x=>{
       Object.assign(draft,{asked:x[part],request:x.request_id,supplier:party(x)});
@@ -1522,7 +1525,7 @@ export function deskPage(ctx) {
           catch (error) { if (error?.reply?.status===403) error.word='ap.desk.marketWho'; throw error; }
           state.draft={};
         }))]),
-        button('ap.buy.change',()=>{
+        theirs() ? null : button('ap.buy.change',()=>{
           const {slip_id,bought_at,lines}=draft.asked;
           state.draft={slip:slip_id,bought:wall(Date.parse(bought_at)),boughtSet:true,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price,place:x.location_id}))};
           Object.assign(state,{request:null,error:null});

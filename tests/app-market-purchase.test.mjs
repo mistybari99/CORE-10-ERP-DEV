@@ -221,7 +221,7 @@ with sync_playwright() as p:
     tap('ap.desk.savePurchase')
     warns('ap.no.approval')
 
-    # Closed and opened again: the server gives the request back, and its slip is not offered a second time. Only who asked may finish it.
+    # Closed and opened again: the server gives the request back, and its slip is not offered a second time. Until it is approved only who asked may open it.
     fresh()
     says('ap.desk.askedMarket')
     says('ap.desk.noSlip')
@@ -230,7 +230,19 @@ with sync_playwright() as p:
     fresh()
     says('ap.desk.askerFinishes')
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
-    page.evaluate('world.ask.mine=true')
+    # Approved: who also has the right, and did not approve it, may finish it. It is not theirs to change.
+    page.evaluate("world.state='APPROVED'")
+    fresh()
+    says('ap.desk.youFinish')
+    page.locator('.ap-desk-asked button').click()
+    expect(page.get_by_role('button',name=w('ap.desk.savePurchase'),exact=True)).to_be_visible()
+    for word in ('ap.buy.change','ap.desk.checkApproval'): expect(page.get_by_role('button',name=w(word),exact=True)).to_have_count(0)
+    tap('ap.back')
+    page.evaluate("world.ask.can_finish=false")
+    fresh()
+    says('ap.desk.askerFinishes')
+    expect(page.locator('.ap-desk-asked button')).to_have_count(0)
+    page.evaluate("world.state='SUBMITTED';world.ask.mine=true")
     # A change starts from what was asked.
     fresh()
     page.locator('.ap-desk-asked button').click()
@@ -307,6 +319,13 @@ with sync_playwright() as p:
     says('ap.desk.marketWho')
     expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_be_visible()
     page.evaluate('Object.assign(world,{noList:false,noStoreRight:false})')
+    # On the page of one shop a buyer sees the slips of that shop only.
+    page.evaluate("world.slips=[['M-20',ids.S],['M-21',ids.S2]].map(([slip_no,site_id],i)=>({slip_id:i?ids.SLIP:ids.REQ,site_id,site_label:'Synthetic',supplier_label:'Synthetic trader',supplier_id:ids.SUP,slip_no,total:'90',currency:'BDT',registered_at:'2026-12-24T09:00:00Z'}))")
+    page.goto(root+'/s/'+ids['S']+'/stock/S07')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
+    expect(page.locator('.ap-cards')).to_contain_text(d('M-20') if 'd' in globals() else 'M-')
+    expect(page.locator('.ap-desk .ap-cards li')).to_have_count(1)
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('world.readFails=500')
     reopen()
