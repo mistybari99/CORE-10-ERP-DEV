@@ -156,7 +156,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item_allocation','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -239,6 +239,12 @@ const WRITERS={
   'fin._register_chart_definition/8':['pol.registered_definition'],
   'api._post_supplier_payment/6':['pay.tender'],                         // 144 W3: the private writer of a bank payment (no approver)
   'api._post_supplier_cash_payment/8':['pay.tender'],                    // 151 W4: the private writer of a cash payment (approver_id)
+  'api.record_cash_tender/4':['fin.open_item_allocation','pay.tender'],      // 169 C-260: cash from a customer (no approver)
+  'api.record_verified_refund/4':['fin.open_item_allocation','pay.tender'],  // 172 C-262: cash given back (approver_id)
+  'api._use_customer_advance/6':['fin.open_item_allocation'],               // 181: a customer's own advance pays the customer's bill
+  'api._post_payment_effects/13':['fin.open_item_allocation'],              // 144 W3
+  'api._post_advance_use/6':['fin.open_item_allocation'],                   // 149
+  'api._reverse_supplier_payment_allocation/6':['fin.open_item_allocation'],   // 144 W3
   'api.register_bank_account/4':['pay.bank_account'],                    // 147 C-314
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
 };
@@ -286,6 +292,10 @@ const ROLE={
   SYNTHETIC_ENGINE:['api._post_native_journal/9'],
   // the private writers of pay.tender: pinned with the other purchase and payment writers (W2W3_WRITERS)
   PAYMENT_WRITER:['api._post_supplier_payment/6','api._post_supplier_cash_payment/8'],
+  // the private writers of an allocation: a supplier's payment, the use of an advance of either side and a correction (W2W3_WRITERS as well)
+  ALLOCATION_WRITER:['api._post_payment_effects/13','api._post_advance_use/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6'],
+  // 169 C-260: cash that comes in from a customer needs no second person (K-163 (5)); it names no approver and consumes no approval
+  CASH_IN:['api.record_cash_tender/4'],
   // 152: finds the approved request that a command then hands to api._enforce_native_effect; reads only, decides nothing
   APPROVAL_FINDER:['api._approved_request_without/8'],
   // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
@@ -301,7 +311,7 @@ const ROLE={
   READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 179: a return after the last day of the business is refused; it reads when the approval was asked for
-  TRIGGER:['com.check_return_in_time/0','com.check_return_slip_no/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
+  TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
     'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0','pur.order_state_after_reversal/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
@@ -362,9 +372,9 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
   'api._reverse_supplier_payment_allocation/6':[],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],
-  'api._post_supplier_cash_payment/8':[]};
-// these two run as their caller (SECURITY INVOKER) and leave the live marker to it; every other writer refuses outside a live marker itself
-const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13'];
+  'api._post_supplier_cash_payment/8':[],'api._use_customer_advance/6':['api.allocate_open_item/4']};
+// these three run as their caller (SECURITY INVOKER) and leave the live marker to it; every other writer refuses outside a live marker itself
+const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13','api._use_customer_advance/6'];
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -638,7 +648,8 @@ await test('CF-03',async(o,ok)=>{
   // HELD outside a live synthetic marker: in its own words, or through the common entry of the cash writers (150)
   const ownMark=f=>/IF\s+sas\.live_synthetic_marker\(\)\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f));
   const marked=f=>ownMark(f)||(/PERFORM\s+api\._w4_enter\(p_tenant\)\s*;/.test(body(f))&&ownMark('api._w4_enter/1'));
-  chk(ROLE.PAYMENT_WRITER.every(f=>W2W3_WRITERS[f]),'PAYMENT_WRITER','each is pinned in W2W3_WRITERS');
+  chk([...ROLE.PAYMENT_WRITER,...ROLE.ALLOCATION_WRITER].every(f=>W2W3_WRITERS[f]),'PAYMENT_WRITER, ALLOCATION_WRITER','each is pinned in W2W3_WRITERS');
+  for(const f of ROLE.CASH_IN)chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'INFLOW'/.test(body(f))&&!/'OUTFLOW'|approver_id/.test(body(f))&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'only cash that comes in: HELD outside a live synthetic marker, no approver, no approval consumed');
   for(const f of ROLE.APPROVAL_FINDER){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
     chk(privateOk(f)&&BY.get(f).writes.size===0&&eq([...BY.get(f).calls].filter(c=>GATEWAYS.includes(c)),['pol.effect_approval_valid']),f,'private, reads only, asks nothing but pol.effect_approval_valid');
     chk(/r\.state\s*=\s*'APPROVED'/.test(body(f))&&/pol\.effect_approval_valid\([^;]*,\s*true\s*,\s*clock_timestamp\(\)\)/.test(body(f)),f,'only an APPROVED request, with independence on');

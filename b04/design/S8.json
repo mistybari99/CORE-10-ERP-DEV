@@ -513,7 +513,10 @@
     "basis_digest",
     "cash_shift_id",
     "actor_id",
-    "approver_id"
+    "approver_id",
+    "refund_of_allocation_id",
+    "return_id",
+    "refund_of_advance_id"
    ],
    "fks": [
     {
@@ -631,6 +634,42 @@
      ],
      "target": "iam.principal",
      "target_columns": [
+      "id"
+     ]
+    },
+    {
+     "name": "tender_refund_of_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "refund_of_allocation_id"
+     ],
+     "target": "fin.open_item_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "com.return_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_refund_of_advance_id_fkey",
+     "columns": [
+      "tenant_id",
+      "refund_of_advance_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
       "id"
      ]
     }
@@ -834,13 +873,24 @@
    "kind": "MONETARY",
    "work_class": "MANDATORY",
    "migration": "169",
-   "produces": []
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "RecordVerifiedRefund": {
+   "fn": "record_verified_refund",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "172",
+   "produces": [
+    "pay.tender"
+   ]
   }
  },
  "schemas_created": [
   "pay"
  ],
- "fk_count": 31,
+ "fk_count": 34,
  "engines": {
   "_post_supplier_payment": {
    "migration": "144",
