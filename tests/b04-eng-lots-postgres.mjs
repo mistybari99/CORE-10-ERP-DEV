@@ -295,6 +295,8 @@ await test('EL-08',async(o,ok)=>{
   // the last day, asked for by name; and an earlier date on another shelf of the same shop is not this shelf's first
   await take('LA',I.mint,10,[[2,'T-0',day(0)],[2,'T-9',day(9)]]);const m0=await lotOf(I.mint,'T-0');o.last_day=await parts(await use([L(I.mint,1,{lot_id:m0})]));ok(o.last_day==='T-0:1','the lot of today, named, on its last day');
   await take('LA',I.thyme,10,[[2,'S-1',day(3),{location_id:LAb}],[2,'S-2',day(8)]]);o.shelf=await parts(await use([L(I.thyme,1)]));ok(o.shelf==='S-2:1','the first of the shelf it is taken from, though another shelf holds an earlier date');
+  // the only lot of a shelf, named, for more than it holds: still the lot's own refusal, not a general lack of stock
+  const s1=await lotOf(I.thyme,'S-1');await refused(ok,o,{only_lot_too_small:[()=>use([L(I.thyme,3,{lot_id:s1})],{location_id:LAb}),FEFO]});
 });
 
 // ======================================================================== expired goods
