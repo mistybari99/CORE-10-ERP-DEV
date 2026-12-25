@@ -17,8 +17,17 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
   const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
   assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
   assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
-  const used=sources.map(b=>({...b,messages:Object.fromEntries(Object.entries(b.messages).filter(([key])=>!consoleOnly.test(key)))}));
-  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),used,
+  const packed=JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle);
+  // A word is left out only when nothing names it: neither in full, nor by a beginning that ends at one of its dots.
+  const src=new URL('../src/',import.meta.url);
+  const all=[...code.map(([,x])=>x),...readdirSync(src).map(f=>readFileSync(new URL(f,src),'utf8')),readFileSync(new URL('../web/preview-registry.json',import.meta.url),'utf8')].join('\n');
+  const says=x=>["'",'"','`'].some(q=>all.includes(q+x));
+  const left=sources.map((b,i)=>Object.keys(b.messages).filter(key=>!consoleOnly.test(key) && !(key in packed[i].messages)));
+  assert.deepEqual(left.flat().filter(key=>says(key+"'") || says(key+'"') || says(key+'`') ||
+    key.split('.').some((_,n,parts)=>n && ["'",'"','`','${'].some(end=>says(parts.slice(0,n).join('.')+'.'+end)))),[],'A word the app names is missing: run node tools/gen-app-text.mjs');
+  assert.ok(left[0].length+left[1].length>0);
+  const used=sources.map(({source,review,eng_bng_style,...b},i)=>({...b,messages:Object.fromEntries(Object.entries(b.messages).filter(([key])=>key in packed[i].messages))}));
+  assert.deepEqual(packed,used,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 
