@@ -4,7 +4,7 @@
 // valuation method, accounts and fiscal periods through their synthetic producers. Nothing of an order, a receipt, a bill or a journal is.
 import {createHash} from 'node:crypto';
 import {uuid,one,DAY} from './lib-b04.mjs';
-import {accountRoles} from './lib-b04-roles.mjs';
+import {accountRoles} from './b04-eng-roles-lib.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
 export const sha=s=>createHash('sha256').update(s).digest('hex');

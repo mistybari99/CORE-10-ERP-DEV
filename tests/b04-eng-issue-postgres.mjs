@@ -26,7 +26,7 @@
 import {createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {accountRoles} from './lib-b04-roles.mjs';
+import {accountRoles} from './b04-eng-roles-lib.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
 const [, , , socketDir, database]=process.argv;
