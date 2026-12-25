@@ -28,7 +28,7 @@
 //          [105 B03-RD082-R1] so is the opening pair OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (C3-08 D1); consent keeps the hold;
 //          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
 //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
-//   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent OPTIONAL.
+//   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent MANDATORY (163, K-177 (1); OPTIONAL in 058).
 //   S1-14  no false committed receipt: every receipt of this run has effect_refs [] and committed_at NULL; zero slots, bindings, effects.
 // Usage: node tests/b03-s1-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
@@ -56,12 +56,11 @@ try{
 ({A,B}=await setup({A:['adm','adm2','nob'],B:['bown']}));
 await A.grant('adm','OpenEvidenceIntent');await A.grant('adm2','OpenEvidenceIntent');await B.grant('bown','OpenEvidenceIntent');
 await A.grant('adm','RegisterEvidenceArtifact');
-// S1-00: OpenEvidenceIntent is OPTIONAL work (K-5): under the deployment's default resource mode it is HELD by admission (B02 safe default).
+// S1-00: OpenEvidenceIntent is MANDATORY work (K-5; 163, K-177 (1)): a deployment that measures nothing admits it. 058 had it OPTIONAL, held there.
 // Outside a live synthetic isolation context, CAPABILITY_BLUEPRINT and RULE_DEFINITION/method_version_ref are HELD before authority: their
 // only consumers are synthetic-only (053 B-2), so an intent there would be a dead end (MC04 1yIAjyfw A5).
-await test('S1-00',async(o,ok)=>{const r=await nw(()=>open('adm',A,intent(A),key('default-mode')));o.out=r.out;
-  ok(r.out==='55000:HELD: resource admission: OpenEvidenceIntent is OPTIONAL work and the resource mode of this deployment holds it','held by default resource mode');
-  ok(Object.keys(r.changed).length===0,'nothing written');
+await test('S1-00',async(o,ok)=>{const r=await nw(()=>open('adm',A,intent(A),key('default-mode')).then(x=>{receipts.push(x.command_receipt_id);return 'OK';}));o.out=r.out;
+  ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1&&r.changed['ops.command_receipt']===1,'admitted without a recorded resource mode');
   o.no_marker=(await admin`SELECT sas.live_synthetic_marker() IS NULL AS n`)[0].n;ok(o.no_marker===true,'no live synthetic marker yet');
   for(const [n,over] of Object.entries({capability:{intent_kind:'CAPABILITY_BLUEPRINT',target_key:'capability-x'},method:{target_key:'method_version_ref'}})){
     const x=await nw(()=>open('adm',A,intent(A,over),key('nomarker-'+n)));const nob=await refusal(()=>open('nob',A,intent(A,over),key('nomarker-nob-'+n)));
@@ -261,12 +260,12 @@ await test('S1-13',async(o,ok)=>{
     WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact') ORDER BY action_key`;
   o.k5=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact')`;
   ok(o.k1.length===2&&o.k1[0].state==='SUPPORTED'&&o.k1[1].state==='HELD'&&o.k1.every(r=>r.handler_migration==='058'&&!r.first_owner_default),'K-1 rows');
-  ok(o.k5.length===1&&o.k5[0].work_class==='OPTIONAL','K-5 OpenEvidenceIntent OPTIONAL only');
+  ok(o.k5.length===1&&o.k5[0].work_class==='MANDATORY','K-5 OpenEvidenceIntent MANDATORY only');
   // the B02 suites count only handler_migration < '058'; this pins every row 058 adds (no stray registry row); each later slice pins its own
   o.k1_from_058=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='058' ORDER BY 1`).map(r=>r.r);
   o.k5_from_058=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='058' ORDER BY 1`).map(r=>r.r);
   ok(JSON.stringify(o.k1_from_058)==='["OpenEvidenceIntent:SUPPORTED","RegisterEvidenceArtifact:HELD"]','K-1 rows from 058: exactly these two');
-  ok(JSON.stringify(o.k5_from_058)==='["OpenEvidenceIntent:OPTIONAL"]','K-5 rows from 058: exactly this one');
+  ok(JSON.stringify(o.k5_from_058)==='["OpenEvidenceIntent:MANDATORY"]','K-5 rows from 058: exactly this one');
 });
 
 await test('S1-14',async(o,ok)=>{

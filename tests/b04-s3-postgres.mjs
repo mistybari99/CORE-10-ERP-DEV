@@ -41,7 +41,7 @@ const TABLES=['fin.open_item','fin.open_item_allocation'];
 const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item','record_operating_expense'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation']};
 // 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
 const HELPERS=['_post_advance_use','_post_payment_effects','_w3_advance_item'];
-// 162: the only public command that writes an open item itself, for a running cost that is still owed (tests/b04-pay-expense-postgres.mjs, b04_pex_postgres)
+// 167: the only public command that writes an open item itself, for a running cost that is still owed (tests/b04-pay-expense-postgres.mjs, b04_pex_postgres)
 const PUBLIC=['record_operating_expense'];
 const PRODUCED=Object.fromEntries(Object.entries(WRITERS).map(([t,f])=>[t,f.map(n=>'api.'+n).join(' and ')]));
 const GUARDED='55000:HELD: fin.open_item is produced only by its B04 S3 writer (D-30)',GUARDED_ALLOCATION='55000:HELD: fin.open_item_allocation is produced only by its B04 S3 writer (D-30)';

@@ -1,4 +1,4 @@
-// Card K-167 (8) (lane L2, C10-PURCHASE): ReverseOperatingExpense r1 (migration 167), a wrongly recorded expense of a shop taken back whole by a linked reversal.
+// Card K-167 (8) (lane L2, C10-PURCHASE): ReverseOperatingExpense r1 (migration 172), a wrongly recorded expense of a shop taken back whole by a linked reversal.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 //   PEB-01 structure   PEB-02 no live marker   PEB-03 the request   PEB-04 back into the drawer   PEB-05 owed no more   PEB-06 the owner's pocket   PEB-07 a bank account stays held
 //   PEB-08 one key   PEB-09 authority   PEB-10 refusals before the approval   PEB-11 the second person   PEB-12 at the same time   PEB-13 below the command
@@ -58,6 +58,8 @@ const LAST={},DR={},till=async who=>{DR[who]=(await drawer(who,'OPEN',LAST[who]?
 const listed=async(at=null)=>as('payer',async tx=>{const rep=async k=>(await tx`SELECT api.ui_supplier_report(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${F.BAKERY.id}::uuid,NULL,${k},${at}::timestamptz) r`)[0].r;
   const b=await rep('supplier_bills'),p=await rep('supplier_payables'),d=(await tx`SELECT api.ui_supplier_payment_desk(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${EA.E}::uuid,${F.TRADER}::uuid) r`)[0].r;
   return {bills:b.rows.map(x=>x.id),owed:p.rows.filter(x=>x.kind==='BILL').reduce((s,x)=>s+Number(x.open),0),open:p.rows.map(x=>x.id),desk:d.bills.map(x=>x.open_item_id),deskOwed:d.rows.reduce((s,x)=>s+Number(x.owed),0),snapshot:p.snapshot};});
+// the shop's list of expenses, as the person who records them reads it
+const inList=async id=>as('boss',tx=>tx`SELECT api.ui_operating_expenses(${S('boss')},${A.T}::uuid,${MAIN.scope}::uuid,NULL) r`.then(r=>r[0].r.rows.find(x=>x.expense_id===id)));
 const planOf=q=>t=>t`SELECT api._expense_reversal_plan(${A.T}::uuid,api._expense_reversal_request(${t.json(q)}::jsonb))`;
 
 // ======================================================================== structure
@@ -117,6 +119,8 @@ await test('PEB-05',async(o,ok)=>{
   const l1=await listed(),was=await listed(m0),id=e.open_item_id;o.lists=[l0,l1,was].map(l=>[l.owed,l.deskOwed,l.bills.includes(id),l.open.includes(id),l.desk.includes(id)]);
   ok(l0.bills.includes(id)&&l0.open.includes(id)&&l0.desk.includes(id)&&!l1.bills.includes(id)&&!l1.open.includes(id)&&!l1.desk.includes(id),'the lists of bills, of what is owed and of what can be paid showed it before and do not now');
   ok(-Number(ap0)===l1.owed&&l1.owed===l1.deskOwed&&l0.owed===l1.owed+300,'both lists come to what the suppliers\' account says');ok(was.bills.includes(id)&&was.owed===l0.owed,'as of the moment before, the report still shows it');
+  const y=o.row=await inList(e.expense_voucher_id);ok(y.open==='0'&&y.amount==='300'&&y.taken_back.reason===WHY&&!isNaN(Date.parse(y.taken_back.at)),'the shop\'s list of expenses keeps it, with nothing open, and says when and why it was taken back');
+  const z=await inList((await spent('PAYABLE',7,{party_id:F.TRADER})).expense_voucher_id);ok(z.open==='7'&&z.taken_back===null,'an expense that stands: still open, not taken back');
   o.late=await refusal(()=>F.pay('payer',A,late));ok(o.late==='23514:supplier_payment_over_allocated','a payment approved before pays it no more | '+o.late);
   // a report in two pages, and between them commits a reversal that is older than the report's moment: the second page is refused
   const e3=of(await spent('PAYABLE',11,{party_id:F.TRADER}));await rapprove('boss',e3);let go,ready;const gate=new Promise(r=>{go=r;}),written=new Promise(r=>{ready=r;});

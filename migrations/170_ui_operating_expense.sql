@@ -1,4 +1,4 @@
--- 165 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The reads behind C10-PURCHASE's RecordOperatingExpense (162; C-318, Center K-139, K-167): a shop's
+-- 170 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The reads behind C10-PURCHASE's RecordOperatingExpense (167; C-318, Center K-139, K-167): a shop's
 -- running cost, paid from a drawer or a bank account, still owed, or paid by the owner. Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_operating_expenses: the vouchers no expense has used, the expenses asked for and not recorded yet (K-156 (5), by api._ui_open_requests of 138) and the
 --     expenses recorded, newest first. At a shop also what a voucher may name there: the expense accounts, the drawers that are open, the bank accounts and the
@@ -10,16 +10,16 @@
 --   * api.ui_review_subject (154): 'involved' tells the reader that their own vote would not count.
 --   * api._ui_may_finish (156): an expense is recorded at the shop of its voucher.   * api.ui_b04_effect_basis (161): plus RecordOperatingExpense.
 -- Without the live synthetic marker every read answers HELD, never an empty list. K-3: the three replaced bodies are checked by hash first.
--- Renumbering: the file name and the '165' in the messages. Tests: tests/app-operating-expense.test.mjs.
+-- Renumbering: the file name and the '170' in the messages. Tests: tests/app-operating-expense.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._operating_expense_plan(uuid,jsonb)') IS NULL OR to_regprocedure('api._bills_entered_by(uuid,uuid[])') IS NULL THEN
-        RAISE EXCEPTION '165 requires the operating expense (162) and the payment on account (163)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '170 requires the operating expense (167) and the payment on account (168)' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)','053b84ecfa7e5a218637e9547ea964fc248f6eb317a43af80628318f63c96cc3'),
             ('api._ui_may_finish(text,uuid,text,jsonb)','79de66883a65ed145550d603481fb520977abef1a656424932d8b8b6c27f02d2'),
             ('api.ui_review_subject(text,uuid,uuid,uuid)','c85a03f9f0208d4e8285acfc99d75798f0d280c448283b07ab10dd55045316ef')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '165 base differs from the reviewed body of api.ui_b04_effect_basis (161), api._ui_may_finish (156) or api.ui_review_subject (154)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '170 base differs from the reviewed body of api.ui_b04_effect_basis (161), api._ui_may_finish (156) or api.ui_review_subject (154)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- whose vote does not count

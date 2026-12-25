@@ -1,4 +1,4 @@
-// K-162 (4) and K-164 (7) (lane L2, C10-PURCHASE), migration 164: the difference of an opening count reaches the ledger after another person approved it (C-201
+// K-162 (4) and K-164 (7) (lane L2, C10-PURCHASE), migration 169: the difference of an opening count reaches the ledger after another person approved it (C-201
 // POST_DIFFERENCE), and a site is not closed while a drawer there is running. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 // The rest of C-201 is in tests/b04-pay-cash-command-postgres.mjs; the world is that of tests/lib-b04.mjs.
 //   PDR-01 structure   PDR-02 opened with less   PDR-03 opened with more, both counts of one shift   PDR-04 refusals   PDR-05 the second person   PDR-06 a closed period

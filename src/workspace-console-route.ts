@@ -12,6 +12,7 @@ import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {OPENING_STAGING_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
+import {METHOD_OPS} from './ops-methods.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
 import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
@@ -37,6 +38,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...ARTIFACT_OPS,
   ...OPENING_STAGING_OPS,
   ...MASTER_OPS,
+  ...METHOD_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
   // 138 (K-156): one request with exactly what was asked and the names behind its ids; for who may vote on it and who asked.
@@ -86,6 +88,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],request_opening_approval:['opening_plan'],approve_opening:[],register_identity_crosswalk:[]}},
+  method_definitions:{group:'B03',read:'method_definitions',authority:['RecordEvidence','ReviewCapabilityRegistration','RegisterCapability','RegisterRuleDefinition'],ops:{record_release_evidence:['method_definitions'],review_capability_registration:['method_definitions'],register_capability:['method_definitions'],request_method_definition:['method_definitions'],register_method_definition:['method_definitions']}},
   evidence_places:{group:'B03',read:'evidence_places',authority:['OpenEvidenceIntent','RegisterOpeningSourceEvidence','RegisterRuleDefinitionEvidence'],ops:{}},
   evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
   rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},

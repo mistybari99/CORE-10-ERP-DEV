@@ -1,19 +1,19 @@
--- 166 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). What the payment page needs for C10-PURCHASE's 163 (Center K-162 (2) and (3)) and for a running cost
--- that is still owed (162). Read only: no table, grant, hold or registry row changes here.
+-- 171 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). What the payment page needs for C10-PURCHASE's 168 (Center K-162 (2) and (3)) and for a running cost
+-- that is still owed (167). Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_supplier_payment_desk (156): 'shops' and 'suppliers', what a payment on account may name (RecordManualBankTender with site_id and no bills); 'description', the
 --     words of a running cost still owed, which has no bill number; per advance 'not_for', the bills it never pays, because their clerk agreed to that payment; per request
 --     'vote_not_counted' and 'payment_not_for_bill', and can_finish only when the command would take the approval.
 --   * api._ui_names (161) and api.ui_supplier_report (155): the same words where a bill has no number.
--- K-3: the three replaced bodies are checked by hash first. Renumbering: the file name and the '166' in the messages. Tests: tests/app-supplier-payment.test.mjs.
+-- K-3: the three replaced bodies are checked by hash first. Renumbering: the file name and the '171' in the messages. Tests: tests/app-supplier-payment.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._ui_vote_void(uuid,uuid,text,jsonb)') IS NULL OR to_regprocedure('api._payment_approved_by(uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '166 requires the payment on account (163) and the reads of 165' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '171 requires the payment on account (168) and the reads of 170' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)','9a85a0c1e6b97bb7077107fb9d74ec248125971d9b5de8f5bddf31052dc5c4fc'),
             ('api._ui_names(uuid,uuid[],boolean)','8960ba777b2ec110f7d218ec3b240286202ef55c4c56c966794f742038f07074'),
             ('api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','71fa8908ee207a7026739eeca9fbfd84079ff0d137c298c3935934c8d42a2a94')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '166 base differs from the reviewed body of api.ui_supplier_payment_desk (156), api._ui_names (161) or api.ui_supplier_report (155)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '171 base differs from the reviewed body of api.ui_supplier_payment_desk (156), api._ui_names (161) or api.ui_supplier_report (155)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- the payment page: the 156 body and the additions above
@@ -67,7 +67,7 @@ BEGIN
           LEFT JOIN (SELECT o.occurrence_id, min(o.tender_id::text)::uuid AS tender_id FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant AND o.original_allocation_id IS NOT NULL GROUP BY o.occurrence_id) r
                  ON r.occurrence_id=t.occurrence_id
          WHERE NOT t.is_bill AND t.party_id=p_supplier GROUP BY 1,2,3,4,5,6
-    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (163) for all of them at once
+    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (168) for all of them at once
         SELECT b.id, coalesce(r.entered_by, o.actor_id) AS who FROM bills b JOIN ops.occurrence o ON o.tenant_id=p_tenant AND o.id=b.occurrence_id
           LEFT JOIN pur.invoice_match_resolution r ON r.tenant_id=p_tenant AND r.occurrence_id=b.occurrence_id WHERE b.n<=1000
     ), agreed AS (SELECT DISTINCT h.tender_id, api._payment_approved_by(p_tenant, h.tender_id) AS who FROM ahead h)
@@ -85,7 +85,7 @@ BEGIN
         'more_bills', (SELECT count(*)>1000 FROM bills),
         'advances', (SELECT coalesce(jsonb_agg(jsonb_build_object('tender_id', h.tender_id, 'bank_reference', g.external_ref, 'paid_at', g.actual_at, 'business_id', h.business_id,
                     'business_label', h.business_name, 'site_id', h.site_id, 'site_label', h.site_name, 'currency', h.currency, 'open', trim_scale(h.still)::text,
-                    -- the bills whose clerk agreed to this payment: it never pays them (163)
+                    -- the bills whose clerk agreed to this payment: it never pays them (168)
                     'not_for', (SELECT coalesce(jsonb_agg(e.id ORDER BY e.id), '[]'::jsonb) FROM entered e JOIN agreed c ON c.tender_id=h.tender_id WHERE c.who IS NULL OR e.who = ANY (c.who)))
                     ORDER BY g.actual_at, h.tender_id, h.site_id), '[]'::jsonb)
                    FROM ahead h JOIN pay.tender g ON g.tenant_id=p_tenant AND g.id=h.tender_id),

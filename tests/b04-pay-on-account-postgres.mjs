@@ -1,4 +1,4 @@
-// K-162 (2), (3) (lane L2, C10-PURCHASE), migration 163: a supplier payment on account to a named shop (C-261 with site_id and no bill), and who may approve a payment
+// K-162 (2), (3) (lane L2, C10-PURCHASE), migration 168: a supplier payment on account to a named shop (C-261 with site_id and no bill), and who may approve a payment
 // (C-261, C-202). PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. Orders, receipts, bills, bank accounts, documents and
 // payments are made by their public commands (tests/lib-b04.mjs says what is not); the rest of C-261 and C-202 is in tests/b04-pay-bank-command-postgres.mjs.
 //   POA-01 structure   POA-02 the worked payment on account   POA-03 one key   POA-04 refusals   POA-05 the shop is approved too   POA-06 the bill takes it later
