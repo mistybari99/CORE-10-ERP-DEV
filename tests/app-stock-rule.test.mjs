@@ -42,6 +42,7 @@ if (process.argv.length===2) {
     assert.equal(at(listed,paper,{...request,valid_to:past}),'ask');
     assert.equal(at(listed,{...paper,valid_to:past},approved),'paper','a request falls with its paper');
     assert.equal(at(listed,paper,approved),'start');
+    assert.equal(at(listed,{...paper,valid_to:past},{...paper,id:'p2',intent_id:'j'},approved),'ask','an approval for an older paper does not start the newer one');
     assert.equal(at(schema('DRIFT'),paper),'drift');
     for (const state of ['IN_FORCE','FUTURE']) assert.equal(at(listed,{kind:'DEFINITION',state}),null,state);
     assert.equal(at(listed,{kind:'DEFINITION',state:'ENDED'}),'paper');

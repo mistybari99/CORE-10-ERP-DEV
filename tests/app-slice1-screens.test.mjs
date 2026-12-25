@@ -463,6 +463,9 @@ with sync_playwright() as p:
     tap('ap.again')
     expect(page.locator('.ap-desk li[aria-current=step]')).to_contain_text(w('ap.method.paper'))
     page.evaluate('delete world.noRule')
+    # Every opening list has the same name. Its day and its size tell it from the others.
+    page.goto(root+'/opening/B12/f/openings')
+    expect(app).to_contain_text(w('ap.desk.rows').replace('{n}','১'))
     page.goto(root+'/opening/B12')
     page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
     expect(app).to_contain_text('৳১,২৫০.৫')
