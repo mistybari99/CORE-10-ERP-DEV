@@ -21,13 +21,15 @@
 --   * WHERE: bills are office work, so authority is asked at the LEGAL ENTITY scope of the order. An unknown order and an order of an entity the caller
 --     has no grant for give one and the same answer (42501).
 --   * SECOND PERSON: a bill that agrees with an order other people approved and with goods that were received needs no further approval. A bill that
---     does not agree is HELD, and only another person resolves it (130).
+--     does not agree is HELD, and only another person resolves it (130). Whoever entered a bill may still approve its payment (132): K-162 (3).
 --   * POLICY VERSION on the journal: of the approval that allowed the purchase (the order's own enforcement), as 125 does for the receipt.
---   * ACCOUNT: the role SUPPLIER_PAYABLE (122) on the day of posting, business first, then entity; unassigned = HELD. One bill has one payable account:
+--   * ACCOUNT: the role SUPPLIER_PAYABLE (122) on the day of posting, business first, then entity. Unassigned: refused with 55000 HELD, and
+--     nothing is stored, unlike a bill that does not agree. One bill has one payable account:
 --     when it covers two businesses whose payables are kept on different accounts it is HELD (enter one bill per business).
 --   * POSTED at the moment it is entered (the receipt already carries the cost on the day the goods came); the engine refuses a closed period.
 --   * DUE DATE = the bill's own date. No approved artifact holds payment terms, and C-026 has no member for them. An earlier due date than agreed
---     never hides a debt; terms per supplier come with their own card. A bill dated later than tomorrow (UTC) is refused.
+--     never hides a debt; terms per supplier come with their own card. A bill dated later than tomorrow (UTC) is refused; how old it
+--     may be is not limited.
 -- Lock order: request key, 'pur.invoice_match:po:<tenant>:<po>' (K-144 (9)), account roles (shared), then the locks of 127.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority at the entity, resource admission,
 --   replay (another actor or payload 23505), basis, plan and writer (127, each with its own refusals).
