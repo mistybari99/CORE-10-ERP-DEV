@@ -3456,7 +3456,7 @@
    "fn": "record_direct_purchase",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "137",
+   "migration": "149",
    "produces": [
     "pur.purchase_order",
     "pur.purchase_line"
