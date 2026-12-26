@@ -274,7 +274,7 @@ await test('CD-09',async(o,ok)=>{
     x=await engine(slot,I.nuts,'RECEIPT',iso());ok(x.out==='OK',slot+' of today: taken in | '+x.out);}
   let x=await engine('m1',I.nuts,'ISSUE',BEFORE);ok(x.out.startsWith(HOLD),'and what goes out, as before');
   const C={counted:true},inn=['pur.receipt_line:1',I.nuts,'RECEIPT',BEFORE,C],bad='23514:stock_counted_line_invalid',shape='23514:stock_request_invalid',off={offset_account_id:ACC.DIFF,...C};
-  const cases={'a line that was not counted':[['pur.receipt_line:1',I.nuts,'RECEIPT',iso(),C],bad],'another slot':[['mfg.yield_output_line:1',I.nuts,'RECEIPT',BEFORE,C],shape],'an issue as such':[['inv.stock_issue:1',I.nuts,'ISSUE',BEFORE,C],shape],
+  const cases={'a line that was not counted':[['pur.receipt_line:1',I.nuts,'RECEIPT',iso(),C],bad],'another slot':[['mfg.input_return:1',I.nuts,'RECEIPT',BEFORE,C],shape],'an issue as such':[['inv.stock_issue:1',I.nuts,'ISSUE',BEFORE,C],shape],
     'not true':[['pur.receipt_line:1',I.nuts,'RECEIPT',BEFORE,{counted:false}],shape],'out without its line in':[['pur.receipt_counted:1',I.nuts,'ISSUE',BEFORE,off],bad],'out for another line':[['pur.receipt_counted:2',I.nuts,'ISSUE',BEFORE,off],bad,[inn]],
     'more out than in':[['pur.receipt_counted:1',I.nuts,'ISSUE',BEFORE,{...off,qty:'2'}],bad,[inn]],'other goods out':[['pur.receipt_counted:1',I.salt,'ISSUE',BEFORE,off],bad,[inn]],'in under the name of the way out':[['pur.receipt_counted:1',I.nuts,'RECEIPT',BEFORE,C],shape]};
   for(const [k,[a,want,more]] of Object.entries(cases)){x=await engine(...a,more);o[k]=x.out;ok(x.out===want&&shelf(x.changed),k+': refused, nothing written | '+x.out);}
@@ -317,6 +317,6 @@ await test('CD-12',async(o,ok)=>{
   const [p]=await admin`SELECT count(*)::int n FROM inv.movement m WHERE m.movement_slot LIKE 'pur.receipt_counted:%' AND NOT EXISTS (SELECT FROM inv.movement i WHERE i.occurrence_id=m.occurrence_id AND i.to_account_id=m.from_account_id AND i.qty=m.qty AND i.movement_slot='pur.receipt_line:'||split_part(m.movement_slot,':',2))`;ok(p.n===0,'every way out has its line in');
 });
 
-notRun('CD-13','Not built: goods that were made before a settled count and written down after it stay HELD (their order keeps its materials; Center K-204); a delivery recorded this way is not taken back, because both halves are HELD; no console op or page (C10-CONNECT, C10-SCREENS).',['a ruling in K_Corrections on K-204','the card that takes such a delivery back whole']);
+notRun('CD-13','Not here: goods that were made before a settled count and written down after it, and a delivery that is taken back after a count, are the card of migration 250 (tests/b04-eng-counted-rest-postgres.mjs); no console op or page (C10-CONNECT, C10-SCREENS).',['a ruling in K_Corrections on K-204 (6) and (7)']);
 
 await finish('b04_cd_postgres');
