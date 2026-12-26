@@ -111,6 +111,9 @@ async function exercise(host) {
       for(let i=0;i<40;i++){
         const s=await step('owner',k);
         if(s.state==='DONE')return trail;
+        // before K-209 (3) is ruled nobody can agree a first recipe here, and the home says so. FIXTURE: from then on as C10-ENGINE built it, the other person by default
+        if(s.reason==='REVIEW_ROUTE_MISSING'){assert.deepEqual([k,s.state,s.waits_on],['making','HELD',[]]);const [{def}]=await admin`SELECT pg_get_functiondef('pol.default_route_serves(uuid,uuid,text,jsonb)'::regprocedure) def`;
+          assert.ok(!def.includes("'PublishRecipeBOM'"));await admin.unsafe(def.replace("'DefineFiscalPeriod')","'DefineFiscalPeriod','PublishRecipeBOM')"));continue;}
         if(s.task==='START'){assert.deepEqual([s.state,s.waits_on],['WAITING',[]]);trail.push('START');await wait(Math.max(0,Date.parse(s.starts_at)-Date.now())+300);continue;}
         if(s.task==='GIVE_RIGHT'){assert.equal(s.state,'YOURS');const who=PEOPLE.find(x=>P[x]===s.give.to_id);assert.ok(who,k+' '+JSON.stringify(s));assert.notEqual(who,'owner');
           for(const g of s.give.rights){assert.ok(g.place_kind==='TENANT'||g.place_label,JSON.stringify(g));
@@ -149,15 +152,14 @@ async function exercise(host) {
     assert.equal((await done('owner','approve_opening',{batch_id,review_receipt_id:(await read('owner','opening_plan',{batch_id})).approval.review_id})).state,'POSTED');
 
     for(const k of ['making','transfer','sale','sale_back','day_end'])trail[k]=await follow(k);
-    // the registrar and the checker hold the same here, so either may be named
-    const [taker]=trail.transfer.at(-1).split(' '),neither=taker==='checker'?'registrar':'checker';assert.ok(['registrar','checker'].includes(taker));
+    // the Owner sends (226), so the clerk takes the goods in
+    const taker='clerk',neither='checker';
     assert.deepEqual(trail,{
       expense:['owner VOUCHER open_expense_voucher','owner REQUEST request_operating_expense_approval','approver REVIEW review_approve','owner FINISH b04_record_operating_expense'],
-      making:['GIVE clerk set_business_option','clerk SWITCH_ON set_business_option','owner SWITCH_ON set_item_settings','checker PROOF_REVIEW review_capability_registration','owner RECIPE request_recipe',
-        'approver REVIEW review_approve','owner FINISH publish_recipe','START','owner SWITCH_ON set_account_role','GIVE clerk release_work_order','clerk RELEASE release_work_order','GIVE clerk consume_inputs','clerk TAKE consume_inputs',
-        'GIVE clerk record_yield','clerk YIELD record_yield'],
+      making:['owner SWITCH_ON set_business_option','owner SWITCH_ON set_item_settings','checker PROOF_REVIEW review_capability_registration','owner RECIPE request_recipe',
+        'approver REVIEW review_approve','owner FINISH publish_recipe','START','owner RELEASE release_work_order','owner TAKE consume_inputs','owner YIELD record_yield'],
       // who sent the goods does not take them in: somebody else gets that right
-      transfer:['owner SWITCH_ON set_account_role','GIVE clerk b04_dispatch_stock','clerk SEND b04_dispatch_stock','GIVE '+taker+' b04_confirm_receipt',taker+' RECEIVE b04_confirm_receipt'],
+      transfer:['owner SEND b04_dispatch_stock','GIVE '+taker+' b04_confirm_receipt',taker+' RECEIVE b04_confirm_receipt'],
       sale:['GIVE clerk set_sales_settings','clerk SWITCH_ON set_sales_settings','GIVE clerk prepare_price_list','clerk PRICE prepare_price_list','GIVE clerk approve_price','clerk PRICE approve_price',
         'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order','GIVE clerk b04_record_cash_tender','clerk TAKE_CASH b04_record_cash_tender'],
       sale_back:['GIVE clerk request_part_return_approval','clerk REQUEST request_part_return_approval','approver REVIEW review_approve','clerk FINISH accept_return','GIVE clerk b04_record_verified_refund','clerk GIVE_CASH b04_record_verified_refund'],
@@ -176,20 +178,20 @@ async function exercise(host) {
     const siteOf=async(table,col='site_id')=>(await admin.unsafe(`SELECT ${col} id FROM ${table} WHERE tenant_id='${T}'`))[0].id;
     // a yield that is not there any more, then materials that are not taken yet: the order goes on where it stands
     const noYield=['DELETE FROM mfg.yield'];
-    says(await bent('making',noYield,'clerk'),'YOURS','YIELD','record_yield');says(await bent('making',[...noYield,'DELETE FROM mfg.wip_record'],'clerk'),'YOURS','TAKE','consume_inputs');
-    says(await bent('making',[...noYield,'DELETE FROM mfg.wip_record','DELETE FROM mfg.work_order'],'clerk'),'YOURS','RELEASE','release_work_order');
+    says(await bent('making',noYield),'YOURS','YIELD','record_yield');says(await bent('making',[...noYield,'DELETE FROM mfg.wip_record']),'YOURS','TAKE','consume_inputs');
+    says(await bent('making',[...noYield,'DELETE FROM mfg.wip_record','DELETE FROM mfg.work_order']),'YOURS','RELEASE','release_work_order');
     // an expense that is not in the books: its voucher is there and unused, so nobody writes a second one
     says(await bent('expense',['DELETE FROM fin.expense_voucher']),'YOURS','REQUEST','request_operating_expense_approval');
     // a voucher that an expense has used is not offered for another one
     says(await bent('expense',['UPDATE fin.expense_voucher SET business_id=gen_random_uuid()']),'YOURS','VOUCHER','open_expense_voucher');
     // who receives writes the paper of it too, although the sender could write one, and may choose to work in that shop. With one of the three missing it is not his turn
-    assert.deepEqual(given.b04_confirm_receipt,['ConfirmReceipt','OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext']);
-    const dest=at(await siteOf('inv.transfer','to_site_id')).scope,sender=[holds('clerk','RegisterStockSheetEvidence',dest)];
+    assert.deepEqual(given.b04_confirm_receipt,['ConfirmReceipt','RegisterStockSheetEvidence','SwitchContext']);
     for(const lost of ['RegisterStockSheetEvidence','SwitchContext']){
-      const s=await bent('transfer',['DELETE FROM inv.transfer_event_line','DELETE FROM inv.transfer_event',...sender,`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='${lost}' AND membership_id=(SELECT m.id FROM iam.membership m WHERE m.tenant_id='${T}' AND m.principal_id='${P[taker]}')`]);
+      const s=await bent('transfer',['DELETE FROM inv.transfer_event_line','DELETE FROM inv.transfer_event',`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='${lost}' AND membership_id=(SELECT m.id FROM iam.membership m WHERE m.tenant_id='${T}' AND m.principal_id='${P[taker]}')`]);
       says(s,'YOURS','GIVE_RIGHT','grant_authority_below_root','b04_confirm_receipt',taker,[lost]);}
     // three of five arrived: what did not is settled, asked at the shop it left
-    const part=await bent('transfer',['UPDATE inv.transfer_event_line SET base_qty=3']);
+    const three='UPDATE inv.transfer_event_line SET base_qty=3';says(await bent('transfer',[three]),'YOURS','SETTLE','request_transfer_settlement_approval');
+    const part=await bent('transfer',[three,`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='SettleTransfer'`]);
     says(part,'YOURS','GIVE_RIGHT','grant_authority_below_root','request_transfer_settlement_approval','clerk',['SettleTransfer']);assert.equal(part.site_id,await siteOf('inv.transfer','from_site_id'));
     assert.deepEqual(part.give.rights.map(r=>r.place_kind),['SITE','TENANT']);
     // the drawer on hold is let go by somebody else than whose it is
