@@ -3,9 +3,7 @@
 //   person's yes, the cash given back -> on credit, and more money than the bill -> what the Owner reads of the day.
 // Only the people of the demo workspace act: the Owner, and the four of the demo members option (162). The clerk sells, the approver approves. Every
 // right to sell is given by the Owner on screen; nobody gets one as setup. Real PostgreSQL, SYNTHETIC data only.
-// FIXTURE setup, not product (K-192 (1)): the demo bakery has no account for four roles of a sale, and no account can be added on screen. The test first
-// proves that every sale is HELD without them, then adds the accounts; the Owner gives them their roles on screen. The setup goes when a demo
-// migration brings the accounts.
+// The accounts a sale needs come with the demo (200_b05_demo_sale_accounts.sql); nothing here is setup.
 import assert from 'node:assert/strict';
 import {createHash,randomUUID as uuid} from 'node:crypto';
 import test from 'node:test';
@@ -14,11 +12,10 @@ import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {DEMO_KEY,demoWorkspace,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
-const ACCOUNTS=[['SALES_REVENUE','4901','INCOME'],['SALES_DISCOUNT','5901','EXPENSE'],['CUSTOMER_RECEIVABLE','1901','ASSET'],['CUSTOMER_ADVANCE','2901','LIABILITY']];
 const SELLS=['CommitOrder','RecordCashTender','ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence','CancelOrder','RecordVerifiedRefund','AllocateOpenItem'];
-const STEPS=['without_accounts','settings','price_list','drawer','goods','sale','cash','taken_back','cash_back','credit','advance','day'];
+const STEPS=['settings','price_list','drawer','goods','sale','cash','taken_back','cash_back','credit','advance','day'];
 if (process.argv.length===2) test('A counter sale on the demo bakery, by the people it has and rights the Owner gives on screen',()=>{
-  assert.deepEqual(withPostgres('tests/app-demo-sale.test.mjs',[]),{...Object.fromEntries(STEPS.map(k=>[k,'DONE'])),without_accounts:'HELD'});
+  assert.deepEqual(withPostgres('tests/app-demo-sale.test.mjs',[]),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
 });
 else await exercise(process.argv[2]);
 
@@ -88,14 +85,10 @@ async function exercise(host) {
     await review((await done('owner','request_opening_approval',{batch_id,valid_until:until()})).approval_request_id);
     assert.equal((await done('owner','approve_opening',{batch_id,review_receipt_id:(await read('owner','opening_plan',{batch_id})).approval.review_id})).state,'POSTED');result.goods='DONE';
 
-    // ======================================================================== without the accounts every sale is HELD, by name
+    // ======================================================================== nothing is missing at the counter
     const counter=()=>read('clerk','sales_counter',{business_id:business,site_id:site.id},site.scope);
     const order=(qty,customer_id)=>({customer_id,price_version_id:list.price_rule_id,cash_shift_id:drawer,currency:'BDT',channel:'COUNTER',delivery_method:'HAND_OVER',order_lines:[{line_key:'1',item_id:cake.id,uom_id:cake.uom,qty}]});
     const sell=(qty,customer_id)=>done('clerk','commit_order',order(qty,customer_id),site.scope),pay=(amount,over)=>done('clerk','b04_record_cash_tender',{cash_shift_id:drawer,amount,currency:'BDT',...over},site.scope);
-    const missing=ACCOUNTS.map(([k])=>'ACCOUNT_ROLE_UNASSIGNED:'+k),before=await counter();
-    assert.deepEqual([before.missing,before.advance_missing],[missing.filter(k=>/REVENUE|RECEIVABLE/.test(k)),missing.slice(3)],'the counter says which');
-    await refused(send('clerk','commit_order',order('2',walkIn),site.scope),409,'ACCOUNT_ROLE_UNASSIGNED');assert.equal((await admin`SELECT count(*)::int n FROM com.customer_order`)[0].n,0);result.without_accounts='HELD';
-    for(const [k,code,kind] of ACCOUNTS)await role(k,(await admin`SELECT api._publish_synthetic_account(${T}::uuid,${entity}::uuid,${code},${kind},NULL) id`)[0].id);
     const ready=await counter();assert.deepEqual([ready.missing,ready.advance_missing],[[],[]]);
 
     // ======================================================================== a sale, its cash, and both back again
@@ -117,7 +110,7 @@ async function exercise(host) {
     assert.deepEqual([day.orders,day.net,day.back_net,day.cost,day.back_cost,day.received,day.given_back,day.advance_in,day.owed].map(Number),[2,250,100,150,60,250,100,50,0]);
     const books=Object.fromEntries((await admin`SELECT a.account_code c,trim_scale(sum(l.debit_base-l.credit_base))::text v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id
       WHERE l.tenant_id=${T} GROUP BY 1`).map(r=>[r.c,r.v]));
-    assert.deepEqual([books['1100'],books['1300'],books['4901'],books['5100'],books['1901'],books['2901']],['200','510','-150','90','0','-50'],'cash 200, goods 17 at 30, income 150, cost 90, nothing owed, 50 kept');
+    assert.deepEqual([books['1100'],books['1300'],books['4100'],books['5100'],books['1500'],books['2500']],['200','510','-150','90','0','-50'],'cash 200, goods 17 at 30, income 150, cost 90, nothing owed, 50 kept');
     result.day='DONE';
   } finally {await D.end();await w.end();await admin.end();}
   console.log(JSON.stringify(result));
