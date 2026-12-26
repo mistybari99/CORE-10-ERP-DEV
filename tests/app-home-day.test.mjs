@@ -35,8 +35,6 @@ async function exercise(host) {
     const review=async id=>{const r=(await read('approver','reviews')).rows.find(x=>x.id===id||x.request_id===id);assert.ok(r,'the approver sees the request');
       await done('approver','review_approve',{request_id:id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});};
-    // these commands have a page of their own in other parts of the train; here they are called as that page's op calls them
-    const direct=async(who,fn,q)=>H.as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),T,tx.json(q),key(fn)]));
 
     const [{entity,leaf,business,shop}]=await admin`SELECT e.id entity,s.id leaf,b.id business,c.id shop FROM org.legal_entity e JOIN iam.scope_registry s ON s.entity_id=e.id AND s.scope_kind='ENTITY'
       JOIN org.business b ON b.tenant_id=e.tenant_id AND b.setup_key=e.setup_key JOIN iam.scope_registry c ON c.tenant_id=e.tenant_id AND c.scope_kind='BUSINESS' WHERE e.tenant_id=${T} AND e.setup_key='demo-seed/bakery'`;
@@ -50,15 +48,10 @@ async function exercise(host) {
     // FIXTURE: the membership of the seed itself lasts one minute; here that minute is over, as everywhere else
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const gone=await tx`UPDATE iam.membership m SET valid_to=now() FROM iam.principal p WHERE p.id=m.principal_id AND m.tenant_id=${T} AND p.auth_subject='synthetic-seed/demo-bakery' RETURNING 1`;assert.equal(gone.length,1);});
     // FIXTURE: accounts of a chart of its own; a chart has its own page and its own test
-    const made={};for(const [role,code,kind] of [['WORK_IN_PROGRESS','1360','ASSET'],['GOODS_IN_TRANSIT','1350','ASSET'],['SALES_REVENUE','4901','INCOME'],['CUSTOMER_RECEIVABLE','1901','ASSET']])
+    const made={};for(const [role,code,kind] of [['WORK_IN_PROGRESS','1360','ASSET'],['GOODS_IN_TRANSIT','1350','ASSET']])
       made[role]=(await admin`SELECT coalesce((SELECT id FROM fin.account WHERE tenant_id=${T} AND account_code=${code}),api._publish_synthetic_account(${T}::uuid,${entity}::uuid,${code},${kind},NULL)) id`)[0].id;
     made.CASH_ON_HAND=await account('1100');
 
-    // FIXTURE: SetBusinessItemProfile opens with the page of the settings of goods (K-200), another part of the train. Until it is open the home says so and sends nobody there
-    const [{state:goodsAction,handler_migration:goodsFrom}]=await admin`SELECT state,handler_migration FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    // FIXTURE: a workspace that never adopted a rule of approval cannot ask for a recipe until C10-ENGINE's answer to K-209 (3) is in the train. It is put in here as that part does it, once
-    const recipeRoute=async()=>{const name='pol.default_route_serves(uuid,uuid,text,jsonb)',[{d}]=await admin`SELECT pg_get_functiondef(${name}::regprocedure) d`,at="'CancelWorkOrder',";
-      assert.equal(d.split(at).length,2);assert.ok(!d.includes('PublishRecipeBOM'),'the home says REVIEW_ROUTE_MISSING although the route is there');await admin.unsafe(d.replace(at,at+"'PublishRecipeBOM',"));};
     // ======================================================================== the numbered way: thirteen steps, nothing of the shop before there are goods
     assert.deepEqual((await home()).map(s=>[s.no,s.key]),KEYS.map((k,i)=>[i+1,k]));
     assert.deepEqual((await home()).slice(9).map(s=>[s.state,s.after]),[['LATER','receipt'],['LATER','receipt'],['LATER','sale'],['LATER','sale']]);
@@ -69,24 +62,23 @@ async function exercise(host) {
       return (await done(who,'register_stock_sheet',{intent_id,sheet_kind,sheet_no,captured_at:second(now(-100))},s.scope)).artifact_id;};
     const drawer=async(who,action,s,counted_amount)=>{const q={site_id:s.id,custodian_id:P[who],action,actual_at:now(-300),counted_amount,currency:'BDT'},{intent_id}=await done(who,'open_cash_sheet',{...q,expires_at:until()},s.scope);
       const {artifact_id}=await done(who,'register_cash_sheet',{...q,intent_id,captured_at:now(-100)},s.scope);return (await done(who,'b04_manage_cash_shift',{...q,sheet_id:artifact_id},s.scope)).result_id;};
-    const recipe={business_id:business,output_item_id:cake.id,revision:1,input_lines:[{line_key:'1',item_id:flour.id,qty:'0.5',uom_id:flour.uom}],planned_yield:'1',routing_ref:null};
+    const recipe={business_id:business,output_item_id:cake.id,revision:1,input_lines:[{line_key:'1',item_id:flour.id,qty:'0.5',uom_id:flour.uom}],planned_yield:'1'};
     const DO={
       open_expense_voucher:async(who,s)=>{const q={site_id:s.site_id,expense_account_id:await account('5700'),amount:'120',currency:'BDT',actual_at:now(-300),paid_from:'OWNER',description:'কাল্পনিক রিকশা ভাড়া'},{scope}=at(s.site_id);
         const {intent_id}=await done(who,'open_expense_voucher',{...q,expires_at:until()},scope);need={cost:{...q,voucher_id:(await done(who,'register_expense_voucher',{...q,intent_id,captured_at:now(-100)},scope)).artifact_id}};},
       request_operating_expense_approval:async who=>{need.request=(await done(who,'request_operating_expense_approval',{...need.cost,valid_until:until()})).approval_request_id;},
       b04_record_operating_expense:(who,s)=>done(who,'b04_record_operating_expense',need.cost,at(s.site_id).scope),
       review_approve:()=>review(need.request),
-      set_business_option:async who=>direct(who,'set_business_option',{entity_id:entity,business_id:business,option_key:'pack.production',mode:'VALUE',value:'true',reason:'কাল্পনিক: এই দোকান নিজে বানায়',expected_revision:0}),
+      set_business_option:who=>done(who,'set_business_option',{entity_id:entity,business_id:business,option_key:'pack.production',mode:'VALUE',value:'true',reason:'কাল্পনিক: এই দোকান নিজে বানায়',expected_revision:0},leaf),
       set_item_settings:async who=>{const [p]=await admin`SELECT * FROM mdm.business_item_profile WHERE tenant_id=${T} AND item_id=${cake.id} ORDER BY revision DESC LIMIT 1`;
-        await direct(who,'set_business_item_profile',{business_id:business,item_id:cake.id,expected_revision:Number(p.revision),effective_from:now(300),roles:p.roles,can_buy:false,can_sell:true,can_stock:true,can_manufacture:true,can_rent:false,can_maintain:false,
-          accounting_class:p.accounting_class,tracking_mode:p.tracking_mode,expiry_required:p.expiry_required,valuation_method:p.valuation_method,negative_stock_allowed:false,stock_uom_id:cake.uom,purchase_uom_id:cake.uom,sales_uom_id:cake.uom});await wait(500);},
+        await done(who,'set_item_settings',{business_id:business,item_id:cake.id,expected_revision:Number(p.revision),effective_from:now(300),roles:p.roles,can_buy:false,can_sell:true,can_stock:true,can_manufacture:true,can_rent:false,can_maintain:false,
+          accounting_class:p.accounting_class,tracking_mode:p.tracking_mode,expiry_required:p.expiry_required,stock_cost_per_site:p.valuation_scope==='SITE',stock_uom_id:cake.uom,purchase_uom_id:cake.uom,sales_uom_id:cake.uom},shop);await wait(500);},
       // the method of a recipe goes the same way as the rule of step 1 (tests/app-business-home.test.mjs); the proof of the release is already there. FIXTURE: here its registration stands at once
       review_capability_registration:()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
         await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
           VALUES (${uuid()},${T},'method_version_ref','PublishRecipeBOM/1',${R},'c10.recipe-method/1',${uuid()},${'d'.repeat(64)},${uuid()},now()-interval '1 hour',NULL)`;}),
-      request_recipe:async who=>{const q={...recipe,effective_from:now(4000)};
-        const [r]=await H.as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${T}::uuid,${R}::uuid,'PublishRecipeBOM'::text,${tx.json(q)}::jsonb,'কাল্পনিক রেসিপি'::text,'{}'::uuid[],NULL::bigint,${until()}::timestamptz,${key('ra')}::text)`);need={recipe:q,request:r.request_id};},
-      publish_recipe:async who=>{const [{id}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${need.request}`;await direct(who,'publish_recipe_bom',{...need.recipe,review_id:id});},
+      request_recipe:async who=>{const q={...recipe,effective_from:now(4000)};need={recipe:q,request:(await done(who,'request_recipe',{...q,reason:'কাল্পনিক রেসিপি',valid_until:until()})).request_id};},
+      publish_recipe:async who=>done(who,'publish_recipe',{...need.recipe,review_id:(await read(who,'recipes',here)).business.requests.find(r=>r.request_id===need.request).review_id}),
       set_account_role:(who,s)=>done(who,'set_account_role',{entity_id:entity,role_key:s.role_key,account_id:made[s.role_key],expected_revision:0,effective_from:now(-1000)},leaf),
       release_work_order:async(who,s)=>{const [{id}]=await admin`SELECT id FROM mfg.bom WHERE tenant_id=${T}`;need={site:at(s.site_id),order:(await done(who,'release_work_order',{bom_version_id:id,output_item_id:cake.id,planned_qty:'20',planned_start:now(1000),site_id:s.site_id},at(s.site_id).scope)).result_id};},
       consume_inputs:async(who,s)=>{const site=at(s.site_id),sheet_id=await sheet(who,'INPUT_USE',site);await done(who,'consume_inputs',{work_order_id:need.order,lines:[{item_id:flour.id,location_id:site.place,qty:'10',uom_id:flour.uom}],actual_at:now(-50),sheet_id},site.scope);},
@@ -121,8 +113,6 @@ async function exercise(host) {
           for(const g of s.give.rights){assert.ok(g.place_kind==='TENANT'||g.place_label,JSON.stringify(g));
             await done('owner',g.place_kind==='TENANT'?'grant_authority':'grant_authority_below_root',{subject_id:s.give.to_id,action_key:g.action_key,...(g.place_kind==='TENANT'?{}:{place_id:g.place_id}),valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});}
           trail.push('GIVE '+who+' '+s.then);await wait(60);continue;}
-        if(s.state==='HELD'&&s.op==='set_item_settings'&&goodsAction==='HELD'){assert.deepEqual([s.reason,s.waits_on],['ACTION_HELD',[]]);await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${goodsFrom},'134')`;continue;}
-        if(s.reason==='REVIEW_ROUTE_MISSING'){assert.deepEqual([s.state,s.task,s.op,s.waits_on],['HELD',undefined,undefined,[]]);await recipeRoute();continue;}
         // whom it waits for: the platform person by name, else the one member whose own home says it is his
         let who=s.state==='YOURS'?'owner':PLATFORM[s.waits_on[0]];
         if(!who){assert.ok(s.waits_on.length,k+' '+JSON.stringify(s));for(const x of PEOPLE){const r=await call(x,'business_home',here);if(r.status===200&&r.body.steps.find(y=>y.key===k).state==='YOURS'){who=x;break;}}}
@@ -158,12 +148,12 @@ async function exercise(host) {
     const [taker]=trail.transfer.at(-1).split(' '),neither=taker==='checker'?'registrar':'checker';assert.ok(['registrar','checker'].includes(taker));
     assert.deepEqual(trail,{
       expense:['owner VOUCHER open_expense_voucher','owner REQUEST request_operating_expense_approval','approver REVIEW review_approve','owner FINISH b04_record_operating_expense'],
-      making:['GIVE clerk set_business_option','clerk SWITCH_ON set_business_option','owner SWITCH_ON set_item_settings','checker PROOF_REVIEW review_capability_registration','GIVE clerk request_recipe','clerk RECIPE request_recipe',
-        'approver REVIEW review_approve','clerk FINISH publish_recipe','START','owner SWITCH_ON set_account_role','GIVE clerk release_work_order','clerk RELEASE release_work_order','GIVE clerk consume_inputs','clerk TAKE consume_inputs',
+      making:['GIVE clerk set_business_option','clerk SWITCH_ON set_business_option','owner SWITCH_ON set_item_settings','checker PROOF_REVIEW review_capability_registration','owner RECIPE request_recipe',
+        'approver REVIEW review_approve','owner FINISH publish_recipe','START','owner SWITCH_ON set_account_role','GIVE clerk release_work_order','clerk RELEASE release_work_order','GIVE clerk consume_inputs','clerk TAKE consume_inputs',
         'GIVE clerk record_yield','clerk YIELD record_yield'],
       // who sent the goods does not take them in: somebody else gets that right
       transfer:['owner SWITCH_ON set_account_role','GIVE clerk b04_dispatch_stock','clerk SEND b04_dispatch_stock','GIVE '+taker+' b04_confirm_receipt',taker+' RECEIVE b04_confirm_receipt'],
-      sale:['owner SWITCH_ON set_account_role','owner SWITCH_ON set_account_role','GIVE clerk set_sales_settings','clerk SWITCH_ON set_sales_settings','GIVE clerk prepare_price_list','clerk PRICE prepare_price_list','GIVE clerk approve_price','clerk PRICE approve_price',
+      sale:['GIVE clerk set_sales_settings','clerk SWITCH_ON set_sales_settings','GIVE clerk prepare_price_list','clerk PRICE prepare_price_list','GIVE clerk approve_price','clerk PRICE approve_price',
         'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order'],
       sale_back:['GIVE clerk request_part_return_approval','clerk REQUEST request_part_return_approval','approver REVIEW review_approve','clerk FINISH accept_return'],
       day_end:['clerk DRAWER_CLOSE b04_manage_cash_shift']});
