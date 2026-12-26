@@ -92,6 +92,10 @@ await test('AC-02',async(o,ok)=>{
     const back=await counts(X,q.request_id),after=await refusal(()=>enforce(X,q));o[k]=[x.out,after];
     ok(lost===false&&x.out===BAD&&empty(x.changed),k+': the approval does not count, and nothing is written');ok(back===true&&after==='OK',k+': the right is back, and it counts');}
   const [s]=await admin`SELECT count(*)::int n FROM pol.approval_stage_assignment WHERE state<>'APPROVED'`;ok(s.n===0,'the history of the votes stays as it was');
+  // the time limit of an approval stands beside the new condition: the same vote, the same right, one minute before and one after
+  const old=await approved(B,['rev1']),valid=async min=>(await admin`SELECT pol.effect_approval_valid(r.tenant_id,r.scope_id,r.action_key,r.id,r.payload->>'effect_digest',r.payload->>'amount',r.payload->>'currency',coalesce(s.policy_version_id,s.default_route_id),r.requested_by,60,true,
+      (SELECT max(d.reviewed_at) FROM pol.review_decision d WHERE d.request_id=r.id)+make_interval(mins=>${min}::int)) v FROM pol.action_request r JOIN pol.approval_stage_assignment s ON s.request_id=r.id WHERE r.id=${old.request_id}`)[0].v;
+  o.limit=[await valid(59),await valid(61)];ok(o.limit.join()==='true,false','an approval still ends with its time');
 });
 
 await test('AC-03',async(o,ok)=>{
