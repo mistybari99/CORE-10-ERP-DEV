@@ -11074,7 +11074,8 @@
    "ER-10": "PASS",
    "ER-11": "PASS",
    "ER-12": "PASS",
-   "ER-13": "NOT_RUN"
+   "ER-13": "NOT_RUN",
+   "ER-14": "PASS"
   },
   "b04_ar_postgres": "pass",
   "b04_ar_not_run": {},
