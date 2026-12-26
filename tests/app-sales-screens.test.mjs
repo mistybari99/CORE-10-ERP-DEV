@@ -108,6 +108,7 @@ with sync_playwright() as p:
     assert count>15,count
     for n in range(count):
         name=page.evaluate('n=>window.steps[n]()',n)
+        assert not page.evaluate('lost()'),(n,page.evaluate('lost()'))
         if not name: continue
         for lang in ('EN','ENG_BNG','BN'):
             page.evaluate('l=>front.setProfile(l)',lang)
@@ -184,10 +185,10 @@ async function start(words) {
     // A day of a shop: today it still runs, yesterday is settled.
     shop_day:input=>{ const today='2026-12-24',day=input.day ?? today,past=day<today,till=world.closeDrawer ?? {}; return {as_of:at,complete:!world.longDay,business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',day,today,from_at:at,to_at:at,over:past,state:past?'SETTLED':'OPEN',
       drawers:past ? [] : [{cash_shift_id:TILL,custodian_id:world.me,mine:true,opened_at:at,counted_at:null,state:'OPEN',currency:'BDT'},{cash_shift_id:RECEIPT,custodian_id:OTHER,mine:false,opened_at:at,counted_at:at,state:'CLOSED',currency:'BDT',opening:'100',tenders_in:'24',tenders_out:'7',handovers_in:'0',handovers_out:'50',expected:'67',counted:'64',difference:'-3',difference_posted:false,opening_difference:'2',opening_difference_posted:true,...till}],
-      sales:past ? [] : [{currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:0,back_parts:0,back_net:'0',back_cost:'3.5',back_waste:'0',given_back:'0',to_give_back:'0',advance_in:'0',advance_back:'0',from_advance:'0'}],
+      sales:past ? [] : [{currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'123456.75',back_orders:0,back_parts:0,back_net:'0',back_cost:'3.5',back_waste:'0',given_back:'0',to_give_back:'0',advance_in:'0',advance_back:'0',from_advance:'0'}],
       cash:past ? [] : [{kind:'CUSTOMERS_IN',count:2,amount:'24',currency:'BDT'},{kind:'RUNNING_COST',count:1,amount:'-7',currency:'BDT'},{kind:'TO_SAFE',count:1,amount:'-50',currency:'BDT'}],cash_net:past?'0':'-33',cash_agrees:!world.cashOff,
       stock:[{item_id:CAKE,item_label:label[CAKE],unit:'pcs',began:'12',moves:past?[]:[{kind:'SOLD',qty:'-3'},{kind:'WASTED',qty:'-1.5'}],left:past?'12':'7.5'}],
-      open:past ? [] : [{kind:'DRAWER_RUNNING',count:1,earlier:0},{kind:'DIFFERENCE_NOT_POSTED',count:1,earlier:0},{kind:'SALE_UNPAID',count:3,earlier:2,amount:'10'}]}; },
+      open:past ? [] : world.waits ? world.waits.map(kind=>({kind,count:1,earlier:0})) : [{kind:'DRAWER_RUNNING',count:1,earlier:0},{kind:'DIFFERENCE_NOT_POSTED',count:1,earlier:0},{kind:'SALE_UNPAID',count:3,earlier:2,amount:'10'}]}; },
     below_cost:input=>list(input,[{id:RECEIPT,order_id:SALE(1),order_code:'BK-1',sold_at:at,day:'2026-12-24',item_id:CAKE,item_label:label[CAKE],qty:'1',unit:'pcs',net:'8',cost:'10.5',loss:'2.5',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT'}]),
     sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',returned:x.returned ?? '0',return_rules:world.rules ?? {paper_required:false,days_limit:null,last_day:null,too_late:false},
       returns:x.parts ?? [],refund:x.refund ? {return_id:SHELF,tender_id:RECEIPT,paid_at:at,currency:'BDT',cash_only_from_own_drawer:true,drawers:drawers(),...x.refund} : null,
@@ -229,6 +230,7 @@ async function start(words) {
       else if (input.action==='HOLD') Object.assign(open,{state:'HELD',held_for:'HOLD'});
       else Object.assign(open,{state:'CLOSED',held_for:null,closed_at:at,can_release:false});
       return ok({}); }};
+  answers.stock_counts=()=>({as_of:at,complete:true,rows:[]});
   const reads=Object.keys(answers).filter(x=>!commands[x]);
   const catalog=()=>({ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
     screens:Object.fromEntries(['sales_setup','sales_counter','cash_drawers','shop_day','b04_tenders','sale_return','customer_advance','b04_bank'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}});
@@ -264,7 +266,14 @@ async function start(words) {
   const last=op=>sent.filter(x=>x.op===op).at(-1), count=op=>sent.filter(x=>x.op===op).length;
   const b='#/b/'+B, s=b+'/s/'+S;
 
+  // A word that no language has is shown as this sentence; it must stand on no page.
+  const {SAFE_FAILURE}=await import('/language.js');
+  window.lost=()=>Object.values(SAFE_FAILURE).some(x=>text().includes(x.missing)) ? 'a word is missing: '+text() : null;
+  // An amount stands on one line.
+  const broken=()=>[...document.querySelectorAll('.ap-desk-facts dd,.ap-report-row strong')].filter(e=>e.offsetParent && /^−?৳[০-৯\d,.]+$/.test(e.textContent)).filter(e=>{ const x=document.createRange(); x.selectNodeContents(e); return new Set([...x.getClientRects()].map(q=>Math.round(q.top))).size>1; }).map(e=>e.textContent);
   window.check=name=>{
+    if (lost()) return name+': '+lost();
+    if (broken().length) return name+' breaks an amount: '+broken();
     if (document.documentElement.scrollWidth>innerWidth) return name+' is wider than the screen';
     const small=[...document.querySelectorAll('.ap-desk button:not([hidden]),.ap-desk a,.ap-desk select,.ap-desk input,.ap-report button,.ap-report a')].filter(e=>e.offsetParent && e.getBoundingClientRect().height<44).map(e=>e.textContent.slice(0,30));
     if (small.length) return name+' has small targets: '+small;
@@ -471,8 +480,16 @@ async function start(words) {
     // The day of a shop: what is still open stands first; a running drawer tells no amount; another day is one touch away.
     async()=>{ await go(s+'/money/S13/f/shop_day'); await sees('ap.close.state.OPEN'); await sees('ap.close.soFar'); await sees('ap.close.wait.DRAWER_RUNNING',{n:'১'}); await sees('ap.close.wait.SALE_UNPAID',{n:'৩'}); await sees('ap.close.earlier',{n:'২'});
       same([last0('shop_day').scope_id,'day' in last0('shop_day').input],[SS,false]); await sees('ap.close.running'); await sees('ap.close.notPosted'); await says('−৳৩'); await says('৳৬৭'); await sees('ap.close.cash.TO_SAFE'); await says('−৳৫০'); await says('−৳৩৩'); hides('ap.close.disagree');
-      await sees('ap.sale.costBack'); await says('৳৩.৫'); await says(w('ap.close.move.SOLD')+' −৩'); await says(w('ap.close.move.WASTED')+' −১.৫'); await says(w('ap.close.left')+' ৭.৫'); if (!root.querySelector('a[href*="/f/b04_manage_cash_shift"]')) throw Error('no way to the drawer'); return 'day-open'; },
-    async()=>{ await fill('day','2026-12-23'); await sees('ap.close.state.SETTLED'); same(last0('shop_day').input,{business_id:B,site_id:S,day:'2026-12-23'}); await sees('ap.close.nothing'); await sees('ap.close.noSales'); await sees('ap.close.noCash'); hides('ap.close.soFar'); hides('ap.sale.myDrawer'); await says(w('ap.close.left')+' ১২'); return 'day-settled'; },
+      await sees('ap.sale.costBack'); await says('৳৩.৫'); await says(w('ap.close.move.SOLD')+' −৩'); await says(w('ap.close.move.WASTED')+' −১.৫'); await says(w('ap.close.left')+' ৭.৫'); await sees('ap.sale.till.CLOSED'); return 'day-open'; },
+    // Whatever is still open, the page leads to where it is done; also when a difference is all that is left.
+    async()=>{ const ways=()=>[...root.querySelectorAll('.ap-desk a')].map(x=>x.getAttribute('href')).filter(x=>x.includes('/f/')), drawer=s+'/money/S13/f/b04_manage_cash_shift';
+      for (const [kinds,to] of [[['DIFFERENCE_NOT_POSTED'],[drawer]],[['OPENING_DIFFERENCE_NOT_POSTED'],[drawer]],[['DRAWER_HELD'],[drawer]],[['SALE_UNPAID'],[s+'/money/S12/f/b04_record_cash_tender']],[['MONEY_TO_GIVE_BACK'],[s+'/sales/S12/f/commit_order']],[['COUNT_NOT_SETTLED'],[s+'/stock/S11/f/stock_counts']],[[],[]],
+        [['DIFFERENCE_NOT_POSTED','DRAWER_RUNNING','SALE_UNPAID'],[drawer,s+'/money/S12/f/b04_record_cash_tender']]]) { world.waits=kinds; await tap('ap.again'); for (const k of kinds) await sees('ap.close.wait.'+k,{n:'১'}); if (!kinds.length) await sees('ap.close.nothing'); same(ways(),to,kinds.join()); if (kinds[0]==='DIFFERENCE_NOT_POSTED') await sees(kinds.length>1 ? 'ap.read.b04_manage_cash_shift' : 'ap.sale.off.title'); }
+      // Each of them opens its page.
+      for (const [kind,seen] of [['DIFFERENCE_NOT_POSTED','ap.read.b04_manage_cash_shift'],['SALE_UNPAID','ap.read.b04_record_cash_tender'],['MONEY_TO_GIVE_BACK','ap.read.commit_order']]) { world.waits=[kind]; await go(s+'/money/S13/f/shop_day'); await sees('ap.close.wait.'+kind,{n:'১'}); [...root.querySelectorAll('.ap-desk a')].find(x=>x.getAttribute('href')===ways()[0]).click(); await until(()=>!location.hash.includes('shop_day'),'the page'); await sees(seen); hides('ap.denied'); }
+      await go(s+'/money/S13/f/shop_day');
+      delete world.waits; },
+    async()=>{ await fill('day','2026-12-23'); await sees('ap.close.state.SETTLED'); same(last0('shop_day').input,{business_id:B,site_id:S,day:'2026-12-23'}); await sees('ap.close.nothing'); await sees('ap.close.noSales'); await sees('ap.close.noCash'); hides('ap.close.soFar'); hides('ap.sale.myDrawer'); await says(w('ap.close.leftThen')+' ১২'); return 'day-settled'; },
     async()=>{ world.cashOff=true; world.longDay=true; world.closeDrawer={difference:'0',opening_difference:null}; await go(b+'/money/B43/f/shop_day'); await fill('day','2026-12-24'); await sees('ap.close.disagree'); await sees('ap.close.cut'); await sees('ap.close.even');
       for (const k of ['cashOff','longDay','closeDrawer']) delete world[k]; answers.shop_day=()=>no(403,'not_authorized'); await tap('ap.again'); await sees('ap.denied'); return 'day-refused'; },
     // Who sells in one shop only opens a receipt of that shop, though the link says only the business. Who may read it nowhere is told so, and a server that does not answer is not taken for a refusal.
