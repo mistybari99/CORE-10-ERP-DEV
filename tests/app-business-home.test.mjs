@@ -172,6 +172,12 @@ async function exercise(host) {
 
     // ======================================================================== 4. the goods arrive
     await turn('receipt','NOTE','open_delivery_note','owner');
+    // no goods come to a shop that is not open. FIXTURE: both shops paused by hand, and the pause taken out again
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;for(const s of [one,two])
+      await tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+        VALUES (${uuid()},${T},${s.id},1,'PAUSE',now(),'synthetic pause',${uuid()},${owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`;});
+    const shut=await step('owner','receipt');assert.deepEqual([shut.state,shut.reason,shut.waits_on],['HELD','NO_OPEN_SITE',[]]);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM org.site_lifecycle WHERE tenant_id=${T}`;});
     const note={po_id,note_no:'DEMO-DN-1'},paper=await done('owner','open_delivery_note',{...note,expires_at:until()},one.scope);
     const note_id=(await done('owner','register_delivery_note',{...note,intent_id:paper.intent_id,captured_at:now(-200)},one.scope)).artifact_id;
     await turn('receipt','RECORD','b04_record_receipt_evidence','owner');
@@ -195,7 +201,14 @@ async function exercise(host) {
     const banks=()=>read('owner','bank_accounts',{entity_id:entity},leaf);
     const account={entity_id:entity,account_alias:'demo-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:(await banks()).accounts.find(a=>a.account_code==='1200').account_id};
     const bank=(await done('owner','request_bank_account',{...account,reason:'কাল্পনিক ব্যাংক হিসাব',valid_until:until()})).request_id;
-    await turn('payment','REVIEW','review_approve','demo_approver');await review(bank);
+    await turn('payment','REVIEW','review_approve','demo_approver');
+    // who asked does not review, also when he may review. FIXTURE: a right the Owner cannot give himself
+    const mine=await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const id=uuid();
+      await tx`INSERT INTO iam.authority_grant SELECT (jsonb_populate_record(g,jsonb_build_object('id',${id}::text,'membership_id',(SELECT m.id FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id=${owner} AND m.scope_id=${R})))).* 
+        FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id WHERE g.tenant_id=${T} AND g.action_key='ReviewAction' AND g.scope_id=${R} AND m.principal_id=${P.demo_approver} LIMIT 1`;return id;});
+    assert.equal((await step('owner','payment')).state,'WAITING');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=${mine}`;});
+    await review(bank);
     for(const place of [null,leaf])await give('visitor','RegisterBankAccount',place);      // only who asked registers it
     assert.equal((await step('visitor','payment')).state,'WAITING');
     await turn('payment','BANK_REGISTER','register_bank_account','owner');
@@ -208,6 +221,8 @@ async function exercise(host) {
     const payment={...facts,party_id:supplier,evidence_id,allocations:[{open_item_id:(await desk()).bills[0].open_item_id,amount:'3300'}]};
     const pay=(await done('owner','request_supplier_payment_approval',{...payment,valid_until:until()})).approval_request_id;
     await turn('payment','REVIEW','review_approve','demo_approver');await review(pay);
+    // who approved it does not finish it, also when he holds the right
+    await give('demo_approver','RecordManualBankTender',leaf);assert.equal((await step('demo_approver','payment')).state,'WAITING');
     await turn('payment','FINISH','b04_record_manual_bank_tender','owner');
     const tender_id=(await done('owner','b04_record_manual_bank_tender',payment,leaf)).result_id;
     assert.equal(await states(),'DONE DONE DONE DONE DONE DONE DONE');
@@ -225,6 +240,10 @@ async function exercise(host) {
     await hand(tx=>tx`UPDATE org.site SET business_id=${other.b} WHERE id=${two.id}`);
     assert.deepEqual((await agree()).stock,[{currency:'BDT',value:'12660'}]);
     await hand(tx=>tx`UPDATE org.site SET business_id=${business} WHERE id=${two.id}`);
+    // stock set aside is not in the value of the reports
+    await hand(tx=>tx`UPDATE inv.stock_account a SET status='QUARANTINE' FROM org.location l WHERE l.id=a.location_id AND l.site_id=${two.id}`);
+    assert.deepEqual((await agree()).stock,[{currency:'BDT',value:'12660'}]);
+    await hand(tx=>tx`UPDATE inv.stock_account a SET status='AVAILABLE' FROM org.location l WHERE l.id=a.location_id AND l.site_id=${two.id}`);
     await hand(tx=>tx`UPDATE pur.purchase_order SET state='RECEIVED' WHERE id=${po_id}`);
     assert.equal((await agree()).orders.open,0);
     // the order gone, its approval is used: it is asked for anew, not finished again
@@ -239,6 +258,17 @@ async function exercise(host) {
       await copy(tx,'fin.journal',`jsonb_build_object('id',${back},'original_journal_id',x.id,'effect_slot',x.effect_slot||':reversal')`,`x.effect_slot LIKE 'inv.movement:%' AND ${from}`);
       await copy(tx,'inv.movement',`jsonb_build_object('id',${back},'original_movement_id',x.id,'movement_slot',x.movement_slot||':reversal','from_account_id',x.to_account_id,'to_account_id',NULL)`,from);
       await copy(tx,'fin.cost_layer',`jsonb_build_object('id',${back},'movement_id',md5(x.movement_id::text||'back')::uuid)`,`x.movement_id IN (SELECT m.id FROM inv.movement m JOIN ops.occurrence o ON o.id=m.occurrence_id WHERE o.origin_namespace='${namespace}' AND m.original_movement_id IS NULL)`);});
+    // what a customer paid ahead stands on a liability account too, and is no supplier's bill (189)
+    const debts=(await home()).figures.owed;
+    await hand(async tx=>{const bill=`x.id=(SELECT i.id FROM fin.open_item i JOIN fin.journal_line l ON l.id=i.journal_line_id JOIN fin.journal j ON j.id=l.journal_id JOIN pur.invoice_match m ON m.occurrence_id=j.occurrence_id WHERE l.credit_base>0 LIMIT 1)`;
+      const ahead=v=>`md5(${v}::text||'ahead')::uuid`;
+      await copy(tx,'fin.journal',`jsonb_build_object('id',${ahead('x.id')},'effect_slot','pay.customer_advance')`,`x.id=(SELECT l.journal_id FROM fin.journal_line l JOIN fin.open_item x ON x.journal_line_id=l.id WHERE ${bill})`);
+      await copy(tx,'fin.journal_line',`jsonb_build_object('id',${ahead('x.id')},'journal_id',${ahead('x.journal_id')})`,`x.id=(SELECT x.journal_line_id FROM fin.open_item x WHERE ${bill})`);
+      await copy(tx,'fin.open_item',`jsonb_build_object('id',${ahead('x.id')},'journal_line_id',${ahead('x.journal_line_id')})`,bill);});
+    const [{n}]=await admin`SELECT count(*)::int n FROM fin.open_item i JOIN fin.journal_line l ON l.id=i.journal_line_id JOIN fin.journal j ON j.id=l.journal_id WHERE j.effect_slot='pay.customer_advance' AND l.credit_base>0`;
+    assert.equal(n,1,'the customer has paid ahead');assert.deepEqual((await home()).figures.owed,debts);
+    await hand(async tx=>{for(const q of [`DELETE FROM fin.open_item i USING fin.journal_line l, fin.journal j WHERE l.id=i.journal_line_id AND j.id=l.journal_id AND j.effect_slot='pay.customer_advance'`,
+      `DELETE FROM fin.journal_line l USING fin.journal j WHERE j.id=l.journal_id AND j.effect_slot='pay.customer_advance'`,`DELETE FROM fin.journal WHERE effect_slot='pay.customer_advance'`])await tx.unsafe(q);});
     // the payment: asked for anew; without a right for its paper it is the clerk who gets it, not the Owner; without an open bank account that comes first
     await hand(tx=>copy(tx,'fin.open_item_allocation',`jsonb_build_object('id',${back},'original_allocation_id',x.id,'allocation_slot',x.allocation_slot||':reversal')`,`x.original_allocation_id IS NULL`));
     assert.equal((await agree()).owed[0].owed,'6660');
