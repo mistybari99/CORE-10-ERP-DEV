@@ -4050,7 +4050,8 @@
         "209": "B04-ENG-TRANSFER",
         "210": "B04-ENG-COUNTED-DELIVERY",
         "211": "B04-ENG-PROFILE-OPEN",
-        "212": "B04-ENG-RECIPE-DEFAULT"
+        "212": "B04-ENG-RECIPE-DEFAULT",
+        "213": "B04-ENG-REVERSAL-DEFAULT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4852,6 +4853,11 @@
             "from": "B04-ENG-CHART-DEFAULT",
             "to": "B04-ENG-RECIPE-DEFAULT",
             "reason": "212 (Center K-209 (3)): the default route of one independent reviewer also serves the publication of a recipe while a workspace has no setting. Everything else is unchanged."
+          },
+          {
+            "from": "B04-ENG-RECIPE-DEFAULT",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "213 (Center K-210): the default route also serves the taking back of a stock entry while a workspace has no setting. Everything else is unchanged."
           }
         ],
         "pol.effect_approval_valid": {
@@ -4863,6 +4869,11 @@
           "from": "B04-ENG-SLIP-WITHDRAW",
           "to": "B04-ENG-COUNTED-DELIVERY",
           "reason": "210 (Center K-194 (5)(6)) adds the same member to the paper of a purchase without an order. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.reverse_stock_movement": {
+          "from": "B04-E8-REVERSAL",
+          "to": "B04-ENG-REVERSAL-DEFAULT",
+          "reason": "213 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
         }
       },
       "may_replace": {
@@ -5414,6 +5425,10 @@
           "api.ui_b04_effect_basis"
         ],
         "B04-ENG-RECIPE-DEFAULT": [
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-REVERSAL-DEFAULT": [
+          "api.reverse_stock_movement",
           "pol.default_route_serves"
         ]
       },

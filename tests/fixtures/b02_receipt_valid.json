@@ -1831,7 +1831,8 @@
    "209_b04_eng_transfer.sql",
    "210_b04_eng_counted_delivery.sql",
    "211_b04_eng_item_profile_open.sql",
-   "212_b04_eng_recipe_default.sql"
+   "212_b04_eng_recipe_default.sql",
+   "213_b04_eng_reversal_default.sql"
   ],
   "violations": [],
   "changed": {
@@ -2425,6 +2426,10 @@
    ],
    "211_b04_eng_item_profile_open.sql": [],
    "212_b04_eng_recipe_default.sql": [
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ],
+   "213_b04_eng_reversal_default.sql": [
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ]
   }
@@ -10885,7 +10890,8 @@
    "ER-10": "PASS",
    "ER-11": "PASS",
    "ER-12": "PASS",
-   "ER-13": "NOT_RUN"
+   "ER-13": "NOT_RUN",
+   "ER-14": "PASS"
   },
   "b04_ar_postgres": "pass",
   "b04_ar_not_run": {},
