@@ -339,6 +339,10 @@ async function exercise(socketDir,database) {
     await approve((await done('head','request_count_approval',limited(third,'500'))).approval_request_id);
     const target=moved.find(r=>r.source==='ISSUE'&&r.item_label==='Synthetic sugar'),undo={movement_id:target.movement_id,reason:'Synthetic: not used',evidence_id:target.evidence_id};
     await approve((await done('head','request_stock_reversal',{...undo,valid_until:until()})).request_id);
+    // K-195 (5): who approved may not approve any more. FIXTURE: the right is ended by hand, and put back
+    const right=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${A.T} AND action_key='ReviewAction' AND membership_id=${A.m.rev2}`;});
+    const stands=async()=>{const {state,review_id}=(await moves()).find(r=>r.movement_id===target.movement_id).request;return [state,typeof review_id];};
+    assert.deepEqual(await stands(),['APPROVED','string']);await right(new Date());assert.deepEqual(await stands(),['ASK_AGAIN','object']);await right(null);assert.deepEqual(await stands(),['APPROVED','string']);
     await done('head','b04_reverse_stock_movement',{...undo,review_id:(await moves()).find(r=>r.movement_id===target.movement_id).request.review_id});
     assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'8.5'});
     assert.equal((await line3()).moved_since,true);
