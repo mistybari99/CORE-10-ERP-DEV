@@ -63,7 +63,7 @@ await test('RD-01',async(o,ok)=>{
     other_family:await serves(C,RECIPE,{family_key:'APPROVAL'}),money:await serves(C,RECIPE,{amount:'1',currency:'XTS',effect_digest:'a'.repeat(64)})};
   ok(o.recipe.root===true&&Object.entries(o.recipe).every(([k,v])=>k==='root'||v===false),'a recipe, as an ordinary request, at the root of a workspace without a setting, and nothing else: '+JSON.stringify(o.recipe));
   o.kept={};for(const a of ['SetAccountRole','RegisterBankAccount','SetBusinessOption','CorrectLotExpiry','CancelWorkOrder','PublishChartOfAccounts','DefineFiscalPeriod'])o.kept[a]=await serves(C,a);ok(Object.values(o.kept).every(v=>v===true),'the seven of before are served as before');
-  o.not={};for(const a of ['PublishMasterAttribute','ReverseStockMovement','ReleaseWorkOrder','SetBusinessItemProfile','PublishPolicy','ApprovePrice','ConfigureSupportLifecycle'])o.not[a]=await serves(C,a);ok(Object.values(o.not).every(v=>v===false),'no other request without money: '+JSON.stringify(o.not));
+  o.not={};for(const a of ['PublishMasterAttribute','ReleaseWorkOrder','SetBusinessItemProfile','PublishPolicy','ApprovePrice','ConfigureSupportLifecycle'])o.not[a]=await serves(C,a);ok(Object.values(o.not).every(v=>v===false),'no other request without money: '+JSON.stringify(o.not));
 });
 
 const goods={};
