@@ -8,7 +8,7 @@
 --     Both tables are still HELD by CHECK (false) and empty; nothing is admitted here.
 -- Not covered by a key, left to the writer: that a conversion is of this item and unit; the entity, currency and state of a journal line.
 -- A database that already has a row with a foreign or unknown reference refuses this file (23503), and nothing of it stays.
--- Test: tests/b04-tenant-links-postgres.mjs.
+-- Test: tests/b04-eng-tenant-links-postgres.mjs.
 
 ALTER TABLE pur.invoice_receipt_allocation ADD CONSTRAINT invoice_receipt_allocation_conversion_version_ref_fkey
     FOREIGN KEY (tenant_id, conversion_version_ref) REFERENCES mdm.conversion(tenant_id, id) ON DELETE RESTRICT NOT VALID;

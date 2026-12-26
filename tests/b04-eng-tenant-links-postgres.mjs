@@ -1,6 +1,6 @@
 // The three tenant links of 202_b04_tenant_links.sql (N-195, card #140; K-081, K-115, K-122): another tenant's conversion or journal line is refused by
 // the database itself, whoever writes. SYNTHETIC data only, a throwaway database; every row is rolled back.
-// Usage: node tests/b04-tenant-links-postgres.mjs local <unix-socket-dir> <database>
+// Usage: node tests/b04-eng-tenant-links-postgres.mjs local <unix-socket-dir> <database>
 import postgres from 'postgres';
 import {randomUUID as uuid} from 'node:crypto';
 const [mode,host,database]=process.argv.slice(2);
