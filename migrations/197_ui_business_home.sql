@@ -1,4 +1,4 @@
--- Lane L4; the number is final only when C10-INTEGRATOR composes the train. The home page of a business (Center H-21.38 (3), (5)). One new read,
+-- 197 (lane L4, C10-CONNECT). The home page of a business (Center H-21.38 (3), (5)). One new read,
 -- api.ui_business_home, and five private helpers. Nothing is written or opened here: no table, grant, hold or registry row changes, and no earlier
 -- function is replaced.
 --   * figures: what the stock is worth, what suppliers are still owed (and what is paid ahead: two amounts, never one net amount), and the open
@@ -77,13 +77,13 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit
           FROM (SELECT x.base_currency, m.id, 1 AS sign FROM inv.movement m JOIN accounts x ON x.id=m.to_account_id WHERE m.tenant_id=p_tenant
                 UNION ALL SELECT x.base_currency, m.id, -1 FROM inv.movement m JOIN accounts x ON x.id=m.from_account_id WHERE m.tenant_id=p_tenant) v
           JOIN fin.cost_layer c ON c.tenant_id=p_tenant AND c.movement_id=v.id GROUP BY v.base_currency
-    ), items AS MATERIALIZED (        -- what is owed to a supplier, or paid to him ahead (172)
+    ), items AS MATERIALIZED (        -- what is owed to a supplier, or paid to him ahead (172); what a customer paid ahead is not (189)
         SELECT i.id, i.original_amount, i.currency, x.credit_base>0 AS is_bill
           FROM fin.open_item i JOIN fin.journal_line x ON x.tenant_id=p_tenant AND x.id=i.journal_line_id
           JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.account_id JOIN fin.journal j ON j.tenant_id=p_tenant AND j.id=x.journal_id
          WHERE i.tenant_id=p_tenant AND x.business_id=p_business
            AND NOT EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL)
-           AND ((x.credit_base>0 AND a.account_kind='LIABILITY') OR (x.debit_base>0 AND a.account_kind='ASSET' AND j.effect_slot ~ '^pay[.]advance(:|$)'))
+           AND ((x.credit_base>0 AND a.account_kind='LIABILITY' AND j.effect_slot<>'pay.customer_advance') OR (x.debit_base>0 AND a.account_kind='ASSET' AND j.effect_slot ~ '^pay[.]advance(:|$)'))
     ), used AS (
         SELECT o.open_item_id, sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) AS net FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant GROUP BY o.open_item_id
     ), standing AS (
