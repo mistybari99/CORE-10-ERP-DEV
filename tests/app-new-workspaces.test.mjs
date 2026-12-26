@@ -1,0 +1,199 @@
+// Two workspaces from zero, on the public commands only, of trades the demo bakery is not (Center H-21.39 (4) (5)); a test, never on Protected DEV:
+//   a paint and hardware shop with a second business that mends houses: litres bought by the gallon, one average cost for both its shops, fractions of
+//   a unit sold, and a drill that is stock in the shop and equipment in the other business;
+//   a third workspace nobody here has heard of: its names are made up at each run, and it uses the same codes as the first with other meanings.
+// Each is made by newWorkspace (ui/tests/lib-ui-money.mjs), without the demo seed and without the demo members option. Then in each: the valuation
+// method, the opening, an order, the goods, the bill, a price list, a drawer, sales, and the books. Then nothing of the one is found in the other.
+// Any shared change of the engines must keep this file passing. A step without a public command yet is a named stop (KNOWN); there is no other.
+// Real PostgreSQL, SYNTHETIC data only.
+import assert from 'node:assert/strict';
+import {createHash,randomBytes,randomUUID as uuid} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import test from 'node:test';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {newWorkspace,platformStaff,registerMethod} from '../ui/tests/lib-ui-money.mjs';
+
+// what a new workspace cannot do by itself yet, each with the ruling that opens it. A stop that is gone needs no change here.
+const KNOWN={units:['UNIT_REGISTRY_NOT_ADMITTED'],                            // C-032 PublishUnit
+  fiscal_year:['review_route_unavailable'],                                   // K-196
+  chart_paper:['RULE_DEFINITION_FAMILY_NOT_ADMITTED'],chart_request:['review_route_unavailable'],chart_publish:['review_route_unavailable'],   // K-189 (2), then K-196
+  item_profile:['ACTION_HELD']};                                              // K-200
+const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
+  ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
+const SELLS=['CommitOrder','RecordCashTender','ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence'];
+
+if (process.argv.length===2) test('Two workspaces of other trades start from zero on public commands, and neither sees the other',t=>{
+  const out=JSON.parse(execFileSync('python3',['-c',String.raw`
+import subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-new-') as tmp:
+    sock=Path(tmp)/'socket'; sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE flow'); psql(run_pg.migration_sql(Path('migrations')),db='flow')
+        subprocess.run(['node','tests/app-new-workspaces.test.mjs',str(sock)],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop','--time','20',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','inherit']}));
+  t.diagnostic('stops: '+JSON.stringify(out.stops));
+  assert.deepEqual(out.done,['paint','third','apart']);
+});
+else await exercise(process.argv[2]);
+
+async function exercise(host) {
+  const year=(()=>{const y=new Date().getUTCFullYear();return [`${y-1}-07-01`,`${y+1}-06-30`];})();
+  const PAINT={key:'paint',name:'কাল্পনিক রঙ ও হার্ডওয়্যার',staff:['c1','c2'],
+    entity:{name:'রংধনু হার্ডওয়্যার (কাল্পনিক)',currency:'BDT',country:'BD',timezone:'Asia/Dhaka',locale:'BN',year},
+    businesses:[{key:'shop',name:'রংধনু দোকান',sites:[{code:'S-1',name:'বড় দোকান',kind:'SHOP',store:'RACK'},{code:'S-2',name:'ছোট দোকান',kind:'SHOP',store:'RACK'}]},
+      {key:'works',name:'রংধনু মিস্ত্রি সেবা',sites:[{code:'W-1',name:'মিস্ত্রি ঘর',kind:'SHOP',store:'TOOLS'}]}],
+    units:[['l','VOLUME',3],['gal','VOLUME',3],['kg','MASS',3],['pc','COUNT',0]],conversions:[['gal','l','4','1']],
+    accounts:[['10','ASSET','CASH_ON_HAND'],['20','ASSET','INVENTORY'],['30','ASSET','CUSTOMER_RECEIVABLE'],['40','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'],['50','LIABILITY','SUPPLIER_PAYABLE'],
+      ['60','EQUITY','OPENING_EQUITY'],['70','INCOME','SALES_REVENUE'],['80','EXPENSE','COST_OF_GOODS'],['90','EXPENSE','SALES_DISCOUNT']],
+    parties:[['supplier','কাল্পনিক রঙ কোম্পানি','supplier'],['walkin','খুচরা খদ্দের (রঙ)','customer']],
+    items:[{key:'enamel',name:'এনামেল রঙ সাদা',unit:'l',use:{shop:{stock_cost_per_site:false,purchase_uom_id:'gal'}}},{key:'nail',name:'তারকাঁটা',unit:'kg',use:{shop:{stock_cost_per_site:false}}},
+      {key:'drill',name:'ড্রিল মেশিন',unit:'pc',use:{shop:{stock_cost_per_site:false},works:{roles:['EQUIPMENT'],can_sell:false,can_stock:false,can_maintain:true,accounting_class:'ASSET'}}}]};
+  // one average for the business: 40 at 400 and 20 at 460 are 60 at 420; five gallons (20 litres) for 6,800 make it 80 at 400
+  const PAINT_WALK={business:'shop',site:'S-2',opening:[['S-1','enamel','40','16000'],['S-2','enamel','20','9200'],['S-1','nail','25.5','3060'],['S-1','drill','3','15000']],opened:'43260',
+    order:{at:'S-1',lines:[['enamel','gal','5','1360']],total:'6800',base:'20'},prices:{enamel:'550',nail:'160',drill:'6500'},
+    sale:{lines:[['enamel','2.5']],net:'1375',cost:'1000'},left:[['S-1','enamel','60'],['S-2','enamel','17.5'],['S-1','nail','25.5'],['S-1','drill','3']],
+    books:{'10':1375,'20':49060,'30':0,'40':0,'50':-6800,'60':-43260,'70':-1375,'80':1000}};
+  // the same codes with other meanings; names nobody has seen; another money, clock and number of digits; one cost for each shop
+  const word=()=>'Zq'+randomBytes(5).toString('hex'),n=Object.fromEntries(['ws','le','b','s1','s2','sup','cus','i1','i2'].map(k=>[k,word()]));
+  const THIRD={key:'third',name:n.ws,staff:['c1','c2'],entity:{name:n.le,currency:'NZD',country:'NZ',timezone:'Pacific/Auckland',locale:'EN',year:[`${year[0].slice(0,4)}-04-01`,`${year[1].slice(0,4)}-03-31`]},
+    businesses:[{key:'only',name:n.b,sites:[{code:'S-1',name:n.s1,kind:'SHOP',store:'RACK'},{code:'S-2',name:n.s2,kind:'SHOP',store:'RACK'}]}],
+    units:[['kg','COUNT',0],['l','LENGTH',2]],
+    accounts:[['10','EXPENSE','COST_OF_GOODS'],['20','LIABILITY','SUPPLIER_PAYABLE'],['30','EQUITY','OPENING_EQUITY'],['40','ASSET','INVENTORY'],['50','ASSET','CASH_ON_HAND'],['60','INCOME','SALES_REVENUE'],
+      ['70','ASSET','CUSTOMER_RECEIVABLE'],['80','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'],['90','EXPENSE','SALES_DISCOUNT']],
+    parties:[['supplier',n.sup,'supplier'],['walkin',n.cus,'customer']],
+    items:[{key:'a',name:n.i1,unit:'kg',use:{only:{stock_cost_per_site:true}}},{key:'b',name:n.i2,unit:'l',use:{only:{stock_cost_per_site:true}}}]};
+  const THIRD_WALK={business:'only',site:'S-2',opening:[['S-1','a','40','16000'],['S-2','a','20','9200'],['S-2','b','12.25','49']],opened:'25249',
+    order:{at:'S-1',lines:[['a','kg','20','340']],total:'6800',base:'20'},prices:{a:'550',b:'7'},
+    sale:{lines:[['a','2'],['b','0.5']],net:'1103.5',cost:'922'},left:[['S-1','a','60'],['S-2','a','18'],['S-2','b','11.75']],
+    books:{'10':922,'20':-6800,'30':-25249,'40':31127,'50':1103.5,'60':-1103.5,'70':0,'80':0}};
+  const people=[PAINT,THIRD].flatMap(w=>['owner','partner','approver',...w.staff].map(k=>w.key+'_'+k)),staff={operator:'operator',reviewer:'reviewer',registrar:'registrar',checker:'checker'};
+  const H=await uiHarness('nw',[...Object.values(staff),...people],{socketDir:host,database:'flow'}),{admin,w,verify,P,key}=H,out={done:[],stops:{}};
+  try {
+    await H.setup({});await H.demoMarker();
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify)),platform=await platformStaff(H,staff);
+    const paint=await newWorkspace(H,platform,route,PAINT,staff);await walk(H,paint,PAINT_WALK,staff);out.done.push('paint');
+    const third=await newWorkspace(H,platform,route,THIRD,staff);await walk(H,third,THIRD_WALK,staff);out.done.push('third');
+    await equipment(H,paint);await apart(H,paint,third);await apart(H,third,paint);out.done.push('apart');
+    for(const x of [paint,third]){out.stops[x.key]=x.stops;for(const [k,v] of Object.entries(x.stops))assert.ok(KNOWN[k]?.includes(v),x.key+' stops at '+k+': '+v);}
+  } finally {await w.end();await admin.end();}
+  console.log(JSON.stringify(out));
+}
+
+// Opening, order, goods, bill, prices, drawer, sale and books of one workspace, with its own figures.
+async function walk(H,W,plan,staff) {
+  const {admin,P,key}=H,{T,R,owner,partner,entity,leaf,sites,items,units,parties,send,done,read,review,give,now,until}=W,[c1]=W.clerks,business=W.businesses[plan.business],second=t=>t.replace(/\.\d+Z$/,'Z');
+  const code=k=>W.accountOf[k],currency=W.currency;
+  await registerMethod(H,{T,R,who:owner,...staff,done,send,read,review,capability:W.key==='paint'});
+  // ---- the opening: a clerk hands the sheet in, the Owner posts it after the approver's yes
+  await give(partner,c1,['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'],leaf);
+  const body=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock (NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
+    rows:plan.opening.map(([s,i,qty,value])=>[s,sites[s].store,items[i].code,items[i].unit,qty,value,code('INVENTORY'),code('OPENING_EQUITY')])}),hash=createHash('sha256').update(body).digest('hex');
+  const {intent_id}=await done(c1,'open_evidence_intent',{intent_kind:'OPENING_IMPORT',intent_key:key('sheet'),target_key:'opening_batch',version_key:'c21-r1',target_digest:hash,expires_at:until()},leaf);
+  const {artifact_id}=await done(c1,'register_opening_source_evidence',{intent_id,quarantine_id:uuid(),expected_content_hash:hash,captured_at:second(now(-1000)),source_description:'synthetic opening',
+    content_base64:Buffer.from(body).toString('base64')},leaf);
+  const {batch_id}=await done(c1,'stage_opening_r1',{artifact_id,source_hash:hash,as_of:now(-100),template_version_id:uuid(),source_timezone:W.timezone,blank_policy:'REJECT_REQUIRED_BLANK',
+    mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true}))},leaf);
+  const ready=await read(owner,'opening_plan',{batch_id});assert.deepEqual([ready.state,ready.total],['READY',plan.opened],W.key+JSON.stringify(ready));
+  await review((await done(owner,'request_opening_approval',{batch_id,valid_until:until()})).approval_request_id);
+  assert.equal((await done(owner,'approve_opening',{batch_id,review_receipt_id:(await read(owner,'opening_plan',{batch_id})).approval.review_id})).state,'POSTED');
+
+  // ---- an order in the unit it is bought by, the goods on the shelf in the unit it is kept by, and the bill
+  const {order}=plan,at=sites[order.at],bought=order.lines.map(([i,unit,qty,unit_price])=>({line_key:i,item_id:items[i].id,uom_id:units[unit],qty,unit_price}));
+  await give(partner,owner,['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'],at.scope);await give(partner,owner,['MatchSupplierInvoice'],leaf);
+  const place=async(lines,total)=>{const q={entity_id:entity,supplier_id:parties.supplier,currency,approved_limit:total,lines};
+    await review((await done(owner,'request_purchase_approval',{...q,valid_until:until()})).approval_request_id);return (await done(owner,'b04_authorize_purchase',q)).result_id;};
+  const receive=async(po_id,site,qtys)=>{const open=(await read(owner,'purchase_orders',{po_id},site.scope)).rows,note={po_id,note_no:'N-'+key('n').slice(-6)},paper=await done(owner,'open_delivery_note',{...note,expires_at:until()},site.scope);
+    const note_id=(await done(owner,'register_delivery_note',{...note,intent_id:paper.intent_id,captured_at:now(-200)},site.scope)).artifact_id;
+    return send(owner,'b04_record_receipt_evidence',{po_id,note_id,actual_at:now(-100),receipt_lines:qtys.map(([i,qty_received,unit])=>({po_line_id:open.find(r=>r.item_label===items[i].name).po_line_id,qty_received,uom_id:units[unit],
+      location_id:site.place,condition:'ACCEPTED'}))},site.scope);};
+  const po_id=await place(bought,order.total),came=await receive(po_id,at,order.lines.map(([i,unit,qty])=>[i,qty,unit]));assert.equal(came.status,200,JSON.stringify(came.body));
+  const d=await read(owner,'supplier_invoices',{entity_id:entity,po_id},leaf);
+  const sum=(rows,f)=>String(rows.reduce((n,r)=>n+Number(r[f]),0)),bill={po_id,supplier_id:d.supplier_id,invoice_number:'INV-1',invoice_date:now().slice(0,10),currency,
+    receipt_ids:[...new Set(d.receipt_lines.map(r=>r.receipt_id))],invoice_lines:d.rows.map(l=>{const parts=d.receipt_lines.filter(r=>r.po_line_id===l.po_line_id);
+      return {po_line_id:l.po_line_id,qty:sum(parts,'left_in_order_unit'),unit_price:l.unit_price,tax_amount:'0',receipt_allocations:parts.map(r=>({receipt_line_id:r.receipt_line_id,quantity:r.left,uom_id:r.base_uom_id}))};})};
+  assert.equal(sum(d.receipt_lines,'left'),order.base,'kept in its own unit');
+  await done(owner,'b04_match_supplier_invoice',bill,leaf);
+  // ---- the prices of this business, a drawer, and one sale
+  const shop=sites[plan.site];
+  await give(partner,owner,['SetSalesSettings','PreparePriceList','ApprovePrice'],business.scope);await give(partner,c1,SELLS,shop.scope);
+  await done(owner,'set_sales_settings',{business_id:business.id,expected_revision:0,walk_in_customer_id:parties.walkin},business.scope);
+  const setup=await read(owner,'sales_setup',{business_id:business.id},business.scope);
+  assert.deepEqual([setup.currency,setup.items.map(i=>i.item_id).sort()],[currency,Object.keys(plan.prices).map(k=>items[k].id).sort()],'sells what its own profiles say');
+  const list=await done(owner,'prepare_price_list',{scope_id:setup.price_scope_id,expected_revision:0,lines:Object.entries(plan.prices).map(([i,unit_price])=>({item_id:items[i].id,uom_id:items[i].uom,unit_price}))},business.scope);
+  await done(owner,'approve_price',{scope_id:setup.price_scope_id,price_rule_id:list.price_rule_id,proof_id:list.proof_id,effective_from:now(-100)},business.scope);
+  const count={site_id:shop.id,custodian_id:P[c1],action:'OPEN',actual_at:now(-300),counted_amount:'0',currency},sheet=await done(c1,'open_cash_sheet',{...count,expires_at:until()},shop.scope);
+  const sheet_id=(await done(c1,'register_cash_sheet',{...count,intent_id:sheet.intent_id,captured_at:now(-100)},shop.scope)).artifact_id;
+  const drawer=(await done(c1,'b04_manage_cash_shift',{...count,sheet_id},shop.scope)).result_id;
+  const basket=(lines,over={})=>({customer_id:parties.walkin,price_version_id:list.price_rule_id,cash_shift_id:drawer,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
+    order_lines:lines.map(([i,qty],n)=>({line_key:String(n+1),item_id:items[i].id,uom_id:items[i].uom,qty})),...over});
+  const sale=W.sale=await done(c1,'commit_order',basket(plan.sale.lines),shop.scope);assert.equal(sale.net_amount,plan.sale.net);
+  await done(c1,'b04_record_cash_tender',{cash_shift_id:drawer,amount:plan.sale.net,currency,order_id:sale.order_id},shop.scope);
+  // ---- the shelves and the books, by the figures worked out by hand above
+  assert.deepEqual((await read(owner,'stock_on_hand',{business_id:business.id})).rows.map(r=>[r.site_label,r.item_label,r.quantity]).sort(),plan.left.map(([s,i,q])=>[sites[s].name.normalize('NFC'),items[i].name.normalize('NFC'),q]).sort());
+  const books=Object.fromEntries((await admin`SELECT a.account_code c,sum(l.debit_base-l.credit_base)::float8 v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id WHERE l.tenant_id=${T} GROUP BY 1`).map(r=>[r.c,r.v]));
+  assert.deepEqual(books,plan.books,W.key);
+  const [day]=(await read(owner,'daily_sales',{business_id:business.id,site_id:shop.id},business.scope)).rows;assert.deepEqual([Number(day.net),Number(day.cost)],[Number(plan.sale.net),Number(plan.sale.cost)]);
+  Object.assign(W,{po_id,place,receive,basket,shop,drawer,list,business});
+}
+
+// The same drill: stock in the shop, equipment in the other business of the same legal entity. The shop takes it in; the other does not put it on a shelf.
+async function equipment(H,W) {
+  const {admin}=H,{owner,partner,give,sites,items,units,place,receive,T}=W,works=sites['W-1'];
+  await give(partner,owner,['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'],works.scope);
+  const line=[{line_key:'1',item_id:items.drill.id,uom_id:units.pc,qty:'2',unit_price:'5000'}],po=await place(line,'10000'),before=await H.census();
+  const no=await receive(po,works,[['drill','1','pc']]);
+  if(no.status===200)throw new Error('goods as equipment are received now: say here what the books and the shelf must show');
+  assert.deepEqual([no.status,no.body.reason],[409,'RECEIPT_NOT_STOCK_HELD'],'an asset has its own rule, and never lands on a shelf');
+  const d=H.delta(before,await H.census());for(const t of ['inv.movement','fin.journal','fin.cost_layer','pur.receipt_evidence'])assert.equal(d[t],undefined,t);
+  const yes=await receive(po,sites['S-1'],[['drill','2','pc']]);assert.equal(yes.status,200,JSON.stringify(yes.body));
+}
+
+// Nothing of `other` is found by the Owner of `me`, whatever read is asked and wherever it is asked; and no command of `me` takes a thing of `other`.
+async function apart(H,me,other) {
+  const {admin}=H,{owner}=me,[c1]=me.clerks,reads=Object.entries(CONSOLE_OPS).filter(([,o])=>o.kind==='read'&&o.outcome==='SUPPORTED');
+  const things=W=>({business_id:W.business.id,site_id:W.shop.id,entity_id:W.entity,location_id:W.shop.place,supplier_id:W.parties.supplier,customer_id:W.parties.walkin,party_id:W.parties.supplier,po_id:W.po_id,
+    order_id:W.sale.order_id,item_id:W.items[Object.keys(W.items)[0]].id,price_rule_id:W.list.price_rule_id,cash_shift_id:W.drawer});
+  // every id and every name the other workspace has: none may be read here
+  const strange=new Set([other.T,other.R]),tables=[];
+  for(const {t} of await admin`SELECT c.oid::regclass::text t FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname NOT IN ('pg_catalog','information_schema')
+      AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname IN ('id','tenant_id') AND a.atttypid='uuid'::regtype)=2`){
+    tables.push(t);for(const {id} of await admin.unsafe(`SELECT id::text id FROM ${t} WHERE tenant_id=$1`,[other.T]))strange.add(id);}
+  for(const v of [...Object.values(other.items),...Object.values(other.sites)])strange.add(v.name.normalize('NFC'));
+  const found=(body,said)=>{const text=JSON.stringify(body);return [...strange].filter(x=>!said.includes(x)&&text.includes(x));},input=(o,W)=>Object.fromEntries(Object.keys(o.fields).filter(f=>things(W)[f]).map(f=>[f,things(W)[f]]));
+  const scopes=W=>[W.R,W.leaf,W.business.scope,W.shop.scope],open=new Set();
+  for(const [op,o] of reads)for(let n=0;n<4;n++){
+    const mine=await me.call(owner,op,input(o,me),scopes(me)[n]);assert.deepEqual(found(mine.body,[]),[],op+' shows another workspace');if(mine.status===200)open.add(op);
+    const asked=input(o,other),theirs=await me.call(owner,op,asked,scopes(me)[n]);assert.deepEqual(found(theirs.body,Object.values(asked)),[],op+' answers about another workspace');
+    const there=await me.call(owner,op,asked,scopes(other)[n]);assert.deepEqual(found(there.body,Object.values(asked)),[],op+' at a place of another workspace');
+    const inside=await other.call(owner,op,asked,scopes(other)[n]);assert.notEqual(inside.status,200,op+' opens another workspace');
+  }
+  // the four that need a thing of their own to answer (an opening, a request, a setting) are the only ones that gave nothing here
+  const silent=reads.map(([op])=>op).filter(op=>!open.has(op));assert.ok(silent.every(op=>['my_authority','resolve_effective_configuration','opening_plan','review_subject'].includes(op)),silent.join(' '));
+  assert.ok(strange.size>200,'the scan knows what to look for');
+  // ---- no command takes a thing of the other
+  const theirRows=async()=>(await Promise.all(tables.map(t=>admin.unsafe(`SELECT count(*)::int n,max(updated)::text u FROM (SELECT x.*,to_jsonb(x)->>'updated_at' updated FROM ${t} x WHERE x.tenant_id=$1) y`,[other.T])))).map(([r],i)=>[tables[i],r.n,r.u]);
+  const before=await H.census(),untouched=await theirRows(),line=(W,qty='1')=>{const [k]=Object.keys(W.items);return [{line_key:'1',item_id:W.items[k].id,uom_id:W.items[k].uom,qty}];};
+  const no=async(what,r)=>{const x=await r;assert.notEqual(x.status,200,what+' '+JSON.stringify(x.body));return [what,x.status,x.body.reason??x.body.code];},own=[[Object.keys(me.items)[0],'1']],sell=over=>me.send(c1,'commit_order',me.basket(own,over),me.shop.scope);
+  const said=[await no('their goods',sell({order_lines:line(other)})),await no('their customer',sell({customer_id:other.parties.walkin})),await no('their prices',sell({price_version_id:other.list.price_rule_id})),
+    await no('their drawer',sell({cash_shift_id:other.drawer})),
+    await no('in their workspace',other.send(c1,'commit_order',other.basket([[Object.keys(other.items)[0],'1']]),other.shop.scope)),
+    await no('money for their sale',me.send(c1,'b04_record_cash_tender',{cash_shift_id:me.drawer,amount:'1',currency:me.currency,order_id:other.sale.order_id},me.shop.scope)),
+    await no('from their supplier',me.send(owner,'request_purchase_approval',{entity_id:me.entity,supplier_id:other.parties.supplier,currency:me.currency,approved_limit:'10',lines:line(me).map(l=>({...l,unit_price:'10'})),valid_until:me.until()})),
+    await no('for their company',me.send(owner,'request_purchase_approval',{entity_id:other.entity,supplier_id:me.parties.supplier,currency:me.currency,approved_limit:'10',lines:line(me).map(l=>({...l,unit_price:'10'})),valid_until:me.until()})),
+    await no('their account',me.send(owner,'set_account_role',{entity_id:me.entity,role_key:'STOCK_WASTE',account_id:other.accounts['10'],expected_revision:0,effective_from:me.now(-1000)},me.leaf)),
+    await no('a right at their shop',me.send(me.partner,'grant_authority_below_root',{subject_id:H.P[c1],action_key:'CommitOrder',place_id:other.shop.scope,valid_from:me.now(-25),valid_to:me.now(60000),effect:'ALLOW',delegable:false}))];
+  assert.equal(said.length,10);
+  const d=H.delta(before,await H.census());assert.deepEqual(d,{},'nothing is written by any of them');
+  // a sale is made where its drawer stands: naming a shop of the other beside it changes nothing there
+  const mine=await me.send(c1,'commit_order',me.basket(own),other.shop.scope);
+  if(mine.status===200)assert.deepEqual((await admin`SELECT tenant_id t,site_id s FROM com.customer_order WHERE id=${mine.body.receipt.order_id}`).map(r=>[r.t,r.s]),[[me.T,me.shop.id]]);
+  assert.deepEqual(await theirRows(),untouched,'the other workspace is as it was');
+}
