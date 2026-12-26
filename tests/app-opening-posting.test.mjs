@@ -140,7 +140,7 @@ async function exercise(socketDir,database) {
     assert.ok((await call('maker','openings',{})).body.rows.some(r=>r.id===batch));
     const ready=await plan('maker',batch);
     assert.deepEqual([ready.state,ready.total,ready.currency,ready.staged_by_me,ready.approval,ready.entity_label],['READY','5250.75','XTS',false,null,'Synthetic Trading Ltd']);
-    const row={business_label:'Synthetic bakery',site_label:'Synthetic ONE',location_code:'SHELF-1',unit:'kg',inventory_account:'1300',offset_account:'3900'};
+    const row={business_label:'Synthetic bakery',site_label:'Synthetic ONE',location_code:'SHELF-1',unit:'kg',inventory_account:'1300',offset_account:'3900',inventory_account_names:null,offset_account_names:null};
     assert.deepEqual(ready.rows,[{...row,row_key:'row:1',item_label:'Synthetic flour',quantity:'100',value:'5000'},{...row,row_key:'row:2',item_label:'Synthetic sugar',quantity:'2.5',value:'250.75'}]);
     const bad=await plan('maker',wrong);
     assert.deepEqual([bad.state,bad.reason,bad.row_key,bad.rows],['NOT_READY','opening_location_unknown','row:2',[]]);
