@@ -31,7 +31,7 @@ const primary = {
   request_expense_reversal_approval: 'api.request_effect_review', request_cash_difference_approval: 'api.request_effect_review',
   request_waste_approval: 'api.request_effect_review',
   request_transfer_settlement_approval: 'api.request_effect_review',
-  request_transform_approval: 'api.request_effect_review', request_yield_approval: 'api.request_effect_review', request_yield_reversal_approval: 'api.request_effect_review', request_work_order_cancellation: 'api.request_action',
+  request_transform_approval: 'api.request_effect_review', request_payment_off_bill_approval: 'api.request_effect_review', request_yield_approval: 'api.request_effect_review', request_yield_reversal_approval: 'api.request_effect_review', request_work_order_cancellation: 'api.request_action',
   request_count_approval: 'api.request_effect_review',
   b04_approve_count_adjustment: 'api.approve_count_adjustment',
   request_sale_return_approval: 'api.request_effect_review',
