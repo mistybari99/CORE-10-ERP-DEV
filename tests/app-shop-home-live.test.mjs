@@ -108,6 +108,66 @@ def journey(browser,info):
     expect(page.locator('#app')).to_contain_text(w('ap.method.proof'))
     shot(page,'home-clerk-rule')
     page.close()
+
+    # One press gives the clerk the whole job of a seller at this shop, one right after the other, each with the server's own check. No form fifteen times.
+    counter=origin+'/#/b/'+business+'/s/'+info['site']+'/sales/S12/f/commit_order'
+    page=person('owner')
+    page.goto(origin+'/#/b/'+business+'/s/'+info['site']+'/people/S05/f/grant_authority_below_root')
+    page.get_by_role('button',name=w('ap.job.open'),exact=True).click()
+    job=page.locator('.ap-job')
+    job.locator('#job-who').select_option(info['clerk'])
+    barred=job.locator('#job-who option:disabled').all_inner_texts()
+    assert len(barred)==3 and all(w('ap.job.approves') in x for x in barred),barred
+    job.locator('#job-kind').select_option('SELLER')
+    rights=job.locator('[data-right]')
+    expect(rights).to_have_count(15)
+    assert not re.search('[A-Za-z]{5,}',rights.first.locator('xpath=..').inner_text()),rights.first.locator('xpath=..').inner_text()
+    # What the clerk has already is said, and not given again.
+    expect(job.locator('.ap-buy-send')).to_be_visible()
+    had=job.locator('.ap-chip').count()
+    assert had>0
+    shot(page,'job')
+    sent=[]
+    page.on('request',lambda r:sent.append(r.post_data_json['input']) if '/grant_authority' in r.url else None)
+    # The line drops at the ninth right. What was given stays, the page says where it stopped, and the rest goes on with the same key.
+    cut=[]
+    def drop(route):
+        if route.request.post_data_json['input']['action_key']=='AcceptReturn' and not cut: cut.append(route.request.post_data_json); return route.abort()
+        route.continue_()
+    page.route('**/api/v1/workspace/grant_authority*',drop)
+    job.locator('.ap-buy-send').click()
+    expect(job.locator('[role=alert]')).to_be_visible(timeout=60000)
+    given=job.locator('.ap-chip').count()
+    assert had<given<15,(had,given)
+    expect(job.locator('.ap-buy-send')).to_have_text(re.compile('^'+w('ap.job.giveRest').split('{n}')[0]))
+    shot(page,'job-stopped')
+    keys=[]
+    page.on('request',lambda r:keys.append(r.post_data_json['idempotency_key']) if '/grant_authority' in r.url else None)
+    del sent[-1]
+    job.locator('.ap-buy-send').click()
+    expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
+    assert keys[0]==cut[0]['idempotency_key'],(keys,cut)
+    expect(job.locator('.ap-chip')).to_have_count(15)
+    assert len(sent)==15-had and len({(x['action_key'],x.get('place_id')) for x in sent})==len(sent),(had,sent)
+    assert all(x['subject_id']==info['clerk'] and x['effect']=='ALLOW' and x['delegable'] is False for x in sent),sent
+    assert sorted(x['action_key'] for x in sent if 'place_id' not in x)==['AcceptReturn','CancelOrder','RegisterParty'],sent
+    shot(page,'job-done')
+    # Again from the start: the server says that all of it is held, and there is nothing to press.
+    job.get_by_role('button',name=w('ap.back'),exact=True).click()
+    page.get_by_role('button',name=w('ap.job.open'),exact=True).click()
+    job.locator('#job-who').select_option(info['clerk'])
+    job.locator('#job-kind').select_option('SELLER')
+    expect(job).to_contain_text(w('ap.job.finished'))
+    expect(job.locator('.ap-buy-send')).to_have_count(0)
+    page.close()
+    page=person('clerk')
+    page.goto(counter)
+    expect(page.locator('.ap-desk')).to_be_visible()
+    expect(page.locator('#app')).not_to_contain_text(w('ap.loading'))
+    expect(page.locator('#app')).not_to_contain_text(w('ap.desk.noPlace'))
+    expect(page.locator('#app')).not_to_contain_text(w('ap.denied'))
+    shot(page,'job-counter')
+    page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-home-') as tmp:
@@ -153,6 +213,7 @@ async function serve(socketDir,database) {
     } finally { await D.end?.(); }
     const [{t:tenant}]=await admin`SELECT id t FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const [{id:business}]=await admin`SELECT id FROM org.business WHERE tenant_id=${tenant} AND setup_key='demo-seed/bakery'`;
+    const [{id:site}]=await admin`SELECT id FROM org.site WHERE tenant_id=${tenant} AND site_code='DEMO-1'`;
     // FIXTURE until the list of businesses answers whoever works there; that read comes together with opening_sheet (C10-CONNECT, 8083111307).
     if (!CONSOLE_OPS.opening_sheet) await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
       SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ConfigureLocation',m.scope_id,now()-interval '1 minute','ALLOW' FROM iam.membership m
@@ -164,7 +225,7 @@ async function serve(socketDir,database) {
     const users={};
     for (const [name,who] of [['owner','owner'],['clerk','demo_clerk']]) users[name]={token:await H.token(who),subject:S(who)};
     assert.ok(P.demo_clerk);
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,business,clerk:P.demo_clerk,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,business,site,clerk:P.demo_clerk,users}));
     for await (const message of createInterface({input:process.stdin})) void message;
   } finally {
     server?.close();

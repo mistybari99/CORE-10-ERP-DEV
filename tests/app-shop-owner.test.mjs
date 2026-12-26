@@ -67,6 +67,7 @@ SCRIPT=r"""async(before)=>{
           state:'ACTIVE',version:1,valid_from:input.valid_from,valid_to:input.valid_to,own_device:true,created_at:input.valid_from});
         if (world.drop) { world.drop=false; throw Error('connection lost'); }
       }
+      if (world.late?.op===op && world.late.times-->0) return {status:422,date,body:{code:'invalid',reason:'effective_time_not_live'}};
       return {status:200,date,body:{status:'COMMITTED',receipt:{command_receipt_id:Q,site_id:S,device_id:D}}};
     }
     return {status:200,date,body:{rows:answers[op]?.(input??{}) ?? []}};
@@ -232,8 +233,15 @@ with sync_playwright() as p:
     page.fill('#ap-other-base_currency','XTS')
     page.fill('#ap-input-legal_name','Synthetic two')
     expect(page.locator('#ap-input-effective_from')).to_be_hidden()      # the server takes no other moment than now
+    # The page stood open too long. Nobody is told to choose a later time that the server refuses; sending again takes a new moment.
+    page.evaluate("()=>{ world.late={op:'provision_legal_entity',times:2}; }")
     page.click('.ap-sheet [type=submit]')
-    page.wait_for_function("sent.some(x=>x.op==='provision_legal_entity')")
+    expect(page.locator('.ap-sheet')).to_contain_text(words['ap.startNowAgain']['BN'])
+    expect(page.locator('.ap-sheet')).not_to_contain_text('পরের কোনো সময়')
+    page.click('.ap-sheet [type=submit]')
+    page.wait_for_function("sent.filter(x=>x.op==='provision_legal_entity').length===3")
+    late,_,again=sent('provision_legal_entity')
+    assert late['input']['effective_from']<again['input']['effective_from'] and late['key']!=again['key'],(late,again)
     entity=sent('provision_legal_entity')[0]['input']
     assert (entity['base_currency'],entity['jurisdiction_key'])==('XTS','BD') and entity['effective_from'],entity
     go('#/o/settings/O16/'+ids['T']+'/f/define_attribute')

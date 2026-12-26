@@ -18,7 +18,7 @@ import {activationRead,activationReady,activationWrite,packRead,packWrites} from
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
-import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
+import { actionPlan, actionSheet, jobSheet, synthetic, sendAttempt } from './app-actions.js';
 import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -3559,11 +3559,17 @@ export function mountApp(root, options = {}) {
     };
     // Nobody has to approve an amount alone: what was asked stands above the decision.
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
-    return wrap(asked ? [asked] : [], actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
-      localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => {
-        if (current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL')) return null;
-        return session.post(op,body);
-      }, state:entry.attempt, place, groups:registry.groups,
+    const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    // Several rights of one job are given on one page. The form below stays for a single right.
+    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,
+      rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
+      reload:()=>{ cache.delete(key); draw(); },changed:()=>{
+        Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
+        for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
+      }}) : null;
+    if (jobs && entry.attempt.job) return wrap(jobs);
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+      localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {

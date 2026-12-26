@@ -131,6 +131,25 @@ test('start now uses one server instant and key across transport failure and ret
   assert.deepEqual(seen[1],seen[0]);
 });
 
+test('a start the server calls too late is sent once more with a new moment and a new key, and never twice as itself',async()=>{
+  const committed={status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:'r'}}}, late=reason=>({status:422,body:{code:'invalid',reason}});
+  for (const [op,field,reason] of [['configure_location','effective_from','effective_time_not_live'],['grant_authority','valid_from','grant_interval_not_live']]) {
+    const attempts=new Map(), seen=[], replies=[null,late(reason),committed,late(reason),late(reason),late(reason),committed]; let calls=0;
+    const press=async()=>{ const state={}; await sendAttempt(state,async(_,body)=>{ seen.push(body); return replies.shift(); },op,{tenant_id:'demo',scope_id:'root'},{x:1},attempts,()=>new Date(++calls*1000).toISOString()); return !!state.done; };
+    assert.equal(await press(),false);                      // the line dropped: the same key and moment go again
+    assert.equal(await press(),true);
+    assert.deepEqual(seen[1],seen[0]);
+    assert.notEqual(seen[2].idempotency_key,seen[1].idempotency_key);
+    assert.ok(seen[2].input[field]>seen[1].input[field]);
+    assert.equal(await press(),false); assert.equal(seen.length,5);     // still late: the person is told, no endless sending
+    assert.equal(await press(),true); assert.equal(new Set(seen.slice(2).map(x=>x.idempotency_key)).size,5);
+  }
+  // A time the person chose is not changed behind their back.
+  const seen=[], attempts=new Map();
+  await sendAttempt({},async(_,body)=>{ seen.push(body); return late('grant_interval_not_live'); },'grant_authority',{tenant_id:'demo',scope_id:'root'},{valid_from:'2026-01-01T00:00:00Z'},attempts);
+  assert.equal(seen.length,1);
+});
+
 test('missing item or inactive barcode receipts retain the attempt for a verified replay',async()=>{
   const id='12345678-1234-1234-1234-123456789abc';
   for (const op of ['register_item','register_barcode']) {
