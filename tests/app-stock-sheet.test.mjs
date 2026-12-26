@@ -114,7 +114,7 @@ async function exercise(socketDir,database) {
     const items={};
     for(const name of ['Synthetic flour','Synthetic salt','Synthetic sugar'])items[name]=(await done('owner','register_item',{item_name:name,item_kind:'GOODS',base_uom_id:kg})).item_id;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
     for(const b of [bakery,far,cafe]){await grantAt('owner','SetBusinessItemProfile',b.scope);
       for(const id of Object.values(items))
         await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:b.id,item_id:id,expected_revision:0,

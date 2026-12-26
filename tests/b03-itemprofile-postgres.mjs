@@ -5,8 +5,9 @@
 // database, synthetic principals, units, items and businesses, a synthetic signing key; nothing here is a deployment value or a secret.
 // The database is migrated through the whole chain INCLUDING the business item profile migration by the caller (tools/migrate.py order).
 // Test ids follow K-133 section 6 where they apply before E2 exists (IP-02/03/05/12/13/14 engine halves wait for E2):
-//   IP-15a K-1: the row is HELD at birth and the writer refuses 55000 SET_BUSINESS_ITEM_PROFILE_HELD even for a granted member; no row.
-//   IP-15b promotion only through iam._promote_grantable_action (K-130): one history row; c10_app_writer cannot promote.
+//   IP-15a K-1: HELD at birth, opened by its own migration (C-311); put back on hold for one rolled back transaction the writer refuses
+//          55000 SET_BUSINESS_ITEM_PROFILE_HELD even for a granted member; no row.
+//   IP-15b promotion only through iam._promote_grantable_action (K-130): one history row; c10_app_writer cannot promote, and nobody twice.
 //   IP-02  the same item is INVENTORY + stock in business 1 and an ASSET (EQUIPMENT) in business 2; the resolver returns each.
 //   IP-03  the resolver: no profile, or an instant before revision 1 -> 55000 ITEM_PROFILE_MISSING (no silent default).
 //   IP-04  compatibility matrix: every forbidden pair refused with its name (23514), held branches refused (55000), nothing written.
@@ -199,23 +200,37 @@ try {
     const equipment = (b, it, over = {}) => stock(b, it, {roles: ['EQUIPMENT'], can_stock: false, accounting_class: 'ASSET', can_maintain: true,
         stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc, ...over});
 
+    const OPEN = '205';   // the migration that opened the command (C-311)
+    const registry = async () => (await admin`SELECT state, handler, handler_migration FROM iam.grantable_action WHERE action_key=${ACT}`)[0];
+    const history = async () => (await admin`SELECT from_state||':'||from_migration||'->'||to_state||':'||to_migration AS r FROM iam.grantable_action_history WHERE action_key=${ACT}`).map(x => x.r);
+
     await test('IP-15a', async (o, ok) => {
         o.file = FILE ?? 'absent'; ok(!!FILE, 'migrations/NNN_b03_business_item_profile.sql exists');
-        o.registry = (await admin`SELECT state, handler, handler_migration FROM iam.grantable_action WHERE action_key=${ACT}`)[0];
-        ok(o.registry?.state === 'HELD' && o.registry.handler === 'set_business_item_profile' && o.registry.handler_migration === NUM, 'K-1 HELD at birth');
-        o.held = await trySet('setter', A.T, stock(BZ1, flour));
+        o.registry = await registry(); o.history = await history();
+        ok(o.registry?.state === 'SUPPORTED' && o.registry.handler === 'set_business_item_profile' && o.registry.handler_migration === OPEN
+            && JSON.stringify(o.history) === JSON.stringify([`HELD:${NUM}->SUPPORTED:${OPEN}`]), 'K-1 HELD at birth, opened once, by its own migration');
+        // the hold itself: the row as it was at birth, for one transaction that is rolled back; the writer is asked by the granted member inside it
+        const signed = await H.token('setter');
+        o.held = await refusal(() => admin.begin(async tx => {
+            await tx`ALTER TABLE iam.grantable_action DISABLE TRIGGER preserve_grantable_action`;
+            await tx`UPDATE iam.grantable_action SET state='HELD', handler_migration=${NUM} WHERE action_key=${ACT}`;
+            await tx`ALTER TABLE iam.grantable_action ENABLE TRIGGER preserve_grantable_action`;
+            await tx`SET LOCAL ROLE c10_app_writer`;
+            await tx`SELECT * FROM api.bind_subject(${signed})`;
+            await tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json(stock(BZ1, flour))}, ${key('held')})`;
+            throw new Error('the writer did not refuse'); }));
         ok(o.held.startsWith('55000:HELD: SET_BUSINESS_ITEM_PROFILE_HELD'), 'the writer refuses while HELD, even for a granted member');
         o.count = (await admin`SELECT count(*)::int AS n FROM mdm.business_item_profile`)[0].n;
-        ok(o.count === 0, 'nothing written');
+        ok(o.count === 0 && (await registry()).state === 'SUPPORTED', 'nothing written, and the row stands as it was');
     });
 
     await test('IP-15b', async (o, ok) => {
-        o.app = await refusal(() => w.begin(tx => tx`SELECT iam._promote_grantable_action(${ACT}, 'set_business_item_profile', ${NUM}, ${String(Number(NUM) + 1).padStart(3, '0')})`));
+        const promote = (conn, from, to) => refusal(() => conn.begin(tx => tx`SELECT iam._promote_grantable_action(${ACT}, 'set_business_item_profile', ${from}, ${to})`));
+        o.app = await promote(w, NUM, '999');
         ok(o.app.startsWith('42501:'), 'the app role cannot promote');
-        await admin`SELECT iam._promote_grantable_action(${ACT}, 'set_business_item_profile', ${NUM}, ${String(Number(NUM) + 1).padStart(3, '0')})`;
-        o.registry = (await admin`SELECT state FROM iam.grantable_action WHERE action_key=${ACT}`)[0].state;
-        o.history = (await admin`SELECT count(*)::int AS n FROM iam.grantable_action_history WHERE action_key=${ACT} AND to_state='SUPPORTED'`)[0].n;
-        ok(o.registry === 'SUPPORTED' && o.history === 1, 'promoted once through the K-130 function, with one history row');
+        o.again = [await promote(admin, NUM, '999'), await promote(admin, OPEN, '999')];
+        ok(o.again.every(x => x.startsWith('55000:grantable_action_not_held')), 'an open command is not opened a second time');
+        ok((await registry()).handler_migration === OPEN && (await history()).length === 1, 'promoted once through the K-130 function, with one history row');
     });
 
     let r1 = null, r1t = null;
