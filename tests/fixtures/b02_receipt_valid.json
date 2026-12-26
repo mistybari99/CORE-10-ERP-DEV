@@ -1812,7 +1812,13 @@
    "190_b05_pay_customer_advance.sql",
    "191_b05_pay_advance_given_back.sql",
    "192_b05_ui_customer_advance.sql",
-   "193_b05_com_return_slip_number.sql"
+   "193_b05_com_return_slip_number.sql",
+   "194_b04_eng_lot_date.sql",
+   "195_b04_eng_slip_withdraw.sql",
+   "196_b05_mfg_recipe_bom.sql",
+   "197_ui_business_home.sql",
+   "198_ui_expense_taken_back.sql",
+   "199_b04_pay_options.sql"
   ],
   "violations": [],
   "changed": {
@@ -2329,6 +2335,34 @@
     "api._return_paper_stands(p_tenant uuid, p_business uuid, p_site uuid, p_command text, q jsonb)",
     "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
     "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)"
+   ],
+   "194_b04_eng_lot_date.sql": [
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._issue_lot_split(p_tenant uuid, p_entity uuid, p_business uuid, p_item uuid, p_location uuid, p_qty numeric, p_lot uuid, p_act timestamp with time zone)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "195_b04_eng_slip_withdraw.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)"
+   ],
+   "196_b05_mfg_recipe_bom.sql": [
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "197_ui_business_home.sql": [],
+   "198_ui_expense_taken_back.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
+   ],
+   "199_b04_pay_options.sql": [
+    "api._bank_account_needs_review(p_tenant uuid, p_entity uuid)",
+    "api._operating_expense_plan(p_tenant uuid, p_q jsonb)",
+    "api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_bank_account(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -4562,7 +4596,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 175,
+   "ops": 178,
    "screens": 41,
    "status_read": "held",
    "visibility": "BUILT"
@@ -6290,7 +6324,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1584",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10392,7 +10426,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1584",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10845,7 +10879,8 @@
    "VM-07": "PASS",
    "VM-08": "PASS",
    "VM-09": "PASS",
-   "VM-10": "NOT_RUN"
+   "VM-10": "NOT_RUN",
+   "VM-11": "PASS"
   },
   "b04_ef_postgres": "pass",
   "b04_ef_not_run": {
@@ -11428,6 +11463,72 @@
    "PEB-13": "PASS",
    "PEB-14": "PASS",
    "PEB-15": "NOT_RUN"
+  },
+  "b04_ld_postgres": "pass",
+  "b04_ld_not_run": {
+   "LD-13": [
+    "the recall card",
+    "a later card of this lane",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_ld_cases": {
+   "LD-01": "PASS",
+   "LD-02": "PASS",
+   "LD-03": "PASS",
+   "LD-04": "PASS",
+   "LD-05": "PASS",
+   "LD-06": "PASS",
+   "LD-07": "PASS",
+   "LD-08": "PASS",
+   "LD-09": "PASS",
+   "LD-10": "PASS",
+   "LD-11": "PASS",
+   "LD-12": "PASS",
+   "LD-13": "NOT_RUN",
+   "LD-14": "PASS"
+  },
+  "b04_sw_postgres": "pass",
+  "b04_sw_not_run": {
+   "SW-10": [
+    "a ruling that asks for it",
+    "a ruling that asks for it",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_sw_cases": {
+   "SW-01": "PASS",
+   "SW-02": "PASS",
+   "SW-03": "PASS",
+   "SW-04": "PASS",
+   "SW-05": "PASS",
+   "SW-06": "PASS",
+   "SW-07": "PASS",
+   "SW-08": "PASS",
+   "SW-09": "PASS",
+   "SW-10": "NOT_RUN"
+  },
+  "b04_pop_postgres": "pass",
+  "b04_pop_not_run": {
+   "POP-10": [
+    "a screen of the options",
+    "a ruling on a limit for petty cash",
+    "Operational Activation"
+   ]
+  },
+  "b04_pop_cases": {
+   "POP-01": "PASS",
+   "POP-02": "PASS",
+   "POP-03": "PASS",
+   "POP-04": "PASS",
+   "POP-05": "PASS",
+   "POP-06": "PASS",
+   "POP-07": "PASS",
+   "POP-08": "PASS",
+   "POP-09": "PASS",
+   "POP-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
@@ -11716,6 +11817,33 @@
    "CR-08": "PASS",
    "CR-09": "PASS",
    "CR-10": "PASS"
+  },
+  "b05_recipe_postgres": "pass",
+  "b05_recipe_cases": {
+   "B5-1-INT-02": "PASS",
+   "B5-1-INT-03": "PASS",
+   "B5-1-INT-07": "PASS",
+   "B5-1-INT-10": "PASS",
+   "B5-1-INT-11": "PASS",
+   "B5-1-INT-12": "PASS",
+   "B5-1-INT-13": "PASS",
+   "B5-1-INT-15": "PASS",
+   "B5-1-INT-16": "PASS",
+   "B5-1-INT-17": "PASS",
+   "B5-1-RB-01": "PASS",
+   "B5-1-RB-02": "PASS",
+   "B5-1-RB-03": "PASS",
+   "B5-1-RB-04": "PASS",
+   "B5-1-RB-05": "PASS",
+   "B5-1-RB-06": "PASS",
+   "B5-1-RB-07": "PASS",
+   "B5-1-RB-08": "PASS",
+   "B5-1-RB-09": "PASS",
+   "B5-1-RB-10": "PASS",
+   "B5-1-RB-10b": "PASS",
+   "B5-1-RB-11": "PASS",
+   "B5-1-RB-12": "PASS",
+   "B5-1-RB-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

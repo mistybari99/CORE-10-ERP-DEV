@@ -683,7 +683,7 @@ class B04SlicesReceiptGate(unittest.TestCase):
 
     def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
     def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
-    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej', 'es', 'ec', 'ep', 'eo', 'em', 'er', 'ar', 'eh', 'vm', 'ef', 'eq', 'eg', 'ed', 'pim', 'pip', 'psp', 'pmc', 'pbc', 'pcs', 'pcp', 'pcc', 'ei', 'ek', 'ew', 'en', 'op', 'el', 'pex', 'poa', 'pdr', 'peb'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ; E2 (116 provisional): ES; 132: EH; 133: VM; 134: EF; 135: EQ; 137: EG; 141: ED; 142: PIM; 143: PIP; 144: PSP; 146: PMC; 149: PBC; 150: PCS; 151: PCP; 152: PCC; 159: EI; 160: EK; 163: EW; 164: EN; 165: OP; 166: EL; 167: PEX; 168: POA; 169: PDR; 172: PEB
+    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej', 'es', 'ec', 'ep', 'eo', 'em', 'er', 'ar', 'eh', 'vm', 'ef', 'eq', 'eg', 'ed', 'pim', 'pip', 'psp', 'pmc', 'pbc', 'pcs', 'pcp', 'pcc', 'ei', 'ek', 'ew', 'en', 'op', 'el', 'pex', 'poa', 'pdr', 'peb', 'ld', 'sw', 'pop'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ; E2 (116 provisional): ES; 132: EH; 133: VM; 134: EF; 135: EQ; 137: EG; 141: ED; 142: PIM; 143: PIP; 144: PSP; 146: PMC; 149: PBC; 150: PCS; 151: PCP; 152: PCC; 159: EI; 160: EK; 163: EW; 164: EN; 165: OP; 166: EL; 167: PEX; 168: POA; 169: PDR; 172: PEB; 194: LD; 195: SW; 199: POP
     # E1 (migration 113, card #169): the journal engine integrity suite is required, every case kept, its NOT_RUN case keeps a re-entry
     def test_b04_ej_missing(self): self.rejects(lambda r: self.s(r).pop('b04_ej_postgres'))
     def test_b04_ej_replay_case_failed(self): self.rejects(lambda r: self.s(r)['b04_ej_cases'].__setitem__('EJ-05', 'FAIL'))
@@ -723,7 +723,7 @@ class B05SlicesReceiptGate(unittest.TestCase):
     def s(self, r): return r['b05_slices_postgres']
 
     def test_b05_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
-    def test_b05_suites(self): self.assertEqual(list(self.gates.B05_CASES), ['sales_settings', 'price_list', 'counter_sale', 'cash_tender', 'sales_reads', 'sale_return', 'cash_refund', 'return_reads', 'below_cost', 'part_return', 'part_return_reads', 'return_choices', 'customer_advance', 'customer_advance_reads'])
+    def test_b05_suites(self): self.assertEqual(list(self.gates.B05_CASES), ['sales_settings', 'price_list', 'counter_sale', 'cash_tender', 'sales_reads', 'sale_return', 'cash_refund', 'return_reads', 'below_cost', 'part_return', 'part_return_reads', 'return_choices', 'customer_advance', 'customer_advance_reads', 'recipe'])
     def test_b05_gate_absent(self): self.rejects(lambda r: r.pop('b05_slices_postgres'))
     def test_b05_section_not_object(self): self.rejects(lambda r: r.__setitem__('b05_slices_postgres', ['pass']))
     def test_b05_missing_suite(self): self.rejects(lambda r: self.s(r).pop('b05_counter_sale_postgres'))

@@ -278,6 +278,8 @@
  "ws.op.register_expense_voucher": {"BN":"খরচের ভাউচার জমা দিন","ENG_BNG":"খরচের voucher জমা দিন","EN":"Hand in a cost voucher"},
  "ws.op.request_operating_expense_approval": {"BN":"খরচের অনুমোদন চান","ENG_BNG":"খরচের approval চান","EN":"Ask approval for a cost"},
  "ws.op.b04_record_operating_expense": {"BN":"দোকানের খরচ খাতায় তুলুন","ENG_BNG":"দোকানের খরচ খাতায় তুলুন","EN":"Record a running cost"},
+ "ws.op.request_expense_reversal_approval": {"BN":"ভুল খরচ বাতিলের অনুমোদন চান","ENG_BNG":"ভুল খরচ reverse করার approval চান","EN":"Ask to reverse a wrong cost"},
+ "ws.op.b04_reverse_operating_expense": {"BN":"ভুল খরচ বাতিল","ENG_BNG":"ভুল খরচ reverse","EN":"Reverse a wrong cost"},
  "ws.op.b04_record_verified_capture": {"BN":"কার্ড বা মোবাইল পেমেন্ট রেকর্ড","ENG_BNG":"Card/Mobile Payment Record","EN":"Record a card or mobile payment"},
  "ws.op.b04_resolve_diversion": {"BN":"হারানো নগদের মীমাংসা","ENG_BNG":"Cash Diversion Resolve","EN":"Resolve missing cash"},
  "ws.op.open_cash_sheet": {"BN":"ক্যাশ গোনার কাগজ খুলুন","ENG_BNG":"Cash count sheet খুলুন","EN":"Start a cash count sheet"},
