@@ -19,7 +19,7 @@
 DO $check$ BEGIN
     IF to_regprocedure('iam._promote_grantable_action(text,text,text,text)') IS NULL OR to_regprocedure('api._makes_goods(uuid,uuid,timestamptz)') IS NULL
        OR to_regprocedure('api.approve_count_adjustment(text,uuid,jsonb,text)') IS NULL OR to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '211 requires 112, 160, 166 and 196' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '226 requires 112, 160, 166 and 196' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid=to_regprocedure('api.set_business_item_profile(text,uuid,jsonb,text)'))
          IS DISTINCT FROM '9c0baa9d25e8545262964d5f7fa8483df017f8274b3ac6b76797bbbdf2c94317' THEN
         RAISE EXCEPTION '211: api.set_business_item_profile is not the reviewed body of 196' USING ERRCODE='55000'; END IF;

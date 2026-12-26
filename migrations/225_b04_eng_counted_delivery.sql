@@ -25,7 +25,7 @@
 
 DO $check$ DECLARE r record; BEGIN
     IF to_regprocedure('api._stock_first_count(uuid,uuid,timestamptz)') IS NOT NULL OR to_regprocedure('api._lines_counted_before(uuid,uuid,jsonb,timestamptz)') IS NOT NULL THEN
-        RAISE EXCEPTION '210 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '225 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR r IN SELECT * FROM (VALUES
         ('api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)', '6235113da77b7ea3e305400e7168767d9d2bc8d94e8ff02c0348b295a3c979a1'),
         ('api._goods_receipt_plan(uuid,jsonb,timestamptz)', '7aa8f145f73f58b442308ad2f27ea65dca69bb2c2d90bb54c65b379a1ed942b7'),
@@ -34,7 +34,7 @@ DO $check$ DECLARE r record; BEGIN
         ('api.record_direct_purchase(text,uuid,jsonb,text)', '9fb18d50530c6a995e3681c8397e4a4fa449ada59944dda15004756895cd2c3f'),
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '15471613a377e1097e16883063073b741a0cc010612d561e0b9ae67d76548edd')) v(sig, h) LOOP
         IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(r.sig)) IS DISTINCT FROM r.h THEN
-            RAISE EXCEPTION '210 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '225 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 

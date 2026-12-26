@@ -18,7 +18,7 @@ DO $check$ DECLARE f record; BEGIN
         ('api._direct_purchase_plan(uuid,jsonb,timestamptz)', 'fd552820e7b8aa803a2443d58fdc39a5af86bd1debf54667a48b907dc32293c1'),
         ('api.record_direct_purchase(text,uuid,jsonb,text)', 'f1c71cfe770877b906986d1f546a4101c30cd2889ae7f7f57c6ffe0d89d7dc65')) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '214 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '229 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 

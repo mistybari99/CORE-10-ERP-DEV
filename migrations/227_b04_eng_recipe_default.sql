@@ -14,10 +14,10 @@
 
 DO $check$ BEGIN
     IF NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='PublishRecipeBOM' AND g.state='SUPPORTED' AND g.subject_kind='NONMONETARY') THEN
-        RAISE EXCEPTION '212 requires 196' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '227 requires 196' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid=to_regprocedure('pol.default_route_serves(uuid,uuid,text,jsonb)'))
          IS DISTINCT FROM 'a9db9147aa0cc6ab0aa2ccdd323c7e0f2074920b36ee8fbefe70bc27ed9eef7e' THEN
-        RAISE EXCEPTION '212 base differs from the reviewed body of pol.default_route_serves' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '227 base differs from the reviewed body of pol.default_route_serves' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb) RETURNS boolean

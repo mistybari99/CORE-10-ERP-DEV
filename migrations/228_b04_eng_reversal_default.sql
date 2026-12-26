@@ -17,7 +17,7 @@ DO $check$ DECLARE f record; BEGIN
         ('pol.default_route_serves(uuid,uuid,text,jsonb)', 'cc3e57dfecbd6c98c07be0f2a8bbe92b7801f06eaed1a92f42a4de363c595fa1'),
         ('api.reverse_stock_movement(text,uuid,jsonb,text)', 'd9f04a04d1a750ca48c76a6e6f87342a1ceda548ce612398af3f6f14b4143cfd')) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '213 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '228 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
