@@ -1,7 +1,7 @@
 // Card K-193 (4) (lane L2, C10-PURCHASE), migration 203: what a drawer of a shop paid that has closed since comes back into a drawer of another shop of the same business.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The closed shop itself is in tests/b04-pay-closed-shop-postgres.mjs.
-//   PCC-01 structure   PCC-02 the request   PCC-03 the shop is still open   PCC-04 the money comes back   PCC-05 which shop, which drawer   PCC-06 whose right, whose vote
-//   PCC-07 asked again   PCC-08 at the same time   PCC-09 below the command   PCC-10 the books at the end   PCC-11 NOT_RUN
+//   PCD-01 structure   PCD-02 the request   PCD-03 the shop is still open   PCD-04 the money comes back   PCD-05 which shop, which drawer   PCD-06 whose right, whose vote
+//   PCD-07 asked again   PCD-08 at the same time   PCD-09 below the command   PCD-10 the books at the end   PCD-11 NOT_RUN
 // Usage: node tests/b04-pay-closed-shop-cash-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,fmt,one,ROUTE_MEMBERS,purchaseWorld,iso,sha} from './lib-b04.mjs';
 
@@ -38,7 +38,7 @@ const pause=s=>as('owner',tx=>tx`SELECT * FROM api.command_pause_site(${S('owner
 const pos=id=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT api._cash_shift_position(${A.T}::uuid,${id}::uuid) r`)[0].r;});
 
 // ======================================================================== structure
-await test('PCC-01',async(o,ok)=>{
+await test('PCD-01',async(o,ok)=>{
   o.fn=await admin`SELECT p.oid::regprocedure::text f, p.prosecdef def, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid IN ('api._expense_reversal_request(jsonb)'::regprocedure,'api._expense_reversal_plan(uuid,jsonb)'::regprocedure,'fin.check_expense_reversal()'::regprocedure)`;
   ok(o.fn.length===3&&o.fn.every(f=>!f.def&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub),'the three private parts stay private');
   const [t]=await admin`SELECT count(*)::int n FROM pg_trigger t WHERE t.tgfoid='fin.check_expense_reversal()'::regprocedure AND t.tgenabled='O'`;ok(t.n===1,'the check stands in one trigger');
@@ -53,7 +53,7 @@ const D={};for(const [who,s] of [['karim',NEXT],['salma',NEXT],['karim',SWEET],[
 const to=(e,who='karim',s=NEXT,over={})=>of(e,{custodian_id:P[who],drawer_site_id:s.id,...over});
 
 // ======================================================================== the request
-await test('PCC-02',async(o,ok)=>{
+await test('PCD-02',async(o,ok)=>{
   const req=async v=>(await admin`SELECT api._expense_reversal_request(${admin.json({...of(E.a,{custodian_id:P.karim}),...v})}::jsonb) q`)[0].q;
   for(const [k,v] of [['no uuid','shop'],['a number',5],['an object',{}],['empty','']]){o[k]=await why(()=>req({drawer_site_id:v}));ok(o[k].startsWith('23514:expense_reversal_request_invalid')&&o[k].includes('drawer_site_id'),k+' | '+o[k]);}
   const none=await req({}),nul=await req({drawer_site_id:null}),up=await req({drawer_site_id:NEXT.id.toUpperCase()});
@@ -61,7 +61,7 @@ await test('PCC-02',async(o,ok)=>{
 });
 
 // ======================================================================== the shop is still open
-await test('PCC-03',async(o,ok)=>{
+await test('PCD-03',async(o,ok)=>{
   await refused(o,ok,'another shop, while this one is open',()=>back('boss',to(E.a)),BAD);await refused(o,ok,'this shop, named',()=>back('boss',to(E.a,'karim',SHUT)),BAD);
   await act('karim','OPEN','karim',1000-E.sum,SHUT);const r=await F.projection(await back('boss',await agreed('boss',of(E.i,{custodian_id:P.karim}))));ok(r.site_id===SHUT.id&&!('drawer_site_id' in r),'its own drawer, as before');await act('boss','CLOSE','karim',1000-E.sum+E.i.n,SHUT);
   await pause(SHUT);await refused(o,ok,'a paused shop is not a closed one',()=>back('boss',to(E.a)),BAD);
@@ -69,7 +69,7 @@ await test('PCC-03',async(o,ok)=>{
 });
 
 // ======================================================================== the money comes back into a drawer of another shop
-await test('PCC-04',async(o,ok)=>{
+await test('PCD-04',async(o,ok)=>{
   const id=D['karim'+NEXT.id],was=await pos(id),rent=Number(await F.balance(ACC.RENT)),cash=Number(await F.balance(ACC.CASH)),q=await agreed('head',to(E.b)),kept={},x=await nw(async()=>{kept.r=await back('head',q);}),r=await F.projection(kept.r);
   o.changed=writes(x.changed);ok(x.out==='OK'&&JSON.stringify(Object.entries(o.changed).sort())===JSON.stringify(Object.entries({'aud.audit_record':1,'fin.expense_reversal':1,'fin.journal':1,'fin.journal_line':2,'ops.command_receipt':1,'ops.occurrence':1,'pay.tender':1,'pol.effect_enforcement':1}).sort()),'exactly what a taking back writes | '+x.out+' '+JSON.stringify(o.changed));
   ok(r.site_id===SHUT.id&&r.drawer_site_id===NEXT.id&&r.cash_shift_id===id&&r.custodian_id===P.karim,'the receipt names both shops, the drawer and the cashier');
@@ -82,7 +82,7 @@ await test('PCC-04',async(o,ok)=>{
 });
 
 // ======================================================================== which shop, which drawer
-await test('PCC-05',async(o,ok)=>{
+await test('PCD-05',async(o,ok)=>{
   await refused(o,ok,'no shop named',()=>back('head',of(E.c,{custodian_id:P.karim})),'23503:expense_reversal_no_shift');await refused(o,ok,'the closed shop itself',()=>back('head',to(E.c,'karim',SHUT)),BAD);
   await refused(o,ok,'a shop of another business, same legal entity, same cash account',()=>back('head',to(E.c,'karim',SWEET)),NOSHOP);await refused(o,ok,'another shop that has closed',()=>back('head',to(E.c,'karim',SHUT2)),NOSHOP);
   await refused(o,ok,'no such shop',()=>back('head',to(E.c,'karim',{id:uuid()})),NOSHOP);await refused(o,ok,'a shop of another tenant',()=>back('head',to(E.c,'karim',F.SB)),NOSHOP);
@@ -96,7 +96,7 @@ await test('PCC-05',async(o,ok)=>{
 });
 
 // ======================================================================== whose right, whose vote
-await test('PCC-06',async(o,ok)=>{
+await test('PCD-06',async(o,ok)=>{
   await refused(o,ok,'the right at the shop that gets the money, not at the legal entity',()=>back('branch',to(E.c)),HELD);await refused(o,ok,'the right at another legal entity',()=>back('elder',to(E.c)),HELD);
   o.tenant=await why(()=>back('other',to(E.c),key('bk'),B));ok(o.tenant===HELD,'from another tenant: as if it did not exist | '+o.tenant);
   await refused(o,ok,'no approval',()=>back('head',to(E.c)),'C1E01:enforcement_held:APPROVAL_INVALID');
@@ -108,7 +108,7 @@ await test('PCC-06',async(o,ok)=>{
 });
 
 // ======================================================================== asked again
-await test('PCC-07',async(o,ok)=>{
+await test('PCD-07',async(o,ok)=>{
   const q=await agreed('head',to(E.e)),k=key('again'),r=await back('head',q,k),x=await nw(()=>back('head',q,k)),y=await back('head',q,k);ok(x.out==='OK'&&empty(writes(x.changed))&&y.replayed&&y.result_id===r.result_id,'the same key: the stored answer, nothing written | '+x.out);
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business SET state='PAUSED' WHERE id=${F.BAKERY.id}`;});const late=await why(async()=>{const z=await back('head',q,k);if(z.result_id!==r.result_id)throw new Error('another answer');});
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business SET state='ACTIVE' WHERE id=${F.BAKERY.id}`;});ok(late==='OK','asked again after the business was paused: the same answer | '+late);
@@ -116,7 +116,7 @@ await test('PCC-07',async(o,ok)=>{
 });
 
 // ======================================================================== at the same time
-await test('PCC-08',async(o,ok)=>{
+await test('PCD-08',async(o,ok)=>{
   const settle=ps=>Promise.all(ps.map(p=>p.then(v=>({v}),e=>({e:fmt(e)})))),q=await agreed('head',to(E.f)),r=await settle([back('head',q),back('head',q)]);o.twice=r.map(x=>x.e??'OK').sort().join();ok(o.twice==='23505:expense_reversal_already,OK','one expense under two keys: once | '+o.twice);
   // the shop that gets the money closes its drawer at that moment: either the money is in the count or it is refused
   const id=D['karim'+NEXT.id],p=await pos(id),have=Number(p.expected_amount??p.expected),q2=await agreed('head',to(E.g)),two=await settle([back('head',q2),act('boss','CLOSE','karim',have,NEXT)]);o.race=two.map(x=>x.e??'OK').join();
@@ -125,7 +125,7 @@ await test('PCC-08',async(o,ok)=>{
 });
 
 // ======================================================================== below the command: the table refuses what does not agree
-await test('PCC-09',async(o,ok)=>{
+await test('PCD-09',async(o,ok)=>{
   const [{r,shift}]=await admin`SELECT to_jsonb(v) r, t.cash_shift_id shift FROM fin.expense_reversal v JOIN pay.tender t ON t.id=v.tender_id WHERE v.expense_voucher_id=${E.b.expense_voucher_id}`;
   const put=async sql=>why(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM fin.expense_reversal WHERE id=${r.id}`;if(sql)await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO fin.expense_reversal SELECT * FROM jsonb_populate_record(NULL::fin.expense_reversal, ${tx.json(r)}::jsonb)`;throw new Error('accepted, rolled back');}));
@@ -136,13 +136,13 @@ await test('PCC-09',async(o,ok)=>{
 });
 
 // ======================================================================== the books at the end
-await test('PCC-10',async(o,ok)=>{
+await test('PCD-10',async(o,ok)=>{
   const [z]=o.end=await admin`SELECT (SELECT trim_scale(sum(debit_base-credit_base))::text FROM fin.journal_line) net,
       (SELECT trim_scale(sum(v.amount))::text FROM fin.expense_voucher v WHERE NOT EXISTS (SELECT FROM fin.expense_reversal r WHERE r.expense_voucher_id=v.id)) stands,
       (SELECT count(*)::int FROM fin.expense_reversal r JOIN fin.expense_voucher v ON v.id=r.expense_voucher_id JOIN pay.tender t ON t.id=r.tender_id JOIN pay.cash_shift s ON s.id=t.cash_shift_id WHERE s.site_id<>v.site_id) moved`;
   ok(z.net==='0'&&await F.balance(ACC.RENT)===z.stands,'all books balance; the expense account holds exactly the vouchers that stand | '+z.stands);ok(z.moved>=3,'(expenses that came back in another shop | '+z.moved+')');
 });
-notRun('PCC-11','Not built in r1: the ledger\'s cash by shop (the cash line stays with the closed shop; a journal between shops needs a ruling); a drawer of another business or on another cash account; money of a closed shop that somebody still holds outside any drawer; a list of a closed shop\'s expenses for whoever has only the right at the legal entity (K-193 (5), with the page).',
+notRun('PCD-11','Not built in r1: the ledger\'s cash by shop (the cash line stays with the closed shop; a journal between shops needs a ruling); a drawer of another business or on another cash account; money of a closed shop that somebody still holds outside any drawer; a list of a closed shop\'s expenses for whoever has only the right at the legal entity (K-193 (5), with the page).',
   ['a screen card of C10-CONNECT','a card for moving the cash account (K-164 (6))','Operational Activation']);
 
-await finish('b04_pcc_postgres');
+await finish('b04_pcd_postgres');

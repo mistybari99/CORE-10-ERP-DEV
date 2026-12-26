@@ -16,7 +16,7 @@
 -- Not here: that journal; a drawer of another business or on another cash account; a part; the money of a closed shop that somebody still holds outside any drawer.
 -- K-3: replaces api._expense_reversal_request, api._expense_reversal_plan and fin.check_expense_reversal (202), each checked by hash first; signature, owner and ACL unchanged, the changed
 --   lines are marked 203. No table, no key, no right.
--- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-cash-postgres.mjs (receipt key b04_pcc_postgres).
+-- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-cash-postgres.mjs (receipt key b04_pcd_postgres).
 
 DO $check$ BEGIN
     IF EXISTS (SELECT FROM (VALUES
