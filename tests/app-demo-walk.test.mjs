@@ -298,18 +298,19 @@ const MAKES=STOCK_RULE+String.raw`
 
     # ------------------------------------------------------------------ this shop makes goods, and the cake is one of them
     page=step(OWNER,MAKE); press(page,t('ap.desk.change'),exact=False); page.locator('#mode').select_option('true'); calm(page); page.locator('#reason').fill('কাল্পনিক: এই দোকান নিজে বানায়'); press(page,t('ap.desk.save')); done('makes',page)
-    for good in ['কেক','বিস্কুট']:
-        page=open_(OWNER,GOODS); page.locator('#app li').filter(has_text='ডেমো '+good).get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save'))
+    for good in ['কেক','বিস্কুট']:                                                                                       # the home leads to the first one and asks for no second
+        page=step(OWNER,MAKE) if good=='কেক' else open_(OWNER,GOODS); page.locator('#app li').filter(has_text='ডেমো '+good).get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save'))
     done('made_here',page)
     page.wait_for_timeout(2500)                                                                                          # it is in force a moment later
 
     # ------------------------------------------------------------------ a rule of its own for goods that become other goods, and one for recipes: each by the people of the first rule
     def rule(who,name):
         page=open_(who,METHOD); page.locator('#app select:not(#ap-form-language)').first.select_option(label=t(name)); calm(page); return page
-    def in_force(name):
+    def in_force(name,home=False):                                                                                       # home: the clerk is led there by the home of the business
+        way=lambda: step(CLERK,MAKE) if home else rule(CLERK,name)
         page=rule(CLERK,name); press(page,t('ap.method.paperNow')); page.locator('#app input[type=checkbox]').check(); press(page,t('ap.method.proofNow'))
         page=rule(CHECKER,name); page.locator('#reason').fill(WHY); press(page,t('ap.method.yes')); page=rule(REGISTRAR,name); press(page,t('ap.method.listNow'))
-        page=rule(CLERK,name); press(page,t('ap.desk.ask'),exact=False); approve(); page=rule(CLERK,name); press(page,t('ap.method.startNow')); return page
+        page=way(); press(page,t('ap.desk.ask'),exact=False); approve(); page=way(); press(page,t('ap.method.startNow')); return page
     done('change_rule',in_force('ap.method.change'))
 
     # ------------------------------------------------------------------ five kilos of flour become four and a half of biscuits, half a kilo is lost; no recipe says so, so another person agrees
@@ -322,7 +323,7 @@ const MAKES=STOCK_RULE+String.raw`
     says(page,'০.৫'); page.locator('#lost-0').fill('০.৫'); says(page,t('ap.change.even')); page.locator('#sheetNo').fill('CHANGE-DEMO-1'); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.desk.ask')); approve()
     page=open_(OWNER,SHOP+'/production/PB3/f/transform_lot'); first(page); press(page,t('ap.change.save')); says(page,t('ap.change.saved')); done('changed',page)
 
-    page=in_force('ap.method.recipe'); done('recipe_rule',page)
+    page=in_force('ap.method.recipe',home=True); done('recipe_rule',page)
 `;
 const STOPPED=String.raw`
     until(OWNER,MAKE,t('ap.home.state.HELD')); expect(row(OWNER,MAKE)).to_contain_text(t('ap.home.why.REVIEW_ROUTE_MISSING')); expect(row(OWNER,MAKE).locator('a.ap-button, button')).to_have_count(0); done('stopped',pages[OWNER])
