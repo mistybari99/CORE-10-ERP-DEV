@@ -3,7 +3,7 @@
 //   * the list says of each cost whether it can be taken back, why not, and into whose drawer the money goes: the one that paid while it runs, else any running one;
 //   * another person agrees; whoever recorded it, wrote its voucher or keeps one of the two drawers is told before the vote that theirs does not count;
 //   * what changed since the request (the drawer closed, a payment came) is said, and nobody is offered to finish it;
-//   * a cost still owed, one the owner paid, and one the bank paid, which stays held.
+//   * a cost still owed, one the owner paid, and one the bank paid, which needs the bank's own paper (app-expense-moved.test.mjs).
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -152,7 +152,7 @@ async function exercise(socketDir,database) {
     // ======================================================================== the list: what can be taken back, by whom and into whose drawer
     const list=await page();
     const own={custodian_id:P.till,site_label:'Synthetic ONE',opened_at:list.rows.find(x=>x.expense_id===fare).drawer.opened_at};
-    const can=rows=>Object.fromEntries(rows.map(x=>[x.expense_id,x.take_back]));
+    const can=rows=>Object.fromEntries(rows.map(x=>[x.expense_id,{why_not:x.take_back.why_not,drawers:x.take_back.drawers}]));
     assert.deepEqual(can(list.rows),{[fare]:{why_not:null,drawers:[own]},[tea]:{why_not:null,drawers:[]},[rent]:{why_not:null,drawers:[]},[power]:{why_not:'BANK_DOCUMENT',drawers:[]}},'while the drawer that paid still runs, only that one');
     assert.deepEqual([list.take_backs,list.rows.every(x=>x.taken_back===null)],[[],true]);
     for(const [who,scope] of [['boss',one.scope],['manager',A.R],['maker',businessScope]])assert.deepEqual(can((await page(who,scope)).rows),can(list.rows),who);
@@ -164,7 +164,8 @@ async function exercise(socketDir,database) {
     await quiet(async()=>{
       await refused(ask({expense_id:fare,reason:back.reason}),422,'expense_reversal_request_invalid');await refused(ask({...back,expense_id:tea}),422,'expense_reversal_request_invalid');
       await refused(ask({...back,custodian_id:P.till2}),422,'expense_reversal_other_drawer');
-      await refused(ask({expense_id:power,reason:back.reason}),409,'EXPENSE_BANK_REVERSAL_HELD');
+      await refused(ask({expense_id:power,reason:back.reason}),422,'expense_reversal_request_invalid');
+      await refused(ask({expense_id:power,reason:back.reason,bank_evidence_id:paper}),422,'expense_reversal_bank_evidence_unknown');      // the paper of the payment proves no return
       for(const who of ['manager','boss2','nobody','outsider'])assert.equal((await ask(back,who)).status,403,who);
       await refused(undo(back),409,'APPROVAL_INVALID');for(const who of ['manager','boss2','nobody','outsider'])assert.equal((await undo(back,who)).status,403,who);
     });
@@ -172,7 +173,7 @@ async function exercise(socketDir,database) {
     const first=await agreed(back,null),waiting=async(who='boss',scope=A.R)=>(await page(who,scope)).take_backs,flags=async who=>(await waiting(who)).map(r=>[r.request_id,r.state,r.can_finish,r.vote_not_counted,r.why_not]);
     const [asked]=await waiting();
     assert.deepEqual((({request_id,asked_at,valid_until,...x})=>x)(asked),{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,why_not:null,expense_id:fare,site_label:'Synthetic ONE',account_code:'5100',
-      description:'Synthetic rickshaw fare',amount:'120.5',currency:'XTS',reason:back.reason,custodian_id:P.till,drawer:{site_label:'Synthetic ONE',opened_at:own.opened_at,state:'OPEN'}});
+      description:'Synthetic rickshaw fare',amount:'120.5',currency:'XTS',reason:back.reason,custodian_id:P.till,bank_evidence_id:null,bank_return:null,drawer:{site_label:'Synthetic ONE',opened_at:own.opened_at,state:'OPEN'}});
     assert.deepEqual([(await waiting('boss',one.scope)).length,(await waiting('boss2',two.scope)).length],[1,0],'the requests of the own shop');
     // the reviewer reads what is taken back and into whose drawer; four people are told before the vote that theirs does not count
     const subject=await read('rev1','review_subject',{request_id:first});

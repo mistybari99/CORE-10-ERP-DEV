@@ -193,7 +193,7 @@ async function exercise(socketDir,database) {
     const after=await page();assert.deepEqual([after.vouchers,after.requests],[[],[]],'one voucher, one expense; both requests leave the list');
     const row=({recorded_at,journal_id,actual_at,...r})=>{assert.ok(recorded_at&&journal_id&&actual_at);return r;};
     const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
-      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
+      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,entity_id:entity,site_closed:false,moves:[],move:{why_not:null},taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
     assert.deepEqual(after.rows.map(row),[cash]);assert.deepEqual((await page('maker',businessScope)).rows.map(row),[{...cash,mine:false}]);
     assert.deepEqual([(await page('clerk',one.scope)).rows,(await page('manager2',two.scope)).rows],[[],[]]);
     await quiet(async()=>{await refused(ask('manager',cost),409,'expense_voucher_used');await refused(ask('manager',{...cost,voucher_id:voucher}),409,'expense_voucher_used');});
@@ -283,7 +283,10 @@ async function exercise(socketDir,database) {
 
     // ---- who may read, and the live marker
     await closed(['manager2','clerk','till','bank','nobody','outsider','rev1'],'operating_expenses',{},A.R);await closed(['manager2','bank','nobody','outsider','rev1'],'operating_expenses',{},one.scope);
-    await closed(['manager','clerk'],'operating_expenses',{},businessScope);await closed(['maker','bank'],'operating_expenses',{},leaf);
+    await closed(['manager','clerk'],'operating_expenses',{},businessScope);await closed(['manager','clerk','bank'],'operating_expenses',{},leaf);
+    // K-193: the Owner finds the costs of a legal entity there too: every real one, not the copies above, which have no journal
+    const posted=(await admin`SELECT x.id FROM fin.expense_voucher x JOIN fin.journal j ON j.id=x.journal_id WHERE x.tenant_id=${A.T} AND j.entity_id=${entity} ORDER BY 1`).map(r=>r.id);
+    assert.ok(posted.length>2);assert.deepEqual((await page('maker',leaf)).rows.map(r=>r.expense_id).sort(),posted);
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{for(const [who,scope] of [['manager',A.R],['maker',businessScope],['clerk',one.scope]])await refused(call(who,'operating_expenses',{},scope),409,'SYNTHETIC_CONTEXT_REQUIRED');
       await closed(['nobody'],'operating_expenses',{},A.R);

@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "4242f11e86ca2a44b376cd7604d999099f1434ac5bb8f2fee893b800012d0cde",
- "inputs": 264,
+ "source_sha256": "fc20ddc8a2023a9565a2e588367d386222faf319aeaed15b04223935de91b73c",
+ "inputs": 268,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 264,
-  "covered": 264,
+  "ops": 268,
+  "covered": 262,
   "held": 86,
   "gap_functions": 124
  },
@@ -11798,7 +11798,7 @@
     "tests/app-running-cost.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_reverse_operating_expense",
@@ -11853,7 +11853,97 @@
     "tests/app-running-cost.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
+  },
+  {
+   "op": "open_bank_return_advice",
+   "route": "POST /api/v1/workspace/open_bank_return_advice",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_bank_return_advice"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_bank_return_advice",
+   "route": "POST /api/v1/workspace/register_bank_return_advice",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterBankPaymentEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_bank_return_advice"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_expense_move_approval",
+   "route": "POST /api/v1/workspace/request_expense_move_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReclassifyOperatingExpense",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_expense_move_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_reclassify_operating_expense",
+   "route": "POST /api/v1/workspace/b04_reclassify_operating_expense",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReclassifyOperatingExpense",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.reclassify_operating_expense",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_reclassify_operating_expense"
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_record_verified_capture",

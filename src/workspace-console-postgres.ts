@@ -51,7 +51,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
   allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
-  reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
+  reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',reclassify_operating_expense:'api.reclassify_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
 const said=(...names:string[])=>(i:In):Record<string,unknown>=>Object.fromEntries(names.filter(n=>i[n]!==undefined).map(n=>[n,i[n]]));
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
@@ -71,6 +71,9 @@ const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,curre
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations,...(i.site_id===undefined?{}:{site_id:i.site_id})});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
+// the bank's document of money that came back (202): the same facts, a kind of its own
+const returnOf=(i:In)=>{const body=JSON.stringify({schema:'k185.bank-return-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
+  return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
 // The delivery note (136) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
@@ -82,7 +85,8 @@ const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.
 const EXPENSE=['site_id','expense_account_id','amount','currency','actual_at','paid_from','description','party_id','custodian_id','bank_account_id','external_ref','bank_evidence_id','due_date'];
 const spentOf=(i:In)=>Object.fromEntries(EXPENSE.filter(f=>i[f]!==undefined).map(f=>[f,i[f]]));
 const expenseOf=(i:In)=>({...spentOf(i),evidence_id:i.voucher_id});
-const takeBackOf=(i:In)=>({expense_voucher_id:i.expense_id,reason:i.reason,...(i.custodian_id===undefined?{}:{custodian_id:i.custodian_id})});
+const takeBackOf=(i:In)=>({expense_voucher_id:i.expense_id,reason:i.reason,...said('custodian_id','bank_evidence_id')(i)});
+const movedOf=(i:In)=>({expense_voucher_id:i.expense_id,expense_account_id:i.expense_account_id,reason:i.reason});
 const voucherOf=(i:In)=>{const body=JSON.stringify({schema:'c10.expense-voucher.synthetic.r1',label:'SYNTHETIC expense voucher (NOT OPERATIONAL)',request:spentOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
 // The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
@@ -497,6 +501,14 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_operating_expense:native('record_operating_expense',expenseOf),
   request_expense_reversal_approval:askApproval('ReverseOperatingExpense',takeBackOf),
   b04_reverse_operating_expense:native('reverse_operating_expense',takeBackOf),
+  open_bank_return_advice:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'BANK_RETURN',intent_key:k,target_key:'bank_return',version_key:'k185-r1',target_digest:returnOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_bank_return_advice:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=returnOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'BANK_RETURN_ADVICE',subject_kind:'BANK_RETURN_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Bank money back '+i.external_ref,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_expense_move_approval:askApproval('ReclassifyOperatingExpense',movedOf),
+  b04_reclassify_operating_expense:native('reclassify_operating_expense',movedOf),
 };
 
 // M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka): for every op this adapter serves, the api.* functions it calls (a B04 approval request
@@ -566,6 +578,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   operating_expenses:['api.ui_operating_expenses'],open_expense_voucher:['api.open_evidence_intent'],register_expense_voucher:['api.register_evidence_artifact'],
   request_operating_expense_approval:['api.request_effect_review','api.record_operating_expense'],b04_record_operating_expense:['api.record_operating_expense'],
   request_expense_reversal_approval:['api.request_effect_review','api.reverse_operating_expense'],b04_reverse_operating_expense:['api.reverse_operating_expense'],
+  open_bank_return_advice:['api.open_evidence_intent'],register_bank_return_advice:['api.register_evidence_artifact'],
+  request_expense_move_approval:['api.request_effect_review','api.reclassify_operating_expense'],b04_reclassify_operating_expense:['api.reclassify_operating_expense'],
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],
