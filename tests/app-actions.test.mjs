@@ -1,3 +1,4 @@
+import {readdirSync,readFileSync} from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { actionPlan, eligibleRows, sendAttempt, numericInput } from '../web/app-actions.js';
@@ -147,4 +148,23 @@ test('missing item or inactive barcode receipts retain the attempt for a verifie
     assert.equal(state.done,true);
     assert.equal(keys[0],keys[1]);
   }
+});
+
+// 038 api._live_instant: the server takes no other moment than now. Whatever form it is, the app writes that moment itself.
+test('no form asks for a time that the server would only refuse',async()=>{
+  const {LIVE_NOW}=await import('../web/app-actions.js'),{SCREENS}=await import('../web/workspace.js');
+  const bodies={};
+  for (const file of readdirSync(new URL('../migrations/',import.meta.url)).sort()) {
+    const sql=readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8');
+    for (const m of sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION api\.(\w+)\(.*?AS \$(\w*)\$(.*?)\$\2\$/gs)) bodies[m[1]]=m[3];
+  }
+  const live=(name,seen=[])=>!!bodies[name] && !seen.includes(name) && (/_live_instant\(p_|_live_instant\(eff/.test(bodies[name]) ||
+    [...bodies[name].matchAll(/api\.(_site_event|_create_native_site)\(/g)].some(m=>live(m[1],[...seen,name])));
+  const starts=new Map(),walk=x=>{ if (!x || typeof x!=='object') return;
+    if (typeof x.op==='string' && Array.isArray(x.fields)) { const f=x.fields.find(f=>f?.type==='start'); if (f) starts.set(x.op,f.name); }
+    for (const v of Object.values(x)) walk(v); };
+  walk(SCREENS);
+  const want=Object.fromEntries([...starts].filter(([op])=>live(op)));
+  assert.ok(Object.keys(want).length>=8,JSON.stringify(want));
+  assert.deepEqual(Object.fromEntries(Object.entries(LIVE_NOW).sort()),Object.fromEntries(Object.entries(want).sort()));
 });

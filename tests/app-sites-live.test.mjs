@@ -49,6 +49,8 @@ def exercise(info,browser,count):
                     if op=='create_site':
                         assert data['business_id']==hierarchy['business'] and data['effective_from']
                         assert data['site_kind']=='SHOP' and data['site_code']=='STATION'
+                    elif op=='configure_location':
+                        assert data['site_id']==hierarchy['main'] and data['location_kind']=='SAFE' and data['effective_from']
                     else:
                         assert op=='resume_site' and data['site_id']==hierarchy['paused'] and data['effective_at']
                         assert data['review_evidence_id'] and len(data['reconciliation_ids'])==1
@@ -143,8 +145,21 @@ def exercise(info,browser,count):
     p.goto(base)
     expect(row('Synthetic Lake Road Branch · LAKE')).to_contain_text('Active')
     assert p.writes==['create_site','resume_site']
+    # The safe of a shop (206). The server takes no other moment than now, so the form asks for none.
+    row('Synthetic Main Branch · MAIN').locator('a[href$="/configure_location"]').click()
+    form.locator('#ap-input-location_kind').select_option('SAFE')
+    expect(form.locator('#ap-input-effective_from')).to_be_hidden()
+    expect(form.locator('#ap-start-now')).to_be_hidden()
+    if os.getenv('APP_SHOTS'):
+        for width in (390,1280):
+            p.set_viewport_size(dict(width=width,height=860))
+            p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'add-safe-{width}.png'),scale='css',full_page=True)
+    p.allow='configure_location'
+    with p.expect_response(endpoint+'configure_location') as added: submit.click()
+    assert added.value.status==200,added.value.text()
+    assert p.writes==['create_site','resume_site','configure_location']
     p.close()
-    assert count()==before+2
+    assert count()==before+3
     for lang in ('EN','BN','ENG_BNG'):
         p=open_page('manager',lang)
         lake=row('Synthetic Lake Road Branch · LAKE')

@@ -216,7 +216,7 @@ with sync_playwright() as p:
     kind.select_option('FACTORY'); expect(code).to_have_value('FACTORY-1')
     every('site-form')
     kind.select_option('SHOP')
-    page.fill('#ap-input-site_name','New shop'); page.check('#ap-start-now')
+    page.fill('#ap-input-site_name','New shop'); expect(page.locator('#ap-input-effective_from')).to_be_hidden()
     page.click('.ap-sheet [type=submit]')
     page.wait_for_function("sent.some(x=>x.op==='create_site')")
     site=sent('create_site')[0]['input']
@@ -231,12 +231,11 @@ with sync_playwright() as p:
     page.locator('#ap-input-base_currency').select_option('*')
     page.fill('#ap-other-base_currency','XTS')
     page.fill('#ap-input-legal_name','Synthetic two')
-    if page.locator('#ap-start-now').count(): page.check('#ap-start-now')
-    else: page.fill('#ap-input-effective_from','2026-12-26T10:30')
+    expect(page.locator('#ap-input-effective_from')).to_be_hidden()      # the server takes no other moment than now
     page.click('.ap-sheet [type=submit]')
     page.wait_for_function("sent.some(x=>x.op==='provision_legal_entity')")
     entity=sent('provision_legal_entity')[0]['input']
-    assert (entity['base_currency'],entity['jurisdiction_key'])==('XTS','BD'),entity
+    assert (entity['base_currency'],entity['jurisdiction_key'])==('XTS','BD') and entity['effective_from'],entity
     go('#/o/settings/O16/'+ids['T']+'/f/define_attribute')
     expect(page.locator('#ap-input-attribute_key')).to_be_visible()
     expect(page.locator('#ap-input-expected_version')).to_have_count(0)

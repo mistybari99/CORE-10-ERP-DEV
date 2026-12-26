@@ -162,6 +162,9 @@ export function actionResult(op, reply) {
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
 }
+// The server starts these at the moment they reach it and at no other (038 api._live_instant). A form that asked for a time would only be refused.
+export const LIVE_NOW=Object.freeze({create_site:'effective_from',configure_location:'effective_from',pause_site:'effective_from',resume_site:'effective_at',close_site:'effective_at',
+  provision_legal_entity:'effective_from',provision_business:'effective_from',transition_business_lifecycle:'effective_at',revoke_device:'effective_at',enroll_device:'valid_from'});
 // One session-wide attempt per payload, even across different screen links to the same command.
 // A transport failure retains the key. A successful response retires it.
 export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map(), startNow) {
@@ -172,8 +175,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    const startField = ['resume_site','revoke_device'].includes(op) ? 'effective_at'
-      : ['define_attribute','create_site','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from';
+    const startField = LIVE_NOW[op] ?? (['define_attribute','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from');
     body.input = {...input,[startField]:attempt.start};
   }
   attempts.set(signature,attempt);
@@ -252,12 +254,12 @@ export function actionSheet(ctx) {
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
   const timed = grant || op === 'define_attribute';
   const siteTime = op==='create_site' || op==='resume_site';
-  const deviceAction = plan.context?.[0]==='devices';
+  const deviceAction = plan.context?.[0]==='devices', atOnce = Object.hasOwn(LIVE_NOW,op);
   const party = op==='register_party';
   const item = op==='register_item', barcode = op==='register_barcode';
   const paper = op==='capture_occurrence';
-  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
-  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || atOnce || deviceAction || op==='delegate_authority';
+  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now',checked:atOnce,hidden:atOnce}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = ['reviews','my_requests'].includes(plan.context?.[0]) && route.record && targets.length===1;
@@ -449,6 +451,7 @@ export function actionSheet(ctx) {
         };
         now.addEventListener('change',sync);
         box.insertBefore(el('label',{className:'ap-start'},now,t('ws.startNow')),control);
+        if (atOnce) sync();
       }
       fields.push({ name, type, control, fact });
       groups[group].append(box);
@@ -464,7 +467,7 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
-    const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
+    const fixedSite = atOnce && (['create_site','transition_business_lifecycle'].includes(op) ? route.business : route.site);
     const pinned = route.record && ['b04_books','treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
     if (targets.length===1 && (pinned || fixedSite || (op==='preview_activation' && route.record))) {
       target.value = '0';

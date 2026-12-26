@@ -1659,18 +1659,17 @@ export function mountApp(root, options = {}) {
       catch (error) {
         if (seat!==ws || failureOf(error).failed!==403) throw error;
         const lists=new Map(), placeOf=(kind,id)=>ownScope(op=>lists.get(op) ?? lists.set(op,read(ws,op,{},undefined,signal)).get(op),catalog,kind,id).catch(()=>null);
-        let scope_id=await placeOf(r.site?'SITE':'BUSINESS',r.site ?? r.business), site;
+        const at=async(scope_id,more={})=>{ const body=await read({...ws,scope_id},name,{...params,...more},undefined,signal); seat={...ws,scope_id}; own=more; return body; };
+        const place=await placeOf(r.site?'SITE':'BUSINESS',r.site ?? r.business);
+        if (place) try { return await at(place); }
+        catch (refused) { if (r.site || failureOf(refused).failed!==403) throw refused; }
+        if (r.site) throw error;
         // Who works in one shop only reads there. With several shops the person picks one: figures of two shops are never added up here.
-        if (!scope_id && !r.site) {
-          const mine=[];
-          for (const x of sites) { const id=await placeOf('SITE',x.id); if (id) mine.push({site:x,id}); }
-          if (mine.length>1) throw Object.assign(error,{shops:mine});
-          scope_id=mine[0]?.id; site=mine[0]?.site.id;
-        }
-        if (!scope_id) throw error;
-        const at=site ? {site_id:site} : {}, body=await read({...ws,scope_id},name,{...params,...at},undefined,signal);
-        seat={...ws,scope_id}; own=at;
-        return body;
+        const mine=[];
+        for (const x of sites) { const id=await placeOf('SITE',x.id); if (id) mine.push({site:x,id}); }
+        if (mine.length>1) throw Object.assign(error,{shops:mine});
+        if (!mine.length) throw error;
+        return await at(mine[0].id,{site_id:mine[0].site.id});
       }
     }
     function load(request) {
