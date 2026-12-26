@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d",
- "inputs": 312,
+ "source_sha256": "0e00c798b0ad763e5a0e3513930373e0cf7d32e15fc03749571bb678d07a2418",
+ "inputs": 313,
  "app_places_sha256": "f6546e75985b35f5eab45124b5059c43e44cc3dc28b05efdc1c9ac183031980c",
  "viewports": [
   320,
@@ -3185,10 +3185,13 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-demo-walk.mjs",
     "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
-   "screenshots": [],
+   "screenshots": [
+    "method"
+   ],
    "covered": true
   },
   {
