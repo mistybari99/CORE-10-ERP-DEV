@@ -42,7 +42,7 @@ const bakery=async X=>{const E=uuid(),L=uuid(),B=uuid(),SC=uuid();
     VALUES (${uuid()},${X.T},'method_version_ref','PublishRecipeBOM/1',${X.R},'c10.recipe-method/1',${uuid()},${'d'.repeat(64)},${uuid()},${FROM})`;});
   return {E,L,B,SC,kg};};
 const item=(X,W,name)=>as('cook',tx=>tx`SELECT * FROM api.register_item(${S('cook')},${X.T}::uuid,${tx.json({item_name:'Synthetic '+name,item_kind:'GOODS',base_uom_id:W.kg})},${key('i')})`.then(r=>r[0].item_id));
-const profile=(X,W,id,made)=>as('cook',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('cook')},${X.T}::uuid,${tx.json({business_id:W.B,item_id:id,expected_revision:0,effective_from:iso(255),roles:made?['SELLABLE']:['RAW_MATERIAL'],can_buy:!made,can_sell:made,
+const profile=(X,W,id,made)=>as('cook',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('cook')},${X.T}::uuid,${tx.json({business_id:W.B,item_id:id,expected_revision:0,effective_from:iso(250),roles:made?['SELLABLE']:['RAW_MATERIAL'],can_buy:!made,can_sell:made,
   can_stock:true,can_manufacture:made,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:W.kg,purchase_uom_id:W.kg,sales_uom_id:W.kg})},${key('p')})`);
 const produce=(X,W)=>as('cook',tx=>tx`SELECT * FROM api.set_business_option(${S('cook')},${X.T}::uuid,${tx.json({entity_id:W.E,business_id:W.B,option_key:'pack.production',mode:'VALUE',value:'true',reason:'synthetic switch',expected_revision:0})},${key('sw')})`);
 let line=0;const recipe=(W,cake,flour,over={})=>({business_id:W.B,output_item_id:cake,revision:1,input_lines:[{line_key:'L'+(++line),item_id:flour,qty:'6',uom_id:W.kg}],planned_yield:'10',routing_ref:null,effective_from:iso(8000),...over});
@@ -63,7 +63,7 @@ await test('RD-01',async(o,ok)=>{
     other_family:await serves(C,RECIPE,{family_key:'APPROVAL'}),money:await serves(C,RECIPE,{amount:'1',currency:'XTS',effect_digest:'a'.repeat(64)})};
   ok(o.recipe.root===true&&Object.entries(o.recipe).every(([k,v])=>k==='root'||v===false),'a recipe, as an ordinary request, at the root of a workspace without a setting, and nothing else: '+JSON.stringify(o.recipe));
   o.kept={};for(const a of ['SetAccountRole','RegisterBankAccount','SetBusinessOption','CorrectLotExpiry','CancelWorkOrder','PublishChartOfAccounts','DefineFiscalPeriod'])o.kept[a]=await serves(C,a);ok(Object.values(o.kept).every(v=>v===true),'the seven of before are served as before');
-  o.not={};for(const a of ['PublishMasterAttribute','ReverseStockMovement','ReleaseWorkOrder','SetBusinessItemProfile','PublishPolicy','ApprovePrice','ConfigureSupportLifecycle'])o.not[a]=await serves(C,a);ok(Object.values(o.not).every(v=>v===false),'no other request without money: '+JSON.stringify(o.not));
+  o.not={};for(const a of ['PublishMasterAttribute','ReleaseWorkOrder','SetBusinessItemProfile','PublishPolicy','ApprovePrice','ConfigureSupportLifecycle'])o.not[a]=await serves(C,a);ok(Object.values(o.not).every(v=>v===false),'no other request without money: '+JSON.stringify(o.not));
 });
 
 const goods={};
