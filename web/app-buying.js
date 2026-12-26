@@ -799,7 +799,8 @@ export function deskPage(ctx) {
   if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
   if (state.error) {
     alert.append(el('p',{className:'ap-note'},t(state.error.word),state.error.ref?info(state.error.ref):null));
-    if (state.error.read) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
+    // The page is drawn anew and reads again at its end: a press here cannot reach what is only set up below.
+    if (state.error.read) return wrap(button('ap.retry',()=>{ Object.assign(state,{ready:false,error:null}); draw(); }));
   }
 
   // ------------------------------------------------------------------ B12: the staged opening sheet, its approval and its posting
