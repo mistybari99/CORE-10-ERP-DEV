@@ -78,6 +78,8 @@ def journey(browser,info,server):
     page=at('head','release_work_order')
     says(page,w('ap.make.noAccount'))
     expect(page.locator('#plan')).to_have_count(0)
+    # Goods that change without a recipe are one press away from the list of what is made here.
+    page.goto(shop+'/f/work_orders'); expect(page.locator('.ap-desk a[href$="/production/PB3/f/transformations"]')).to_have_count(1)
     page.close()
     page=person('owner')
     page.goto(origin+'/#/o/money/O23/'+info['tenant']+'/f/set_account_role')

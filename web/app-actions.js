@@ -780,7 +780,10 @@ export function jobSheet(ctx) {
     rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
       el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
         : ends(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.untilDay',{time:ctx.localTime(ends(x))})}) : null)))] : null,
-    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.gave ? ctx.reload : redraw)(); }}));
+    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{
+      // Opened from the home of a business: back there, not to the form for one right.
+      if (job.business) return ctx.home(job.business);
+      delete state.job; (job.gave ? ctx.reload : redraw)(); }}));
 }
 
 // Catalog checks stay available before the subjects editor is requested.

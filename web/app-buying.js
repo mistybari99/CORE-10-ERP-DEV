@@ -3001,7 +3001,8 @@ export function deskPage(ctx) {
           q=>{ making.reset({mode:'asked',open:q.work_order_id,request:q.request_id}); draw(); }),
         groups.flatMap(([word,rows])=>rows.length ? [el('h3',{className:'ap-h',text:t(word)}),el('ul',{className:'ap-cards'},rows.map(card))] : null),
         state.book.orders.length ? null : el('p',{text:t('ap.make.none')}),state.book.next_after ? button('ap.desk.more',()=>void work(making.more)) : null,
-        making.can('release','release_work_order') ? submit('ap.make.new',()=>making.leave({mode:'start'})) : null,again());
+        making.can('release','release_work_order') ? submit('ap.make.new',()=>making.leave({mode:'start'})) : null,
+        deskReady(catalog,'transformations') ? ctx.open({...r,hub:'PRODUCTION',screen:'PB3',op:'transformations',record:undefined},t('ap.read.transformations')) : null,again());
     }};
 
   // ------------------------------------------------------------------ PB3: goods that become other goods, or the same goods in another lot, without a recipe (C-038)
@@ -3020,7 +3021,8 @@ export function deskPage(ctx) {
       const taken=new Set(book.requests.filter(openRequest).map(q=>q.change?.sheet_id));
       book.sheets=book.sheets.filter(x=>!taken.has(x.sheet_id));
       state.siteScope=state.wide ? await scopeOf('SITE',site) : state.scope;
-      if (!state.draft.mode && r.op==='transform_lot' && !changing.blocked()) state.draft.mode='write';
+      // What was asked already is seen first: nobody asks for the same twice.
+      if (!state.draft.mode && r.op==='transform_lot' && !changing.blocked() && !openRequests(book.requests,'change').length) state.draft.mode='write';
     },
     async more() {
       const body=lists(await ask('transformations',{site_id:state.site,after_transformation_id:state.book.next_after},state.scope),'changes');
@@ -3074,7 +3076,7 @@ export function deskPage(ctx) {
               s ? t('ap.change.left',{n:amountOf(s.left,s.good.unit)}) : undefined),
             field(id+'qty',t('ws.field.qty')+(s ? ' · '+unitName(s.good.unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); })),drop(ins,i,'ap.change.in'));
         }),ins.length<20 && first && shelf.some(s=>s.good.base_uom_id===unit && !ins.some(x=>x.key===s.key)) ? button('ap.change.moreIn',()=>{ ins.push({}); draw(); }) : null,
-        !first ? null : !may.length ? el('p',{className:'ap-note',text:t('ap.change.nothingFits',{unit:unitName(first.good.unit)})}) : [
+        !first ? null : !may.length ? el('p',{className:'ap-note'},t('ap.change.nothingFits',{unit:unitName(first.good.unit)})+' ',deskReady(catalog,'item_settings') ? ctx.open({...r,hub:'ITEMS',screen:'B07',op:'item_settings',record:undefined},t('ap.read.item_settings')) : null) : [
           outs.map((x,i)=>{
             const g=may.find(g=>g.item_id===x.item), id='out-'+i+'-', until=g && oldest(g.item_id);
             return el('fieldset',{className:'ap-buy-line'},title('ap.change.out',outs,i),
@@ -3347,7 +3349,7 @@ export function deskPage(ctx) {
   const RULES={
     stock:{input:{},paper:{method:'MOVING_AVERAGE'},key:'stock-rule-',test:'stock.valuation.release',name:'ap.method.average',lead:'ap.method.lead',paperWhy:'ap.method.paperWhy',after:'ap.method.openingAfter',next:['OPENING','B12']},
     recipe:{input:{action_key:'PublishRecipeBOM'},paper:{},key:'recipe-rule-',test:'recipe.method.release',name:'ap.method.recipe',lead:'ap.method.recipeLead',paperWhy:'ap.method.recipePaperWhy',after:'ap.method.recipeAfter',next:['PRODUCTION','PB1']},
-    change:{input:{action_key:'TransformLot'},paper:{},key:'change-rule-',test:'transform.method.release',name:'ap.method.change',lead:'ap.method.changeLead',paperWhy:'ap.method.changePaperWhy',after:'ap.method.changeAfter',next:['PRODUCTION','PB3']}};
+    change:{input:{action_key:'TransformLot'},paper:{},key:'change-rule-',test:'transform.method.release',name:'ap.method.change',lead:'ap.method.changeLead',paperWhy:'ap.method.changePaperWhy',after:'ap.method.changeAfter',next:['PRODUCTION','PB3'],op:'transformations'}};
   const method={
     async load() {
       const get=async name=>ruleStep((await ask('method_definitions',RULES[name].input)).rows,clock());
@@ -3375,7 +3377,8 @@ export function deskPage(ctx) {
       const several=state.rules.length>1, head=[several ? field('which',t('ap.method.which'),select('which',state.rules.map(id=>[id,t(RULES[id].name)]),state.rule,id=>{ Object.assign(state,{rule:id || 'stock',draft:{},once:{},error:null}); void work(()=>method.load()); })) : null,
         el('p',{className:'ap-lead',text:t(kind.lead)}),several ? null : facts([['ap.method.rule',t(kind.name)]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
-        el('p',{text:t(kind.after)}),r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
+        el('p',{text:t(kind.after)}),kind.op && ctx.business && deskReady(catalog,kind.op) ? ctx.open({level:'b',business:ctx.business,hub:kind.next[0],screen:kind.next[1],op:kind.op},t('ap.read.'+kind.op))
+          : r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
       const list=el('ol',{className:'ap-rows'},RULE_STEPS.map((name,i)=>el('li',{className:'ap-report-row','aria-current':name===step?'step':null},
         el('strong',{text:num(i+1)+' · '+t('ap.method.'+name)}),el('span',{text:t('ap.method.'+(did[name]?'done':name===step?'now':'later'))}))));
       if (step==='drift') return wrap(...head,el('p',{className:'ap-note',role:'alert',text:t('ap.method.drift')}),again);

@@ -79,6 +79,7 @@ def journey(browser,info,again):
     owner.goto(origin+'/#/b/'+business)
     step=owner.locator('.ap-path li').last
     expect(step.get_by_role('button')).to_have_count(2)
+    expect(step).not_to_contain_text(w('ap.home.giveMany').split('}')[1])      # one press gives them all
     shot(owner,'home-job')
     step.get_by_role('button',name=w('ap.home.giveJob',job=w('ap.job.SELLER')),exact=True).click()
     sheet=owner.locator('.ap-job')
@@ -94,6 +95,9 @@ def journey(browser,info,again):
     shot(owner,'home-job-sheet')
     sheet.locator('.ap-buy-send').click()
     expect(sheet).to_contain_text(w('ap.job.finished'),timeout=60000)
+    # Back is the home it was opened from, read again.
+    sheet.get_by_role('button',name=w('ap.back'),exact=True).click()
+    expect(owner.locator('.ap-path')).to_be_visible(); assert owner.url.endswith('/#/b/'+business),owner.url
     owner.close()
     # This tab read the list of the people before that.
     page.reload()

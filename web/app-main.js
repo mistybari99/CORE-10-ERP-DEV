@@ -2457,7 +2457,7 @@ export function mountApp(root, options = {}) {
             el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
-            rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+            rights.length>1 && !whole && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
           whole ? el('button',{type:'button',className:main,text:t('ap.home.giveJob',{job:t('ap.job.'+whole)}),onclick:()=>openJob(ws,b,{id:give.to_id,kind:whole,site:rights.find(x=>x.place_kind==='SITE')?.place_id})}) : null,
           grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
@@ -3620,7 +3620,7 @@ export function mountApp(root, options = {}) {
     // Several rights of one job are given on one page. The form below stays for a single right.
     const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
-      reload:()=>{ cache.delete(key); draw(); },changed:()=>{
+      reload:()=>{ cache.delete(key); draw(); },home:business=>{ cache.delete(key); go({level:'b',business}); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
@@ -4042,6 +4042,8 @@ export function mountApp(root, options = {}) {
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
+        // The business of this page, or the only one of the company.
+        business:r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id)),
         entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id).flatMap(x=>x.sites ?? []),
         attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
         open:(route,text)=>link(route,'ap-button',text),go:route=>{ location.hash=routeHash(route); }});

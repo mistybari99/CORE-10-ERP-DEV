@@ -49,7 +49,7 @@ SCRIPT=r"""async(before)=>{
   // Two kilograms of the milk are over since the 20th, and stay where they are.
   const shelves=()=>world.full?[{location_id:SHELF,item_id:MILK,quantity:'12',lots:[{lot_code:'MC-1',expiry_date:'2026-12-20',quantity:'2'},{lot_code:'MC-2',expiry_date:'2026-12-24',quantity:'6'},{lot_code:'MC-3',expiry_date:'2026-12-30',quantity:'4'}]},
     {location_id:SHELF,item_id:FLOUR,quantity:'40',lots:[]},{location_id:SHELF,item_id:TIN,quantity:'8',lots:[]},{location_id:COOL,item_id:FLOUR,quantity:'5',lots:[]}]:[{location_id:SHELF,item_id:MILK,quantity:'2',lots:[{lot_code:'MC-1',expiry_date:'2026-12-20',quantity:'2'}]}];
-  const boss=()=>world.me==='owner', clerk=()=>world.me==='clerk', reads=['hierarchy','status','my_authority','items','units','parties','transformations','grant_places','my_requests','reviews'];
+  const boss=()=>world.me==='owner', clerk=()=>world.me==='clerk', reads=['hierarchy','status','my_authority','items','units','parties','transformations','item_settings','grant_places','my_requests','reviews'];
   const commands={open_stock_sheet:'OpenEvidenceIntent',register_stock_sheet:'RegisterStockSheetEvidence',request_transform_approval:'TransformLot',transform_lot:'TransformLot'};
   const sum=list=>list.reduce((a,l)=>a+Math.round(Number(l.qty)*1000),0);
   // What the engine refuses, in its order: a line that is not whole, goods this business does not make, sides that do not match, goods made fresher.
@@ -249,6 +249,11 @@ with sync_playwright() as p:
     assert first['input']=={**entry,'valid_until':'2026-12-25T04:00:00.000Z'},first
     assert page.evaluate('world.sheets[0]')['sheet_kind']=='TRANSFORM' and page.evaluate('world.sheets[0]')['sheet_no']=='CH-1'
     look('asked')
+    # Opened again by its own name: what was asked is seen first, and no empty form that would ask for it twice.
+    go(place,'transform_lot')
+    expect(page.locator('.ap-desk-asked .ap-order')).to_have_count(1)
+    expect(page.locator('#in-0-item')).to_have_count(0)
+    offers('ap.change.new',1)
 
     # ------------------------------------------------ another person agreed: exactly this is written, once, at the shop
     approve()
@@ -321,8 +326,10 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ goods of which nothing here may come: said, with no form for it
     go(place,'transform_lot',places=1)
+    tap('ap.change.new')      # an older request is still in the list
     pick('in-0-item',ids['SHELF']+'/'+ids['TIN'])
     expect(app).to_contain_text(w('ap.change.nothingFits').split('{unit}')[1])
+    expect(page.locator('.ap-desk a[href*="/items/B07/f/item_settings"]')).to_have_count(1)     # the page where it is allowed
     expect(page.locator('#sheetNo')).to_have_count(0)
     pick('in-0-item',ids['SHELF']+'/'+ids['FLOUR'])
     expect(page.locator('#out-0-place')).to_have_count(0)                # one place: nothing to choose
@@ -344,6 +351,7 @@ with sync_playwright() as p:
     assert page.evaluate('world.sheets[0]')['sheet_no']=='CH-9' and all(x['scope_id']==ids['SS'] for x in sent('register_stock_sheet'))
     look('clerk')
     go(place,'transform_lot',me='owner')
+    tap('ap.change.new')
     pick('in-0-item',ids['SHELF']+'/'+ids['FLOUR'])
     page.locator('#sheet').select_option(index=1)                        # it waits for whoever writes the entry
     expect(page.locator('#sheet')).to_contain_text('CH-৯')
@@ -356,6 +364,7 @@ with sync_playwright() as p:
     offers('ap.desk.more',0)
     # ------------------------------------------------ where colours are mixed the same task opens the same page
     go('/packs/PP1','transform_lot')
+    tap('ap.change.new')
     expect(page.locator('#in-0-item')).to_be_visible()
     assert not errors,errors
     browser.close()
