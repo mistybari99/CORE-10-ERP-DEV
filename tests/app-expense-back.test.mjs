@@ -173,14 +173,14 @@ async function exercise(socketDir,database) {
     const agreed=async(q,who='rev1')=>{const id=(await ask(q).then(r=>{assert.equal(r.status,200,JSON.stringify(r.body));return r.body.receipt;})).approval_request_id;if(who)await reviewBy(who,id);return id;};
     const first=await agreed(back,null),waiting=async(who='boss',scope=A.R)=>(await page(who,scope)).take_backs,flags=async who=>(await waiting(who)).map(r=>[r.request_id,r.state,r.can_finish,r.vote_not_counted,r.why_not]);
     const [asked]=await waiting();
-    assert.deepEqual((({request_id,asked_at,valid_until,...x})=>x)(asked),{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,why_not:null,expense_id:fare,site_label:'Synthetic ONE',account_code:'5100',
+    assert.deepEqual((({request_id,asked_at,valid_until,...x})=>x)(asked),{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,why_not:null,expense_id:fare,site_label:'Synthetic ONE',account_code:'5100',account_names:null,
       description:'Synthetic rickshaw fare',amount:'120.5',currency:'XTS',reason:back.reason,custodian_id:P.till,drawer:{site_label:'Synthetic ONE',opened_at:own.opened_at,state:'OPEN'}});
     assert.deepEqual([(await waiting('boss',one.scope)).length,(await waiting('boss2',two.scope)).length],[1,0],'the requests of the own shop');
     // the reviewer reads what is taken back and into whose drawer; four people are told before the vote that theirs does not count
     const subject=await read('rev1','review_subject',{request_id:first});
     assert.deepEqual([subject.action_key,subject.amount,subject.currency,subject.document],['ReverseOperatingExpense','120.5','XTS',{expense_voucher_id:fare,reason:back.reason,custodian_id:P.till}]);
     assert.deepEqual(subject.names.map(({actual_at,...n})=>n),[{id:P.till,kind:'DRAWER',label:'Synthetic ONE',opened_at:own.opened_at,state:'OPEN'},
-      {id:fare,kind:'EXPENSE',label:'Synthetic rickshaw fare',site_label:'Synthetic ONE',account_code:'5100',paid_from:'CASH',party_label:null,amount:'120.5',currency:'XTS'}]);
+      {id:fare,kind:'EXPENSE',label:'Synthetic rickshaw fare',site_label:'Synthetic ONE',account_code:'5100',account_names:null,paid_from:'CASH',party_label:null,amount:'120.5',currency:'XTS'}]);
     for(const [who,want] of [['rev1',false],['rev2',false],['till',true],['clerk',true],['manager',true],['till2',false]])assert.equal((await read(who,'review_subject',{request_id:first})).involved,want,who);
     await reviewBy('clerk',first);assert.deepEqual(await flags(),[[first,'APPROVED',false,true,null]],'approved, and of no use');
     await quiet(async()=>refused(undo(back),422,'expense_reversal_same_person'));

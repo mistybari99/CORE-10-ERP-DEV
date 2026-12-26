@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "448f3854faeeec637212f0470332f1a86ba31b174ef527e5d999942d157b9bb8",
- "inputs": 277,
+ "source_sha256": "671270543938619474dcfefebab551f6058e1507f96d4e5158fdf06d49b150ba",
+ "inputs": 279,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 277,
+  "ops": 279,
   "covered": 264,
   "held": 84,
-  "gap_functions": 130
+  "gap_functions": 129
  },
  "ops": [
   {
@@ -6740,6 +6740,46 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "account_names",
+   "route": "POST /api/v1/workspace/account_names",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_account_names",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_account_name",
+   "route": "POST /api/v1/workspace/set_account_name",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetAccountName",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_account_name",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_account_name"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "set_account_role",
@@ -13667,10 +13707,6 @@
   {
    "function": "api.work_order_undoings",
    "migration": "203_b05_mfg_undo.sql"
-  },
-  {
-   "function": "api.set_account_name",
-   "migration": "204_b04_eng_account_names.sql"
   },
   {
    "function": "api.account_names",

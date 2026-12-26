@@ -285,6 +285,10 @@ async function exercise(socketDir,database) {
     const window=v=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;return (await tx`UPDATE pol.review_intent_binding b SET valid_until=${v} FROM (SELECT valid_until FROM pol.review_intent_binding WHERE request_id=${r7}) o WHERE b.request_id=${r7} RETURNING o.valid_until AS was`)[0].was;});
     const was=await window(now(-1000));assert.equal(await view('head'),undefined);await quiet(async()=>refused(send('head','cancel_work_order',{...drop,review_id},A.R),422,'review_window_closed'));await window(was);
     await A.grant('maker','CancelWorkOrder');
+    // K-195 (5): somebody who agreed may not approve now, so the command would refuse it: ask again
+    const votes=yes=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${yes?null:new Date()} WHERE tenant_id=${A.T} AND membership_id=${A.m.rev2} AND action_key='ReviewAction'`;});
+    await votes(false);const w9=await view('head');assert.deepEqual([w9.state,w9.can_finish,w9.review_id],['ASK_AGAIN',false,null]);
+    await quiet(async()=>refused(send('head','cancel_work_order',{...drop,review_id},A.R),422,'approval_reviewer_no_longer_authorized'));await votes(true);assert.deepEqual((await view('head')).review_id,review_id);
     assert.deepEqual([(await view('lead',A.R)),(await view('maker')).can_finish,(await view('cook')).can_finish],[undefined,false,false],'only who asked applies it, also where somebody else holds the right');
     const usex=await sheet('INPUT_USE','USE-5');await done('cook','consume_inputs',{work_order_id:ox,lines:[line('milk','2')],actual_at:now(),sheet_id:usex},one.scope);
     assert.deepEqual([(await view('head')).can_finish,(await view('head')).stale],[false,'work_order_has_materials']);await quiet(async()=>refused(send('head','cancel_work_order',{...drop,review_id},A.R),422,'work_order_has_materials'));
