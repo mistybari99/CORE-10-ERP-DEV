@@ -82,7 +82,7 @@ const regItem=(who,T,name,uom)=>as(who,tx=>tx`SELECT * FROM api.register_item(${
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.g,U.kg,'1','1000');await conv(U.pinch,U.kg,'1','3');await conv(U.sack,U.kg,'50','1');
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 for(const b of [BA,BA2,BZ])await grantAt(A,'setter','SetBusinessItemProfile',b.scope);await grantAt(B,'other','SetBusinessItemProfile',BB.scope);
 const setProfile=(b,item,over={},who='setter',uom=U.kg)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${b.X.T}::uuid, ${tx.json({business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(250),roles:['RAW_MATERIAL','SELLABLE'],can_buy:true,can_sell:true,can_stock:true,
   can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
