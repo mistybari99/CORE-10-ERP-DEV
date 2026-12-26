@@ -6,6 +6,8 @@
 --     done when nothing is owed back any more (GIVE_CASH). Both name the sale (order_id). transfer stands there only where the business has two open shops. While the business has not
 --     switched production on, making says SWITCH_ON with optional: true: a shop that makes nothing has nothing to do there, and the page need not wait for it. The same for goods between two shops and goods back from a customer that nobody has begun.
 --   * A step at one shop says which one (site_id). An account the books still need is named (role_key) and asked for before the work that would be refused without it.
+--   * What a page needs is asked for together (C10-FLOW, 8092985333): the paper and the command of one press are one person's, and the page has to find the place: api._ui_who_opens (new, private).
+--     Whoever cannot open it gets SwitchContext there with the rest. Without this the home sent the receiver of goods to a page that could not open.
 --   * api._ui_rule_task and api._ui_step (new, private): the task of a method and what a step says, as 239 had them, now for more than one method and more than seven steps. api._ui_place_for: the shop where I can, else
 --     where somebody can. api._ui_business_steps and api.ui_business_home (197) use them; the first seven steps say what they said.
 --   * api.ui_business_home: who holds one of the rights of the new steps at this business opens the page too, and reads whose turn it is. Figures stay the Owner's.
@@ -64,13 +66,24 @@ BEGIN
     RETURN jsonb_strip_nulls(jsonb_build_object('state', st, 'task', job, 'op', op, 'acts', to_jsonb(acts), 'places', to_jsonb(places), 'never', to_jsonb(never), 'only', one_only, 'platform', platform, 'reason', why, 'starts_at', starts));
 END $$;
 
+-- Of these people, those whose page finds the place of the work: the Owner and whoever gives rights read every place; everybody else those where they may choose to work (SwitchContext). A page
+-- of a business or a legal entity also opens from the root, for a right that is held there; a page of a shop does not.
+CREATE FUNCTION api._ui_who_opens(p_tenant uuid, p_people uuid[], p_acts text[], p_places uuid[]) RETURNS uuid[]
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT coalesce(array_agg(p.id ORDER BY p.id), '{}') FROM iam.principal p
+     WHERE p.id = ANY (p_people) AND (p.id = iam.workspace_owner(p_tenant) OR iam.root_grant_fact(p.auth_subject, p_tenant, mdm._tenant_root(p_tenant), 'GrantAuthority') IS NOT DISTINCT FROM 'ROOT_ALLOW_FACT'
+        OR NOT EXISTS (SELECT FROM unnest(p_acts, p_places) q(act, place) JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=q.place AND g.scope_kind<>'TENANT'
+                        WHERE NOT EXISTS (SELECT FROM iam.resolve_scope_fact(p.auth_subject, p_tenant, q.place, 'SwitchContext') f WHERE f.fact LIKE '%_ALLOW_FACT')
+                          AND (g.scope_kind='SITE' OR NOT EXISTS (SELECT FROM iam.resolve_scope_fact(p.auth_subject, p_tenant, mdm._tenant_root(p_tenant), q.act) f WHERE f.fact LIKE '%_ALLOW_FACT'))))
+$$;
+
 -- One step as the page reads it, from its draft: whose turn it is, or which right nobody holds yet.
 CREATE FUNCTION api._ui_step(p_tenant uuid, p_me uuid, p_owner boolean, p_no integer, p_draft jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
 DECLARE root uuid := mdm._tenant_root(p_tenant); st text := p_draft->>'state'; job text := p_draft->>'task'; op text := p_draft->>'op'; platform text := p_draft->>'platform'; why text := p_draft->>'reason';
         acts text[] := ARRAY(SELECT jsonb_array_elements_text(p_draft->'acts')); places uuid[] := ARRAY(SELECT jsonb_array_elements_text(p_draft->'places')::uuid);
         never uuid[] := array_remove(ARRAY(SELECT jsonb_array_elements_text(p_draft->'never')::uuid), NULL); one_only uuid := (p_draft->>'only')::uuid;
-        papers text[] := CASE WHEN p_draft ? 'papers' THEN ARRAY(SELECT jsonb_array_elements_text(p_draft->'papers')) END; paper_at uuid[]; can uuid[]; next_ones uuid[]; best uuid; step jsonb;
+        papers text[] := CASE WHEN p_draft ? 'papers' THEN ARRAY(SELECT jsonb_array_elements_text(p_draft->'papers')) END; better text[]; work text[]; work_at uuid[]; can uuid[]; next_ones uuid[]; best uuid; step jsonb;
 BEGIN
     -- a review is for whoever reviews, wherever the work is
     IF job='REVIEW' THEN op := 'review_approve'; acts := ARRAY['ReviewAction']; places := ARRAY[root]; END IF;
@@ -82,12 +95,20 @@ BEGIN
                             AND EXISTS (SELECT FROM sas.platform_authority_grant g WHERE g.principal_id=p.id AND g.capability_key=platform AND g.state='ACTIVE')
                             AND EXISTS (SELECT FROM iam._tenant_actor(p.auth_subject, p_tenant) t WHERE t.principal_id=p.id) AND EXISTS (SELECT FROM api._platform_authority(p.auth_subject, platform)) ORDER BY p.id);
         ELSE
-            -- the paper of the work: one person who can write it too comes first; else who may give the command, if somebody else can write it; else both rights are missing
-            IF papers IS NOT NULL THEN
-                paper_at := array_fill(places[1], ARRAY[cardinality(papers)]);
-                IF cardinality(api._ui_who_can(p_tenant, acts || papers, places || paper_at, never, one_only))>0 OR cardinality(api._ui_who_can(p_tenant, papers, paper_at, NULL, NULL))=0 THEN acts := acts || papers; places := places || paper_at; END IF;
+            -- the page writes the paper and gives the command in one go, so it is one person who may do both
+            IF papers IS NOT NULL THEN acts := acts || papers; places := places || array_fill(places[1], ARRAY[cardinality(papers)]); END IF;
+            -- who can do the next thing too comes first; nobody has to be given that right for this one
+            better := ARRAY(SELECT jsonb_array_elements_text(p_draft->'better'));
+            can := api._ui_who_opens(p_tenant, api._ui_who_can(p_tenant, acts || better, places || array_fill(places[1], ARRAY[cardinality(better)]), never, one_only), acts, places);
+            IF cardinality(better)>0 AND cardinality(can)=0 THEN can := api._ui_who_opens(p_tenant, api._ui_who_can(p_tenant, acts, places, never, one_only), acts, places); END IF;
+            -- nobody: then the right to work at that place is among what may be missing
+            IF cardinality(can)=0 THEN
+                -- and what nobody at all may do next is given in the same go
+                IF cardinality(better)>0 AND cardinality(api._ui_who_can(p_tenant, better, array_fill(places[1], ARRAY[cardinality(better)]), NULL, NULL))=0 THEN
+                    places := places || array_fill(places[1], ARRAY[cardinality(better)]); acts := acts || better; END IF;
+                SELECT acts || array_agg('SwitchContext'::text ORDER BY g.id), places || array_agg(g.id ORDER BY g.id) INTO work, work_at FROM iam.scope_registry g WHERE g.tenant_id=p_tenant AND g.scope_kind<>'TENANT' AND g.id = ANY (places);
+                acts := coalesce(work, acts); places := coalesce(work_at, places);
             END IF;
-            can := api._ui_who_can(p_tenant, acts, places, never, one_only);
             -- the next task needs another person: whoever alone could do that one is not sent into a dead end here while somebody else can do this
             IF job IN ('STAGE','PROOF','REQUEST','BANK_REQUEST','RECIPE','SETTLE') AND cardinality(can)>1 THEN
                 next_ones := api._ui_who_can(p_tenant, ARRAY[CASE job WHEN 'STAGE' THEN 'ApproveOpening' ELSE 'ReviewAction' END], ARRAY[root], NULL, NULL);
@@ -281,7 +302,7 @@ BEGIN
             d := CASE WHEN r.now='OPEN' THEN jsonb_build_object('task', 'SELL', 'op', 'commit_order', 'acts', ARRAY['CommitOrder'])
                       -- a drawer on hold is let go by somebody else than who held it and whose it is
                       WHEN r.now='HELD' THEN jsonb_build_object('task', 'DRAWER_OPEN', 'op', 'b04_manage_cash_shift', 'acts', ARRAY['ManageCashShift'], 'never', ARRAY[r.custodian_id, r.held_by])
-                      ELSE jsonb_build_object('task', 'DRAWER_OPEN', 'op', 'b04_manage_cash_shift', 'acts', ARRAY['ManageCashShift'], 'papers', ARRAY['CommitOrder','OpenEvidenceIntent','RegisterCashCountEvidence']) END
+                      ELSE jsonb_build_object('task', 'DRAWER_OPEN', 'op', 'b04_manage_cash_shift', 'acts', ARRAY['ManageCashShift'], 'papers', ARRAY['OpenEvidenceIntent','RegisterCashCountEvidence'], 'better', ARRAY['CommitOrder']) END
                  || jsonb_build_object('places', ARRAY[x], 'place', x);
         END IF;
     END IF;
@@ -489,7 +510,7 @@ BEGIN
 END $$;
 
 DO $own$ DECLARE f text; BEGIN
-    FOREACH f IN ARRAY ARRAY['api._ui_place_for(uuid,text[],uuid[],uuid)','api._ui_rule_task(uuid,text)','api._ui_step(uuid,uuid,boolean,integer,jsonb)','api._ui_role_missing(uuid,uuid,uuid,text[],timestamptz)',
+    FOREACH f IN ARRAY ARRAY['api._ui_place_for(uuid,text[],uuid[],uuid)','api._ui_rule_task(uuid,text)','api._ui_step(uuid,uuid,boolean,integer,jsonb)','api._ui_who_opens(uuid,uuid[],text[],uuid[])','api._ui_role_missing(uuid,uuid,uuid,text[],timestamptz)',
                              'api._ui_live_drawer(uuid,uuid[],uuid)','api._ui_drawer_task(uuid,uuid,uuid,boolean,jsonb)','api._ui_day_steps(uuid,uuid,uuid,uuid,uuid[],jsonb,boolean)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);

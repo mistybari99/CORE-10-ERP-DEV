@@ -107,7 +107,7 @@ async function exercise(host) {
     const holds=(who,action,scope)=>`INSERT INTO iam.authority_grant SELECT (jsonb_populate_record(g,jsonb_build_object('id',gen_random_uuid(),'action_key','${action}','scope_id','${scope}',
       'membership_id',(SELECT m.id FROM iam.membership m WHERE m.tenant_id='${T}' AND m.principal_id='${P[who]}')))).* FROM iam.authority_grant g WHERE g.tenant_id='${T}' AND g.action_key='ReviewAction' AND g.revoked_at IS NULL LIMIT 1`;
     // the home alone leads, until the step is done. Returned: who did what
-    const follow=async k=>{const trail=[];
+    const given={},follow=async k=>{const trail=[];
       for(let i=0;i<40;i++){
         const s=await step('owner',k);
         if(s.state==='DONE')return trail;
@@ -115,7 +115,7 @@ async function exercise(host) {
         if(s.task==='GIVE_RIGHT'){assert.equal(s.state,'YOURS');const who=PEOPLE.find(x=>P[x]===s.give.to_id);assert.ok(who,k+' '+JSON.stringify(s));assert.notEqual(who,'owner');
           for(const g of s.give.rights){assert.ok(g.place_kind==='TENANT'||g.place_label,JSON.stringify(g));
             await done('owner',g.place_kind==='TENANT'?'grant_authority':'grant_authority_below_root',{subject_id:s.give.to_id,action_key:g.action_key,...(g.place_kind==='TENANT'?{}:{place_id:g.place_id}),valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});}
-          trail.push('GIVE '+who+' '+s.then);await wait(60);continue;}
+          given[s.then]??=s.give.rights.map(r=>r.action_key).sort();trail.push('GIVE '+who+' '+s.then);await wait(60);continue;}
         // whom it waits for: the platform person by name, else the one member whose own home says it is his
         let who=s.state==='YOURS'?'owner':PLATFORM[s.waits_on[0]];
         if(!who){assert.ok(s.waits_on.length,k+' '+JSON.stringify(s));for(const x of PEOPLE){const r=await call(x,'business_home',here);if(r.status===200&&r.body.steps.find(y=>y.key===k).state==='YOURS'){who=x;break;}}}
@@ -124,6 +124,8 @@ async function exercise(host) {
         const mine=who==='owner'||s.task.startsWith('PROOF_')?s:await step(who,k);assert.deepEqual([mine.state,mine.task,mine.op],[mine===s?s.state:'YOURS',s.task,s.op],who+' '+JSON.stringify([s,mine]));
         // who asked does not approve, also when he may approve what others ask
         if(s.task==='REVIEW')assert.equal((await bent(k,[holds(trail.at(-1).split(' ')[0],'ReviewAction',R)],trail.at(-1).split(' ')[0])).state,'WAITING',k);
+        // the page finds the shop of the work in this person's own list of places (C10-FLOW, 8092985333)
+        if(who!=='owner'&&mine.site_id&&s.task!=='REVIEW')assert.ok((await read(who,'work_context')).rows.some(r=>r.kind==='PLACE'&&r.scope_id===at(mine.site_id).scope),who+' '+JSON.stringify(mine));
         assert.ok(DO[s.op],k+' '+JSON.stringify(s));await DO[s.op](who,mine);trail.push(who+' '+s.task+' '+s.op);
       }
       assert.fail(k+' does not end: '+trail.join(' | '));};
@@ -180,6 +182,12 @@ async function exercise(host) {
     says(await bent('expense',['DELETE FROM fin.expense_voucher']),'YOURS','REQUEST','request_operating_expense_approval');
     // a voucher that an expense has used is not offered for another one
     says(await bent('expense',['UPDATE fin.expense_voucher SET business_id=gen_random_uuid()']),'YOURS','VOUCHER','open_expense_voucher');
+    // who receives writes the paper of it too, although the sender could write one, and may choose to work in that shop. With one of the three missing it is not his turn
+    assert.deepEqual(given.b04_confirm_receipt,['ConfirmReceipt','OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext']);
+    const dest=at(await siteOf('inv.transfer','to_site_id')).scope,sender=[holds('clerk','RegisterStockSheetEvidence',dest)];
+    for(const lost of ['RegisterStockSheetEvidence','SwitchContext']){
+      const s=await bent('transfer',['DELETE FROM inv.transfer_event_line','DELETE FROM inv.transfer_event',...sender,`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='${lost}' AND membership_id=(SELECT m.id FROM iam.membership m WHERE m.tenant_id='${T}' AND m.principal_id='${P[taker]}')`]);
+      says(s,'YOURS','GIVE_RIGHT','grant_authority_below_root','b04_confirm_receipt',taker,[lost]);}
     // three of five arrived: what did not is settled, asked at the shop it left
     const part=await bent('transfer',['UPDATE inv.transfer_event_line SET base_qty=3']);
     says(part,'YOURS','GIVE_RIGHT','grant_authority_below_root','request_transfer_settlement_approval','clerk',['SettleTransfer']);assert.equal(part.site_id,await siteOf('inv.transfer','from_site_id'));
@@ -192,6 +200,9 @@ async function exercise(host) {
     // nothing sold, no drawer open: it is opened before a sale; one that is open is sold from; and where a price needs a second person, not the one who wrote the list
     const unsold=['DELETE FROM com.customer_order'],noPrice=[...unsold,'DELETE FROM com.price_rule'];
     says(await bent('sale',unsold,'clerk'),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');says(await bent('sale',[...unsold,'DELETE FROM pay.cash_shift_event'],'clerk'),'YOURS','SELL','commit_order');
+    // who runs the drawer need not be who sells, as long as somebody else may sell: he is not asked to take that right too
+    const nobodyBoth=[...unsold,`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='ManageCashShift'`,...sites.flatMap(s=>['ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence','SwitchContext'].map(a=>holds(neither,a,s.scope)))];
+    says(await bent('sale',nobodyBoth,neither),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');
     says(await bent('sale',noPrice,'clerk'),'YOURS','PRICE','approve_price');says(await bent('sale',[...noPrice,'UPDATE com.sales_setting SET price_needs_second_person=true'],'clerk'),'WAITING','PRICE','approve_price');
     says(await bent('sale',[...unsold,"UPDATE com.price_rule SET effective_from=now()+interval '1 day'"]),'WAITING','START',undefined);
     // the money of a sale did not come: the sale is not done, and the day does not end before it; on credit nobody waits for it
@@ -200,8 +211,10 @@ async function exercise(host) {
     says(await bent('day_end',[...unpaid,openDrawer],'clerk'),'LATER',undefined,undefined);says(await bent('sale',[...unpaid,'UPDATE com.customer_order SET on_credit=true'],'clerk'),'DONE',undefined,undefined);
     // into an open drawer, and only by whose it is where the business says so
     says(await bent('sale',unpaid,'clerk'),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');
-    const others=[holds(neither,'RecordCashTender',main.scope),holds(neither,'RecordCashTender',sites.find(s=>s!==main&&s.id!==main.id)?.scope??main.scope)],own='UPDATE com.sales_setting SET cash_only_into_own_drawer=';
+    const others=sites.flatMap(s=>['RecordCashTender','SwitchContext'].map(a=>holds(neither,a,s.scope))),own='UPDATE com.sales_setting SET cash_only_into_own_drawer=';
     says(await bent('sale',[...unpaid,openDrawer,...others,own+'false'],neither),'YOURS','TAKE_CASH','b04_record_cash_tender');says(await bent('sale',[...unpaid,openDrawer,...others,own+'true'],neither),'WAITING','TAKE_CASH','b04_record_cash_tender');
+    // a right at the root alone does not open the page of a shop
+    says(await bent('sale',[...unpaid,openDrawer,own+'false',holds(neither,'RecordCashTender',R),...sites.map(s=>holds(neither,'RecordCashTender',s.scope))],neither),'WAITING','TAKE_CASH','b04_record_cash_tender');
     // nobody has to bring anything back, or send anything to another shop: the page need not wait for it; what was begun is not optional
     for(const [k,sqls,want] of [['sale_back',['DELETE FROM com.return_line','DELETE FROM com.return_case'],true],['transfer',['DELETE FROM inv.transfer'],true],['transfer',['DELETE FROM inv.transfer_event_line','DELETE FROM inv.transfer_event'],undefined]])
       assert.equal((await bent(k,sqls,'clerk')).optional,want,k);
