@@ -35,6 +35,8 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',request_operating_expense_approval:'RecordOperatingExpense',
   b04_record_operating_expense:'RecordOperatingExpense',
   b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
+  release_work_order:'ReleaseWorkOrder',consume_inputs:'ConsumeInputs',return_inputs:'ReturnInputs',record_yield:'RecordYield',request_yield_approval:'RecordYield',
+  request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 

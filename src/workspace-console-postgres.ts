@@ -44,6 +44,8 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
   dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
+  release_work_order:'api.release_work_order(text,uuid,jsonb,text)',consume_inputs:'api.consume_inputs(text,uuid,jsonb,text)',return_inputs:'api.return_inputs(text,uuid,jsonb,text)',
+  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
@@ -102,7 +104,12 @@ const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-
   command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 // W-03: a line is known by its place in the list, so the approval and the command that follows it say the same.
-const numbered=(lines:unknown)=>((lines??[]) as Record<string,unknown>[]).map((l,n)=>({line_key:String(n+1),...l}));
+const numbered=(lines:unknown,after=0)=>((lines??[]) as Record<string,unknown>[]).map((l,n)=>({line_key:String(after+n+1),...l}));
+// PB2: what came out of an order, in the words of the command, for the approval and the command alike; the spoiled lines are numbered after the good ones.
+const yieldOf=(i:In)=>({work_order_id:i.work_order_id,output_lines:numbered(i.output_lines),waste_lines:numbered(i.waste_lines,((i.output_lines??[]) as unknown[]).length),
+  cost_evidence_ids:[i.sheet_id],final:true,actual_at:i.actual_at});
+const unmadeOf=(i:In)=>({yield_id:i.yield_id,reason:i.reason,evidence_id:i.sheet_id});
+const cancelOf=(i:In)=>({work_order_id:i.work_order_id,reason:i.reason});
 const restOf=(i:In)=>({transfer_id:i.transfer_id,settlement_kind:i.settlement_kind,lines:numbered(i.lines),reason:i.reason,actual_at:i.actual_at,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
@@ -185,6 +192,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
   stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
     ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
+  work_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_work_orders(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,
+    ${(i.after_work_order_id as string|undefined)??null}::uuid,${(i.show as string|undefined)??null}::text) AS r`).r,
   stock_transfers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_transfers(${s},${t}::uuid,${sc}::uuid,${(i.after_transfer_id as string|undefined)??null}::uuid,
     ${(i.show as string|undefined)??null}::text) AS r`).r,
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
@@ -446,6 +455,15 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
   request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
   b04_record_disposition:native('record_disposition',wasteOf),
+  release_work_order:native('release_work_order',i=>({bom_version_id:i.bom_version_id,site_id:i.site_id,output_item_id:i.output_item_id,planned_qty:i.planned_qty,planned_start:i.planned_start})),
+  consume_inputs:native('consume_inputs',i=>({work_order_id:i.work_order_id,input_lines:numbered(i.lines),evidence_ids:[i.sheet_id],actual_at:i.actual_at})),
+  return_inputs:native('return_inputs',i=>({work_order_id:i.work_order_id,issue_ref:i.issue_ref,lines:numbered(i.lines),actual_at:i.actual_at,evidence_id:i.sheet_id})),
+  record_yield:native('record_yield',yieldOf),
+  request_yield_approval:askApproval('RecordYield',yieldOf),
+  request_work_order_cancellation:askRequest('CancelWorkOrder','cancel_work_order',cancelOf),
+  cancel_work_order:native('cancel_work_order',i=>({...cancelOf(i),review_id:i.review_id})),
+  request_yield_reversal_approval:askApproval('ReverseYield',unmadeOf),
+  reverse_yield:native('reverse_yield',unmadeOf),
   // W-03: the shipment's own id follows from the workspace and the request key, so the same request sent again is the same shipment.
   b04_dispatch_stock:b04(async({q,s,t,i,k})=>{await present(q,'dispatch_stock');
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.dispatch_stock(${s},${t}::uuid,${json(q,{transfer_id:documentId(t.toLowerCase(),k),from_location_id:i.from_location_id,to_location_id:i.to_location_id,
@@ -567,6 +585,9 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
   request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
   stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
+  work_orders:['api.ui_work_orders'],release_work_order:['api.release_work_order'],consume_inputs:['api.consume_inputs'],return_inputs:['api.return_inputs'],record_yield:['api.record_yield'],
+  request_yield_approval:['api.request_effect_review','api.record_yield'],request_work_order_cancellation:['api.request_action','api.cancel_work_order'],cancel_work_order:['api.cancel_work_order'],
+  request_yield_reversal_approval:['api.request_effect_review','api.reverse_yield'],reverse_yield:['api.reverse_yield'],
   stock_transfers:['api.ui_stock_transfers'],b04_dispatch_stock:['api.dispatch_stock'],b04_confirm_receipt:['api.confirm_receipt'],request_transfer_settlement_approval:['api.request_effect_review','api.settle_transfer'],
   b04_settle_transfer:['api.settle_transfer'],b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],

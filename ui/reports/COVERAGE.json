@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "ece1b074748478f2ad91c0d926e4364bf58939b8914225367bbbbac4bb924565",
- "inputs": 275,
+ "source_sha256": "bab00aa96f51f4f6dd25de7c79ed859e53050f75c68731fed7ef631c932b28a8",
+ "inputs": 277,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 267,
+  "ops": 277,
   "covered": 264,
   "held": 84,
-  "gap_functions": 136
+  "gap_functions": 130
  },
  "ops": [
   {
@@ -8314,6 +8314,222 @@
    "covered": true
   },
   {
+   "op": "work_orders",
+   "route": "POST /api/v1/workspace/work_orders",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_work_orders",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "release_work_order",
+   "route": "POST /api/v1/workspace/release_work_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReleaseWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.release_work_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.release_work_order"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "consume_inputs",
+   "route": "POST /api/v1/workspace/consume_inputs",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConsumeInputs",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.consume_inputs",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.consume_inputs"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "return_inputs",
+   "route": "POST /api/v1/workspace/return_inputs",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReturnInputs",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.return_inputs",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.return_inputs"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "record_yield",
+   "route": "POST /api/v1/workspace/record_yield",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.record_yield",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.record_yield"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_yield_approval",
+   "route": "POST /api/v1/workspace/request_yield_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_yield_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_work_order_cancellation",
+   "route": "POST /api/v1/workspace/request_work_order_cancellation",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_work_order_cancellation"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "cancel_work_order",
+   "route": "POST /api/v1/workspace/cancel_work_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.cancel_work_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.cancel_work_order"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_yield_reversal_approval",
+   "route": "POST /api/v1/workspace/request_yield_reversal_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_yield_reversal_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "reverse_yield",
+   "route": "POST /api/v1/workspace/reverse_yield",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.reverse_yield",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.reverse_yield"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_approve_supplier_qualification",
    "route": "POST /api/v1/workspace/b04_approve_supplier_qualification",
    "kind": "command",
@@ -13437,22 +13653,6 @@
    "migration": "196_b05_mfg_recipe_bom.sql"
   },
   {
-   "function": "api.release_work_order",
-   "migration": "200_b05_mfg_work_order.sql"
-  },
-  {
-   "function": "api.consume_inputs",
-   "migration": "200_b05_mfg_work_order.sql"
-  },
-  {
-   "function": "api.return_inputs",
-   "migration": "200_b05_mfg_work_order.sql"
-  },
-  {
-   "function": "api.record_yield",
-   "migration": "201_b05_mfg_yield.sql"
-  },
-  {
    "function": "api.work_orders",
    "migration": "201_b05_mfg_yield.sql"
   },
@@ -13463,14 +13663,6 @@
   {
    "function": "api.transformations",
    "migration": "202_b05_mfg_transform.sql"
-  },
-  {
-   "function": "api.reverse_yield",
-   "migration": "203_b05_mfg_undo.sql"
-  },
-  {
-   "function": "api.cancel_work_order",
-   "migration": "203_b05_mfg_undo.sql"
   },
   {
    "function": "api.work_order_undoings",
