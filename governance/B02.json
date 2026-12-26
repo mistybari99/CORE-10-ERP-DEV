@@ -4042,7 +4042,8 @@
         "201": "B05-2-YIELD",
         "202": "B05-2-TRANSFORM",
         "203": "B05-2-UNDO",
-        "204": "B04-ENG-ACCOUNT-NAME"
+        "204": "B04-ENG-ACCOUNT-NAME",
+        "205": "B04-ENG-APPROVER-CURRENT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4779,6 +4780,11 @@
           "from": "B04-ENG-DEFAULT-REQUEST",
           "to": "B05-2-UNDO",
           "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "pol.effect_approval_valid": {
+          "from": "B04-K158-DEFAULT-APPROVAL",
+          "to": "B04-ENG-APPROVER-CURRENT",
+          "reason": "205 (Center K-185 (8)) adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything 132 decided stays"
         }
       },
       "may_replace": {
@@ -5298,6 +5304,9 @@
           "api._work_order_open_from",
           "api._work_order_state",
           "pol.default_route_serves"
+        ],
+        "B04-ENG-APPROVER-CURRENT": [
+          "pol.effect_approval_valid"
         ]
       },
       "lane_number_map": {
