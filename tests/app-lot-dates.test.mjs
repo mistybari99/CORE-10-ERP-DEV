@@ -308,6 +308,12 @@ with sync_playwright() as p:
     q=sent('request_lot_expiry')[-1]['input']
     assert 'expiry_date' not in q and q['current_expiry_date']=='2027-01-05' and q['sheet_id']==ids['OLD'],q
     says('ap.lot.noDate')
+    # That paper is spoken for: another lot needs its own.
+    go('lots')
+    card(bn('M-2')).first.click()
+    tap('ap.lot.fix')
+    expect(page.locator('#sheetNo')).to_have_count(1)
+    expect(page.locator('#sheet')).to_have_count(0)
 
     # A lot on a later page of the list is found again after the page is read anew.
     go('lots',paged=True,ask=None)

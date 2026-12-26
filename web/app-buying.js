@@ -502,7 +502,8 @@ const REFUSALS={
   first:'opening_stock_not_first',
   kind:'expense_reclassification_account_has_role expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
   makeNoApproval:'yield_needs_no_approval',
-  changed:'lot_expiry_changed_meanwhile recipe_revision_conflict recipe_review_unknown item_profile_revision_conflict item_profile_already_suspended item_profile_nothing_to_suspend work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
+  changed:'chart_revision_not_next chart_definition_version_already_registered lot_expiry_changed_meanwhile recipe_revision_conflict recipe_review_unknown item_profile_revision_conflict item_profile_already_suspended item_profile_nothing_to_suspend work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
+  chartOther:'chart_revision_changes_account',
   recipeSelf:'recipe_made_of_itself recipe_too_deep',
   recipeGoods:'recipe_output_unknown recipe_output_not_made_here recipe_output_not_stocked recipe_input_not_stocked recipe_names_goods_not_stock RECIPE_UNIT_CHANGED',
   recipeMethod:'RECIPE_METHOD_NOT_REGISTERED RECIPE_METHOD_AMBIGUOUS',
@@ -612,7 +613,7 @@ const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DE
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
-export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,actions=[]}) {
+export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
   let missed=0;
@@ -703,13 +704,13 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     ['ap.opt.asked',doc.mode==='INHERIT' ? t(doc.business_id ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : ruleSays(doc.mode==='NONE' ? null : doc.value)]] : [];
   const asked=body.amount && money(body.amount,currency);
   const head=[['ap.desk.askedSum',asked],['ap.desk.askedAt',stamp(body.asked_at)+' · '+t('ap.dhaka')],
-    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null],...ruleFacts].filter(([,v])=>v)
+    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null],['ap.chart.list',chart && t('ap.chart.version',{n:code(String(chart.version))})],...ruleFacts].filter(([,v])=>v)
     .flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]);
   const parts=[];
   if (doc && typeof doc==='object') {
     const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
-    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : [])],head));
+    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : []),...(chart ? ['account_definition_ref','revision'] : [])],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
     // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
     const kept=names.get(doc.refund_id);
@@ -725,7 +726,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (seen.length) parts.push(el('section',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),
       el('ul',{className:'ap-rows'},seen.map(x=>el('li',{},[displayName(x.item_label ?? names.get(x.item_id)?.label),stamp(x.counted_at)+' · '+t('ap.dhaka')].filter(Boolean).join(' · ')))),el('p',{text:t('ap.desk.countedWhy')})));
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
-  } else parts.push(el('dl',{className:'ap-desk-facts'},head),el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
+  } else parts.push(el('dl',{className:'ap-desk-facts'},head),chart ? null : el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
+  // Nobody agrees to a list of accounts without having read it.
+  if (chart) parts.push(chart.accounts ? chartRows({el,t,has,code,publicName,profile},chart.accounts,chart.known) : el('p',{className:'ap-note',role:'alert',text:t('ap.chart.unread')}));
   // Said before the vote. Afterwards only a new request helps.
   if (body.involved===true && body.mine!==true) parts.unshift(el('p',{className:'ap-note',role:'note',text:t('ap.desk.voteLost')}));
   return el('div',{className:'ap-card ap-subject'},
@@ -749,6 +752,56 @@ export function ruleStep(rows,now) {
   const lapsed=all('REQUEST').some(x=>x.version_key===schema.version_key && x.state==='ASK_AGAIN');
   return {schema,paper:papers[0],proof,last,yes,request,lapsed,rule,release:all('RELEASE')[0],has,
     step:rule ? null : schema.state==='DRIFT' ? 'drift' : RULE_STEPS.find(x=>!has[x])};
+}
+
+// ---------------------------------------------------------------- the list of accounts of the books (K-189 (2), K-196)
+const ACCOUNT_KINDS=['ASSET','LIABILITY','EQUITY','INCOME','EXPENSE'];
+const versionNo=x=>Number(x.version_key.slice(x.version_key.lastIndexOf('/')+1));
+// Where the next version of one list stands. The rows come newest first; the version, the paper and the approval are all named by the server.
+export function chartNow(rows,now,which) {
+  const all=kind=>rows.filter(x=>x?.kind===kind), live=x=>!x.valid_to || Date.parse(x.valid_to)>now, ready=x=>x.state==='READY' && live(x);
+  const keys=all('NEXT').map(x=>x.chart_key), key=keys.includes(which) ? which : keys.find(k=>k===all('CHART')[0]?.chart_key) ?? all('PAPER').find(ready)?.chart_key ?? 'accounts';
+  const next=all('NEXT').find(x=>x.chart_key===key), mine=x=>x.version_key===version;
+  const version=next?.version_key ?? all('PAPER').find(x=>x.chart_key===key && ready(x))?.version_key ?? key+'/1';
+  const last=all('CHART').filter(x=>x.chart_key===key).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
+  const requests=all('REQUEST').filter(mine), asked=requests.find(x=>live(x) && ['SUBMITTED','APPROVED'].includes(x.state));
+  const papers=all('PAPER').filter(mine), paper=asked ? papers.find(x=>x.artifact_id===asked.artifact_id) : papers.find(ready);
+  return {keys,key,version,last,asked,paper,before:asked ? null : requests[0]?.state ?? null,step:asked ? asked.approval_id ? 'start' : 'answer' : paper ? 'ask' : 'write'};
+}
+// What the books of each company use, beside the list at hand. A company that keeps another list is not asked about this one.
+export function chartBooks(rows,chart) {
+  const of=(kind,id)=>rows.filter(x=>x?.kind===kind && x.entity_id===id), family=x=>x.slice(0,x.lastIndexOf('/'));
+  return rows.filter(x=>x?.kind==='ENTITY' && x.state==='ACTIVE').flatMap(({id,label,revision})=>{
+    const plan=of('PLAN',id).toSorted((a,b)=>Number(b.revision)-Number(a.revision))[0];
+    if (plan?.label && family(plan.label)!==chart.chart_key) return [];
+    const asks=of('APPROVAL',id).filter(x=>x.action_key==='PublishChartOfAccounts' && x.definition_id===chart.id && Number(x.revision)===Number(revision) && x.used===false);
+    return [{id,label,revision:Number(revision),taken:plan?.definition_id===chart.id,asked:asks.find(x=>x.state==='SUBMITTED' || x.state==='APPROVED' && x.review_id),lapsed:asks[0]?.state==='ASK_AGAIN'}];
+  });
+}
+// The next free number of a kind of account, after the highest one there is.
+export function nextNumber(kind,accounts) {
+  const plain=x=>/^\d{1,9}$/.test(x.account_code), used=new Set(accounts.map(x=>x.account_code));
+  const highest=Math.max(...accounts.filter(x=>x.account_kind===kind && plain(x)).map(x=>Number(x.account_code)));
+  let n=Number.isFinite(highest) ? highest+10 : 1000*(ACCOUNT_KINDS.indexOf(kind)+1);
+  while (used.has(String(n))) n+=10;
+  return String(n);
+}
+// The accounts of a list. What the version before does not have stands first, and says so.
+function chartRows(say,accounts,known) {
+  const {el,t,has,code}=say;
+  const old=known && new Set(known.map(x=>x.account_code)), fresh=x=>!!old && !old.has(x.account_code);
+  return el('ul',{className:'ap-rows'},[...accounts.filter(fresh),...accounts.filter(x=>!fresh(x))].map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:accountWords(x.account_code,x.account_names,say)}),
+    el('small',{className:'ap-card-note',text:[has('ws.value.'+x.account_kind) ? t('ws.value.'+x.account_kind) : '',x.parent_code ? t('ap.chart.under',{name:accountWords(x.parent_code,accounts.find(y=>y.account_code===x.parent_code)?.account_names,say)}) : ''].filter(Boolean).join(' · ')})),
+    fresh(x) ? el('span',{className:'ap-chip',text:t('ap.chart.new')}) : null)));
+}
+// The list that a request is about, for whoever decides on it. Null when it is about something else.
+export async function chartAsked(ask,{request_id,action_key,document:doc}) {
+  const rows=(await ask({})).rows, of=(x,part)=>part.rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts;
+  const row=action_key==='PublishChartOfAccounts' ? rows.find(x=>x.kind==='CHART' && x.id===doc?.account_definition_ref) : rows.find(x=>x.kind==='REQUEST' && x.id===request_id);
+  if (!row) return null;
+  const {last}=chartNow(rows,0,row.chart_key), accounts=of(row,await ask({artifact_id:row.artifact_id}));
+  const known=row.kind==='REQUEST' && last?.chart_key===row.chart_key ? of(last,await ask({artifact_id:last.artifact_id})) : undefined;
+  return {accounts,known,version:versionNo(row)};
 }
 
 // The paper of an opening list: its columns, their kinds and what each says to the server (119).
@@ -775,7 +828,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,names:catalog.screens?.account_names,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -823,6 +876,18 @@ export function deskPage(ctx) {
   }
   const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,heard,ctx.signal);
   const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
+  // The paper of a rule goes in as the server reads it: its place first, then the paper itself. The answer is its fingerprint, which nobody has to know.
+  async function handIn({target_key,version_key,key,about},paper) {
+    const bytes=new TextEncoder().encode(JSON.stringify(paper)), short=ms=>new Date(clock()+ms).toISOString().replace(/\.\d+Z$/,'Z');
+    const form=once('paper'+JSON.stringify(paper),()=>({quarantine:crypto.randomUUID(),at:short(-5000),until:short(7*86400000)}));
+    form.hash ??= [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    form.intent ??= (await send('open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key+form.quarantine,target_key,version_key,target_digest:form.hash,expires_at:form.until})).intent_id;
+    await send('register_rule_definition_evidence',{intent_id:form.intent,quarantine_id:form.quarantine,expected_content_hash:form.hash,captured_at:form.at,
+      source_description:about,content_base64:btoa(String.fromCharCode(...bytes))});
+    return form.hash;
+  }
+  const mayDo=async needs=>catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
+    : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
   const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
   const select=(id,list,value,change)=>el('select',{id,required:true,onchange:e=>{change(e.target.value);}},
@@ -872,9 +937,11 @@ export function deskPage(ctx) {
   if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
   if (state.error) {
     alert.append(el('p',{className:'ap-note'},t(state.error.word),state.error.ref?info(state.error.ref):null));
-    if (state.error.read) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
+    // The page is drawn anew and reads again at its end: a press here cannot reach what is only set up below.
+    if (state.error.read) return wrap(button('ap.retry',()=>{ Object.assign(state,{ready:false,error:null}); draw(); }));
   }
 
+  const toChart=()=>deskReady(catalog,'charts') ? ctx.open({level:'o',hub:'MONEY',screen:'O23',op:'charts'},t('ap.read.charts')) : null;
   // ------------------------------------------------------------------ B12: the staged opening sheet, its approval and its posting
   const opening={
     async load() {
@@ -983,7 +1050,7 @@ export function deskPage(ctx) {
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
         who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : lapsed(asked) ? 'ap.desk.askAgain' : 'ap.desk.changeWhy')}) : null,
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
-          : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
+          : [el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),toChart()],
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 86400000)),
         change ? field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})) : null,
         choices.length && (!change || on('request_account_role_change')) ? submit(change ? 'ap.desk.ask' : 'ap.desk.save',()=>{
@@ -2981,8 +3048,7 @@ export function deskPage(ctx) {
       }
       Object.assign(state,{rule:name,now});
       const needs=RIGHTS[state.now.step], own=state.now.step==='start' || state.now.step==='answer';
-      state.may=!needs || !on('request_method_definition') || catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
-        : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
+      state.may=!needs || !on('request_method_definition') || await mayDo(needs);
       // Only the person who asked can start the rule. Whoever may not read a list of own requests has asked for nothing.
       state.mine=own && catalog.ops.my_requests?.outcome==='SUPPORTED'
         ? (await ask('my_requests').catch(()=>({rows:[]}))).rows.some(x=>x?.kind==='MINE' && x.id===state.now.request.id) : false;
@@ -3013,15 +3079,8 @@ export function deskPage(ctx) {
       const names={action_key:schema.action_key,handler_key:schema.handler_key,schema_version:schema.schema_version};
       const mayNot=el('p',{className:'ap-note',text:t('ap.method.notYours')});
       const steps={
-        paper:()=>card(submit('ap.method.paperNow',act(async()=>{
-          const bytes=new TextEncoder().encode(JSON.stringify({family_key:'method_version_ref',version_key:schema.version_key,...names,...kind.paper}));
-          const form=once('paper',()=>({quarantine:crypto.randomUUID(),at:server(-5000).replace(/\.\d+Z$/,'Z'),until:server(7*86400000).replace(/\.\d+Z$/,'Z')}));
-          form.hash ??= [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
-          form.intent ??= (await send('open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:kind.key+form.quarantine,target_key:'method_version_ref',
-            version_key:schema.version_key,target_digest:form.hash,expires_at:form.until})).intent_id;
-          await send('register_rule_definition_evidence',{intent_id:form.intent,quarantine_id:form.quarantine,expected_content_hash:form.hash,captured_at:form.at,
-            source_description:t('ap.read.method_definitions')+' · '+t(kind.name),content_base64:btoa(String.fromCharCode(...bytes))});
-        }))),
+        paper:()=>card(submit('ap.method.paperNow',act(()=>handIn({target_key:'method_version_ref',version_key:schema.version_key,key:kind.key,about:t('ap.read.method_definitions')+' · '+t(kind.name)},
+          {family_key:'method_version_ref',version_key:schema.version_key,...names,...kind.paper})))),
         proof:()=>!release ? card(el('p',{className:'ap-note',text:t('ap.method.noRelease')})) : card(facts([['ap.method.release',code(release.version_key)],['ws.field.created_at',time(release.created_at)]]),
           el('label',{className:'ap-field'},el('input',{type:'checkbox',checked:!!draft.seen,onchange:e=>{ draft.seen=e.target.checked; }}),t('ap.method.seen')),
           submit('ap.method.proofNow',()=>draft.seen ? act(()=>send('record_release_evidence',{release_id:release.id,environment:release.environment,artifact_id:paper.id,
@@ -3052,6 +3111,113 @@ export function deskPage(ctx) {
           : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}))
       };
       return wrap(...head,list,state.may || step==='start' && !state.mine ? steps[step]() : card(mayNot),again);
+    }};
+
+  // ------------------------------------------------------------------ O23: which accounts the books have, and how a new one comes in (K-189 (2), K-196)
+  // A list is never changed: the next version holds all of the one before and what is new. Another person reads it and agrees; who asked starts it.
+  const chart={
+    async load() {
+      const rows=lists(await ask('charts'),'rows').rows, now=chartNow(rows,clock(),state.draft.key), of=async x=>{
+        const accounts=x && (await ask('charts',{artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts;
+        if (x && !Array.isArray(accounts)) throw Error();      // no list is begun from one that cannot be read
+        return accounts ?? null;
+      };
+      const books=now.last?.state==='CURRENT' && catalog.ops.b04_books?.outcome==='SUPPORTED'
+        ? await ask('b04_books').catch(error=>{ if (error?.failure?.failed===403) return null; throw error; }) : null;
+      Object.assign(state,{now,companies:books ? chartBooks(lists(books,'rows').rows,now.last) : [],
+        mayGive:!!books && ['b04_request_chart_approval','b04_publish_chart_of_accounts'].every(x=>catalog.ops[x]?.outcome==='SUPPORTED') && await mayDo(['PublishChartOfAccounts']),known:await of(now.last),written:await of(now.asked ?? now.paper),
+        may:on('request_chart_definition') && ['open_evidence_intent','register_rule_definition_evidence','register_chart_definition'].every(x=>catalog.ops[x]?.outcome==='SUPPORTED')
+          && await mayDo(['OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition']),ready:true});
+    },
+    act:run=>void work(async()=>{
+      try { await run(); state.once={}; }
+      catch (error) {
+        if (error?.reply?.status===403) error.word='ap.method.notYours';
+        // The paper may be in although the question was refused. The page then goes on from there.
+        const paper=state.now.paper?.artifact_id;
+        if (error?.reply && error.reply.status<500) await chart.load().catch(()=>{});
+        if (state.now.paper && state.now.paper.artifact_id!==paper) delete state.draft.lines;
+        throw error;
+      }
+      state.draft={key:draft.key,saved:draft.saved,give:draft.give};
+      await chart.load();
+    }),
+    // One company takes the list into its books. Another person reads the list and agrees first.
+    give(c) {
+      const {last}=state.now, back=button('ap.back',()=>{ state.draft={key:draft.key}; state.error=null; draw(); }), {asked}=c;
+      const head=[el('h3',{className:'ap-h',text:publicName(c.label)}),facts([['ap.chart.list',t('ap.chart.version',{n:code(String(versionNo(last)))})],['ws.field.effective_from',asked ? ctx.day(asked.effective_from) : '']])];
+      if (c.taken) return wrap(el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.chart.taken')}),...head,el('p',{text:t('ap.chart.nameNext')}),
+        deskReady(catalog,'account_names') ? ctx.open({...r,op:'account_names',record:undefined},t('ap.read.account_names')) : null,back);
+      if (asked) return wrap(...head,waiting({state:asked.state,mine:asked.mine},[(asked.state==='APPROVED' && asked.mine ? button : submit)('ap.desk.checkApproval',()=>void work(()=>chart.load())),
+        asked.state!=='APPROVED' ? null : !asked.mine || !state.mayGive ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : submit('ap.chart.takeNow',()=>chart.act(()=>
+          send('b04_publish_chart_of_accounts',{entity_id:c.id,revision:c.revision,account_definition_ref:last.id,effective_from:asked.effective_from,review_id:asked.review_id})))].filter(Boolean)),back);
+      return wrap(...head,c.lapsed ? el('p',{className:'ap-note',role:'note',text:t('ap.desk.askAgain')}) : null,el('p',{className:'ap-lead',text:t('ap.chart.giveWhy')}),
+        field('day',t('ws.field.effective_from'),el('input',{id:'day',type:'date',required:true,value:draft.day ??= wall(clock()).slice(0,10),oninput:e=>{ draft.day=e.target.value; }})),reasonField(),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim(), end=later('until');
+          if (!draft.day) return say('ap.chart.dayRule');
+          if (!reason) return say('ap.desk.reasonRule');
+          if (!end) return say('ap.desk.untilRule');
+          chart.act(()=>send('b04_request_chart_approval',once('give'+JSON.stringify([c.id,draft.day,reason,end]),()=>({entity_id:c.id,revision:c.revision,account_definition_ref:last.id,effective_from:draft.day,reason,valid_until:end}))));
+        }),back);
+    },
+    async request(paper,valid_until) {
+      await send('request_chart_definition',once('ask'+paper.artifact_id+valid_until,()=>({chart_key:paper.chart_key,version_key:paper.version_key,artifact_id:paper.artifact_id,artifact_hash:paper.digest,
+        intent_id:paper.intent_id,valid_until})));
+    },
+    view() {
+      const {now,known,written,may}=state, {last}=now, rows=(accounts,before)=>chartRows(ctx,accounts,before);
+      const head=[now.keys.length>1 ? field('which',t('ap.chart.which'),select('which',now.keys.map(x=>[x,code(x)]),now.key,key=>{ state.draft={key:key || now.key}; void work(()=>chart.load()); })) : null,
+        draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.chart.saved',{time:stamp(draft.saved)+' · '+t('ap.dhaka')})}) : null,
+        el('p',{className:'ap-lead',text:t(last ? 'ap.chart.lead' : 'ap.chart.first')})];
+      const today=last ? [el('details',{className:'ap-more',open:now.step==='write' && !draft.lines},el('summary',{text:t('ap.chart.today',{n:num(known.length),v:code(String(versionNo(last)))})}),rows(known)),
+        // A version counts for a company from the day its books take it.
+        now.step==='write' && !draft.lines && state.companies.length ? el('section',{className:'ap-card'},el('strong',{text:t('ap.chart.books')}),state.companies.every(c=>c.taken) ? null : el('p',{text:t('ap.chart.next')}),
+          el('ul',{className:'ap-rows'},state.companies.map(c=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:publicName(c.label)}),el('small',{className:'ap-card-note',text:t(c.taken ? 'ap.chart.taken' : c.asked ? 'ap.chart.waits' : 'ap.chart.notYet')})),
+            c.taken || !state.mayGive && !c.asked ? null : button(c.asked ? 'ap.chart.look' : 'ap.chart.give',()=>{ state.draft={key:draft.key,give:c.id}; state.error=null; draw(); },{'aria-label':t(c.asked ? 'ap.chart.look' : 'ap.chart.give')+' · '+publicName(c.label)}))))) : null] : null;
+      const company=draft.give && state.companies.find(c=>c.id===draft.give);
+      if (company) return chart.give(company);
+      if (now.asked && (now.step==='start' || now.step==='answer')) {
+        const {asked}=now, look=(now.step==='start' && asked.mine ? button : submit)('ap.desk.checkApproval',()=>void work(()=>chart.load()));
+        return wrap(...head,waiting({state:asked.state,valid_until:asked.valid_to,mine:asked.mine},[look,now.step!=='start' ? null : !asked.mine || !may ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')})
+          : submit('ap.chart.startNow',()=>chart.act(async()=>{
+            const input=once('start',()=>({approval_id:asked.approval_id,effective_from:new Date(clock()+20000).toISOString()}));
+            await send('register_chart_definition',input);
+            draft.saved=input.effective_from;
+          }))].filter(Boolean)),el('h3',{className:'ap-h',text:t('ap.chart.asked')}),rows(written,known ?? undefined),today);
+      }
+      if (!may) return wrap(...head,today,el('p',{className:'ap-note',text:t('ap.method.notYours')}),again());
+      const why=now.before==='ASK_AGAIN' ? 'ap.desk.askAgain' : ['REJECTED','RETURNED'].includes(now.before) ? 'ap.chart.refused' : null, told=why && el('p',{className:'ap-note',role:'note',text:t(why)});
+      const old=known ?? [], begin=lines=>{ state.draft={key:draft.key,lines}; state.error=null; draw(); };
+      if (now.step==='ask' && !draft.lines) return wrap(...head,told,el('h3',{className:'ap-h',text:t('ap.chart.paper')}),rows(written,known ?? undefined),until(),
+        submit('ap.desk.ask',()=>{ const end=later('until'); if (!end) return say('ap.desk.untilRule'); chart.act(()=>chart.request(now.paper,end)); }),
+        button('ap.chart.rewrite',()=>begin(written.filter(x=>!old.some(y=>y.account_code===x.account_code)).map(x=>({kind:x.account_kind,number:x.account_code,parent:x.parent_code,currency:x.currency})))),today);
+      if (last && !draft.lines) return wrap(...head,told,today,(state.mayGive && state.companies.some(c=>!c.taken) ? button : submit)('ap.chart.add',()=>begin([{}])),again());
+      const lines=draft.lines ??= [{}], added=()=>lines.map(x=>({account_code:x.number ?? '',account_kind:x.kind,currency:x.currency ?? null,parent_code:x.parent ?? null}));
+      return wrap(...head,told,lines.map((x,i)=>el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ap.chart.newOne',{n:num(i+1)})}),
+          field('kind-'+i,t('ap.chart.kind'),select('kind-'+i,ACCOUNT_KINDS.map(k=>[k,t('ws.value.'+k)]),x.kind,kind=>{
+            // The number is worked out, and free to change.
+            if (!x.number || x.number===x.offered) x.number=x.offered=kind ? nextNumber(kind,[...old,...added().filter((_,j)=>j!==i)]) : '';
+            Object.assign(x,{kind,parent:null}); draw(); })),
+          field('number-'+i,t('ap.chart.number'),numeric('number-'+i,x.number,value=>{ x.number=value; }),t('ap.chart.numberWhy')),
+          lines.length>1 ? el('button',{type:'button',className:'ap-line-remove',text:t('ap.chart.drop'),onclick:()=>{ lines.splice(i,1); draw(); }}) : null)),
+        button('ap.chart.more',()=>{ lines.push({}); draw(); }),until(),
+        submit('ap.desk.ask',()=>{
+          const accounts=added(), end=later('until');
+          if (accounts.some(x=>!ACCOUNT_KINDS.includes(x.account_kind))) return say('ap.chart.kindRule');
+          if (accounts.some(x=>!validNoteNumber(x.account_code))) return say('ap.chart.numberRule');
+          const all=[...old,...accounts], twice=all.find((x,i)=>all.some((y,j)=>j>i && y.account_code===x.account_code));
+          if (twice) return say('ap.chart.twice',{n:accountText(twice)});
+          if (all.length>500) return say('ap.chart.tooMany');
+          if (!end) return say('ap.desk.untilRule');
+          chart.act(async()=>{
+            const hash=await handIn({target_key:'account_definition_ref',version_key:now.version,key:'accounts-',about:t('ap.read.charts')},
+              {schema_version:'b04.chart_of_accounts.r1',chart_key:now.key,scope_id:ws.scope_id,accounts:all.map(({account_code,account_kind,currency,parent_code})=>({account_code,account_kind,currency,parent_code}))});
+            const paper=(await ask('charts')).rows.find(x=>x.kind==='PAPER' && x.digest===hash && x.state==='READY');
+            if (!paper) throw {sent:true,word:'ap.chart.notTaken'};
+            await chart.request(paper,end);
+          });
+        }),last || now.paper ? button('ap.back',()=>begin(undefined)) : null,today);
     }};
 
   // ------------------------------------------------------------------ B41, S13: a shop's running cost, from its voucher to the books (K-139, K-167)
@@ -3271,7 +3437,7 @@ export function deskPage(ctx) {
       const pick=state.choices, back=cost.home(), head=[el('h3',{className:'ap-h',text:t('ap.cost.new')}),siteField];
       if (!state.site) return wrap(...head,back);
       if (!pick) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),back);
-      if (!pick.accounts.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.cost.noAccount')}),back);
+      if (!pick.accounts.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.cost.noAccount')}),toChart(),back);
       const from=draft.from, bankDoc=from==='BANK' ? pick.bank_documents.find(x=>x.bank_evidence_id===draft.doc) : null;
       const entity=ctx.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null), newDoc=from==='BANK' && !!pick.bank_accounts.length && !!entity;
       // Why a source cannot be used now, said where it is chosen.
@@ -3629,7 +3795,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={names,goods,sheet,transfer,making,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={names,chart,goods,sheet,transfer,making,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

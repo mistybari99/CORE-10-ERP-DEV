@@ -3897,7 +3897,7 @@ export function mountApp(root, options = {}) {
       const part=cache.get(key), view=editors.get('buying')?.subjectView;
       box.replaceChildren(part?.failed===403 ? el('p',{className:'ap-note',role:'note'},t('ap.desk.paperVoters'),info(['HTTP 403',part.code].filter(Boolean).join(' · ')))
         : part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
-        : part?.body && view ? view({el,t,profile,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
+        : part?.body && view ? view({el,t,profile,has:k=>lang.has(k),info,body:part.body,chart:part.chart,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
           stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
           actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));
     };
@@ -3910,7 +3910,10 @@ export function mountApp(root, options = {}) {
         const [module,body]=await Promise.all([editors.get('buying'),read(ws,'review_subject',{request_id:id},undefined,signal)]);
         editors.set('buying',module);
         addWords(module.words);
-        cache.set(key,body?.request_id===id ? {body,signal} : {failed:200,code:'shape'});
+        // The accounts of a list are read on their own. Whoever may not read them is told what is known without them.
+        const lists=['RegisterRuleDefinition','PublishChartOfAccounts'].includes(body?.action_key) && opState(data.catalogs.get(ws.tenant_id),'charts')==='LIVE';
+        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body).catch(e=>{ if (failureOf(e).failed===403) return null; throw e; }) : null;
+        cache.set(key,body?.request_id===id ? {body,chart,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;
         if (!editors.get('buying')?.subjectView) editors.delete('buying');
