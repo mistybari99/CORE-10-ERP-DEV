@@ -585,7 +585,7 @@ def journey(browser,info,server):
         page=person('accountant')
         page.goto(origin+'/#/b/'+business+'/settings/B58/f/business_options')
         def rule():
-            expect(rows(page)).to_have_count(5)
+            expect(rows(page)).to_have_count(6)   # the sixth, how far a yield may differ from its recipe, came with 214
             rows(page).filter(has_text=w('ap.option.pay.cash_opening_difference_limit')).get_by_role('button').click()
         def fill(value,reason):
             page.locator('#value').fill(value)
