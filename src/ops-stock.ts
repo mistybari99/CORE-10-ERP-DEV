@@ -28,7 +28,7 @@ export function validArrivalLines(value:unknown,uuid:(v:unknown)=>boolean):boole
   return lines.every(l=>uuid(l.source_line_id))&&new Set(lines.map(l=>String(l.source_line_id).toLowerCase())).size===lines.length;
 }
 
-const SHEET=['ISSUE','WASTE','COUNT','TRANSFER_OUT','TRANSFER_IN','TRANSFER_SETTLE'] as const;
+const SHEET=['ISSUE','WASTE','COUNT','TRANSFER_OUT','TRANSFER_IN','TRANSFER_SETTLE','INPUT_USE','INPUT_RETURN','YIELD'] as const;
 const rest={transfer_id:'uuid',settlement_kind:['RECEIVED_LATER','RETURNED','LOST'],lines:'arrival_lines',reason:'text',actual_at:'instant',sheet_id:'uuid'} as const;
 const waste={item_id:'uuid',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
 const difference={count_id:'uuid',discrepancy_ids:'uuid_list',reason:'text'} as const;
