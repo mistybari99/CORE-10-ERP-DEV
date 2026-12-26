@@ -295,6 +295,8 @@ const ROLE={
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
   GATE:['api._adopt_request/10','pol.effect_approval_valid/12','api._enforce_native_effect/8','api._consume_native_effect_approval/9'],
+  // 205 (K-185 (8)): whether the people who approved may still approve; reads only, and stands behind every use of a vote (checked below)
+  STANDING:['pol.approvers_current/3'],
   HELD:['api.activate_profile/10','api.transition_capability_assignment/11','api.post_journal/4'],
   TRANSITION:['api.transition_request/7'],
   NO_REVIEW_REF:['api._provision_business/11','api.provision_business/11','api.provision_business_hierarchy/4','api.retire_pack/6'],
@@ -344,7 +346,7 @@ const ROLE={
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 188: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
-    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
+    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_approvers/0','pol.require_current_initial_review_membership/0',
     'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0','pur.order_state_after_reversal/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
@@ -403,7 +405,7 @@ const ADOPT={
 ROLE.ADOPT=Object.keys(ADOPT);
 const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval','api._consume_effect_approval',
   'api._require_platform_review','api._publish_locale','api._provision_business','fin._request_chart_definition','fin._register_chart_definition',
-  'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
+  'pol.effect_approval_valid','pol.request_fully_approved','pol.approvers_current','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-025 RecordReceiptEvidence r1 (137), C-206 IssueStock r1, C-033 RecordDisposition r1 (159), C-209 ApproveCountAdjustment r1 (160), C-040 CommitOrder (177), C-268 CancelOrder (180) and C-043 AcceptReturn (184) only)
@@ -423,6 +425,7 @@ const PRIMITIVE_CALLERS={
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
+  'pol.approvers_current':['pol.effect_approval_valid/12','pol.require_current_approvers/0'],
   'sas.independent_platform_approval':['api._require_platform_review/5'],
 };
 // private helpers: never executable by an app role or PUBLIC (only reachable through a pinned caller)
@@ -475,7 +478,7 @@ const PRIMITIVES={
   'pol.require_quorum/2':[/IF\s+p_derived\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'review_quorum_not_configured'/,/p_stated\s+IS\s+DISTINCT\s+FROM\s+p_derived\s+THEN\s+RAISE\s+EXCEPTION\s+'review_quorum_mismatch'/],
   'aud.effective_independence/2':[/CASE\s+WHEN\s+f\.m\s+THEN\s+'ANOTHER_PERSON'\s+WHEN\s+s\.id\s+IS\s+NOT\s+NULL\s+THEN\s+s\.mode\s+ELSE\s+'ANOTHER_PERSON'\s+END/,
     /CASE\s+WHEN\s+f\.m\s+THEN\s+'MANDATORY_FLOOR'\s+WHEN\s+s\.id\s+IS\s+NOT\s+NULL\s+THEN\s+'SETTING'\s+ELSE\s+'DEFAULT'\s+END/],
-  'pol.effect_approval_valid/12':[/r\.state\s*=\s*'APPROVED'/,G.FULLY_APPROVED,/p_independent\s+AND\s+\(d\.reviewer_id\s*=\s*r\.requested_by\s+OR\s+d\.reviewer_id\s*=\s*p_actor\)/],
+  'pol.effect_approval_valid/12':[/AND\s+pol\.approvers_current\(p_tenant,\s*r\.id,\s*p_at\)/,/r\.state\s*=\s*'APPROVED'/,G.FULLY_APPROVED,/p_independent\s+AND\s+\(d\.reviewer_id\s*=\s*r\.requested_by\s+OR\s+d\.reviewer_id\s*=\s*p_actor\)/],
   'sas.independent_platform_approval/4':[/r\.decision\s*=\s*'APPROVE'::text/,/r\.reviewer_id\s*<>\s*independent_platform_approval\.p_actor/],
 };
 // the only non-owner DML on the surface (table -> sorted 'role:PRIVILEGE[(column)]')
@@ -649,6 +652,9 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.GATE)if(f!=='pol.effect_approval_valid/12')chk(privateOk(f),f,'private');
   for(const g of ['api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval']){
     const cs=callersOf(g);o['callers '+g]=cs;chk(cs.every(c=>ROLE.ADOPT.includes(c)||ROLE.GATE.includes(c)),g,'every caller is a pinned adoption path: '+cs.filter(c=>!ROLE.ADOPT.includes(c)&&!ROLE.GATE.includes(c)));}
+  // 205: a used vote is the vote of somebody who may still approve, on both routes
+  for(const f of ROLE.STANDING)chk(privateOk(f)&&BY.get(f).writes.size===0&&/pol\.authorized_at\(p_tenant,\s*d\.reviewer_id,\s*r\.scope_id,\s*'ReviewAction',\s*p_at\)/.test(body(f))&&/count\(DISTINCT\s+d\.reviewer_id\)/i.test(body(f)),f,'private, writes nothing, counts the different people who may approve now');
+  for(const t of ['pol.review_intent_consumption','pol.registered_definition','pol.policy_version','sas.support_lifecycle_setting','org.locale_policy'])chk(insertGate(t,'pol.require_current_approvers',/NOT\s+pol\.approvers_current\(NEW\.tenant_id,\s*rq,\s*clock_timestamp\(\)\)\s+THEN\s+RAISE/),t,'a used vote is asked for again');
   // the HELD gateway raises unconditionally
   const held=BY.get('api._consume_effect_approval/7');
   chk(!!held&&/^\s*BEGIN\s+RAISE\s+EXCEPTION\s+'HELD:[^']*'\s+USING\s+ERRCODE\s*=\s*'55000'(\s*,\s*DETAIL\s*=\s*'[^']*')?\s*;\s*END\s*$/.test(held.body),HELD_GATE,'unconditional HELD');
