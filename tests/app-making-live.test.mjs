@@ -215,6 +215,7 @@ def journey(browser,info,server):
     tap(page,'ap.make.toOrder')
     says(page,'CURD-১')
     tap(page,'ap.back')
+    says(page,w('ap.make.ended'))
     shot(page,'make-list')
     page.close()
     page=person('maker')
