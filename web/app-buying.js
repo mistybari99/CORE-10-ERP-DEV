@@ -2402,10 +2402,13 @@ export function deskPage(ctx) {
       return places.length===1 ? facts([[word,making.placeName(draft.place)]]) : field('place',t(word),select('place',places.map(p=>[p.location_id,making.placeName(p.location_id)]),draft.place,id=>{ draft.place=id; }));
     },
     placed:()=>state.book.places.some(p=>p.location_id===draft.place) || !!say('ap.make.choosePlace'),
-    // Untouched, the time is now, and never before the order can take an entry: right after it was opened the two are the same second.
-    when(id,x) {
-      const from=Date.parse(x.open_from ?? ''), now=clock()-2000, at=momentOf(id,from>now ? from : now);
-      return !at ? say('ap.no.future') : draft[id+'Set'] && Date.parse(at)<from ? say('ap.no.beforeOrder') : at;
+    // Untouched, the time is now, and never before the order can take an entry, nor before the materials it follows: right after those the two are the same second. The server's time is finer
+    // than this one, which cuts it off, and this clock may be a second behind it: one step after the moment the server named is neither too early nor to come.
+    when(id,x,follows=[],word='ap.no.beforeOrder') {
+      const from=Math.max(...[x.open_from,...follows.map(l=>l.actual_at)].map(at=>Date.parse(at ?? '') || 0));
+      if (!draft[id+'Set']) return new Date(Math.max(from+1,clock()-2000)).toISOString();
+      const at=momentOf(id);
+      return !at ? say('ap.no.future') : Date.parse(at)<from ? say(word) : at;
     },
     row:(name,qty)=>el('div',{className:'ap-buy-summary'},el('strong',{text:name}),el('span',{text:qty})),
     // One thing is sent for one paper. When an answer was lost and something was changed, the paper is what says that it was written already.
@@ -2505,9 +2508,8 @@ export function deskPage(ctx) {
             if (!said.every(l=>validRequestQuantity(got[l.source_line_id]))) return say('ap.qtyRule');
             const over=said.find(l=>decimalLess(l.left,got[l.source_line_id])===null);
             if (over) return say('ap.make.backTooMuch',{item:name(over),n:amountOf(over.left,good(over)?.unit)});
-            const actual_at=making.when('gave',x);
+            const actual_at=making.when('gave',x,rows,'ap.no.beforeTaken');
             if (!actual_at) return;
-            if (draft.gaveSet && Date.parse(actual_at)<Date.parse(rows[0].actual_at)) return say('ap.no.beforeTaken');
             Object.assign(state,{error:null,review:{work_order_id:x.work_order_id,issue_ref:draft.issue,actual_at,lines:said.map(l=>({source_line_id:l.source_line_id,item_id:l.item_id,uom_id:good(l).base_uom_id,qty:got[l.source_line_id]}))}});
             draw();
           })].flat(2),back);
@@ -2560,7 +2562,7 @@ export function deskPage(ctx) {
           if (said(draft.good) && x.by_lot && !/^[A-Za-z0-9_.:/-]{1,160}$/.test(draft.lot ?? '')) return say('ap.make.lotRule');
           if (said(draft.good) && x.by_lot && x.expiry_required && !draft.expiry) return say('ap.make.expiryRule');
           if (!paper.ready('YIELD',state.site)) return;
-          const actual_at=making.when('ready',x);
+          const actual_at=making.when('ready',x,x.taken);
           if (!actual_at) return;
           const line=qty=>({item_id:x.output_item_id,uom_id:draft.madeUnit,qty});
           Object.assign(state,{error:null,needs:false,review:{work_order_id:x.work_order_id,actual_at,waste_lines:said(draft.bad) ? [line(draft.bad)] : [],
@@ -2582,7 +2584,7 @@ export function deskPage(ctx) {
             const said=wrong ? {yield_id:x.made.yield_id,reason,sheet_id:await paper.keep('YIELD',state.site,state.scope)} : {work_order_id:x.work_order_id,reason};
             const body=once(JSON.stringify([said,later('until')]),()=>({...said,valid_until:later('until')}));
             const receipt=await send(wrong ? 'request_yield_reversal_approval' : 'request_work_order_cancellation',body);
-            making.reset({mode:'asked',open:x.work_order_id,request:receipt.approval_request_id});
+            making.reset({mode:'asked',open:x.work_order_id,request:receipt[wrong ? 'approval_request_id' : 'request_id']});
             await making.load();
           });
         }),making.back(x));

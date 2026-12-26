@@ -60,7 +60,7 @@ SCRIPT=r"""async(before)=>{
   const act=(allowed,run)=>!allowed?no(403,'forbidden'):world.refuse?no(409,'conflict',world.refuse):run();
   const live=o=>o.made||o.cancelled?no(409,'conflict',o.made?'work_order_completed':'work_order_cancelled'):null;
   const line=(l,...more)=>Object.keys(l).sort().join()===['item_id','qty','uom_id',...more].sort().join() && typeof l.qty==='string' && Number(l.qty)>0;
-  const request=(kind,o,{valid_until,...said})=>{ const x={request_id:n('b',world.asks.length+1),review_id:n('d',world.asks.length+1),kind,order:o.id,said,valid_until,state:'SUBMITTED'}; world.asks.push(x); return ok({approval_request_id:x.request_id}); };
+  const request=(kind,o,{valid_until,...said})=>{ const x={request_id:n('b',world.asks.length+1),review_id:n('d',world.asks.length+1),kind,order:o.id,said,valid_until,state:'SUBMITTED'}; world.asks.push(x); return ok({[kind==='cancellation'?'request_id':'approval_request_id']:x.request_id}); };   // a cancellation is a reviewed request of its own
   const approved=(kind,said)=>world.asks.find(x=>x.kind===kind&&x.state==='APPROVED'&&same(x.said,said));
   const label=l=>({...l,item_label:l.item_id===CAKE?'Plain cake':goods[l.item_id].item_label,unit:'kg'});
   const answers={
@@ -331,6 +331,9 @@ with sync_playwright() as p:
     warns('ap.make.expiryRule')
     page.locator('#expiry').fill('2027-01-05')
     page.locator('#sheetNo').fill('YL-1')
+    ready('2026-12-24T09:59')                                        # the materials went in at ten
+    tap('ap.desk.reviewReceipt')
+    warns('ap.no.beforeOrder')
     ready()
     look('finish')
     tap('ap.desk.reviewReceipt')
@@ -467,7 +470,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ who works at the oven opens and cancels nothing; everything was spoiled; a bag; somebody else was faster
     go(place,'work_orders',me='cook')
     offers('ap.make.new',0)
-    page.evaluate("world.orders.unshift({id:'c0000009-0000-4000-8000-000000000000',no:9,planned:'50',start:new Date().toISOString(),taken:[],made:null})")
+    page.evaluate("world.orders.unshift({id:'c0000009-0000-4000-8000-000000000000',no:9,planned:'50',start:new Date(Date.now()+700).toISOString().replace('Z','456Z'),taken:[],made:null})")
     opened=order()['start']
     tap('ap.again')
     page.locator('.ap-order').first.click()
@@ -481,7 +484,7 @@ with sync_playwright() as p:
     tap('ap.make.saveTake')
     says('ap.make.takeSaved')
     sack=sent('consume_inputs')[-1]['input']
-    assert sack['actual_at']==opened,sack                            # untouched, and never before the order takes an entry
+    assert page.evaluate('([a,b])=>Date.parse(a)-Date.parse(b)',[sack['actual_at'],opened])==1,(sack,opened)     # untouched, and never before the order takes an entry: its time is finer than the page's, and its clock may be ahead
     assert sack['lines']==[dict(item_id=ids['FLOUR'],uom_id=ids['BAG'],qty='1',location_id=ids['SHELF'])],sack
     tap('ap.make.toOrder')
     tap('ap.make.finish')
@@ -508,6 +511,7 @@ with sync_playwright() as p:
     page.evaluate("world.refuse='work_order_cancelled'")
     tap('ap.make.saveMade')
     warns('ap.no.makeEnded')
+    assert page.evaluate("([a,b])=>Date.parse(a)-Date.parse(b)",[sent('record_yield')[-1]['input']['actual_at'],page.evaluate("world.orders[0].taken[0].actual_at")])>0
     page.evaluate("world.refuse=null")
     tap('ap.make.saveMade')
     says('ap.make.needsOther')                                       # who bakes here may write it, and may not ask at the company
