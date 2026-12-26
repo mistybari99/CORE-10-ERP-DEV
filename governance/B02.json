@@ -4049,7 +4049,8 @@
         "208": "B04-ENG-CHART-DEFAULT",
         "209": "B04-ENG-TRANSFER",
         "210": "B04-ENG-COUNTED-DELIVERY",
-        "211": "B04-ENG-PROFILE-OPEN"
+        "211": "B04-ENG-PROFILE-OPEN",
+        "212": "B04-ENG-RECIPE-DEFAULT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4846,6 +4847,11 @@
             "from": "B05-2-UNDO",
             "to": "B04-ENG-CHART-DEFAULT",
             "reason": "208 (Center K-196): the default route of one independent reviewer also serves the chart of accounts, its publication and a fiscal period while a workspace has no setting. Everything else is unchanged."
+          },
+          {
+            "from": "B04-ENG-CHART-DEFAULT",
+            "to": "B04-ENG-RECIPE-DEFAULT",
+            "reason": "212 (Center K-209 (3)): the default route of one independent reviewer also serves the publication of a recipe while a workspace has no setting. Everything else is unchanged."
           }
         ],
         "pol.effect_approval_valid": {
@@ -5406,6 +5412,9 @@
           "api.record_direct_purchase",
           "api.record_receipt_evidence",
           "api.ui_b04_effect_basis"
+        ],
+        "B04-ENG-RECIPE-DEFAULT": [
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {

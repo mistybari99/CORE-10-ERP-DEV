@@ -1830,7 +1830,8 @@
    "208_b04_eng_chart_default.sql",
    "209_b04_eng_transfer.sql",
    "210_b04_eng_counted_delivery.sql",
-   "211_b04_eng_item_profile_open.sql"
+   "211_b04_eng_item_profile_open.sql",
+   "212_b04_eng_recipe_default.sql"
   ],
   "violations": [],
   "changed": {
@@ -2422,7 +2423,10 @@
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
    ],
-   "211_b04_eng_item_profile_open.sql": []
+   "211_b04_eng_item_profile_open.sql": [],
+   "212_b04_eng_recipe_default.sql": [
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -11701,6 +11705,16 @@
    "CD-11": "PASS",
    "CD-12": "PASS",
    "CD-13": "NOT_RUN"
+  },
+  "b04_rd_postgres": "pass",
+  "b04_rd_not_run": {},
+  "b04_rd_cases": {
+   "RD-01": "PASS",
+   "RD-02": "PASS",
+   "RD-03": "PASS",
+   "RD-04": "PASS",
+   "RD-05": "PASS",
+   "RD-06": "PASS"
   }
  },
  "b05_slices_postgres": {
