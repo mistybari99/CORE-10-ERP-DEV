@@ -4089,7 +4089,10 @@
         "248": "B04-W3-REVERSE-ALLOCATION",
         "249": "UI-PAYMENT-OFF-BILL",
         "250": "UI-HOME-TAKES-CASH",
-        "251": "B05-SHOP-DAY-ROADS"
+        "251": "B05-SHOP-DAY-ROADS",
+        "252": "B04-ENG-RECIPE-DEFAULT",
+        "253": "B04-ENG-REVERSAL-DEFAULT",
+        "254": "B04-ENG-PUBLISH-UNIT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5111,6 +5114,16 @@
             "from": "B05-2-UNDO",
             "to": "B04-ENG-CHART-DEFAULT",
             "reason": "Center K-196: a workspace that never adopted an approval setting has one independent reviewer for its chart of accounts. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-CHART-DEFAULT",
+            "to": "B04-ENG-RECIPE-DEFAULT",
+            "reason": "252 (Center K-209 (3)): the default route of one independent reviewer also serves the publication of a recipe while a workspace has no setting. Everything else is unchanged."
+          },
+          {
+            "from": "B04-ENG-RECIPE-DEFAULT",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "253 (Center K-210): the default route also serves the taking back of a stock entry while a workspace has no setting. Everything else is unchanged."
           }
         ],
         "pol.effect_approval_valid": {
@@ -5250,6 +5263,11 @@
           "from": "UI-SLIP-WITHDRAWN",
           "to": "UI-MARKET-LOTS",
           "reason": "K-171: goods kept by lot bought at the market from the page; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.reverse_stock_movement": {
+          "from": "B04-E8-REVERSAL",
+          "to": "B04-ENG-REVERSAL-DEFAULT",
+          "reason": "253 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
         }
       },
       "may_replace": {
@@ -5959,6 +5977,13 @@
         ],
         "B05-SHOP-DAY-ROADS": [
           "api.ui_shop_day"
+        ],
+        "B04-ENG-RECIPE-DEFAULT": [
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-REVERSAL-DEFAULT": [
+          "api.reverse_stock_movement",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {
