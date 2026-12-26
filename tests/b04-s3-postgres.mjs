@@ -10,7 +10,7 @@
 //         the per-open-item advisory lock (D-18).
 //   O-02  the writers of both tables are exactly those: owned by c10_definer, pinned search_path, no app / reader / PUBLIC EXECUTE, no K-1
 //         and no K-5 row.
-//   O-03  RecognizeReceivable / AllocateOpenItem / ReverseTenderAllocation HELD 55000 before authority with the exact re-entry; unbound 42501;
+//   O-03  RecognizeReceivable HELD 55000 before authority with the exact re-entry; unbound 42501;
 //         malformed 23514; K-1 rows MONETARY HELD (069); no K-5 row.
 //   O-04  history and direct writes refused (app role 42501; UPDATE / DELETE / TRUNCATE refused; the owner's direct INSERT into fin.open_item
 //         or fin.open_item_allocation is refused 55000 by the producer guard).
@@ -42,15 +42,14 @@ const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item
 // B05 (177, 178, 181, 191): the counter sale, cash from a customer and cash given back are public commands that write their own open items and
 // allocations (tests/b05-*-postgres.mjs), and so does a running cost that is still owed (167, tests/b04-pay-expense-postgres.mjs); 190: the private writer behind AllocateOpenItem for a customer's advance.
 const COMMANDS={commit_order:'CommitOrder',record_cash_tender:'RecordCashTender',record_operating_expense:'RecordOperatingExpense',record_verified_refund:'RecordVerifiedRefund'};
-// 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
+// 231: ReverseTenderAllocation is built (tests/b04-pay-reverse-allocation-postgres.mjs, b04_pra_postgres). 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
 const HELPERS=['_post_advance_use','_post_payment_effects','_use_customer_advance','_w3_advance_item'];
 const PRODUCED=Object.fromEntries(Object.entries(WRITERS).map(([t,f])=>[t,f.map(n=>'api.'+n).join(' and ')]));
 const GUARDED='55000:HELD: fin.open_item is produced only by its B04 S3 writer (D-30)',GUARDED_ALLOCATION='55000:HELD: fin.open_item_allocation is produced only by its B04 S3 writer (D-30)';
 const R={
   recognize:'55000:HELD: RECOGNITION_BASIS_NOT_ADMITTED: RecognizeReceivable derives its amount from a certified recognition basis and no certified basis registry is admitted (PROJECT_BILLING is a later package); the open item names a journal line and no journal producer is admitted; re-entry B04 admission: the Q-2(i) native journal route (MC04 combined ruling 2026-12-11) and an admitted recognition basis kind (C024: server-derived amount)',
-  reverse:'55000:HELD: ALLOCATION_NOT_ADMITTED: ReverseTenderAllocation reverses an existing allocation through the PAY line writer and no allocation or tender writer is admitted; re-entry B04 S8 (PAY tender allocation writer) with AllocateOpenItem',
 };
-const CMDS=[['recognize_receivable','RecognizeReceivable','recognize'],['reverse_tender_allocation','ReverseTenderAllocation','reverse']];
+const CMDS=[['recognize_receivable','RecognizeReceivable','recognize']];
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk'],b:['other']},{beforePin:async o=>({route:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.route.policyVersionId;
@@ -307,7 +306,7 @@ await test('O-05',async(o,ok)=>{
   o.holds_after=c;ok(c.guarded===3,'the three producer guards are enabled again after the rollback');
 });
 
-notRun('O-06','RecognizeReceivable and ReverseTenderAllocation are HELD: recognition from a certified basis (server-derived amount, C024) and the reversal through the PAY line writer need their HELD sources. AllocateOpenItem, its replay, conflict and concurrent use are proven by tests/b04-pay-bank-command-postgres.mjs.',
+notRun('O-06','RecognizeReceivable is HELD: recognition from a certified basis (server-derived amount, C024) needs its HELD source. AllocateOpenItem and ReverseTenderAllocation, their replay, conflict and concurrent use are proven by tests/b04-pay-bank-command-postgres.mjs and tests/b04-pay-reverse-allocation-postgres.mjs.',
   ['B04 admission: the Q-2(i) native journal route (journal lines)','an admitted certified recognition basis kind','B04 S8 tender writer with the FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058)']);
 
 await finish('b04_s3_postgres');
