@@ -364,7 +364,7 @@ async function exercise(socketDir,database) {
       await copy('ops.occurrence',`x.id=${q(occ)}`,`jsonb_build_object('id',b.occ,'origin_id',b.occ::text)`);
       await copy('inv.movement',`x.id=${q(mv)}`,`jsonb_build_object('id',b.move,'occurrence_id',b.occ,'to_account_id',b.account)`);
       await copy('fin.cost_layer',`x.movement_id=${q(mv)}`,`jsonb_build_object('id',b.layer,'movement_id',b.move)`);
-      await copy('inv.count_session',`x.id=${q(count3)} AND b.n<=120`,`jsonb_build_object('id',b.session,'evidence_id',b.note,'snapshot_at',x.snapshot_at-b.n*interval '1 second')`);
+      await copy('inv.count_session',`x.id=${q(count3)} AND b.n<=120`,`jsonb_build_object('id',b.session,'evidence_id',b.note,'snapshot_at',x.snapshot_at-b.n*interval '1 second'-interval '0.5 milliseconds')`);   // a real count stands on a whole millisecond, so no copy meets one
       const [{big}]=await tx`SELECT session big FROM bulk WHERE n=1`;
       await copy('inv.count_observation',`x.id=${q(o)}`,`jsonb_build_object('id',b.seen,'parent_id',${q(big)},'line_no',b.n,'account_id',b.account)`);
       await copy('inv.serial_count_snapshot',`x.id=${q(n)}`,`jsonb_build_object('id',b.snap,'observation_id',b.seen,'account_id',b.account)`);

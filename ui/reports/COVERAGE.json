@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "4f790d7116da22b0721f2109a2f3aeb3a61f3e2ee7be6fc7b880a956ba35bebb",
- "inputs": 275,
- "app_places_sha256": "98d8629a239c284d0537f88a291275aa047daaffe7c9a667ec6598e8e8f5b7bb",
+ "source_sha256": "abcfcc3cd86fa1a878b3a8d7d07e3f28fc92ad7e5c340c165d2f965945ad0847",
+ "inputs": 288,
+ "app_places_sha256": "4e9c0c369f5146101286f792efe8edbf6ffc358fb2ca41b5a34cfad9ba7f1102",
  "viewports": [
   320,
   360,
@@ -24,7 +24,7 @@
   "ops": 274,
   "covered": 274,
   "held": 85,
-  "gap_functions": 120
+  "gap_functions": 133
  },
  "ops": [
   {
@@ -13991,6 +13991,58 @@
   {
    "function": "api.recipe_bom_versions",
    "migration": "196_b05_mfg_recipe_bom.sql"
+  },
+  {
+   "function": "api.reclassify_operating_expense",
+   "migration": "210_b04_pay_expense_other_account.sql"
+  },
+  {
+   "function": "api.release_work_order",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.consume_inputs",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.return_inputs",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.record_yield",
+   "migration": "214_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.work_orders",
+   "migration": "214_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.transform_lot",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.transformations",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.reverse_yield",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.cancel_work_order",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.work_order_undoings",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.set_account_name",
+   "migration": "217_b04_eng_account_names.sql"
+  },
+  {
+   "function": "api.account_names",
+   "migration": "217_b04_eng_account_names.sql"
   }
  ]
 }

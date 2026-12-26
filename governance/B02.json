@@ -4046,7 +4046,20 @@
         "205": "UI-SLIP-WITHDRAWN",
         "206": "UI-W4-CASH-HANDOVER",
         "207": "UI-PLACES-AND-PARTS",
-        "208": "UI-OPENING-SHEET"
+        "208": "UI-OPENING-SHEET",
+        "209": "B04-W4-CLOSED-SHOP",
+        "210": "B04-W4-EXPENSE-ACCOUNT",
+        "211": "B04-W4-BANK-RETURN",
+        "212": "B04-W4-CLOSED-SHOP-CASH",
+        "213": "B05-2-ORDER",
+        "214": "B05-2-YIELD",
+        "215": "B05-2-TRANSFORM",
+        "216": "B05-2-UNDO",
+        "217": "B04-ENG-ACCOUNT-NAME",
+        "218": "B04-ENG-APPROVER-CURRENT",
+        "219": "B04-ENG-BEFORE-COUNT",
+        "220": "B04-DEMO-MAKING-RIGHTS",
+        "221": "B05-DEMO-MAKING-ACCOUNT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4241,6 +4254,11 @@
             "from": "B04-W4-EXPENSE",
             "to": "B05-RETURN-SLIP",
             "reason": "L2-sale (K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the slip of a return is one more kind of paper; every earlier kind is unchanged"
+          },
+          {
+            "from": "B05-RETURN-SLIP",
+            "to": "B04-W4-BANK-RETURN",
+            "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
           }
         ],
         "api.request_method_definition": [
@@ -4317,6 +4335,11 @@
             "from": "B04-W4-EXPENSE",
             "to": "B05-RETURN-SLIP",
             "reason": "L2-sale (K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the slip of a return is one more kind of paper; every earlier kind is unchanged"
+          },
+          {
+            "from": "B05-RETURN-SLIP",
+            "to": "B04-W4-BANK-RETURN",
+            "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
           }
         ],
         "api.capture_occurrence": {
@@ -4494,6 +4517,11 @@
             "from": "B04-E7-LOTS-FEFO",
             "to": "B04-ENG-LOT-DATE",
             "reason": "Center K-171 (1) (2) (ruled 2026-12-25): waste and count differences of an item set aside go through. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B04-ENG-BEFORE-COUNT",
+            "reason": "Center K-183 (9): adds one block to the engine of 194: goods dated up to a settled count of the same stock are refused. Everything else is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "api.approve_count_adjustment": {
@@ -4538,6 +4566,11 @@
             "from": "B05-SALE-ROLES",
             "to": "B05-ADVANCE-CHOICE",
             "reason": "L2-sale (K-149, H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the role CUSTOMER_ADVANCE is added, a liability with an account of its own; every other role is unchanged"
+          },
+          {
+            "from": "B05-ADVANCE-CHOICE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150: continues the command in number order; the account role WORK_IN_PROGRESS may be set. Everything else is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "api.record_manual_bank_tender": {
@@ -4776,11 +4809,18 @@
           "to": "B04-W4-OPTIONS",
           "reason": "W4 (K-188): this migration continues the same function in number order (hash-checked); the two limits of a cash difference come from the business's own options, and without one every answer is as before"
         },
-        "api._switch_demo_members": {
-          "from": "B04-DEMO-COSTS",
-          "to": "B04-DEMO-RIGHTS",
-          "reason": "K-191 (6), K-192 (2)(a), K-197 (2), K-198 (6): continues the switch of 173 in number order; four rights more for the Owner of the demo, two more that come with their commands, and fifteen that the clerk, the registrar and the checker may hold when a person gives them; everything else is the prior body, which is checked by its hash first"
-        },
+        "api._switch_demo_members": [
+          {
+            "from": "B04-DEMO-COSTS",
+            "to": "B04-DEMO-RIGHTS",
+            "reason": "K-191 (6), K-192 (2)(a), K-197 (2), K-198 (6): continues the switch of 173 in number order; four rights more for the Owner of the demo, two more that come with their commands, and fifteen that the clerk, the registrar and the checker may hold when a person gives them; everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-RIGHTS",
+            "to": "B04-DEMO-MAKING-RIGHTS",
+            "reason": "K-174, K-191 (6), K-198 (6), E-140, E-141: continues the switch of 201 in number order; seven rights of making goods and the two they cannot begin without (K-209) more for the Owner of the demo, and the two that waited for their commands stand in the list; everything else is the prior body, which is checked by its hash first"
+          }
+        ],
         "api.record_cash_handover": {
           "from": "B04-W4-CASH-COMMANDS",
           "to": "UI-W4-CASH-HANDOVER",
@@ -4800,6 +4840,58 @@
           "from": "H2112-OWNER-READS",
           "to": "UI-PLACES-AND-PARTS",
           "reason": "H-21.38 (5): continues the read of 114 in number order and adds the part each member has; every earlier field is unchanged, and the prior body is checked by its hash first"
+        },
+        "api._expense_reversal_plan": [
+          {
+            "from": "B04-W4-EXPENSE-ACCOUNT",
+            "to": "B04-W4-BANK-RETURN",
+            "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+          },
+          {
+            "from": "B04-W4-BANK-RETURN",
+            "to": "B04-W4-CLOSED-SHOP-CASH",
+            "reason": "212 lets the money of a closed shop's drawer come into a drawer of another shop (K-193 (4))"
+          }
+        ],
+        "api.reverse_operating_expense": {
+          "from": "B04-W4-CLOSED-SHOP",
+          "to": "B04-W4-BANK-RETURN",
+          "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+        },
+        "api._expense_reversal_request": {
+          "from": "B04-W4-BANK-RETURN",
+          "to": "B04-W4-CLOSED-SHOP-CASH",
+          "reason": "212 lets the money of a closed shop's drawer come into a drawer of another shop (K-193 (4))"
+        },
+        "fin.check_expense_reversal": {
+          "from": "B04-W4-BANK-RETURN",
+          "to": "B04-W4-CLOSED-SHOP-CASH",
+          "reason": "212 lets the money of a closed shop's drawer come into a drawer of another shop (K-193 (4))"
+        },
+        "ops.stock_sheet_schema": {
+          "from": "B04-ENG-LOT-DATE",
+          "to": "B05-2-ORDER",
+          "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+        },
+        "ops.stock_sheet_violation": {
+          "from": "B04-ENG-LOT-DATE",
+          "to": "B05-2-ORDER",
+          "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+        },
+        "api._work_order_state": {
+          "from": "B05-2-YIELD",
+          "to": "B05-2-UNDO",
+          "reason": "Center K-174 (5): an order whose yield was taken back is open again, and a cancelled order is closed. Everything else is unchanged, and the prior body is checked by its hash first"
+        },
+        "pol.default_route_serves": {
+          "from": "B04-ENG-DEFAULT-REQUEST",
+          "to": "B05-2-UNDO",
+          "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged, and the prior body is checked by its hash first"
+        },
+        "pol.effect_approval_valid": {
+          "from": "B04-K158-DEFAULT-APPROVAL",
+          "to": "B04-ENG-APPROVER-CURRENT",
+          "reason": "Center K-185 (8): adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything else is unchanged, and the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -5326,6 +5418,50 @@
           "api.ui_b04_treasury",
           "api.ui_business_hierarchy",
           "api.ui_staff_authority"
+        ],
+        "B04-W4-CLOSED-SHOP": [
+          "api.reverse_operating_expense",
+          "pay.guard_site_close_drawers"
+        ],
+        "B04-W4-EXPENSE-ACCOUNT": [
+          "api._expense_reversal_plan",
+          "fin.guard_role_not_an_expense"
+        ],
+        "B04-W4-BANK-RETURN": [
+          "api._expense_reversal_plan",
+          "api._expense_reversal_request",
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact",
+          "api.reverse_operating_expense",
+          "fin.check_expense_reversal"
+        ],
+        "B04-W4-CLOSED-SHOP-CASH": [
+          "api._expense_reversal_plan",
+          "api._expense_reversal_request",
+          "fin.check_expense_reversal"
+        ],
+        "B05-2-ORDER": [
+          "api.set_account_role",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
+        ],
+        "B05-2-YIELD": [
+          "api._work_order_state"
+        ],
+        "B05-2-UNDO": [
+          "api._require_open_order",
+          "api._work_order_open_from",
+          "api._work_order_state",
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-APPROVER-CURRENT": [
+          "pol.effect_approval_valid"
+        ],
+        "B04-ENG-BEFORE-COUNT": [
+          "api._post_stock_movement"
+        ],
+        "B04-DEMO-MAKING-RIGHTS": [
+          "api._switch_demo_members"
         ]
       },
       "lane_number_map": {
