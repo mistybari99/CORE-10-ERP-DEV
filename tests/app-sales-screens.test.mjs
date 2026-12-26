@@ -234,6 +234,7 @@ async function start(words) {
       else Object.assign(open,{state:'CLOSED',held_for:null,closed_at:at,can_release:false});
       return ok({}); }};
   answers.stock_counts=()=>({as_of:at,complete:true,rows:[]});
+  answers.stock_transfers=()=>({as_of:at,complete:true,transfers:[],places:[],targets:[],sheets:[],next_after:null});
   const reads=Object.keys(answers).filter(x=>!commands[x]);
   const catalog=()=>({ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
     screens:Object.fromEntries(['sales_setup','sales_counter','cash_drawers','shop_day','b04_tenders','sale_return','customer_advance','b04_bank'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}});
@@ -486,7 +487,7 @@ async function start(words) {
       await sees('ap.sale.costBack'); await says('৳৩.৫'); await says(w('ap.close.move.SOLD')+' −৩'); await says(w('ap.close.move.WASTED')+' −১.৫'); await says(w('ap.close.left')+' ৭.৫'); await sees('ap.sale.till.CLOSED'); return 'day-open'; },
     // Whatever is still open, the page leads to where it is done; also when a difference is all that is left.
     async()=>{ const ways=()=>[...root.querySelectorAll('.ap-desk a')].map(x=>x.getAttribute('href')).filter(x=>x.includes('/f/')), drawer=s+'/money/S13/f/b04_manage_cash_shift';
-      for (const [kinds,to] of [[['DIFFERENCE_NOT_POSTED'],[drawer]],[['OPENING_DIFFERENCE_NOT_POSTED'],[drawer]],[['DRAWER_HELD'],[drawer]],[['SALE_UNPAID'],[s+'/money/S12/f/b04_record_cash_tender']],[['MONEY_TO_GIVE_BACK'],[s+'/sales/S12/f/commit_order']],[['COUNT_NOT_SETTLED'],[s+'/stock/S11/f/stock_counts']],[[],[]],
+      for (const [kinds,to] of [[['DIFFERENCE_NOT_POSTED'],[drawer]],[['OPENING_DIFFERENCE_NOT_POSTED'],[drawer]],[['DRAWER_HELD'],[drawer]],[['SALE_UNPAID'],[s+'/money/S12/f/b04_record_cash_tender']],[['MONEY_TO_GIVE_BACK'],[s+'/sales/S12/f/commit_order']],[['COUNT_NOT_SETTLED'],[s+'/stock/S11/f/stock_counts']],[['GOODS_TO_TAKE_IN'],[s+'/stock/S08/f/stock_transfers']],[['GOODS_NOT_TAKEN_IN','GOODS_NOT_SETTLED'],[s+'/stock/S08/f/stock_transfers']],[[],[]],
         [['DIFFERENCE_NOT_POSTED','DRAWER_RUNNING','SALE_UNPAID'],[drawer,s+'/money/S12/f/b04_record_cash_tender']]]) { world.waits=kinds; await tap('ap.again'); for (const k of kinds) await sees('ap.close.wait.'+k,{n:'১'}); if (!kinds.length) await sees('ap.close.nothing'); same(ways(),to,kinds.join()); if (kinds[0]==='DIFFERENCE_NOT_POSTED') await sees(kinds.length>1 ? 'ap.read.b04_manage_cash_shift' : 'ap.sale.off.title'); }
       // Each of them opens its page.
       for (const [kind,seen] of [['DIFFERENCE_NOT_POSTED','ap.read.b04_manage_cash_shift'],['SALE_UNPAID','ap.read.b04_record_cash_tender'],['MONEY_TO_GIVE_BACK','ap.read.commit_order']]) { world.waits=[kind]; await go(s+'/money/S13/f/shop_day'); await sees('ap.close.wait.'+kind,{n:'১'}); [...root.querySelectorAll('.ap-desk a')].find(x=>x.getAttribute('href')===ways()[0]).click(); await until(()=>!location.hash.includes('shop_day'),'the page'); await sees(seen); hides('ap.denied'); }
