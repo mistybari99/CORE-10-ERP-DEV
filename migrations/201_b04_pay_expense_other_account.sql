@@ -1,7 +1,7 @@
--- 175 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): ReclassifyOperatingExpense r1, a shop's running cost that was written on
+-- 201 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): ReclassifyOperatingExpense r1, a shop's running cost that was written on
 -- the wrong expense account goes to the right one. C-326 (K-198).
 -- Sources: Center K-185 (6), ruled 2026-12-25 ("both ways as a later card of C10-PURCHASE"); this is the second of the two ways, the one without money. H-20.3 (nothing is edited);
--- 167 (the expense), 113 (the journal engine), 172 (an expense taken back), 174 (whose right counts for a closed shop).
+-- 167 (the expense), 113 (the journal engine), 172 (an expense taken back), 200 (whose right counts for a closed shop).
 --
 -- One call moves one expense, whole, in one transaction, dated now: the journal debits the right expense account and credits the one where the expense stands, with the same business and
 --   shop. No money moves: the drawer, the bank account, the debt and the owner's account stay as they are, so it works for every source, also for what a bank account paid.
@@ -9,20 +9,20 @@
 -- Request: expense_voucher_id, expense_account_id (the right one), reason.
 -- AGAIN: an expense may be moved again, always from where it stands. An expense that was taken back is not moved, and a moved expense is taken back only from its first account: the
 --   reversal mirrors the journal of the voucher (23514 expense_reversal_moved: put it back first).
--- Who: allowed ReclassifyOperatingExpense at the shop of the expense, or at its legal entity when the shop's scope has ended (174), and always a second person (056 at the workspace's
+-- Who: allowed ReclassifyOperatingExpense at the shop of the expense, or at its legal entity when the shop's scope has ended (200), and always a second person (056 at the workspace's
 --   root). A vote of the person who asks, of the one who recorded the expense, of the one who registered its voucher or, for a second move, of the one who made the move before does not
 --   count. No paper, as for an expense taken back (172).
 -- Not here: a part of an expense; another shop or business; an account of another legal entity; the list of running costs (170, 172) still shows the account of the voucher.
 -- Lock order: the authority barrier, the idempotency key, the expense (the lock of 172), the roles of the accounts (shared, as 167).
--- K-3: replaces api._expense_reversal_plan (172) and fin.guard_role_not_an_expense (167), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 175.
--- Renumbering: the file name, the marks and the '175' in the registry rows. Tests: tests/b04-pay-expense-account-postgres.mjs (receipt key b04_pea_postgres).
+-- K-3: replaces api._expense_reversal_plan (172) and fin.guard_role_not_an_expense (167), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 201.
+-- Renumbering: the file name, the marks and the '201' in the registry rows. Tests: tests/b04-pay-expense-account-postgres.mjs (receipt key b04_pea_postgres).
 
 DO $check$ BEGIN
     IF EXISTS (SELECT FROM (VALUES
             ('api._expense_reversal_plan(uuid,jsonb)','ccf298b82bfa2c2671892f41928eb0a82528407e0cd85aca87ab2eb6a0d203bf'),
             ('fin.guard_role_not_an_expense()','bce4f3f2bd2c67e3c023f511986d5443474ce728d7882364e621c2385d7c2c81')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '175 requires 167 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '201 requires 167 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -107,8 +107,8 @@ END $$;
 CREATE OR REPLACE FUNCTION fin.guard_role_not_an_expense() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = NEW.tenant_id AND v.expense_account_id = NEW.account_id)   -- 175: and the next line
-       OR EXISTS (SELECT FROM fin.expense_reclassification m WHERE m.tenant_id = NEW.tenant_id AND m.to_account_id = NEW.account_id) THEN   -- 175
+    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = NEW.tenant_id AND v.expense_account_id = NEW.account_id)   -- 201: and the next line
+       OR EXISTS (SELECT FROM fin.expense_reclassification m WHERE m.tenant_id = NEW.tenant_id AND m.to_account_id = NEW.account_id) THEN   -- 201
         RAISE EXCEPTION 'account_role_account_has_expenses' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
@@ -139,7 +139,7 @@ BEGIN
         RAISE EXCEPTION 'HELD: EXPENSE_BANK_REVERSAL_HELD: the bank''s own document says that this money left; re-entry the bank''s document of money that comes back, or an entry from one expense account to another' USING ERRCODE='55000'; END IF;
     IF (v.paid_from = 'CASH') <> (q ? 'custodian_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='custodian_id'; END IF;
     IF EXISTS (SELECT FROM fin.expense_reversal r WHERE r.tenant_id = p_tenant AND r.expense_voucher_id = v.id) THEN RAISE EXCEPTION 'expense_reversal_already' USING ERRCODE='23505'; END IF;
-    IF fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN RAISE EXCEPTION 'expense_reversal_moved' USING ERRCODE='23514'; END IF;   -- 175: put it back on its first account first
+    IF fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN RAISE EXCEPTION 'expense_reversal_moved' USING ERRCODE='23514'; END IF;   -- 201: put it back on its first account first
     SELECT j.entity_id INTO ent FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.id = v.journal_id;
     IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND f.state <> 'CLOSED' AND (clock_timestamp() AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
         RAISE EXCEPTION 'expense_reversal_period_closed' USING ERRCODE='23514'; END IF;
@@ -248,7 +248,7 @@ BEGIN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: ReclassifyOperatingExpense acts only inside a live synthetic isolation context (H-20.3); re-entry Operational Activation' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action', 'ReclassifyOperatingExpense', 'tenant_id', p_tenant, 'request', q));
-    -- authority at the shop of the expense, or at its legal entity when the shop has closed (as 174); an expense that does not exist is refused in the same words
+    -- authority at the shop of the expense, or at its legal entity when the shop has closed (as 200); an expense that does not exist is refused in the same words
     PERFORM api._aud_context(p_tenant);
     PERFORM pol.authority_barrier_shared(p_tenant);
     SELECT r.id, coalesce(r.valid_to <= statement_timestamp(), false) AS ended, x.site_id, j.entity_id INTO shop FROM fin.expense_voucher x
@@ -314,7 +314,7 @@ DO $$ DECLARE r record; BEGIN
 END $$;
 GRANT EXECUTE ON FUNCTION api.reclassify_operating_expense(text,uuid,jsonb,text) TO c10_app_writer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReclassifyOperatingExpense','MONETARY','reclassify_operating_expense','175','SUPPORTED',false);
+    ('ReclassifyOperatingExpense','MONETARY','reclassify_operating_expense','201','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReclassifyOperatingExpense','MANDATORY','{reclassify_operating_expense}','175',
+    ('ReclassifyOperatingExpense','MANDATORY','{reclassify_operating_expense}','201',
      'B04 ReclassifyOperatingExpense r1 (Center K-185 (6)): synthetic-only, a recorded operating expense moved whole to another expense account, no money moves, always with a second person');
