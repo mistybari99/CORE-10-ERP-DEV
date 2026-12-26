@@ -1833,7 +1833,8 @@
    "211_b04_eng_counted_delivery.sql",
    "212_b04_eng_item_profile_open.sql",
    "213_b04_eng_recipe_default.sql",
-   "214_b04_eng_reversal_default.sql"
+   "214_b04_eng_reversal_default.sql",
+   "215_b04_eng_direct_lots.sql"
   ],
   "violations": [],
   "changed": {
@@ -2439,6 +2440,11 @@
    "214_b04_eng_reversal_default.sql": [
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ],
+   "215_b04_eng_direct_lots.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._direct_purchase_request(p_request jsonb)",
+    "api.record_direct_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -11059,7 +11065,8 @@
    "ED-11": "PASS",
    "ED-12": "PASS",
    "ED-13": "PASS",
-   "ED-14": "NOT_RUN"
+   "ED-14": "NOT_RUN",
+   "ED-15": "PASS"
   },
   "b04_pim_postgres": "pass",
   "b04_pim_not_run": {
