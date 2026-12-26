@@ -70,6 +70,10 @@ START=r"""async ([catalog,lang])=>{
   names.push(N(RULE,'METHOD','TransformLot/1'));
   window.becameOther=()=>{ asked[15]=['TransformLot','640','BDT',{actual_at:at,loss_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'0.5'}],input_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'8',location_id:PLACE}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'7.5',location_id:PLACE,lot_code:'MC-8',expiry_date:'2027-01-06'}],cost_evidence_ids:[SHEET],method_version_id:RULE}]; };
   window.madeWrong=()=>{ asked[15]=['ReverseYield','3105','BDT',{yield_id:MADE,reason:'Written twice',evidence_id:SHEET}]; };
+  // what was counted too much or too little in a drawer: which drawer, which count and how much. A drawer that still runs says only how much
+  const TILL='eeeeeee0-1111-4111-8111-111111111111', KEEPER='eeeeeeee-2222-4222-8222-222222222222';
+  window.countedOff=closed=>{ names.push(N(TILL,'CASH_SHIFT','Corner shop',{opened_at:'2026-12-20T03:00:00Z',closed_at:closed ? at : null}));
+    asked[15]=['ManageCashShift',closed ? '20' : '5','BDT',{site_id:PLACE,custodian_id:KEEPER,action:'POST_DIFFERENCE',actual_at:at,currency:'BDT',evidence_id:NOTE,cash_shift_id:TILL,...(closed ? {count:'CLOSE',counted:'480',expected:'500',difference:'-20'} : {count:'OPENING',difference:'5'})}]; };
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -241,6 +245,17 @@ with sync_playwright() as engine:
         for word in ('TransformLot',w('ap.make.goodQty'),w('ap.make.madeAt'),w('ap.desk.ordered')+' '+d('7.5')): assert word not in paper.inner_text(),word
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('became')
+        # A drawer that was counted differently: the approver reads which one, what was counted, what it should have been and which way it differs.
+        page.evaluate("countedOff(true)")
+        show(1); show(15)
+        for text in ('Corner shop',w('ap.sale.off.CLOSE'),d('480'),d('500'),'−৳'+d('20')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        expect(paper).not_to_contain_text('POST_DIFFERENCE')
+        fits('drawer-difference')
+        page.evaluate("countedOff(false)")
+        show(1); show(15)
+        for text in ('Corner shop',w('ap.sale.off.OPENING'),'+৳'+d('5')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

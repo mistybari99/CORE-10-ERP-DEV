@@ -248,8 +248,16 @@ async function exercise(socketDir,database) {
       const more={order_id:one.order_id,reason:'Synthetic: again',return_lines:[comes(la,'1',true)]},slip3=await paperOf(more,'r-১');await quiet(async()=>refused(send('kash','request_part_return_approval',{...more,evidence_ids:[slip3],...until},A.R),409,'return_slip_no_used','the number of another return'));}
     await choose({return_paper_required:false,return_days_limit:null});assert.equal((await setup()).settings.return_days_limit,null);
 
+    // ---- the end of the day: the shop's own read says what the other lists say, and nobody who only sells reads it
+    {const at={...place,site_id:S1.id},day=await read('owner','shop_day',at,S1.scope),{id,day:date,business_id,site_id,site_label,entity_label,...row}=(await rep('daily_sales')).rows[0],till=(await drawers('owner')).drawers;
+      assert.deepEqual([day.complete,day.day,day.today,day.site_label,day.cash_agrees],[true,date,date,site_label,true]);assert.deepEqual(day.sales,[row]);assert.deepEqual(day.drawers.map(x=>[x.cash_shift_id,x.state]).sort(),till.map(x=>[x.cash_shift_id,x.state]).sort());
+      assert.equal(day.state,till.every(x=>x.state==='CLOSED')&&!day.open.some(x=>x.kind.endsWith('NOT_POSTED'))?'SETTLED':'OPEN');assert.ok(day.drawers.every(x=>x.state==='CLOSED'||!('expected' in x)),'an open drawer tells no amount');
+      assert.deepEqual((await read('owner','shop_day',{...at,day:date},S1.scope)).stock,day.stock);assert.equal((await read('owner','shop_day',{...at,day:'2026-01-01'},S1.scope)).state,'NO_DRAWER');
+      for(const wrong of ['24-12-2026','2026-02-30','',7])assert.equal((await call('owner','shop_day',{...at,day:wrong},S1.scope)).status,400,'day '+wrong);
+      const later=await call('owner','shop_day',{...at,day:'2999-01-01'},S1.scope);assert.ok(later.status>=400&&later.status<500,'a day to come: '+later.status);for(const who of ['kash','boss'])assert.equal((await call(who,'shop_day',at,S1.scope)).status,403,who);}
+
     // ---- who may, and who not
-    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place],['below_cost',place]]){
+    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['shop_day',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place],['below_cost',place]]){
       assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
     await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
       ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
@@ -259,7 +267,7 @@ async function exercise(socketDir,database) {
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
-    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sales',place],['daily_sales',place],['below_cost',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
+    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['shop_day',{...place,site_id:S1.id}],['sales',place],['daily_sales',place],['below_cost',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
     }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
     console.log(JSON.stringify({sales:'pass'}));
   } finally { await w.end(); await admin.end(); }

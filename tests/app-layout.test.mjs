@@ -128,7 +128,7 @@ with sync_playwright() as p:
                                  ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None),
                                  ('PB6','CommitOrder','cake'),('PB6','RecordDelivery',None),('PB6','AuthorizeRemedy',None),
                                  ('PB7','CompleteTrial',None)]:
-            if code in opened: continue      # the page itself: app-recipe-page, app-making, app-change-goods and app-transfer
+            if code in opened or action in catalog['ops']: continue      # the page itself: app-recipe-page, app-making, app-change-goods and app-transfer
             page.goto('https://screen.invalid/#/b/'+business+'/packs/'+code)
             page.click('a[href$="/f/'+action+'"]')
             page.wait_for_selector('.ap-sheet')

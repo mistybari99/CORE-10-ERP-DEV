@@ -66,7 +66,8 @@ async function exercise(host) {
       JOIN org.location l ON l.site_id=s.id WHERE s.tenant_id=${T}`).map(r=>[r.code,r])),one=sites['DEMO-1'],two=sites['DEMO-2'];
     const items=Object.fromEntries((await admin`SELECT i.name,i.id,i.item_code code,i.base_uom_id uom,u.unit_code unit FROM mdm.item i JOIN mdm.unit u ON u.id=i.base_uom_id WHERE i.tenant_id=${T}`).map(r=>[r.name,r]));
     const [{supplier}]=await admin`SELECT id supplier FROM mdm.party WHERE tenant_id=${T}`;
-    const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')];
+    const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')],
+      [cake,bread,biscuit]=['ডেমো কেক','ডেমো পাউরুটি','ডেমো বিস্কুট'].map(n=>items[n.normalize('NFC')]);
 
     // The Owner gives the clerk, on screen, the three rights the method needs; everything else the option gave (162 and what follows it).
     // (The demo files also write as principals of their own, 'synthetic-seed/...', which nobody can sign in as.)
@@ -79,22 +80,29 @@ async function exercise(host) {
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});};
 
     // ======================================================================== the console on a phone
-    ({app,pictures}=await phone(H,{T,R,business,site:one.id}));
+    ({app,pictures}=await phone(H,{T,R,business,site:one.id,people:['owner','demo_clerk','demo_approver','registrar','checker']}));
     // `shown`: what a person must be able to read on that page after this step (Bangla digits, as the page writes them).
-    const look=async(name,path,shown=[])=>{const text=await pictures.look({name,path,title:WORDS['ap.screen.'+path.split('/').pop()]?.BN??null});for(const x of shown)assert.ok(text.includes(x.normalize('NFC')),name+' does not show '+x+'\n'+text);};
+    // The path on the home of the business calls the person whose step it is. Signed in as themselves they press 'do it' there and reach the page of
+    // that step, with every read behind it answered and nothing on it that failed.
+    const turn=async(name,who,form)=>{const v=await pictures.look({name,path:'b/{business}',who,title:null,turn:true});
+      assert.deepEqual([v.at.split('/').at(-1),v.refused],[form,[]],name+': the page of '+who);assert.ok(!v.text.includes('আবার চেষ্টা করুন'),name+' could not be read\n'+v.text);};
+    const look=async(name,path,shown=[],who='owner')=>{const {text}=await pictures.look({name,path,who,title:WORDS['ap.screen.'+path.split('/').pop()]?.BN??null});for(const x of shown)assert.ok(text.includes(x.normalize('NFC')),name+' does not show '+x+'\n'+text);};
     await look('00-board','o',['ডেমো বেকারি']);await look('01-items','b/{business}/items/B06',['ডেমো ময়দা','ডেমো পাউরুটি']);
 
     // ======================================================================== 1. the opening stock
     const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
       ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
-    const row=(site,item,qty,value)=>[site.code,site.store,item.code,item.unit,qty,value,'1300','3100'];
-    const body=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock (NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
-      rows:[row(one,flour,'100','6000'),row(one,sugar,'40','4400'),row(two,flour,'30','1860')]}),hash=createHash('sha256').update(body).digest('hex'),second=t=>t.replace(/\.\d+Z$/,'Z');
+    // cake, bread and biscuit are opening stock here, not produced (K-192 (3)): they let a sale be tried and prove nothing about production (W-06)
+    const made=[cake,bread,biscuit],row=(site,item,qty,value)=>[site.code,site.store,item.code,item.unit,qty,value,'1300','3100'];
+    const body=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'কাল্পনিক শুরুর মজুত, উৎপাদিত নয় (SYNTHETIC, NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
+      rows:[row(one,flour,'100','6000'),row(one,sugar,'40','4400'),row(two,flour,'30','1860'),
+        row(one,cake,'20','600'),row(one,bread,'60','900'),row(one,biscuit,'10','1800')]}),hash=createHash('sha256').update(body).digest('hex'),second=t=>t.replace(/\.\d+Z$/,'Z');
     const {intent_id}=await done('demo_clerk','open_evidence_intent',{intent_kind:'OPENING_IMPORT',intent_key:key('sheet'),target_key:'opening_batch',version_key:'c21-r1',target_digest:hash,expires_at:second(until())},leaf);
     const {artifact_id}=await done('demo_clerk','register_opening_source_evidence',{intent_id,quarantine_id:uuid(),expected_content_hash:hash,captured_at:second(now(-1000)),
-      source_description:'কাল্পনিক শুরুর মজুতের তালিকা',content_base64:Buffer.from(body).toString('base64')},leaf);
+      source_description:'কাল্পনিক শুরুর মজুতের তালিকা; কেক, রুটি, বিস্কুট শুরুর মজুত, উৎপাদিত নয়',content_base64:Buffer.from(body).toString('base64')},leaf);
     const sheet=()=>({artifact_id,source_hash:hash,as_of:now(-200),template_version_id:uuid(),source_timezone:'Asia/Dhaka',blank_policy:'REJECT_REQUIRED_BLANK',
       mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true}))});
+    await turn('t1-method','demo_clerk','record_release_evidence');
     const early=await done('demo_clerk','stage_opening_r1',sheet(),leaf);
     // without a valuation method nothing can be opened
     const blocked=await call('owner','opening_plan',{batch_id:early.batch_id});
@@ -111,19 +119,23 @@ async function exercise(host) {
       JOIN ops.evidence_artifact a ON a.id=d.definition_artifact_id WHERE d.id=${method.definition_id}`;
     assert.deepEqual({...chosen},{schema_version:VALUATION.schema,method:VALUATION.method,in_force:[method.definition_id]});
     result.method='DONE';
+    await turn('t2-opening-list','demo_clerk','opening_sheet');
     const batch_id=(await done('demo_clerk','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('owner','opening_plan',{batch_id});
     const ready=await plan();
-    assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','12260','BDT',3]);
+    assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','15560','BDT',6]);
+    await turn('t3-opening-ask','owner','request_opening_approval');
     const asked=await done('owner','request_opening_approval',{batch_id,valid_until:until()});
     await quiet(async()=>assert.notEqual((await send('owner','approve_opening',{batch_id,review_receipt_id:uuid()})).status,200,'not without a review'));
+    await turn('t4-opening-review','demo_approver','O06');
     await review(asked.approval_request_id);
     const approve={batch_id,review_receipt_id:(await plan()).approval.review_id},ak=key('open');
     await quiet(async()=>assert.notEqual((await send('demo_clerk','approve_opening',approve)).status,200,'who staged it does not post it'));
+    await turn('t5-opening-post','owner','approve_opening');
     const opened=await done('owner','approve_opening',approve,R,ak);
-    assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',3,3]);
+    assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',6,6]);
     assert.equal((await send('owner','approve_opening',approve,R,ak)).body.status,'REPLAYED');
     result.opening='DONE';
-    await look('02-opening','b/{business}/opening/B12');await look('03-stock-after-opening','b/{business}/stock/B22',['১০০ কেজি','৪০ কেজি','৩০ কেজি']);
+    await turn('t6-order','owner','request_purchase_approval');await look('02-opening','b/{business}/opening/B12');await look('03-stock-after-opening','b/{business}/stock/B22',['১০০ কেজি','৪০ কেজি','৩০ কেজি','২০ পিস','৬০ পিস','১০ কেজি']);
 
     // ======================================================================== 2. the order
     const line=(line_key,item,qty,unit_price)=>({line_key,item_id:item.id,uom_id:item.uom,qty,unit_price});
@@ -135,7 +147,7 @@ async function exercise(host) {
     const order=(await read('owner','purchase_orders')).rows;
     assert.deepEqual(order.map(r=>[r.po_id,r.state,r.total,r.currency]),[[po_id,'ORDERED','6900','BDT']]);
     result.order='DONE';
-    await look('04-order','b/{business}/buying/B17');
+    await turn('t7-receipt','owner','open_delivery_note');await look('04-order','b/{business}/buying/B17');
 
     // ======================================================================== 3. the goods arrive at site 1: all the flour, 280 of 300 eggs
     const open=(await read('owner','purchase_orders',{po_id},one.scope)).rows,ofItem=item=>open.find(r=>r.item_label===item.name).po_line_id;
@@ -151,7 +163,7 @@ async function exercise(host) {
     const dhaka=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Asia/Dhaka'}),days=(await read('owner','receipts',{business_id:business})).rows.map(r=>r.received_on);
     assert.ok(days.length>0);assert.deepEqual([...new Set(days)],[dhaka(arrival.actual_at)]);
     result.receipt='DONE';
-    await look('05-receipt','b/{business}/buying/B18',['৫০ কেজি','২৮০ পিস']);
+    await turn('t8-bill','owner','b04_match_supplier_invoice');await look('05-receipt','b/{business}/buying/B18',['৫০ কেজি','২৮০ পিস']);
 
     const here={business_id:business},number=t=>Number(t);
     const bills=async()=>(await read('owner','supplier_bills',here)).rows.map(r=>[r.bill_number,r.state,number(r.amount),number(r.open)]).sort();
@@ -170,7 +182,7 @@ async function exercise(host) {
     await quiet(async()=>refused(send('owner','b04_match_supplier_invoice',flourBill,leaf),409,'supplier_invoice_duplicate'));
     assert.deepEqual([await bills(),await owed()],[[['DEMO-INV-1','OPEN',3300,3300]],[['BILL','DEMO-INV-1',true,3300]]]);
     result.bill='DONE';
-    await look('06-bill','b/{business}/buying/B19',['DEMO-INV-১','৩,৩০০']);
+    await turn('t9-payment','owner','request_bank_account');await look('06-bill','b/{business}/buying/B19',['DEMO-INV-১','৩,৩০০']);
 
     // ======================================================================== 5. the bank account (K-161 (5): others review it), then the payment
     const banks=()=>read('owner','bank_accounts',{entity_id:entity},leaf),offered=(await banks()).accounts;
@@ -209,24 +221,27 @@ async function exercise(host) {
     // ======================================================================== 6. the stock, the ledger, the trial balance and what is owed agree
     const stock=(await read('owner','stock_on_hand',here)).rows.map(r=>[r.site_label,r.item_label,r.quantity]).sort();
     const name=s=>s===one?'ডেমো শাখা ১':'ডেমো শাখা ২',sorted=rows=>rows.map(([s,i,...v])=>[name(s).normalize('NFC'),i.name,...v]).sort();
-    assert.deepEqual(stock,sorted([[one,flour,'150'],[one,sugar,'40'],[one,egg,'280'],[two,flour,'30']]));
+    assert.deepEqual(stock,sorted([[one,flour,'150'],[one,sugar,'40'],[one,egg,'280'],[two,flour,'30'],[one,cake,'20'],[one,bread,'60'],[one,biscuit,'10']]));
+    // what the three goods the bakery sells have behind them is the opening alone: nothing in this walk was produced
+    assert.deepEqual((await admin`SELECT DISTINCT o.origin_namespace FROM inv.movement m JOIN ops.occurrence o ON o.tenant_id=m.tenant_id AND o.id=m.occurrence_id JOIN inv.stock_account a ON a.id=m.to_account_id
+      WHERE m.tenant_id=${T} AND a.item_id=ANY(${made.map(i=>i.id)})`).map(r=>r.origin_namespace),['mdm.opening_posting']);
     result.stock='DONE';
     // one average cost per site (K-148): 6000 + 50 x 66 at site 1; site 2 is untouched
     const value=(await read('owner','stock_valuation',here)).rows,total=value.reduce((n,r)=>n+number(r.value),0);
-    assert.deepEqual(value.map(r=>[r.site_label,r.item_label,number(r.value)]).sort(),sorted([[one,flour,9300],[one,sugar,4400],[one,egg,3360],[two,flour,1860]]));
+    assert.deepEqual(value.map(r=>[r.site_label,r.item_label,number(r.value)]).sort(),sorted([[one,flour,9300],[one,sugar,4400],[one,egg,3360],[two,flour,1860],[one,cake,600],[one,bread,900],[one,biscuit,1800]]));
     const journals=(await read('owner','journals',here)).rows;
     assert.ok(journals.length>0);result.ledger='DONE';
     const trial=(await read('owner','trial_balance',here)).rows,balance=code=>{const r=trial.filter(x=>x.account_label===code);assert.ok(r.length,code+' '+JSON.stringify(trial[0]));
       return r.reduce((n,x)=>n+number(x.debit)-number(x.credit),0);};
     // all goods received are billed (2100 is settled); the bank (1200, no opening balance in the demo) paid 3,500; nothing is left paid ahead (1400)
-    assert.deepEqual(['1200','1300','1400','2100','2200','3100'].map(balance),[-3500,total,0,0,-3160,-12260]);
-    assert.equal(total,18920);
+    assert.deepEqual(['1200','1300','1400','2100','2200','3100'].map(balance),[-3500,total,0,0,-3160,-15560]);
+    assert.equal(total,22220);
     const [{d,c}]=await admin`SELECT sum(debit_base)::text d,sum(credit_base)::text c FROM fin.journal_line WHERE tenant_id=${T}`;
     assert.equal(d,c);result.trial_balance='DONE';
     assert.equal((await owed()).reduce((n,r)=>n+r[3],0),-balance('2200'));       // the list of what is owed says what the ledger says
     result.owed='DONE';
     await look('08-stock-site-1','b/{business}/s/{site}/stock/S06',['১৫০ কেজি','২৮০ পিস']);await look('09-stock','b/{business}/stock/B22',['১৫০ কেজি','২৮০ পিস','৩০ কেজি']);
-    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['১৮,৯২০','১২,২৬০','৬,৬৬০','৩,৫০০']);
+    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['২২,২২০','১৫,৫৬০','৬,৬৬০','৩,৫০০']);
 
     // ======================================================================== 7. two running costs of site 1: the rent out of the Owner's own pocket, the electricity still owed
     const costs=()=>read('owner','operating_expenses',{},one.scope),free=(await costs()).choices.accounts;
@@ -264,10 +279,11 @@ async function exercise(host) {
 }
 
 // The real app with a locally signed session, opened at 390 px in Bangla. Every page must fit the width and show a heading; none may write.
-async function phone(H,{T,R,business,site}) {
-  const {w,verify,trust}=H,subject=H.S('owner'),token=await H.token('owner');
-  const auth={getUser:async jwt=>({data:{user:jwt===token?{id:subject,is_anonymous:false}:null},error:null})};
-  const queries={...createRestrictedRootQueries(w),registered:async id=>id===subject&&w.begin(async tx=>{await tx`SELECT api.bind_subject(${token})`;return (await tx`SELECT api.session_registered(${id}) AS ok`)[0].ok;})};
+async function phone(H,{T,R,business,site,people}) {
+  const {w,verify,trust}=H,sessions=[];for(const who of people)sessions.push({who,subject:H.S(who),token:await H.token(who)});
+  const of=f=>sessions.find(f);
+  const auth={getUser:async jwt=>{const s=of(x=>x.token===jwt);return {data:{user:s?{id:s.subject,is_anonymous:false}:null},error:null};}};
+  const queries={...createRestrictedRootQueries(w),registered:async id=>{const s=of(x=>x.subject===id);return !!s&&w.begin(async tx=>{await tx`SELECT api.bind_subject(${s.token})`;return (await tx`SELECT api.session_registered(${id}) AS ok`)[0].ok;});}};
   const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
   const app=createApp({sql:w,trust,auth,queries,browserAuth:{url:'/auth/v1'}},{workspaces:a=>lifecycle.workspaces(a),workspaceConsole:createWorkspaceConsole(w,verify)});
   await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
@@ -278,26 +294,33 @@ from playwright.sync_api import sync_playwright, expect
 info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR')
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2); page.set_default_timeout(15000)
-    page.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
-    user=dict(id=info['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
-    session=dict(access_token=info['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
-    page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');")
+    pages={}; refused=[]
+    for one in info['sessions']:
+        page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2); page.set_default_timeout(15000)
+        page.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+        page.on('response',lambda r: refused.append([r.status,r.url.split('/')[-1],(r.request.post_data or '')[:160]]) if r.status>=400 else None)
+        user=dict(id=one['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
+        session=dict(access_token=one['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
+        page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');")
+        pages[one['who']]=page
     for line in sys.stdin:
-        ask=json.loads(line)
+        ask=json.loads(line); page=pages[ask['who']]; refused.clear()
         path=ask['path'].replace('{business}',info['business']).replace('{site}',info['site'])
         page.goto('about:blank'); page.goto(origin+'/#/'+path)
         expect(page.locator('#app h1, #app h2').first).to_be_visible()
         page.wait_for_load_state('networkidle')
         assert page.evaluate('location.hash')=='#/'+path,(ask['name'],page.evaluate('location.hash'))
         if ask['title']: expect(page.locator('#app').get_by_role('heading',name=ask['title'],exact=True).first).to_be_visible()
+        if ask.get('turn'):
+            page.locator('#app').get_by_role('link',name='কাজটা করুন').first.click(); expect(page.locator('#app h1, #app h2').first).to_be_visible(); page.wait_for_load_state('networkidle'); page.wait_for_timeout(400)
+            ask['at']=page.evaluate('location.hash')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),ask['name']+' is wider than the phone'
         if shots: page.screenshot(path=os.path.join(shots,ask['name']+'.png'),full_page=True)
-        print(json.dumps(dict(name=ask['name'],text=page.inner_text('#app'))),flush=True)
+        print(json.dumps(dict(name=ask['name'],text=page.inner_text('#app'),refused=refused,at=ask.get('at'))),flush=True)
     browser.close()
 `],{stdio:['pipe','pipe','inherit']});
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator](),gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('Browser failed: '+c))));gone.catch(()=>{});
-  const put=x=>child.stdin.write(JSON.stringify(x)+'\n');put({origin,subject,token,business,site});
-  return {app,pictures:{look:async ask=>{put(ask);const {value,done}=await lines.next();if(done)await gone;return JSON.parse(value).text;},
+  const put=x=>child.stdin.write(JSON.stringify(x)+'\n');put({origin,sessions,business,site});
+  return {app,pictures:{look:async ask=>{put(ask);const {value,done}=await lines.next();if(done)await gone;return JSON.parse(value);},
     end:async()=>{child.stdin.end();await gone;},stop:()=>child.kill()}};
 }

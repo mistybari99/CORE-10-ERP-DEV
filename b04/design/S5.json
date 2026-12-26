@@ -489,7 +489,16 @@
     "from_location_id",
     "to_location_id",
     "occurrence_id",
-    "state"
+    "state",
+    "business_id",
+    "entity_id",
+    "from_site_id",
+    "to_site_id",
+    "transit_account_id",
+    "dispatched_at",
+    "evidence_id",
+    "sheet_no",
+    "synthetic_marker_id"
    ],
    "fks": [
     {
@@ -527,6 +536,88 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "transfer_synthetic_marker_id_fkey",
+     "columns": [
+      "synthetic_marker_id"
+     ],
+     "target": "foundation.synthetic_isolation_marker",
+     "target_columns": [
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_business_id_fkey",
+     "columns": [
+      "tenant_id",
+      "business_id"
+     ],
+     "target": "org.business",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_from_site_id_fkey",
+     "columns": [
+      "tenant_id",
+      "from_site_id"
+     ],
+     "target": "org.site",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_to_site_id_fkey",
+     "columns": [
+      "tenant_id",
+      "to_site_id"
+     ],
+     "target": "org.site",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_transit_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "transit_account_id"
+     ],
+     "target": "fin.account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_tenant_id_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -540,6 +631,10 @@
     [
      "tenant_id",
      "occurrence_id"
+    ],
+    [
+     "tenant_id",
+     "evidence_id"
     ]
    ],
    "not_null": [
@@ -551,7 +646,16 @@
     "from_location_id",
     "to_location_id",
     "occurrence_id",
-    "state"
+    "state",
+    "business_id",
+    "entity_id",
+    "from_site_id",
+    "to_site_id",
+    "transit_account_id",
+    "dispatched_at",
+    "evidence_id",
+    "sheet_no",
+    "synthetic_marker_id"
    ],
    "sample": {
     "id": "$id",
@@ -562,8 +666,18 @@
     "from_location_id": "gen_random_uuid()",
     "to_location_id": "gen_random_uuid()",
     "occurrence_id": "gen_random_uuid()",
-    "state": "'synthetic'"
-   }
+    "state": "'DISPATCHED'",
+    "business_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "from_site_id": "gen_random_uuid()",
+    "to_site_id": "gen_random_uuid()",
+    "transit_account_id": "gen_random_uuid()",
+    "dispatched_at": "now()",
+    "evidence_id": "gen_random_uuid()",
+    "sheet_no": "'SH-1'",
+    "synthetic_marker_id": "gen_random_uuid()"
+   },
+   "produced_by": "DispatchStock"
   },
   "inv.transfer_line": {
    "columns": [
@@ -579,7 +693,12 @@
     "serial_ids",
     "source_line_id",
     "location_id",
-    "source_line_id_kind"
+    "source_line_id_kind",
+    "part_no",
+    "base_uom_id",
+    "base_qty",
+    "value",
+    "movement_id"
    ],
    "fks": [
     {
@@ -641,14 +760,47 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "transfer_line_lot_of_item",
+     "columns": [
+      "tenant_id",
+      "item_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "item_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_line_tenant_id_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "transfer_line_tenant_id_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
-   "closed_links": [
-    [
-     "lot_id",
-     "C029 lot NULL-only"
-    ]
-   ],
+   "closed_links": [],
    "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
@@ -659,7 +811,17 @@
     [
      "tenant_id",
      "parent_id",
-     "line_no"
+     "line_no",
+     "part_no"
+    ],
+    [
+     "tenant_id",
+     "movement_id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "id"
     ]
    ],
    "not_null": [
@@ -670,7 +832,12 @@
     "line_key",
     "item_id",
     "qty",
-    "uom_id"
+    "uom_id",
+    "part_no",
+    "base_uom_id",
+    "base_qty",
+    "value",
+    "movement_id"
    ],
    "sample": {
     "id": "$id",
@@ -682,24 +849,20 @@
     "qty": "1",
     "uom_id": "gen_random_uuid()",
     "lot_id": "NULL",
-    "serial_ids": "'{}'::jsonb",
-    "source_line_id": "gen_random_uuid()",
+    "serial_ids": "NULL",
+    "source_line_id": "NULL",
     "location_id": "gen_random_uuid()",
-    "source_line_id_kind": "'pur.purchase_line'"
-   }
+    "source_line_id_kind": "NULL",
+    "part_no": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "base_qty": "1",
+    "value": "1",
+    "movement_id": "gen_random_uuid()"
+   },
+   "produced_by": "DispatchStock"
   }
  },
  "commands": {
-  "ConfirmReceipt": {
-   "fn": "confirm_receipt",
-   "kind": "MONETARY",
-   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ConfirmReceipt moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
-  },
-  "DispatchStock": {
-   "fn": "dispatch_stock",
-   "kind": "MONETARY",
-   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: DispatchStock moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
-  },
   "MoveStockWithinSite": {
    "fn": "move_stock_within_site",
    "kind": "NONMONETARY",
@@ -735,6 +898,23 @@
    "produces": [
     "inv.count_adjustment"
    ]
+  },
+  "DispatchStock": {
+   "fn": "dispatch_stock",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "224",
+   "produces": [
+    "inv.transfer",
+    "inv.transfer_line"
+   ]
+  },
+  "ConfirmReceipt": {
+   "fn": "confirm_receipt",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "224",
+   "produces": []
   }
  },
  "schemas_created": [],

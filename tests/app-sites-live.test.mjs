@@ -101,7 +101,8 @@ def exercise(info,browser,count):
                 assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth'),(url,width)
         assert not p.writes
         p.close()
-    p=open_page('staff','EN')
+    # a member without any right here; the one who writes down papers finds his business
+    p=open_page('viewer','EN')
     expect(p.locator('#app [role=alert]')).to_have_count(1)
     expect(p.locator('.ap-hierarchy')).to_have_count(0)
     p.close()
