@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d",
- "inputs": 312,
+ "source_sha256": "8bab1e2381e2c846b391c98f82c957d1de6975f9758874d68e0ff7ec5d18a8c0",
+ "inputs": 316,
  "app_places_sha256": "f6546e75985b35f5eab45124b5059c43e44cc3dc28b05efdc1c9ac183031980c",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 305,
+  "ops": 310,
   "covered": 305,
-  "held": 83,
-  "gap_functions": 122
+  "held": 82,
+  "gap_functions": 120
  },
  "ops": [
   {
@@ -7806,12 +7806,52 @@
    "covered": true
   },
   {
+   "op": "paid_bills",
+   "route": "POST /api/v1/workspace/paid_bills",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_paid_bills",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_payment_off_bill_approval",
+   "route": "POST /api/v1/workspace/request_payment_off_bill_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseTenderAllocation",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_payment_off_bill_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_reverse_tender_allocation",
    "route": "POST /api/v1/workspace/b04_reverse_tender_allocation",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "ReverseTenderAllocation",
-   "held_reason": "ALLOCATION_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -7820,21 +7860,17 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.reverse_tender_allocation",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_reverse_tender_allocation",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.ALLOCATION_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -10078,6 +10114,68 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "transformations",
+   "route": "POST /api/v1/workspace/transformations",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_transformations",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_transform_approval",
+   "route": "POST /api/v1/workspace/request_transform_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_transform_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "transform_lot",
+   "route": "POST /api/v1/workspace/transform_lot",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.transform_lot",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.transform_lot"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_approve_supplier_qualification",
@@ -15601,10 +15699,6 @@
    "migration": "087_b04_fin_open_items.sql"
   },
   {
-   "function": "api.reverse_tender_allocation",
-   "migration": "087_b04_fin_open_items.sql"
-  },
-  {
    "function": "api.reserve_stock",
    "migration": "088_b04_inv_stock_core.sql"
   },
@@ -15827,10 +15921,6 @@
   {
    "function": "api.work_orders",
    "migration": "214_b05_mfg_yield.sql"
-  },
-  {
-   "function": "api.transform_lot",
-   "migration": "215_b05_mfg_transform.sql"
   },
   {
    "function": "api.transformations",

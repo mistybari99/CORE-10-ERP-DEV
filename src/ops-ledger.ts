@@ -31,6 +31,8 @@ export function validAccountNames(value:unknown):boolean {
 
 // Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
 // its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
+const offTheBill={allocation_id:'uuid',reversal_amount:'decimal',currency:'key',evidence_id:'uuid',reason:'text'} as const;
+
 export const ACCOUNT_ROLES=['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE',
   'SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE','WORK_IN_PROGRESS','GOODS_IN_TRANSIT'] as const;
 export const LEDGER_OPS = {
@@ -83,5 +85,9 @@ export const LEDGER_OPS = {
   // UI-B04-S3 (069): every command HELD by its writer; the key is the writer's own hold key
   b04_recognize_receivable:H('RecognizeReceivable','RECOGNITION_BASIS_NOT_ADMITTED'),
   b04_allocate_open_item:{...C('AllocateOpenItem',{open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'}),requiresReads:['supplier_payment_desk']},
-  b04_reverse_tender_allocation:H('ReverseTenderAllocation','ALLOCATION_NOT_ADMITTED'),
+  // C-263 (248, #511): what a payment paid of a supplier's bill comes off it again, whole, always with another person's approval. No money moves: it waits as money paid ahead
+  // for another bill (request_advance_use_approval). paid_bills gives the whole request of each row; a person only writes the reason.
+  paid_bills:R({entity_id:'uuid?',supplier_id:'uuid?'}),
+  request_payment_off_bill_approval:{...C('ReverseTenderAllocation',{...offTheBill,valid_until:'instant'}),requiresReads:['paid_bills']},
+  b04_reverse_tender_allocation:{...C('ReverseTenderAllocation',offTheBill),requiresReads:['paid_bills']},
 };

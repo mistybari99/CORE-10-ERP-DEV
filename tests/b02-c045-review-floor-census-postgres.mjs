@@ -66,7 +66,7 @@
 // _adopt_request gateway through a cut-down owning writer (CB-05), R-10 (CB-06) and the gateway call of DefineFiscalPeriod (CB-07). The other
 // adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_master_attribute, api.publish_budget,
 // api.publish_credit_policy, api.reserve_headroom, api.transition_platform_subscription, api.publish_locale_policy, api.register_bank_account,
-// api.record_manual_bank_tender, api.allocate_open_item, api.manage_cash_shift (ADOPT; the last four are driven by their own B04 suites); api.activate_profile,
+// api.record_manual_bank_tender, api.allocate_open_item, api.reverse_tender_allocation, api.manage_cash_shift (ADOPT; the last five are driven by their own B04 suites); api.activate_profile,
 // api.transition_capability_assignment, api.post_journal (HELD); the PLATFORM_CONSUMER paths; and the trigger predicates not driven by CB-03..05.
 // A dead branch around their gate is not detected here. Likewise the K-130 helper iam._promote_grantable_action is pinned in text only (CF-05):
 // an ENABLE inside a dead branch is not detected here; tests/b03-c168-postgres.mjs C-01/C-06 check the trigger is enabled after the real promotion.
@@ -350,7 +350,7 @@ const ROLE={
   TRANSFER_WRITER:['api._post_transfer_event/11'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.ui_recipes/5','api.ui_lots/4','api._ui_business_steps/6','api._ui_day_steps/7','api._ui_rule_task/2','api._ui_vote_void/4','api.chart_definitions/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/4','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.ui_stock_transfers/5','api.ui_work_orders/6','api.resource_policy/1',
+  READ:['api.ui_transformations/5','api.ui_recipes/5','api.ui_lots/4','api._ui_business_steps/6','api._ui_day_steps/7','api._ui_rule_task/2','api._ui_vote_void/4','api.chart_definitions/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/4','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.ui_stock_transfers/5','api.ui_work_orders/6','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 188: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
@@ -385,6 +385,7 @@ const ADOPT={
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
+  'api.reverse_tender_allocation/4':{via:'api._enforce_native_effect'},   // 248 C-263
   // 167 C-318: always with an approval; a vote of an involved person does not count
   'api.record_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_same_person'/},
   // 172 and 210: the same, and a vote of who recorded the expense does not count either
@@ -423,9 +424,9 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,
-// 152 RecordCashHandover). [] = called by nothing: ReverseTenderAllocation stays a HELD stub.
+// 152 RecordCashHandover). [] = called by nothing: a payment in cash (151) has no command yet.
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
-  'api._reverse_supplier_payment_allocation/6':[],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
+  'api._reverse_supplier_payment_allocation/6':['api.reverse_tender_allocation/4'],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],
   'api._post_supplier_cash_payment/8':[],'api._w3_advance_item/6':['api._post_payment_effects/13','api._reverse_supplier_payment_allocation/6'],'api._use_customer_advance/6':['api.allocate_open_item/4']};
 // these four run as their caller (SECURITY INVOKER) and leave the live marker to it, or to the caller of that caller; every other writer refuses outside a live marker itself

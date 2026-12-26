@@ -47,7 +47,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   correct_lot_expiry:'api.correct_lot_expiry(text,uuid,jsonb,text)',
   dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
   release_work_order:'api.release_work_order(text,uuid,jsonb,text)',consume_inputs:'api.consume_inputs(text,uuid,jsonb,text)',return_inputs:'api.return_inputs(text,uuid,jsonb,text)',
-  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
+  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',transform_lot:'api.transform_lot(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
@@ -55,7 +55,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)',record_cash_handover:'api.record_cash_handover(text,uuid,jsonb,text)',
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
-  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
+  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',reverse_tender_allocation:'api.reverse_tender_allocation(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
   reclassify_operating_expense:'api.reclassify_operating_expense(text,uuid,jsonb,text)',
   reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)',
   withdraw_purchase_slip:'api.withdraw_purchase_slip(text,uuid,jsonb,text)'};
@@ -83,6 +83,8 @@ const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations,...(i.site_id===undefined?{}:{site_id:i.site_id})});
+// what a payment paid of a supplier's bill: the kind is always this one, a customer's order line is HELD in the command
+const offBillOf=(i:In)=>({allocation_id:i.allocation_id,reversal_amount:i.reversal_amount,currency:i.currency,reason:i.reason,evidence_id:i.evidence_id,allocation_kind:'FIN_OPEN_ITEM'});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
 // the bank's document of money that came back (211): the same facts, a kind of its own
 const returnOf=(i:In)=>{const body=JSON.stringify({schema:'k185.bank-return-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
@@ -133,6 +135,9 @@ const numbered=(lines:unknown,after=0)=>((lines??[]) as Record<string,unknown>[]
 // PB2: what came out of an order, in the words of the command, for the approval and the command alike; the spoiled lines are numbered after the good ones.
 const yieldOf=(i:In)=>({work_order_id:i.work_order_id,output_lines:numbered(i.output_lines),waste_lines:numbered(i.waste_lines,((i.output_lines??[]) as unknown[]).length),
   cost_evidence_ids:[i.sheet_id],final:true,actual_at:i.actual_at});
+// C-038: the lines of the three lists are numbered one after the other, so no number stands twice in one entry.
+const changeOf=(i:In)=>{const n=(x:unknown)=>((x??[]) as unknown[]).length,put=n(i.input_lines),came=n(i.output_lines);return {method_version_id:i.method_version_id,input_lines:numbered(i.input_lines),
+  output_lines:numbered(i.output_lines,put),loss_lines:numbered(i.loss_lines,put+came),cost_evidence_ids:[i.sheet_id],actual_at:i.actual_at};};
 const unmadeOf=(i:In)=>({yield_id:i.yield_id,reason:i.reason,evidence_id:i.sheet_id});
 const cancelOf=(i:In)=>({work_order_id:i.work_order_id,reason:i.reason});
 const restOf=(i:In)=>({transfer_id:i.transfer_id,settlement_kind:i.settlement_kind,lines:numbered(i.lines),reason:i.reason,actual_at:i.actual_at,evidence_ids:[i.sheet_id]});
@@ -221,6 +226,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
   stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
     ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
+  transformations:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_transformations(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,
+    ${(i.after_transformation_id as string|undefined)??null}::uuid) AS r`).r,
   work_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_work_orders(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,
     ${(i.after_work_order_id as string|undefined)??null}::uuid,${(i.show as string|undefined)??null}::text) AS r`).r,
   stock_transfers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_transfers(${s},${t}::uuid,${sc}::uuid,${(i.after_transfer_id as string|undefined)??null}::uuid,
@@ -254,6 +261,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.po_id as string|undefined)??null}::uuid,${(i.after_match_id as string|undefined)??null}::uuid) AS r`).r,
   bank_accounts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_bank_accounts(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_payment_desk:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_payment_desk(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
+    ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
+  paid_bills:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_paid_bills(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_bills:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_bills',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
@@ -514,6 +523,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   cancel_work_order:native('cancel_work_order',i=>({...cancelOf(i),review_id:i.review_id})),
   request_yield_reversal_approval:askApproval('ReverseYield',unmadeOf),
   reverse_yield:native('reverse_yield',unmadeOf),
+  request_transform_approval:askApproval('TransformLot',changeOf),
+  transform_lot:native('transform_lot',changeOf),
   // W-03: the shipment's own id follows from the workspace and the request key, so the same request sent again is the same shipment.
   b04_dispatch_stock:b04(async({q,s,t,i,k})=>{await present(q,'dispatch_stock');
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.dispatch_stock(${s},${t}::uuid,${json(q,{transfer_id:documentId(t.toLowerCase(),k),from_location_id:i.from_location_id,to_location_id:i.to_location_id,
@@ -566,6 +577,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_manual_bank_tender:native('record_manual_bank_tender',paymentOf),
   request_advance_use_approval:askApproval('AllocateOpenItem',useOf),
   b04_allocate_open_item:native('allocate_open_item',useOf),
+  request_payment_off_bill_approval:askApproval('ReverseTenderAllocation',offBillOf),
+  b04_reverse_tender_allocation:native('reverse_tender_allocation',offBillOf),
   // C-318 (167): a shop's running cost
   open_expense_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'EXPENSE',intent_key:k,target_key:'operating_expense',version_key:'c318-r1',target_digest:voucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
@@ -648,6 +661,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
   lots:['api.ui_lots'],request_lot_expiry:['api.request_action','api.correct_lot_expiry'],correct_lot_expiry:['api.correct_lot_expiry'],
   stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
+  transformations:['api.ui_transformations'],request_transform_approval:['api.request_effect_review','api.transform_lot'],transform_lot:['api.transform_lot'],
   work_orders:['api.ui_work_orders'],release_work_order:['api.release_work_order'],consume_inputs:['api.consume_inputs'],return_inputs:['api.return_inputs'],record_yield:['api.record_yield'],
   request_yield_approval:['api.request_effect_review','api.record_yield'],request_work_order_cancellation:['api.request_action','api.cancel_work_order'],cancel_work_order:['api.cancel_work_order'],
   request_yield_reversal_approval:['api.request_effect_review','api.reverse_yield'],reverse_yield:['api.reverse_yield'],
@@ -670,6 +684,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],
+  paid_bills:['api.ui_paid_bills'],request_payment_off_bill_approval:['api.request_effect_review','api.reverse_tender_allocation'],b04_reverse_tender_allocation:['api.reverse_tender_allocation'],
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
 
