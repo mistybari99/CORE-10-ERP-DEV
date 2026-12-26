@@ -1827,7 +1827,9 @@
    "205_ui_slip_withdrawn.sql",
    "206_ui_cash_handover.sql",
    "207_ui_places_and_parts.sql",
-   "208_ui_opening_sheet.sql"
+   "208_ui_opening_sheet.sql",
+   "209_b05_ui_shop_day.sql",
+   "210_ui_cash_difference.sql"
   ],
   "violations": [],
   "changed": {
@@ -2397,7 +2399,15 @@
     "api.ui_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid)",
     "api.ui_staff_authority(p_subject text, p_tenant uuid, p_scope uuid)"
    ],
-   "208_ui_opening_sheet.sql": []
+   "208_ui_opening_sheet.sql": [],
+   "209_b05_ui_shop_day.sql": [],
+   "210_ui_cash_difference.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_cash_drawers(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -4630,7 +4640,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 186,
+   "ops": 189,
    "screens": 42,
    "status_read": "held",
    "visibility": "BUILT"
@@ -11884,6 +11894,19 @@
    "B5-1-RB-11": "PASS",
    "B5-1-RB-12": "PASS",
    "B5-1-RB-13": "PASS"
+  },
+  "b05_shop_day_postgres": "pass",
+  "b05_shop_day_cases": {
+   "SD-01": "PASS",
+   "SD-02": "PASS",
+   "SD-03": "PASS",
+   "SD-04": "PASS",
+   "SD-05": "PASS",
+   "SD-06": "PASS",
+   "SD-07": "PASS",
+   "SD-08": "PASS",
+   "SD-09": "PASS",
+   "SD-10": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

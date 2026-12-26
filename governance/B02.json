@@ -4046,7 +4046,9 @@
         "205": "UI-SLIP-WITHDRAWN",
         "206": "UI-W4-CASH-HANDOVER",
         "207": "UI-PLACES-AND-PARTS",
-        "208": "UI-OPENING-SHEET"
+        "208": "UI-OPENING-SHEET",
+        "209": "UI-S13-SHOP-DAY",
+        "210": "UI-CASH-DIFFERENCE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4411,6 +4413,11 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the read of 191 in number order and adds the approval basis of an expense taken back; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): the basis of POST_DIFFERENCE, with the amount from the count; every other branch is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4465,6 +4472,11 @@
             "from": "B05-RETURN-SLIP-NUMBER",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 193 in number order and names an expense by its words and the drawer of a request that names the expense; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): names one running of a drawer; every other row is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4582,6 +4594,11 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 191 in number order and adds that an expense is taken back at its shop; every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): the posting of a drawer difference needs the right at the shop and at the root; every other branch is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4800,6 +4817,16 @@
           "from": "H2112-OWNER-READS",
           "to": "UI-PLACES-AND-PARTS",
           "reason": "H-21.38 (5): continues the read of 114 in number order and adds the part each member has; every earlier field is unchanged, and the prior body is checked by its hash first"
+        },
+        "api._ui_involved": {
+          "from": "UI-W4-EXPENSE-BACK",
+          "to": "UI-CASH-DIFFERENCE",
+          "reason": "K-206 (5): the difference of a drawer names its keeper, who counted and who registered the sheet as people involved; every other branch is unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_cash_drawers": {
+          "from": "UI-W4-CASH-HANDOVER",
+          "to": "UI-CASH-DIFFERENCE",
+          "reason": "K-206 (5): the differences of each drawer and their requests; every field it had is unchanged; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -5326,6 +5353,13 @@
           "api.ui_b04_treasury",
           "api.ui_business_hierarchy",
           "api.ui_staff_authority"
+        ],
+        "UI-CASH-DIFFERENCE": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_cash_drawers"
         ]
       },
       "lane_number_map": {

@@ -253,12 +253,12 @@ register('runtime_compose', ['runtime_compose'], {
     'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed'),
     # Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"; supersedes the M1b P1 preview rule of 2026-12-14): the composed
-    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (186 ops on 42 screens at
+    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (189 ops on 42 screens at
     # this chain: 109 added grant_places and grant_authority_below_root; 120 adds journals and trial_balance, 121 the purchase request screen with
     # manual_purchase_options, purchase_requests and record_purchase_request_synthetic; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
     # pinned subject key a listed read is refused 'held', a listed command is refused ENVIRONMENT_NOT_DEMO with no receipt, and a step that is
     # not SUPPORTED stays unlisted and refused NOT_RELEASED.
-    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 186, 'screens': 42, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
+    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 189, 'screens': 42, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
 
 # UI-F1 (plan Q02a): the composed runtime binds the caller's token once a subject trust key is pinned; all five cases must pass.
 register('runtime_bound_session', ['ui_f1_runtime_bound_session'], {
@@ -4645,7 +4645,8 @@ B05_CASES = {"sales_settings": {"SS-01": "PASS", "SS-02": "PASS", "SS-03": "PASS
              "return_choices": {"RC-01": "PASS", "RC-02": "PASS", "RC-03": "PASS", "RC-04": "PASS", "RC-05": "PASS", "RC-06": "PASS", "RC-07": "PASS", "RC-08": "PASS", "RC-09": "PASS", "RC-10": "PASS", "RC-11": "PASS", "RC-12": "PASS", "RC-13": "PASS", "RC-14": "PASS", "RC-15": "PASS"},
              "customer_advance": {"CA-01": "PASS", "CA-02": "PASS", "CA-03": "PASS", "CA-04": "PASS", "CA-05": "PASS", "CA-06": "PASS", "CA-07": "PASS", "CA-08": "PASS", "CA-09": "PASS", "CA-10": "PASS", "CA-11": "PASS", "CA-12": "PASS", "CA-13": "PASS"},
              "customer_advance_reads": {"CR-01": "PASS", "CR-02": "PASS", "CR-03": "PASS", "CR-04": "PASS", "CR-05": "PASS", "CR-06": "PASS", "CR-07": "PASS", "CR-08": "PASS", "CR-09": "PASS", "CR-10": "PASS"},
-             "recipe": {"B5-1-INT-02": "PASS", "B5-1-INT-03": "PASS", "B5-1-INT-07": "PASS", "B5-1-INT-10": "PASS", "B5-1-INT-11": "PASS", "B5-1-INT-12": "PASS", "B5-1-INT-13": "PASS", "B5-1-INT-15": "PASS", "B5-1-INT-16": "PASS", "B5-1-INT-17": "PASS", "B5-1-RB-01": "PASS", "B5-1-RB-02": "PASS", "B5-1-RB-03": "PASS", "B5-1-RB-04": "PASS", "B5-1-RB-05": "PASS", "B5-1-RB-06": "PASS", "B5-1-RB-07": "PASS", "B5-1-RB-08": "PASS", "B5-1-RB-09": "PASS", "B5-1-RB-10": "PASS", "B5-1-RB-10b": "PASS", "B5-1-RB-11": "PASS", "B5-1-RB-12": "PASS", "B5-1-RB-13": "PASS"}}
+             "recipe": {"B5-1-INT-02": "PASS", "B5-1-INT-03": "PASS", "B5-1-INT-07": "PASS", "B5-1-INT-10": "PASS", "B5-1-INT-11": "PASS", "B5-1-INT-12": "PASS", "B5-1-INT-13": "PASS", "B5-1-INT-15": "PASS", "B5-1-INT-16": "PASS", "B5-1-INT-17": "PASS", "B5-1-RB-01": "PASS", "B5-1-RB-02": "PASS", "B5-1-RB-03": "PASS", "B5-1-RB-04": "PASS", "B5-1-RB-05": "PASS", "B5-1-RB-06": "PASS", "B5-1-RB-07": "PASS", "B5-1-RB-08": "PASS", "B5-1-RB-09": "PASS", "B5-1-RB-10": "PASS", "B5-1-RB-10b": "PASS", "B5-1-RB-11": "PASS", "B5-1-RB-12": "PASS", "B5-1-RB-13": "PASS"},
+             "shop_day": {"SD-01": "PASS", "SD-02": "PASS", "SD-03": "PASS", "SD-04": "PASS", "SD-05": "PASS", "SD-06": "PASS", "SD-07": "PASS", "SD-08": "PASS", "SD-09": "PASS", "SD-10": "PASS"}}
 
 
 def _b05_slices(entry, gate):
