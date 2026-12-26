@@ -306,6 +306,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (row.id==='B01') ops.add('business_home');
   if (['B02','O04'].includes(row.id)) {ops.add(reactivationRead);ops.add(reactivationWrite);}
   if (['O16','O27'].includes(row.id)) {ops.add(trackingRead);ops.add(trackingWrite);}
   if (row.id==='O27') {ops.add(scenarioRead);ops.add(impactRead);}
@@ -2321,7 +2322,7 @@ export function mountApp(root, options = {}) {
       return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
         tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
     };
-    const op=step.state==='YOURS' && typeof step.op==='string' && opState(catalog,step.op)==='LIVE' ? step.op : null;
+    const op=step.state==='YOURS' && !step.give && typeof step.op==='string' && opState(catalog,step.op)==='LIVE' ? step.op : null;
     if (!op) return page(...STEP_PAGES[step.key]);
     if (['reviews','review_approve'].includes(op)) return page('O06');
     const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??
@@ -2363,15 +2364,19 @@ export function mountApp(root, options = {}) {
         const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
           : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
         const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
-        const why=step.state==='HELD' ? label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,'')) : '';
-        const give=step.give && Array.isArray(step.give.actions) && step.give.actions.length ? step.give : null;
-        const grant=give && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(give.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
+        const job=step.task && ['YOURS','WAITING'].includes(step.state) ? label('ap.home.task.'+step.task,'') : '';
+        const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
+        // Rights nobody holds yet are given one at a time; the home is read again after each.
+        const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
+        const grant=give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
+        const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
-            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,why,starts].filter(Boolean).join(' · ')}))),
-          step.state==='YOURS' ? link(stepRoute(b,catalog,step),'ap-button'+(step===next?' ap-buy-send':''),t('ap.home.do')) : null,
-          give ? el('p',{className:'ap-note',text:t('ap.home.give',{who:label('ap.home.who.'+give.to,displayName(give.to))})}) : null,
-          grant ? el('button',{type:'button',className:'ap-button',text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,give)}) : null);
+            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,job,why,starts].filter(Boolean).join(' · ')}))),
+          step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
+          give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
+            rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+          grant ? el('button',{type:'button',className:main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
       const all=home.steps.every(x=>x.state==='DONE');
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
@@ -2397,11 +2402,14 @@ export function mountApp(root, options = {}) {
     return box;
   }
   // The right named by the server is filled in; the person looks it over and sends it.
-  function openGrant(ws,op,give) {
+  function openGrant(ws,op,person,right,asOf) {
+    // One year from the server's day; the form reads this field by the clock of Dhaka.
+    const end=new Date(Date.parse(asOf)+365*864e5);
+    const until=new Date(+end+6*36e5).toISOString().slice(0,16);
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
-    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,values:{subject_id:give.to_id,action_key:give.actions[0],
-      place_id:give.place_id,effect:'ALLOW',delegable:'no'}}});
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
+      place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
     go(to);
   }
   function businessBoard(r, b) {
@@ -3497,7 +3505,8 @@ export function mountApp(root, options = {}) {
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
-        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
+        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name
+          || (row.kind==='MEMBER' && entry.attempt?.draft?.who?.id===row.principal_id ? entry.attempt.draft.who.name : null);
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
       const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;

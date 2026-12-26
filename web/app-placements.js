@@ -15,7 +15,7 @@ const at = (as, file, test, menu, ops) => Object.entries(ops).map(([op, words]) 
 export const APP_PLACEMENTS = Object.freeze([
   ...at('board', 'app-main.js', 'app-scope-boards', 'O01', {owner_board: 'ap.kpi.businesses ap.kpi.sites ap.kpi.active_sites ap.kpi.locations'}),
   ...at('board', 'app-main.js', 'app-scope-boards', 'B01', {business_board: 'ap.kpi.sites ap.kpi.active_sites ap.kpi.locations'}),
-  ...at('board', 'app-main.js', 'app-shop-owner', 'B01', {business_home: 'ap.read.business_home ap.home.path ap.home.stock ap.home.owed ap.home.orders ap.home.sales'}),
+  ...at('task', 'app-main.js', 'app-shop-owner', 'B01', {business_home: 'ap.read.business_home ap.home.path ap.home.stock ap.home.owed ap.home.orders ap.home.sales'}),
   ...at('board', 'app-main.js', 'app-scope-boards', 'S01', {site_board: 'ap.kpi.locations'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B42', {journals: 'ap.report.journals ap.ledger.start ap.ledger.end'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B46', {trial_balance: 'ap.report.trial_balance ap.ledger.start ap.ledger.end'}),

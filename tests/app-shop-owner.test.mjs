@@ -46,7 +46,7 @@ SCRIPT=r"""async(before)=>{
     status:()=>[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}],
     my_authority:input=>(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null})),
     devices:()=>[...world.devices,{kind:'SELF',id:null,principal_id:P}],
-    staff:()=>[{kind:'MEMBER',id:Q,principal_id:Q,name:'Karim',state:'ACTIVE'},{kind:'ACTION',action_key:'AuthorizePurchase',state:'SUPPORTED'}],
+    staff:()=>[{kind:'MEMBER',id:Q,principal_id:Q,state:'ACTIVE'},{kind:'ACTION',action_key:'AuthorizePurchase',state:'SUPPORTED'}],
     grant_places:()=>[{kind:'PLACE',scope_id:S,scope_kind:'SITE',label:'North shop',entity_id:E,business_id:B,site_id:S}],
     configuration:()=>[{id:Q,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:3},{id:D,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:2}]};
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -243,9 +243,10 @@ with sync_playwright() as p:
 
     # 3 and 5. The server's figures and the way to work.
     steps=[dict(no=1,key='price_rule',state='DONE',waits_on=[]),dict(no=2,key='opening',state='WAITING',op='request_purchase_approval',waits_on=['APPROVER','OWNER']),
-      dict(no=3,key='order',state='YOURS',op='request_purchase_approval',waits_on=[]),dict(no=4,key='receipt',state='LATER',after='order',waits_on=[]),
-      dict(no=5,key='bill',state='HELD',reason='nobody_knows_this',waits_on=[]),dict(no=6,key='payment',state='WAITING',waits_on=['CLERK'],
-        give=dict(actions=['AuthorizePurchase'],to='CLERK',to_id=ids['Q'],place_id=ids['S'],place_kind='SITE',place_label='North shop')),
+      dict(no=3,key='order',state='YOURS',task='REQUEST',op='request_purchase_approval',waits_on=[]),dict(no=4,key='receipt',state='LATER',after='order',waits_on=[]),
+      dict(no=5,key='bill',state='HELD',reason='nobody_knows_this',waits_on=[]),dict(no=6,key='payment',state='YOURS',waits_on=[],
+        task='GIVE_RIGHT',op='grant_authority_below_root',then='b04_record_manual_bank_tender',give=dict(to='CLERK',to_id=ids['Q'],
+        rights=[dict(action_key='AuthorizePurchase',place_id=ids['S'],place_kind='SITE',place_label='North shop'),dict(action_key='RecordManualBankTender',place_id=ids['T'],place_kind='TENANT')])),
       dict(no=7,key='books',state='LATER',after='bill',waits_on=[])]
     home=dict(as_of='2026-12-26T04:00:00Z',business_label='Demo bakery',entity_label='Synthetic company',entity_businesses=2,steps=steps,
       figures=dict(stock=[dict(currency='BDT',value='18920.00')],owed=[dict(currency='BDT',owed='3160.00',bills=2,paid_ahead='200.00')],
@@ -271,11 +272,23 @@ with sync_playwright() as p:
     hrefs=[path.nth(i).locator('a').first.get_attribute('href').split('/',3)[3] for i in range(7)]
     assert hrefs==['opening/B12/f/method_definitions','opening/B12','buying/B17/f/request_purchase_approval','buying/B18','buying/B19','money/B41/f/supplier_payment_desk','money/B42'],hrefs
     # The right nobody holds yet: the form opens filled in.
+    expect(path.nth(2)).to_contain_text(said('ap.home.task.REQUEST'))
+    expect(path.nth(5)).to_contain_text(said('ap.home.give',who=said('ap.home.who.CLERK'))+' · '+said('ap.home.giveMany',n='২'))
+    expect(path.nth(5).locator('a')).to_have_count(1)
     path.nth(5).get_by_role('button').click()
     expect(page.locator('#ap-input-subject_id')).to_have_value(ids['Q'])
+    expect(page.locator('#ap-input-subject_id option:checked')).to_contain_text(said('ap.home.who.CLERK'))
+    assert page.locator('#ap-input-valid_to').input_value()=='2027-12-26T10:00'
     expect(page.locator('#ap-input-action_key')).to_have_value('AuthorizePurchase')
     expect(page.locator('#ap-input-place_id')).to_have_value(ids['S'])
     expect(page.locator('#ap-input-effect')).to_have_value('ALLOW'); expect(page.locator('#ap-start-now')).to_be_checked()
+    # Nobody in the team who could get the right: said in words, and no form that cannot be filled in.
+    alone=[dict(x,op='add_member',give=dict(to=None,to_id=None,rights=x['give']['rights'])) if x.get('give') else x for x in steps]
+    held=[dict(x,reason=why) if x['key']=='bill' else x for x,why in [(x,'NO_OPEN_SITE') for x in alone]]
+    page.evaluate('h=>{world.home=h}',dict(home,steps=held)); go('#/o'); go('#/b/'+ids['B'])
+    expect(path.nth(5)).to_contain_text(said('ap.home.needPerson'))
+    expect(path.nth(5).get_by_role('button')).to_have_count(0)
+    expect(path.nth(4)).to_contain_text(said('ap.home.why.NO_OPEN_SITE'))
     # Everything done: the money stands first. Nothing in the lists means nothing, not unknown.
     def show(value):
         # Opened again, the home is read again: a step may have been done in between.

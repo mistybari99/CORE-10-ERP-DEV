@@ -13381,6 +13381,27 @@
   "ap.key.repairs": {"type": "label", "terms": [], "EN": "Repairs", "BN": "মেরামত", "ENG_BNG": "মেরামত"},
   "ap.key.english": {"type": "label", "terms": [], "EN": "In English letters, for example shelf life days", "BN": "ইংরেজি অক্ষরে লিখুন, যেমন shelf life days", "ENG_BNG": "English অক্ষরে লিখুন, যেমন shelf life days"},
   "ap.key.codeFilled": {"type": "label", "terms": [], "EN": "Filled in by the app. Change it if you like (English letters, digits and -).", "BN": "অ্যাপ নিজেই বসিয়েছে। চাইলে বদলান (ইংরেজি অক্ষর, সংখ্যা আর -)।", "ENG_BNG": "App নিজেই বসিয়েছে। চাইলে বদলান (English অক্ষর, সংখ্যা আর -)।"},
-  "ap.key.needNames": {"type": "label", "terms": [], "EN": "This cannot be done from here yet. The list of names to choose from is not ready.", "BN": "এখান থেকে এই কাজটা এখনো করা যায় না। যাঁদের মধ্যে থেকে বেছে নেবেন, তাঁদের নামের তালিকা এখনো আসেনি।", "ENG_BNG": "এখান থেকে এই কাজটা এখনো করা যায় না। যাঁদের মধ্যে থেকে বেছে নেবেন, তাঁদের নামের List এখনো আসেনি।"}
+  "ap.key.needNames": {"type": "label", "terms": [], "EN": "This cannot be done from here yet. The list of names to choose from is not ready.", "BN": "এখান থেকে এই কাজটা এখনো করা যায় না। যাঁদের মধ্যে থেকে বেছে নেবেন, তাঁদের নামের তালিকা এখনো আসেনি।", "ENG_BNG": "এখান থেকে এই কাজটা এখনো করা যায় না। যাঁদের মধ্যে থেকে বেছে নেবেন, তাঁদের নামের List এখনো আসেনি।"},
+  "ap.home.needPerson": {"type": "label", "terms": [], "EN": "This step needs one more person in the team.", "BN": "এই কাজের জন্য দলে আরও একজন লাগবে।", "ENG_BNG": "এই কাজের জন্য Team-এ আরও একজন লাগবে।"},
+  "ap.home.task.START": {"type": "label", "terms": [], "EN": "the rule comes into force", "BN": "নিয়মটা চালু হওয়া", "ENG_BNG": "নিয়মটা চালু হওয়া"},
+  "ap.home.task.PROOF": {"type": "label", "terms": [], "EN": "hand in the proof", "BN": "প্রমাণ জমা দেওয়া", "ENG_BNG": "Proof জমা দেওয়া"},
+  "ap.home.task.PROOF_REVIEW": {"type": "label", "terms": [], "EN": "check the proof", "BN": "প্রমাণ যাচাই করা", "ENG_BNG": "Proof যাচাই করা"},
+  "ap.home.task.PROOF_REGISTER": {"type": "label", "terms": [], "EN": "put the proof on the list", "BN": "প্রমাণ তালিকায় তোলা", "ENG_BNG": "Proof তালিকায় তোলা"},
+  "ap.home.task.REQUEST": {"type": "label", "terms": [], "EN": "ask for approval", "BN": "অনুমোদন চাওয়া", "ENG_BNG": "Approval চাওয়া"},
+  "ap.home.task.REVIEW": {"type": "label", "terms": [], "EN": "approve it", "BN": "অনুমোদন দেওয়া", "ENG_BNG": "Approve করা"},
+  "ap.home.task.REGISTER": {"type": "label", "terms": [], "EN": "set the rule", "BN": "নিয়মটা বসানো", "ENG_BNG": "নিয়মটা বসানো"},
+  "ap.home.task.STAGE": {"type": "label", "terms": [], "EN": "enter the opening list", "BN": "শুরুর মজুতের তালিকা তোলা", "ENG_BNG": "Opening stock-এর তালিকা তোলা"},
+  "ap.home.task.FINISH": {"type": "label", "terms": [], "EN": "approved, now finish it", "BN": "অনুমোদন হয়েছে, এবার শেষ করা", "ENG_BNG": "Approve হয়েছে, এবার শেষ করা"},
+  "ap.home.task.NOTE": {"type": "label", "terms": [], "EN": "enter the delivery note", "BN": "মালের চালান তোলা", "ENG_BNG": "Delivery note তোলা"},
+  "ap.home.task.RECORD": {"type": "label", "terms": [], "EN": "write it in the books", "BN": "খাতায় লেখা", "ENG_BNG": "খাতায় লেখা"},
+  "ap.home.task.BANK_REQUEST": {"type": "label", "terms": [], "EN": "ask to add the bank account", "BN": "ব্যাংক হিসাব যোগের অনুমোদন চাওয়া", "ENG_BNG": "Bank account যোগের Approval চাওয়া"},
+  "ap.home.task.BANK_REGISTER": {"type": "label", "terms": [], "EN": "add the bank account", "BN": "ব্যাংক হিসাব যোগ করা", "ENG_BNG": "Bank account যোগ করা"},
+  "ap.home.task.GIVE_RIGHT": {"type": "label", "terms": [], "EN": "give the right", "BN": "অধিকার দেওয়া", "ENG_BNG": "Permission দেওয়া"},
+  "ap.home.why.RELEASE_RECORD_MISSING": {"type": "label", "terms": [], "EN": "This version of the app is not on record yet. There is nothing for you to do.", "BN": "অ্যাপের এই সংস্করণের রেকর্ড এখনো নেই। আপনার কিছু করার নেই।", "ENG_BNG": "App-এর এই version-এর রেকর্ড এখনো নেই। আপনার কিছু করার নেই।"},
+  "ap.home.why.CAPABILITY_DRIFT": {"type": "label", "terms": [], "EN": "The proof of the rule does not match the app. The technical team has to look.", "BN": "নিয়মের প্রমাণ অ্যাপের সাথে মিলছে না। কারিগরি দল দেখবে।", "ENG_BNG": "নিয়মের proof App-এর সাথে মিলছে না। Technical team দেখবে।"},
+  "ap.home.why.NO_PLATFORM_PERSON": {"type": "label", "terms": [], "EN": "Nobody is named yet to check the proof.", "BN": "প্রমাণ দেখার মানুষ এখনো ঠিক করা হয়নি।", "ENG_BNG": "Proof দেখার মানুষ এখনো ঠিক করা হয়নি।"},
+  "ap.home.why.NO_OPEN_SITE": {"type": "label", "terms": [], "EN": "No shop is open. Open one first.", "BN": "খোলা কোনো শাখা নেই। আগে একটা শাখা খুলুন।", "ENG_BNG": "খোলা কোনো branch নেই। আগে একটা branch খুলুন।"},
+  "ap.home.why.ACTION_HELD": {"type": "label", "terms": [], "EN": "This is not switched on yet.", "BN": "এই কাজ এখনো চালু হয়নি।", "ENG_BNG": "এই কাজ এখনো চালু হয়নি।"},
+  "ap.home.giveMany": {"type": "label", "terms": [], "EN": "{n} rights are needed, one after the other.", "BN": "{n}টা অধিকার লাগবে, একটার পর একটা।", "ENG_BNG": "{n}টা Permission লাগবে, একটার পর একটা।", "params": {"n": "count"}}
  }
 }
