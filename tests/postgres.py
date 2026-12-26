@@ -703,7 +703,8 @@ def run_suite(socket_dir):
                                      ('b05_customer_advance_postgres', 'tests/b05-customer-advance-postgres.mjs'),
                                      ('b05_customer_advance_reads_postgres', 'tests/b05-customer-advance-reads-postgres.mjs'),
                                    ('b05_recipe_postgres', 'tests/b05-recipe-postgres.mjs'),
-                                   ('b05_transform_postgres', 'tests/b05-transform-postgres.mjs')):
+                                   ('b05_transform_postgres', 'tests/b05-transform-postgres.mjs'),
+                                   ('b05_undo_postgres', 'tests/b05-undo-postgres.mjs')):
             b05_db = b05_key[:-len('_postgres')]
             psql(f'CREATE DATABASE {b05_db}'); psql(migration, db=b05_db)
             b05_run = subprocess.run(['node', str(root/b05_suite), 'local', str(socket_dir), b05_db], capture_output=True, text=True, env=fixture_env)
