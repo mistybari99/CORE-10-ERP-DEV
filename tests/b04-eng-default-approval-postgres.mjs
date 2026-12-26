@@ -205,9 +205,9 @@ await test('EH-07',async(o,ok)=>{
   o.method=[await serves(A,A.R,'method_version_ref'),await serves(A,EA.L,'method_version_ref'),await serves(B,B.R,'method_version_ref'),await serves(A,A.R,'APPROVAL'),await serves(A,A.R,'account_definition_ref'),
     await serves(A,A.R,'method_version_ref','PublishPolicy'),await admin`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,'RegisterRuleDefinition','{}'::jsonb) v`.then(r=>r[0].v)];
   o.chart=[await serves(A,EA.L,'account_definition_ref'),await serves(B,B.R,'account_definition_ref')];ok(o.method.join()==='true,false,false,false,true,false,false'&&o.chart.join()==='false,false','only a method and the chart of accounts, only at the root, and not once any setting was adopted');
-  await A.grant('buyer','ReverseStockMovement');
+  await A.grant('buyer','PublishMasterAttribute');
   const typed=(who,X,a)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${X.T}::uuid,${X.R}::uuid,${a}::text,'{"x":1}'::jsonb,'synthetic'::text,'{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('t')}::text)`);
-  o.typed=[await refusal(()=>typed('buyer',A,'SetAccountRole')),await refusal(()=>typed('buyer',A,'ReverseStockMovement'))];
+  o.typed=[await refusal(()=>typed('buyer',A,'SetAccountRole')),await refusal(()=>typed('buyer',A,'PublishMasterAttribute'))];
   ok(o.typed[0]==='OK'&&o.typed[1]===ROUTE,'an ordinary request without money is known without a registration, and still needs a policy to route its review; K-165 (164) serves a change of an account role');
 });
 
