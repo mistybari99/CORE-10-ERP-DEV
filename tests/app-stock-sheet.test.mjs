@@ -345,7 +345,12 @@ async function exercise(socketDir,database) {
     const third={count_id:count3,discrepancy_ids:[(await line3()).discrepancy_id],reason:'Synthetic: one short'};
     await approve((await done('head','request_count_approval',limited(third,'500'))).approval_request_id);
     const target=(await moves())[0];assert.deepEqual([target.sheet_no,target.can_reverse,target.counted_after],['IS-2',true,false],'a count whose difference is open stops nothing');
-    await done('head','b04_reverse_stock_movement',await agreed(undoing(target)));
+    const ready=await agreed(undoing(target));
+    // K-195 (5): who approved may not approve any more. FIXTURE: the right is ended by hand, and put back
+    const right=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${A.T} AND action_key='ReviewAction' AND membership_id=${A.m.rev2}`;});
+    const stands=async()=>{const {state,review_id}=(await moves()).find(r=>r.movement_id===target.movement_id).request;return [state,typeof review_id];};
+    assert.deepEqual(await stands(),['APPROVED','string']);await right(new Date());assert.deepEqual(await stands(),['ASK_AGAIN','object']);await right(null);assert.deepEqual(await stands(),['APPROVED','string']);
+    await done('head','b04_reverse_stock_movement',ready);
     assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'6'});
     assert.equal((await line3()).moved_since,true);
     await quiet(async()=>refused(send('head','b04_approve_count_adjustment',third),409,'COUNT_STOCK_MOVED'));

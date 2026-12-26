@@ -23,6 +23,12 @@ export function balancedLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return net===0n;
 }
 
+// The name of an account: always all three languages, each something a person can read. What makes a name a name is decided by the database (fin.account_name_text).
+export function validAccountNames(value:unknown):boolean {
+  if(value===null||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join()!=='BN,EN,ENG_BNG')return false;
+  return Object.values(value).every(n=>typeof n==='string'&&n.trim().length>0&&[...n].length<=200&&!n.includes('\0'));
+}
+
 // Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
 // its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
 export const ACCOUNT_ROLES=['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE',
@@ -45,6 +51,9 @@ export const LEDGER_OPS = {
   // E4 (124): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
   // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
   account_roles:R({entity_id:'uuid'}),
+  // K-189 (5), K-191 (7) (204, 211): an account has a number; here a person gives it a name in all three languages. expected_revision is 0 for the first name.
+  account_names:R({entity_id:'uuid'}),
+  set_account_name:{...C('SetAccountName',{account_id:'uuid',names:'account_names',expected_revision:'int'}),requiresReads:['account_names']},
   set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:ACCOUNT_ROLES,account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
     requiresReads:['account_roles']},
   // The first account of a role needs nobody else. A change of it, and a business's own account beside the entity's, is asked for here, approved
@@ -60,6 +69,12 @@ export const LEDGER_OPS = {
     effective_from:'instant?',review_id:'uuid?'}),requiresReads:['business_options']},
   request_business_option:{...C('SetBusinessOption',{entity_id:'uuid',business_id:'uuid?',option_key:'key',mode:['VALUE','NONE','INHERIT'],value:'text?',reason:'text',expected_revision:'int',
     effective_from:'instant?',valid_until:'instant'}),requiresReads:['business_options']},
+  // K-189 (2), K-196 (207, 208): a chart of accounts on the public way: the paper (open_evidence_intent and register_rule_definition_evidence, family account_definition_ref),
+  // the request, another person's review, the registration by who asked. b04_publish_chart_of_accounts then gives it to a legal entity. charts names every value these take,
+  // and with artifact_id the accounts of that paper, for the one who votes and for the next version.
+  charts:R({artifact_id:'uuid?'}),
+  request_chart_definition:{...C('RegisterRuleDefinition',{chart_key:'key',version_key:'key',artifact_id:'uuid',artifact_hash:'hash',intent_id:'uuid',valid_until:'instant'}),requiresReads:['charts']},
+  register_chart_definition:{...C('RegisterRuleDefinition',{approval_id:'uuid',effective_from:'instant'}),requiresReads:['charts']},
   b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
   // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key

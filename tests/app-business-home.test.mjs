@@ -41,7 +41,8 @@ async function exercise(host) {
 
     const here={business_id:business},PART={owner:'OWNER',demo_approver:'APPROVER',demo_clerk:'CLERK',registrar:'REGISTRAR',checker:'CHECKER'};
     const home=(who='owner')=>read(who,'business_home',here),step=async(who,k)=>(await home(who)).steps.find(s=>s.key===k);
-    const states=async(who='owner')=>(await home(who)).steps.map(s=>s.state+(s.after?':'+s.after:'')).join(' ');
+    // the steps of slice 1; the rest of the day is walked in tests/app-home-day.test.mjs
+    const states=async(who='owner')=>(await home(who)).steps.slice(0,7).map(s=>s.state+(s.after?':'+s.after:'')).join(' ');
     // whose turn it is: the person himself is told it is his, the Owner is told whom it waits for
     const turn=async(k,task,op,who)=>{const mine=await step(who,k);assert.deepEqual([mine.state,mine.task,mine.op,mine.waits_on],['YOURS',task,op,[]],who+' '+JSON.stringify(mine));
       await same();
@@ -68,7 +69,8 @@ async function exercise(host) {
     const first=await home();
     assert.deepEqual([first.business_id,first.entity_businesses,first.figures],[business,1,{stock:[],owed:[],orders:{open:0,part_received:0,amounts:[]}}]);
     assert.ok(first.business_label&&first.entity_label&&!Number.isNaN(Date.parse(first.as_of)));
-    assert.deepEqual(first.steps.map(s=>[s.no,s.key]),[[1,'price_rule'],[2,'opening'],[3,'order'],[4,'receipt'],[5,'bill'],[6,'payment'],[7,'books']]);
+    assert.deepEqual(first.steps.map(s=>[s.no,s.key]),[[1,'price_rule'],[2,'opening'],[3,'order'],[4,'receipt'],[5,'bill'],[6,'payment'],[7,'books'],
+      [8,'expense'],[9,'making'],[10,'transfer'],[11,'sale'],[12,'sale_back'],[13,'day_end']]);
     assert.equal(await states(),'YOURS LATER:price_rule YOURS LATER:price_rule LATER:receipt LATER:bill LATER:opening');
     for(const who of ['demo_clerk','demo_approver'])assert.equal((await home(who)).figures,null,who+' gets no figure');
     // the registrar and the checker are members without a right in the workspace; a stranger is no member; another place than the workspace root is refused
@@ -89,6 +91,10 @@ async function exercise(host) {
       return {e,b};});
     await refused(call('visitor','business_home',here),403);
     const give=async(who,action_key,place_id)=>done('owner',place_id?'grant_authority_below_root':'grant_authority',{subject_id:P[who],action_key,...(place_id?{place_id}:{}),valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});
+    const ended=(action,at)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${T} AND action_key=${action}`;});
+    // K-195 (5): an approval counts only while who gave it may approve. When he may not, the step is to ask, as before the request, and the page says so
+    const lapsed=async(k,op,who,shown)=>{await ended('ReviewAction',new Date());const s=await step(who,k),seen=await shown();await ended('ReviewAction',null);assert.deepEqual([s.op,seen],[op,['ASK_AGAIN',null]],k);
+      assert.notEqual((await step(who,k)).op,op);assert.equal((await shown())[0],'APPROVED');};
     await give('visitor','RegisterParty',leaf);                       // a right, but none of these steps
     await refused(call('visitor','business_home',here),403);
     await give('visitor','MatchSupplierInvoice',leaf);
@@ -114,7 +120,8 @@ async function exercise(host) {
         // only who asked registers the rule, also when another member holds the right
         if(op==='register_method_definition'){await give('visitor','RegisterRuleDefinition');assert.equal((await step('visitor','price_rule')).state,'WAITING');}
         if(['registrar','checker'].includes(who)){const his=await step('owner','price_rule');assert.deepEqual([his.state,his.task,his.op,his.waits_on],['WAITING',TASK[op],op,[PART[who]]],JSON.stringify(his));}
-        else await turn('price_rule',TASK[op],op,who);}
+        else await turn('price_rule',TASK[op],op,who);
+        if(op==='register_method_definition')await lapsed('price_rule','request_method_definition',who,async()=>{const r=(await read(who,'method_definitions',{})).rows.find(x=>x.kind==='REQUEST');return [r.state,r.approval_id];});}
       const receipt=await done(who,op,input,scope);
       if(op==='register_method_definition'){const s=await step('owner','price_rule');assert.deepEqual([s.state,s.task,s.starts_at&&new Date(s.starts_at).toISOString(),s.waits_on],['WAITING','START',input.effective_from,[]],'registered, not in force yet');}
       return receipt;};
@@ -143,14 +150,22 @@ async function exercise(host) {
     const asked=await done('owner','request_opening_approval',{batch_id,valid_until:until()});
     await turn('opening','REVIEW','review_approve','demo_approver');
     // nobody may review: the Owner gives the right, never to himself, who asked, and never to who staged. FIXTURE: a right ended by hand, and put back
-    const ended=(action,at)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${T} AND action_key=${action}`;});
     const nobody=async k=>{await ended('ReviewAction',new Date());const s=await step('owner',k);await ended('ReviewAction',null);
       assert.deepEqual([s.state,s.task,s.then,s.waits_on,s.give.rights.map(r=>[r.action_key,r.place_kind])],['YOURS','GIVE_RIGHT','review_approve',[],[['ReviewAction','TENANT']]]);return s;};
     assert.ok(!['CLERK','OWNER'].includes((await nobody('opening')).give.to));
     await review(asked.approval_request_id);
     await turn('opening','FINISH','approve_opening','owner');
+    await lapsed('opening','request_opening_approval','owner',async()=>{const a=(await read('owner','opening_plan',{batch_id})).approval;return [a.state,a.review_id];});
     // who staged it does not post it, also when he holds the right
     await give('demo_clerk','ApproveOpening');assert.equal((await step('demo_clerk','opening')).state,'WAITING');
+    // K-191 (7): the plan gives the names of both accounts beside their numbers, and says so when there is none
+    const planned=async()=>(await read('owner','opening_plan',{batch_id})).rows.map(r=>[r.inventory_account_names,r.offset_account_names]);
+    assert.ok((await planned()).length>0&&(await planned()).flat().every(n=>n===null));
+    await give('demo_clerk','SetAccountName',leaf);
+    for(const r of new Set((await read('owner','opening_plan',{batch_id})).rows.flatMap(r=>[r.inventory_account,r.offset_account]))){
+      const [{id}]=await admin`SELECT id FROM fin.account WHERE tenant_id=${T} AND account_code=${r}`;
+      await done('demo_clerk','set_account_name',{account_id:id,names:{BN:'হিসাব '+r,EN:'Account '+r,ENG_BNG:'Hishab '+r},expected_revision:0},leaf);}
+    assert.ok((await read('owner','opening_plan',{batch_id})).rows.every(r=>r.inventory_account_names.EN==='Account '+r.inventory_account&&r.offset_account_names.EN==='Account '+r.offset_account));
     await done('owner','approve_opening',{batch_id,review_receipt_id:(await read('owner','opening_plan',{batch_id})).approval.review_id});
     assert.equal(await states(),'DONE DONE YOURS LATER:order LATER:receipt LATER:bill DONE');
     assert.deepEqual((await agree()).stock,[{currency:'BDT',value:'7860'}]);
@@ -212,6 +227,7 @@ async function exercise(host) {
     for(const place of [null,leaf])await give('visitor','RegisterBankAccount',place);      // only who asked registers it
     assert.equal((await step('visitor','payment')).state,'WAITING');
     await turn('payment','BANK_REGISTER','register_bank_account','owner');
+    await lapsed('payment','request_bank_account','owner',async()=>{const [r]=(await banks()).requests;return [r.state,r.review_id];});
     const bank_account_id=(await done('owner','register_bank_account',{...account,review_id:(await banks()).requests[0].review_id},leaf)).result_id;
     await turn('payment','REQUEST','request_supplier_payment_approval','owner');
     const desk=()=>read('owner','supplier_payment_desk',{entity_id:entity,supplier_id:supplier},leaf);

@@ -43,6 +43,7 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
 const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',set_business_option:'api.set_business_option(text,uuid,jsonb,text)',publish_recipe_bom:'api.publish_recipe_bom(text,uuid,jsonb,text)',set_business_item_profile:'api.set_business_item_profile(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
+  set_account_name:'api.set_account_name(text,uuid,jsonb,text)',
   correct_lot_expiry:'api.correct_lot_expiry(text,uuid,jsonb,text)',
   dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
   release_work_order:'api.release_work_order(text,uuid,jsonb,text)',consume_inputs:'api.consume_inputs(text,uuid,jsonb,text)',return_inputs:'api.return_inputs(text,uuid,jsonb,text)',
@@ -180,6 +181,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  // 207 reader: the way of every chart of accounts, and the accounts of one paper.
+  charts:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.chart_definitions(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)??null}::uuid)`}),
   // 132 reader: the steps of the method definition path at the workspace root.
   method_definitions:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.ui_method_definitions(${s},${t}::uuid,${sc}::uuid,${(i.action_key as string|undefined)??null}::text)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_openings(${s},${t}::uuid,${sc}::uuid)`}),
@@ -217,6 +220,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.after_work_order_id as string|undefined)??null}::uuid,${(i.show as string|undefined)??null}::text) AS r`).r,
   stock_transfers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_transfers(${s},${t}::uuid,${sc}::uuid,${(i.after_transfer_id as string|undefined)??null}::uuid,
     ${(i.show as string|undefined)??null}::text) AS r`).r,
+  account_names:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_names(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   item_settings:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_item_settings(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.item_id as string|undefined)??null}::uuid) AS r`).r,
   recipes:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_recipes(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.item_id as string|undefined)??null}::uuid) AS r`).r,
@@ -272,6 +276,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 // C-299 (#280): only the two pairs admitted by 105. A retry must keep its original quarantine object id.
+// a chart of accounts (084, 207): its family and the schema of its paper
+const CHART={family:'account_definition_ref',schema:'b04.chart_of_accounts.r1'};
 const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
   const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
     subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
@@ -406,6 +412,11 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.schema_version as string},${[] as string[]}::uuid[],${i.proof_id as string}::uuid,${t}::uuid,${i.review_id as string}::uuid,${k})`),
   request_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_method_definition(${s},${t}::uuid,${sc}::uuid,${i.action_key as string},
     ${i.version_key as string},${i.schema_version as string},${i.artifact_id as string}::uuid,${i.artifact_hash as string},${i.intent_id as string}::uuid,${i.valid_until as string}::timestamptz,${k}::text)`),
+  // the typed forms of 065 and 084: the family and its schema are said here, once
+  request_chart_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_method_definition(${s},${t}::uuid,${sc}::uuid,${CHART.family}::text,${i.chart_key as string}::text,
+    ${i.version_key as string}::text,${CHART.schema}::text,${i.artifact_id as string}::uuid,${i.artifact_hash as string}::text,${i.intent_id as string}::uuid,${i.valid_until as string}::timestamptz,${k}::text)`),
+  register_chart_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_method_definition(${s},${t}::uuid,${sc}::uuid,${CHART.family}::text,${i.approval_id as string}::uuid,
+    ${i.effective_from as string}::timestamptz,NULL::timestamptz,${k}::text)`),
   register_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_method_definition(${s},${t}::uuid,${sc}::uuid,${i.approval_id as string}::uuid,
     ${i.effective_from as string}::timestamptz,${(i.effective_to as string|undefined)??null}::timestamptz,${k}::text)`),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
@@ -501,6 +512,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_dispatch_stock:b04(async({q,s,t,i,k})=>{await present(q,'dispatch_stock');
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.dispatch_stock(${s},${t}::uuid,${json(q,{transfer_id:documentId(t.toLowerCase(),k),from_location_id:i.from_location_id,to_location_id:i.to_location_id,
       lines:numbered(i.lines),dispatched_at:i.dispatched_at,evidence_ids:[i.sheet_id]})}::jsonb,${k})`);}),
+  set_account_name:native('set_account_name',i=>({account_id:i.account_id,names:i.names,expected_revision:i.expected_revision})),
   b04_confirm_receipt:native('confirm_receipt',i=>({transfer_id:i.transfer_id,received_lines:numbered(i.lines),received_at:i.received_at,evidence_ids:[i.sheet_id]})),
   request_transfer_settlement_approval:askApproval('SettleTransfer',restOf),
   b04_settle_transfer:native('settle_transfer',restOf),
@@ -595,6 +607,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
+  charts:['api.chart_definitions'],request_chart_definition:['api.request_method_definition'],register_chart_definition:['api.register_method_definition'],
   method_definitions:['api.ui_method_definitions'],record_release_evidence:['api.record_evidence'],review_capability_registration:['api.review_capability_registration'],
   register_capability:['api.register_capability'],request_method_definition:['api.request_method_definition'],register_method_definition:['api.register_method_definition'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
@@ -607,6 +620,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
+  account_names:['api.ui_account_names'],set_account_name:['api.set_account_name'],
   account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],
   item_settings:['api.ui_item_settings'],set_item_settings:['api.set_business_item_profile'],set_item_aside:['api.set_business_item_profile'],
   recipes:['api.ui_recipes'],request_recipe:['api.request_action','api.publish_recipe_bom'],publish_recipe:['api.publish_recipe_bom'],business_options:['api.ui_business_options'],set_business_option:['api.set_business_option'],request_business_option:['api.request_action','api.set_business_option'],purchase_orders:['api.ui_purchase_orders'],

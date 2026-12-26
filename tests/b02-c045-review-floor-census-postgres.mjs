@@ -294,6 +294,9 @@ const ROLE={
   // 138 (K-156 (5)): shows which approved requests the 056 gate would still take. It decides nothing: private, writes nothing, and every caller is
   // a console read that writes nothing and calls no writer and no gateway of its own (checked below)
   LISTER:['api._ui_open_effects/2','api._ui_open_requests/3'],
+  // 212 (K-195 (5)): the word a page shows for a request, "ask again" where the approver may not approve now. It decides nothing: private, writes nothing,
+  // asks only whether the approvers still stand, and every caller is a read that writes nothing (checked below)
+  STATE_WORD:['api._ui_request_state/3'],
   OPEN_CORE:['api._open_request/10'],
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
@@ -347,7 +350,7 @@ const ROLE={
   TRANSFER_WRITER:['api._post_transfer_event/11'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.ui_recipes/5','api.ui_lots/4','api._ui_business_steps/6','api._ui_vote_void/4','api.chart_definitions/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/4','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.ui_stock_transfers/5','api.ui_work_orders/6','api.resource_policy/1',
+  READ:['api.ui_recipes/5','api.ui_lots/4','api._ui_business_steps/6','api._ui_day_steps/7','api._ui_rule_task/2','api._ui_vote_void/4','api.chart_definitions/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/4','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.ui_stock_transfers/5','api.ui_work_orders/6','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 188: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
@@ -432,7 +435,7 @@ const PRIMITIVE_CALLERS={
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
-  'pol.approvers_current':['pol.effect_approval_valid/12','pol.require_current_approvers/0'],
+  'pol.approvers_current':['api._ui_request_state/3','pol.effect_approval_valid/12','pol.require_current_approvers/0'],
   'sas.independent_platform_approval':['api._require_platform_review/5'],
 };
 // private helpers: never executable by an app role or PUBLIC (only reachable through a pinned caller)
@@ -686,7 +689,7 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.PLATFORM_CONSUMER)chk(f==='api.register_capability/9'?/rv\.reviewer_id\s*=\s*a\.actor_id/.test(body(f)):calls(f,'api._require_platform_review'),f,'consumes a review of another person');
   for(const f of ROLE.PLATFORM_REVIEW_AHEAD)chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'records a review only (independence is checked where it is consumed)');
   o.review_ahead_consumers={'sas.platform_command_review':callersOf('sas.independent_platform_approval'),'pol.capability_registration_review':FNS.filter(x=>/FROM\s+pol\.capability_registration_review/.test(x.body)&&!x.writes.has('pol.capability_registration_review')).map(x=>x.fn)};
-  chk(eq(o.review_ahead_consumers['pol.capability_registration_review'],['api._ui_business_steps/6','api.register_capability/9','api.ui_method_definitions/4'])&&['api._ui_business_steps/6','api.ui_method_definitions/4'].every(f=>ROLE.READ.includes(f)),
+  chk(eq(o.review_ahead_consumers['pol.capability_registration_review','api._ui_rule_task/2','api._ui_rule_task/2'],['api.register_capability/9','api.ui_method_definitions/4'])&&['api.ui_method_definitions/4'].every(f=>ROLE.READ.includes(f)),
     'pol.capability_registration_review','its only consumer is register_capability (reviewer <> actor); 133 has the read that shows these rows and the home of a business asks only whether one is there, both pinned READ (write nothing)');
   chk(/r\.requested_by\s*=\s*a\.actor_id\s+THEN\s+RAISE\s+EXCEPTION\s+'review_by_requester'/.test(body('api.review_resource_policy/4')),'api.review_resource_policy/4','requester refusal');
   chk(/q\s*:=\s*GREATEST\(p_required_reviewer_count,\s*coalesce\(cur\.required_reviewer_count,\s*0\)\)/.test(body('api.request_resource_policy/8')),'api.request_resource_policy/8','quorum floor: at least the count in force');
@@ -712,6 +715,9 @@ await test('CF-03',async(o,ok)=>{
     chk(privateOk(f)&&BY.get(f).writes.size===0&&eq([...BY.get(f).calls].filter(c=>GATEWAYS.includes(c)),['pol.effect_approval_valid']),f,'private, reads only, asks nothing but pol.effect_approval_valid');
     chk(/r\.state\s*=\s*'APPROVED'/.test(body(f))&&/pol\.effect_approval_valid\([^;]*,\s*true\s*,\s*clock_timestamp\(\)\)/.test(body(f)),f,'only an APPROVED request, with independence on');
     chk(cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'||ROLE.APPROVAL_CHECK.includes(c)),f,'every caller enforces what it finds, or checks it for one that does: '+cs);}
+  for(const f of ROLE.STATE_WORD){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
+    chk(privateOk(f)&&BY.get(f).writes.size===0&&eq([...BY.get(f).calls].filter(c=>GATEWAYS.includes(c)),['pol.approvers_current']),f,'private, reads only, asks nothing but pol.approvers_current');
+    chk(cs.length>0&&cs.every(c=>(ROLE.READ.includes(c)||ROLE.LISTER.includes(c))&&BY.get(c)?.writes.size===0),f,'every caller is a read that writes nothing: '+cs);}
   for(const f of ROLE.APPROVAL_CHECK){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
     chk(privateOk(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c)),f,'private, reads only, no gateway of its own');
     chk(/IF\s*\(SELECT\s+bool_or\(d\.reviewer_id\s*=\s*ANY\s*\(p_people\)\)[^;]*d\.decision\s*=\s*'APPROVE'\)\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'payment_same_person'/.test(body(f)),f,'a vote of an involved person, or none on record, is refused');
