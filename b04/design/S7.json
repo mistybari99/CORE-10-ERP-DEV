@@ -815,6 +815,18 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "supplier_return_line_conversion_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "conversion_version_ref"
+     ],
+     "target": "mdm.conversion",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [
@@ -824,9 +836,7 @@
     ]
    ],
    "forward_required": [],
-   "typed_no_fk": [
-    "conversion_version_ref"
-   ],
+   "typed_no_fk": [],
    "uniques": [
     [
      "tenant_id",
@@ -1868,13 +1878,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "invoice_receipt_allocation_conversion_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "conversion_version_ref"
+     ],
+     "target": "mdm.conversion",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
    "forward_required": [],
-   "typed_no_fk": [
-    "conversion_version_ref"
-   ],
+   "typed_no_fk": [],
    "uniques": [
     [
      "tenant_id",
@@ -3504,7 +3524,7 @@
  "schemas_created": [
   "pur"
  ],
- "fk_count": 163,
+ "fk_count": 165,
  "engines": {
   "_post_supplier_invoice_match": {
    "migration": "143",

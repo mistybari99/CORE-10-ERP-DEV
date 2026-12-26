@@ -43,9 +43,9 @@ const B04_HELD=[
   'b04_trace_lot_genealogy','b04_validate_material_compatibility','b04_approve_supplier_qualification',
   'b04_certify_grower_delivery','b04_close_purchase_order','b04_publish_rfq',
   'b04_record_supplier_quote','b04_record_trade_document','b04_register_trade_shipment','b04_resolve_advance','b04_return_supplier_goods',
-  'b04_record_purchase_request','b04_register_non_invoice_supplier_credit_basis','b04_record_cash_handover','b04_record_cash_tender',
-  'b04_record_verified_capture','b04_resolve_diversion','b04_manage_cash_shift','b04_authorize_refund',
-  'b04_import_bank_statement','b04_match_settlement','b04_record_payroll_payment','b04_record_verified_refund','b04_reverse_payroll_payment',
+  'b04_record_purchase_request','b04_register_non_invoice_supplier_credit_basis',
+  'b04_record_verified_capture','b04_resolve_diversion','b04_authorize_refund',
+  'b04_import_bank_statement','b04_match_settlement','b04_record_payroll_payment','b04_reverse_payroll_payment',
   'b04_split_tender','b04_match_bank_statement','b04_allocate_cost','b04_allocate_landed_cost','b04_execute_period_allocation_slot',
   'b04_publish_period_allocation_schedule','b04_approve_funding_plan','b04_assign_restricted_fund','b04_close_restricted_fund',
   'b04_register_bank_instrument','b04_validate_restricted_spend','b04_define_consolidation_perimeter','b04_generate_consolidated_close',
@@ -106,6 +106,7 @@ try{
     ok(r2.status===200&&r2.body.receipt?.request_status==='APPROVED','second approval: APPROVED');
     const ap=await approvalRow(id);o.approval=ap;
     ok(ap?.state==='APPROVED'&&ap.used===false&&ap.mine===true&&!!ap.review_id&&ap.action_key==='PublishBudget','listed: approved, unused, mine');
+    ok(ap.entity_id===E&&ap.period_id===PJ&&ap.purpose_key==='ops.synthetic'&&ap.party_id===null,'and what it is for');
     const pub={entity_id:E,period_id:PJ,purpose_key:'ops.synthetic',approved_amount:'500',review_id:ap.review_id};
     const p=await cmd('owner','publish_budget',pub);o.publish=p.body;BUDGET=p.body.receipt?.budget_envelope_id;
     ok(p.status===200&&p.body.status==='COMMITTED'&&p.body.receipt?.version==='1'&&p.body.receipt?.state==='ACTIVE','version 1 ACTIVE');
@@ -127,6 +128,7 @@ try{
     const a=await cmd('owner','request_reserve_approval',{...ask,valid_until:iso(Date.now()+DAY)});o.ask=a.body;
     const id=a.body.receipt?.approval_request_id;ok(a.status===200&&a.body.receipt?.amount==='300','approval asked: 300');
     o.reviews=await reviewBoth(id);ok((await approvalRow(id))?.state==='APPROVED','approved by both');
+    const for_=await approvalRow(id);ok(for_.entity_id===E&&for_.budget_envelope_id===BUDGET&&new Date(for_.expires_at).toISOString()===until,'and which budget, until when');
     const r=await cmd('owner','reserve_headroom',ask);o.reserve=r.body;const C=r.body.receipt?.commitment_id;
     ok(r.status===200&&r.body.status==='COMMITTED'&&!!C,'reserved');
     const t=await rows('owner','treasury');
@@ -150,6 +152,7 @@ try{
     const a=await cmd('owner','request_credit_approval',{...ask,valid_until:iso(Date.now()+DAY)});o.ask=a.body;const id=a.body.receipt?.approval_request_id;
     ok(a.status===200&&a.body.receipt?.amount==='2000','approval asked: 2000 XTS');
     await reviewBoth(id);const ap=await approvalRow(id);ok(ap?.state==='APPROVED','approved by both');
+    ok(ap?.party_id===PID&&new Date(ap.valid_from).toISOString()===ask.valid_from&&ap.valid_to===null&&ap.entity_id===null,'and for whom, from when');
     const p=await cmd('owner','publish_credit_policy',{...ask,review_id:ap?.review_id});o.publish=p.body;
     ok(p.status===200&&p.body.status==='COMMITTED'&&p.body.receipt?.version==='1'&&p.body.receipt?.state==='ACTIVE','credit limit version 1 ACTIVE');
     const cr=(await rows('owner','treasury')).find(r=>r.kind==='CREDIT'&&r.party_id===PID);o.listed=cr;
@@ -160,7 +163,7 @@ try{
     const ops=Object.entries(CONSOLE_OPS).filter(([k,s])=>k.startsWith('b04_')&&s.outcome==='HELD');o.count=ops.length;
     ok(JSON.stringify(ops.map(([k])=>k))===JSON.stringify(B04_HELD),'the named list is exactly the route\'s held B04 commands');
     const bad=[];for(const [op,s] of ops){const x={};if(!await held('owner',op,s.reason,x))bad.push(op);}o.bad=bad;
-    ok(ops.length===62&&bad.length===0,'every other B04 command is held with its key, nothing written');
+    ok(ops.length===58&&bad.length===0,'every other B04 command is held with its key, nothing written');
     const c=await census();const v=await cmd('viewer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.x',approved_amount:'1',valid_until:iso(Date.now()+DAY)});
     o.viewer=v.body;ok(v.body.code==='not_authorized'&&empty(delta(c,await census())),'no action: refused, nothing written');
   });

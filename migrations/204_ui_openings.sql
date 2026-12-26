@@ -1,4 +1,4 @@
--- 175 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The list of opening imports says which one is in the books and what it is worth
+-- 204 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The list of opening imports says which one is in the books and what it is worth
 -- (asked by C10-FLOW and C10-SCREENS on #460). Read only: no table, grant of authority, hold or registry row changes here, and api.ui_opening_status (071) stays.
 --   * api.ui_openings(subject, tenant, scope): the rows of api.ui_opening_status, asked of it under its own check, and for each batch when it was posted (NULL
 --     until then), its total and the currency.

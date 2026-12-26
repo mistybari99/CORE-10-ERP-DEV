@@ -13,10 +13,13 @@ const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
-const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
+const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,CUSTOMER_ADVANCE,CUSTOMER_RECEIVABLE,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,SALES_DISCOUNT,SALES_REVENUE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
 const SHIFT='ManageCashShift',HAND='RecordCashHandover',DOC='RegisterCashCountEvidence',NO='C1E01:enforcement_held:APPROVAL_INVALID';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','salma','boss','setter','buyer','shop','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({shift:await H.routePolicy(o.a,SHIFT)})});
 const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA}=F;
+// the place that lib-b04 makes for a shop is its safe here; the first shop has a store room beside it
+const STORE=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.location SET kind='SAFE' WHERE id IN (${MAIN.loc},${BRANCH.loc})`;
+  await tx`INSERT INTO org.location SELECT x.* FROM org.location l, jsonb_populate_record(NULL::org.location,to_jsonb(l)||jsonb_build_object('id',${STORE}::text,'location_code','STORE-1','kind','STORE')) x WHERE l.id=${MAIN.loc}`;});
 const AT_SITE=[SHIFT,HAND,DOC,'OpenEvidenceIntent'];
 for(const p of ['karim','rahim','salma','boss','rev1'])for(const a of AT_SITE)await F.grantAt(A,p,a,MAIN.scope);
 for(const p of ['karim','boss','nob'])for(const a of AT_SITE)await F.grantAt(A,p,a,BRANCH.scope);
@@ -47,8 +50,8 @@ await test('PCC-01',async(o,ok)=>{
     const c=await fn(s);ok(!c.def&&c.cfg.includes('pg_catalog')&&!c.app&&!c.reader&&!c.pub,s+': private');}
   o.k=(await admin`SELECT g.action_key a, g.subject_kind sk, g.state s, g.first_owner_default f, (SELECT string_agg(h.from_state||'>'||h.to_state||':'||h.from_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key IN (${SHIFT},${HAND},${DOC},'RecordCashTender','ResolveDiversion') ORDER BY 1`).map(r=>[r.a,r.sk,r.s,r.f,r.hist,r.k5]);
-  ok(JSON.stringify(o.k)===JSON.stringify([[SHIFT,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{manage_cash_shift}'],[HAND,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_handover}'],['RecordCashTender','MONETARY','HELD',false,null,null],
-    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new, tender and diversion HELD');
+  ok(JSON.stringify(o.k)===JSON.stringify([[SHIFT,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{manage_cash_shift}'],[HAND,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_handover}'],['RecordCashTender','MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_tender}'],
+    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new; cash from a customer promoted by 178, a diversion HELD');
   o.fk=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE contype='f' AND convalidated AND conname='artifact_typed_subject_cash_count'`)[0].n;ok(o.fk===1,'the sheet\'s intent is linked');
 });
 
@@ -70,7 +73,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the eleven roles');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the fifteen roles, with the four of a sale (174, 189)');
 });
 
 // ======================================================================== the count sheet
@@ -167,15 +170,18 @@ await test('PCC-08',async(o,ok)=>{
 await test('PCC-09',async(o,ok)=>{
   const k=await act('karim','OPEN','karim',700),r=await act('rahim','OPEN','rahim',400),g=(who,from,to,n,over)=>async()=>F.handover(who,A,await give(who,from,to,n,over)),gr=async(who,from,to,n,over)=>[who,await give(who,from,to,n,over)];
   await g('karim',P.karim,P.rahim,100)();ok((await pos(k.result_id)).expected==='600'&&(await pos(r.result_id)).expected==='500','100 from one drawer to another: 600 and 500');
-  await g('rahim',P.karim,P.rahim,50)();ok((await pos(k.result_id)).expected==='550','the one who receives may write it too');
+  await refused(o,ok,'the one who receives does not write it: it is not that person\'s drawer',await gr('rahim',P.karim,P.rahim,50),'23514:cash_handover_giver_records');
+  await refused(o,ok,'nor learns what the other drawer holds',await gr('rahim',P.karim,P.rahim,60000),'23514:cash_handover_giver_records');
+  await g('karim',P.karim,P.rahim,50)();ok((await pos(k.result_id)).expected==='550','the one who gives does');
+  for(const side of ['from','to']){o['a store room '+side]=await why(g('karim',side==='to'?P.karim:STORE,side==='to'?STORE:P.karim,1));ok(o['a store room '+side]===`23503:cash_handover_party_not_here [${side}]`,'a place of this shop that is no safe ('+side+') | '+o['a store room '+side]);}
   await refused(o,ok,'somebody who is not in it',await gr('boss',P.karim,P.rahim,1),'23514:cash_handover_not_a_party');await refused(o,ok,'more than the drawer holds',await gr('karim',P.karim,MAIN.loc,551),'23514:cash_shift_not_enough_cash');
   const say=async(id,side)=>{const x=await why(g('karim',side==='to'?P.karim:id,side==='to'?id:P.karim,1));return x;};
   o.elsewhere={};for(const [k2,id] of [['nobody known',uuid()],['a person without a drawer',P.salma],['a member of another tenant',P.other],['the safe of another shop',BRANCH.loc]])for(const side of ['from','to']){const x=await say(id,side);o.elsewhere[k2+' '+side]=x;ok(x===`23503:cash_handover_party_not_here [${side}]`,k2+' ('+side+'): one answer | '+x);}
   await refused(o,ok,'a drawer of another currency',await gr('karim',P.karim,MAIN.loc,1,{currency:'XTT'}),'23514:cash_shift_currency_mismatch');await refused(o,ok,'tomorrow',await gr('karim',P.karim,MAIN.loc,1,{actual_at:iso(86_400_000)}),'23514:cash_shift_in_future');
   const h=await give('karim',P.karim,MAIN.loc,1),{evidence_ids:[e1],...facts}=h;await refused(o,ok,'two papers that say the same',['karim',{...facts,evidence_ids:[e1,await F.sheet('karim',HAND,facts)].sort()}],'55000:HELD: CASH_HANDOVER_EVIDENCE_HELD');
   await refused(o,ok,'a case of a diversion',await gr('karim',P.karim,MAIN.loc,1,{case_id:uuid()}),'55000:HELD: CASH_HANDOVER_CASE_HELD');
-  const b=await act('karim','OPEN','karim',10,{s:BRANCH});const m0=Number((await pos(k.result_id)).expected);await g('rahim',P.karim,P.rahim,1)();
-  ok(Number((await pos(k.result_id)).expected)===m0-1&&(await pos(b.result_id)).expected==='10','a cashier with drawers in two shops: the sheet\'s site says which one');await g('karim',P.rahim,P.karim,1)();await act('karim','CLOSE','karim',10,{s:BRANCH});
+  const b=await act('karim','OPEN','karim',10,{s:BRANCH});const m0=Number((await pos(k.result_id)).expected);await g('karim',P.karim,P.rahim,1)();
+  ok(Number((await pos(k.result_id)).expected)===m0-1&&(await pos(b.result_id)).expected==='10','a cashier with drawers in two shops: the sheet\'s site says which one');await g('rahim',P.rahim,P.karim,1)();await act('karim','CLOSE','karim',10,{s:BRANCH});
   await act('boss','OPEN','boss',5,{s:BRANCH});o.other_shop=await why(g('karim',P.karim,P.boss,1));ok(o.other_shop==='23503:cash_handover_party_not_here [to]','a cashier whose only drawer stands in another shop is not here | '+o.other_shop);await act('boss','CLOSE','boss',5,{s:BRANCH});
   ok((await pos(b.result_id)).cash_ledger_account_id===ACC2.CASH,'the second shop keeps its cash on the account of the role too');await act('karim','CLOSE','karim',550);await act('rahim','CLOSE','rahim',550);
 });

@@ -3,20 +3,20 @@ import {execFileSync} from 'node:child_process';
 
 test('signed devices show revocation, retained work and self enrollment in all three languages',()=>{
   execFileSync('python3',['-c',String.raw`
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 from pathlib import Path
-from datetime import datetime,timedelta,timezone
+from datetime import datetime
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
 def exercise(info,browser,count):
     before=count()
-    day=(datetime.now(timezone.utc)+timedelta(days=60)).date().isoformat()
     origin=info['origin']
     base=origin+'/#/o/devices/O12/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
-    words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+    words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
+    made=[]
 
     def open_page(actor,lang):
         user=info['users'][actor]
@@ -30,6 +30,7 @@ def exercise(info,browser,count):
         p.posts=[]
         p.writes=[]
         p.allow=None
+        p.spoil=False
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -44,8 +45,13 @@ def exercise(info,browser,count):
                     data=req.post_data_json['input']
                     if op=='enroll_device':
                         assert data['principal_id']==info['users']['manager']['principal']
-                        assert data['public_key_fingerprint'] in ('NOT-A-FINGERPRINT','5e'*32)
-                        assert data['valid_from'] and data['valid_to']==day+'T12:00:00.000Z'
+                        assert re.fullmatch('[0-9a-f]{64}',data['public_key_fingerprint']) and data['device_key'].endswith('-'+data['public_key_fingerprint'][:8])
+                        life=datetime.fromisoformat(data['valid_to'])-datetime.fromisoformat(data['valid_from'])
+                        assert abs(life.total_seconds()/86400-365)<0.01
+                        made.append(data)
+                        if p.spoil:
+                            p.spoil=False
+                            return route.continue_(post_data=json.dumps({**req.post_data_json,'input':{**data,'public_key_fingerprint':'NOT-A-FINGERPRINT'}}))
                     else:
                         assert op=='revoke_device' and data['device_id']==info['devices']['working']
                         assert data['reason']=='Phone lost on the bus' and data['effective_at']
@@ -83,16 +89,18 @@ def exercise(info,browser,count):
         expect(ended).to_contain_text('Screen broken',use_inner_text=True)
         expect(ended.locator('.ap-button')).to_have_count(0)
         layout(p,lang,'devices')
-        for item,op in [(working,'revoke_device'),(p.locator('.ap-device',has_text=words['ws.deviceSelf'][lang]),'enroll_device')]:
-            link=item.locator('a[href*="/'+op+'"]')
-            expect(link).to_contain_text(words['ws.op.'+op][lang])
-            link.click()
-            target=p.locator('.ap-sheet form select').first
-            expect(target).to_have_value('0')
-            expect(target).to_be_disabled()
-            layout(p,lang)
-            p.goto(base+'devices')
-            expect(working).to_have_count(1)
+        # The device in hand is added with one button. No form asks for a key or a fingerprint.
+        expect(p.locator('.ap-this-device .ap-buy-send')).to_have_text(words['ap.device.add.computer'][lang])
+        expect(p.locator('a[href*="/enroll_device"]')).to_have_count(0)
+        link=working.locator('a[href*="/revoke_device"]')
+        expect(link).to_contain_text(words['ws.op.revoke_device'][lang])
+        link.click()
+        target=p.locator('.ap-sheet form select').first
+        expect(target).to_have_value('0')
+        expect(target).to_be_disabled()
+        layout(p,lang)
+        p.goto(base+'devices')
+        expect(working).to_have_count(1)
         assert not p.writes
         p.close()
     p=open_page('viewer','EN')
@@ -102,25 +110,27 @@ def exercise(info,browser,count):
     assert count()==before
 
     p=open_page('manager','EN')
-    p.locator('.ap-device a[href$="/enroll_device"]').click()
-    p.fill('#ap-input-device_key','synthetic-counter-phone')
-    p.fill('#ap-input-public_key_fingerprint','NOT-A-FINGERPRINT')
-    p.check('#ap-start-now')
-    p.fill('#ap-input-valid_to',day+'T18:00')
+    add=p.locator('.ap-this-device .ap-buy-send')
     submit=p.locator('.ap-sheet button[type=submit]')
     done=p.locator('.ap-device-result')
+    # What the server refuses is said on the page and leaves nothing behind.
     p.allow='enroll_device'
+    p.spoil=True
     with p.expect_response(endpoint+'enroll_device') as refused:
-        submit.click()
+        add.click()
     assert refused.value.status==400
-    expect(p.locator('.ap-sheet form [role=status]')).to_be_visible()
+    expect(p.locator('.ap-this-device [role=alert]')).to_be_visible()
     assert count()==before
-    p.fill('#ap-input-public_key_fingerprint','5e'*32)
     p.allow='enroll_device'
-    submit.click()
-    expect(done).to_contain_text('Done')
-    done.locator('a').click()
-    expect(p.locator('.ap-device',has_text='synthetic-counter-phone')).to_contain_text('Active')
+    add.click()
+    expect(p.locator('.ap-device-have')).to_have_text(words['ap.device.have.computer']['EN'])
+    expect(p.locator('.ap-device',has_text='Linux computer').last).to_contain_text('Active')
+    # The server keeps exactly the fingerprint this browser made, and the browser knows itself after a reload.
+    p.locator('.ap-this-device .ap-info').click()
+    expect(p.locator('.ap-this-device .ap-infotext')).to_contain_text(made[-1]['public_key_fingerprint'])
+    p.reload()
+    expect(p.locator('.ap-device-have')).to_be_visible()
+    expect(add).to_have_count(0)
     working=p.locator('.ap-device',has_text='synthetic-shop-phone')
     working.locator('.ap-button').click()
     submit.click()

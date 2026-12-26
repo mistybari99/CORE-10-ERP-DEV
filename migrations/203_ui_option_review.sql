@@ -1,12 +1,12 @@
--- 174 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). Whoever decides about an option of a business reads what counts today, not only what is asked
+-- 203 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). Whoever decides about an option of a business reads what counts today, not only what is asked
 -- (Center K-156 (3), K-162 (1), K-176; C10-ENGINE's 165). Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_review_subject (170): 'option' for a request of SetBusinessOption: the option, its default, and the value in force with where it comes from.
--- K-3: the replaced body is checked by hash first. Renumbering: the file name and the '174' in the messages. Tests: tests/app-business-options.test.mjs.
+-- K-3: the replaced body is checked by hash first. Renumbering: the file name and the '203' in the messages. Tests: tests/app-business-options.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('pol.option_in_force(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '174 requires the options of a business (165)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '203 requires the options of a business (165)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_review_subject(text,uuid,uuid,uuid)')) IS DISTINCT FROM 'e795bf1f6776531b2fd9817b6620a49656adb156008ae80c406b75a392c93d97' THEN
-        RAISE EXCEPTION '174 base differs from the reviewed body of api.ui_review_subject (170)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '203 base differs from the reviewed body of api.ui_review_subject (170)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid) RETURNS jsonb

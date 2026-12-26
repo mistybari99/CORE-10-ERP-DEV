@@ -4,7 +4,7 @@
 // counted and thrown away. Every press is made on the page; only the two reviewers answer through the route. It runs where the server has the
 // operations (migration 144 and before; the market from 150, use, count and waste from 154).
 import assert from 'node:assert/strict';
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import test from 'node:test';
@@ -22,6 +22,7 @@ if (process.argv.length===2 && NEEDED.every(op=>CONSOLE_OPS[op])) {
     execFileSync('python3',['-c',String.raw`
 import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
+from email.utils import formatdate
 from playwright.sync_api import sync_playwright,expect
 sys.path.insert(0,'ui/tests')
 import run_pg
@@ -44,6 +45,8 @@ def journey(browser,info,server):
         page.on('pageerror',lambda e:errors.append(role+': '+str(e)))
         page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
         page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        # Every phone here runs three minutes ahead. The papers must still carry the server's time, or the server refuses them.
+        page.add_init_script("(D=>{ window.trueNow=()=>D.now(); window.Date=class extends D{ constructor(...a){ a.length?super(...a):super(D.now()+180000); } static now(){ return D.now()+180000; } }; })(Date)")
         page.goto(origin+'/#/o')
         return page
     def shot(page,name):
@@ -58,7 +61,32 @@ def journey(browser,info,server):
     says=lambda page,text:expect(page.locator('#app')).to_contain_text(text)
     rows=lambda page:page.locator('.ap-report-row')
 
-    # B12: the plan of the staged sheet, two reviews, then the stock is there with its value.
+    # B12: the clerk writes the stock on hand by name; the server takes the paper the page made (105, 106). Where the server has no opening_sheet yet,
+    # the names and codes come from the rows this test created; the three commands always go to the real server.
+    page=person('stager')
+    if info['opening']:
+        api='**/api/v1/workspace/'
+        def catalog(route):
+            answer=route.fetch(); body=answer.json(); body['ops']['opening_sheet']=dict(kind='read',outcome='SUPPORTED')
+            route.fulfill(response=answer,json=body)
+        page.route(api+'catalog',catalog)
+        page.route(api+'opening_sheet',lambda route:route.fulfill(json=info['opening'],headers=dict(date=formatdate(usegmt=True))))
+        page.reload()
+    page.goto(origin+'/#/b/'+business+'/opening/B12/f/opening_sheet')
+    page.locator('#open-0-item').select_option(info['item'])
+    page.locator('#open-0-qty').fill('১০০')
+    page.locator('#open-0-price').fill('৫০')
+    tap(page,'ap.desk.reviewReceipt')
+    says(page,'১০০ কেজি · XTS ৫,০০০')
+    with page.expect_response(origin+'/api/v1/workspace/stage_opening_r1') as staged: tap(page,'ap.open.save')
+    assert staged.value.status==200,staged.value.text()
+    says(page,w('ap.open.saved'))
+    shot(page,'opening-written')
+    page.get_by_role('link',name=w('ap.open.home')).click()
+    expect(page).to_have_url(origin+'/#/b/'+business)
+    page.close()
+
+    # The plan of that list, two reviews, then the stock is there with its value.
     page=person('boss')
     page.goto(origin+'/#/b/'+business+'/opening/B12/f/approve_opening')
     says(page,w('ap.desk.ask'))
@@ -200,7 +228,7 @@ def journey(browser,info,server):
 
     # B19: a bill with another price is kept, and a second person sets it aside. Two bills that agree are in the books.
     page=person('clerk')
-    today=page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,10)")
+    today=page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,10)")
     def bill(number,qty,price,answer):
         page.goto(origin+'/#/o')
         page.goto(origin+'/#/b/'+business+'/buying/B19/f/b04_match_supplier_invoice')
@@ -254,13 +282,13 @@ def journey(browser,info,server):
 
     # B41: 460.5 left the bank: 360 for the first bill, the rest is an advance.
     page=person('payer')
-    page.wait_for_timeout(max(0,60000-page.evaluate('Date.now()%60000'))+500)      # the paper says the minute, and the bill comes first
+    page.wait_for_timeout(max(0,60000-page.evaluate('trueNow()%60000'))+500)      # the paper says the minute, and the bill comes first
     page.goto(origin+'/#/b/'+business+'/money/B41/f/b04_record_manual_bank_tender')
     page.get_by_role('button',name='Synthetic mill').click()
     page.locator('#bank').select_option(index=1)
     page.locator('#bankRef').fill('TXN-1')
     page.locator('#amount').fill('460.5')
-    page.locator('#paidAt').fill(page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,16)"))
+    page.locator('#paidAt').fill(page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,16)"))
     first=page.locator('.ap-desk fieldset').filter(has_text='INV-১')
     first.get_by_role('button',name=w('ap.desk.payAll')).click()
     tap(page,'ap.desk.reviewReceipt')
@@ -352,7 +380,7 @@ def journey(browser,info,server):
         page.locator('#bank').select_option(index=1)
         page.locator('#bankRef').fill('TXN-2')
         page.locator('#amount').fill('30')
-        page.locator('#paidAt').fill(page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,16)"))
+        page.locator('#paidAt').fill(page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,16)"))
         page.locator('#shop').select_option(info['site'])
         tap(page,'ap.desk.reviewReceipt')
         tap(page,'ap.desk.ask')
@@ -670,7 +698,7 @@ async function serve(socketDir,database) {
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
         VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
-    for (const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1']) await grantAt('stager',action,leaf);
+    for (const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1','SwitchContext']) await grantAt('stager',action,leaf);
     await A.grant('boss','ApproveOpening');
     await A.grant('boss','StageOpening');
     for (const action of ['SetAccountRole','SwitchContext']) await grantAt('accountant',action,leaf);
@@ -716,23 +744,10 @@ async function serve(socketDir,database) {
     for (const who of ['clerk','payer']) await grantAt(who,'SwitchContext',businessScope);
     // Business pages need the hierarchy read (074), which today answers only holders of a hierarchy or site writer's action at the root.
     // A person with nothing but the grant of the work cannot open them yet (#389). Remove this line when such a read exists.
-    for (const who of ['boss','accountant','buyer','shop','head','clerk','payer']) await A.grant(who,'ConfigureLocation');
+    for (const who of ['stager','boss','accountant','buyer','shop','head','clerk','payer']) await A.grant(who,'ConfigureLocation');
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profile is in force before the opening date
-    const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
-      ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
-    const sheet=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock (NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
-      rows:[['ONE','SHELF-1',item_code,'kg','100','5000','1300','3900']]});
-    const hash=createHash('sha256').update(sheet).digest('hex'),stage=fn=>H.as('stager',fn).then(r=>r[0]);
-    const intent=await stage(tx=>tx`SELECT * FROM api.open_evidence_intent(${S('stager')},${A.T}::uuid,${tx.json({scope_id:leaf,intent_kind:'OPENING_IMPORT',intent_key:key('sheet'),
-      target_key:'opening_batch',version_key:'c21-r1',target_digest:hash,expires_at:now(3600000)})}::jsonb,${key('intent')})`);
-    const paper=await stage(tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('stager')},${A.T}::uuid,${tx.json({scope_id:leaf,kind:'OPENING_SOURCE_DOCUMENT',subject_kind:'OPENING_IMPORT_INTENT',
-      subject_id:intent.intent_id,quarantined_object_ref:`${A.T}/${randomUUID()}`,expected_content_hash:hash,captured_at:now(-200),source_description:'SYNTHETIC opening stock document (NOT OPERATIONAL)',
-      content_base64:Buffer.from(sheet).toString('base64')})}::jsonb,${key('art')})`);
-    await stage(tx=>tx`SELECT * FROM api.stage_opening(${S('stager')},${A.T}::uuid,${tx.json({as_of:now(-200),artifact_id:paper.artifact_id,source_hash:hash,
-      row_mapping:{template_version_id:randomUUID(),header_row:1,source_timezone:'Asia/Dhaka',mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true})),
-        blank_policy:'REJECT_REQUIRED_BLANK'}})},${key('stage')})`);
     // These accounts already have their use; the screen gives the one that is missing.
-    for (const [role_key,code] of [['INVENTORY','1300'],['SUPPLIER_PAYABLE','2200'],['SUPPLIER_ADVANCE','1400'],...(sheets?[['COST_OF_GOODS','5100'],['STOCK_WASTE','5200'],['STOCK_COUNT_DIFFERENCE','5300']]:[])]) {
+    for (const [role_key,code] of [['INVENTORY','1300'],['OPENING_EQUITY','3900'],['SUPPLIER_PAYABLE','2200'],['SUPPLIER_ADVANCE','1400'],...(sheets?[['COST_OF_GOODS','5100'],['STOCK_WASTE','5200'],['STOCK_COUNT_DIFFERENCE','5300']]:[])]) {
       const given=await call('accountant','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},{scope_id:leaf,idempotency_key:key('role')});
       assert.equal(given.status,200,JSON.stringify(given.body));
     }
@@ -741,8 +756,13 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for (const who of ['maker','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    for (const who of ['maker','stager','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
+    const place=(await admin`SELECT id FROM org.location WHERE tenant_id=${A.T} AND site_id=${site}`)[0].id;
+    const opening=CONSOLE_OPS.opening_sheet ? null : {as_of:now(),business_id:business,business_label:'Synthetic bakery',entity_label:'Synthetic company',currency:'XTS',scope_id:leaf,held:null,
+      can:['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'],accounts:{stock:'1300',offset:'3900'},
+      places:[{location_id:place,location_code:'SHELF-1',site_id:site,site_code:'ONE',site_label:'Synthetic WH-1'}],
+      goods:[{item_id:item,item_code,item_label:'Oil_5L',units:[{code:'kg',decimals:3}],opened:[]}]};
+    console.log(JSON.stringify({opening,origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       if (message==='grant cost') { await grantAt('head','RecordOperatingExpense',siteScope); console.log(JSON.stringify('granted')); continue; }

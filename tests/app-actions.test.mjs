@@ -82,6 +82,13 @@ test('S9c approved terms come from the matching unused row, books require own ap
     assert.deepEqual(Object.keys(fill(row)).sort(),spec.fields.filter(f => !f[2]).map(f => f[0]).sort());
     if (read === 'treasury') assert.ok(Object.values(fill(row)).includes(row.amount));
   }
+  // What the server says was approved is not asked again: all of it, or none.
+  const of = (op,row) => actionPlan(op,registry.operations[op],catalog,marker,ws).context[2](row);
+  const budget = { review_id:'r', amount:'9', entity_id:'e', period_id:'p', purpose_key:'purchases' };
+  assert.deepEqual(of('publish_budget',budget),{ entity_id:'e', period_id:'p', purpose_key:'purchases', review_id:'r', approved_amount:'9' });
+  assert.deepEqual(of('publish_budget',{ ...budget,period_id:null }),{ review_id:'r', approved_amount:'9' });
+  assert.deepEqual(of('reserve_headroom',{ amount:'9', budget_envelope_id:'b' }),{ budget_envelope_id:'b', amount:'9' });
+  assert.equal(of('publish_credit_policy',{ review_id:'r', amount:'9', currency:'BDT', party_id:'c' }).party_id,'c');
 });
 
 test('S9a numeric inputs accept both scripts without rounding amounts or changing retry identity', async () => {

@@ -1,4 +1,4 @@
--- 176 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): a purchase slip typed wrongly is withdrawn, C-320.
+-- 195 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): a purchase slip typed wrongly is withdrawn, C-320.
 -- Sources: Center K-172 (2) (ruled 2026-12-25), K-138 and K-166 (goods bought at the market, C-317 RecordDirectPurchase), H-20.3, H-21.33 (3); 136 and 141.
 --
 -- A slip that was typed wrongly stayed in the list of unused slips for good. C-320 WithdrawPurchaseSlip (api.withdraw_purchase_slip) takes it out:
@@ -14,17 +14,17 @@
 --
 -- Lock order: request key, then the slip (alone). A purchase holds its slip shared from its first plan on, before the entity's order numbers (141).
 -- K-3: replaces api._direct_purchase_plan (141), checked by hash first; the new text is the lock and one check.
--- Renumbering: the file name, the '176' in the messages below, in the comment of the plan and in the last section.
+-- Renumbering: the file name, the '195' in the messages below, in the comment of the plan and in the last section.
 -- Tests: tests/b04-eng-slip-withdraw-postgres.mjs (receipt key b04_sw_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._direct_purchase_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('pur.guard_purchase_order_insert()') IS NULL OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '176 requires 114, 135 and 141' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '195 requires 114, 135 and 141' USING ERRCODE='55000'; END IF;
     IF to_regclass('pur.direct_note_withdrawal') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key = 'WithdrawPurchaseSlip') THEN
-        RAISE EXCEPTION '176 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '195 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api._direct_purchase_plan(uuid,jsonb,timestamptz)'::regprocedure)
         IS DISTINCT FROM 'af8815d8f01874df806ba1b855e8d95a0607817054a8febdc823ec2da431cd08' THEN
-        RAISE EXCEPTION '176 base differs from the reviewed 141 body' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '195 base differs from the reviewed 141 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: the withdrawal of a slip, append-only
@@ -65,7 +65,7 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'direct_purchase_note_unknown' USING ERRCODE='23503'; END IF;
     IF note->>'schema' <> 'k138.direct-purchase-note.synthetic.r1' THEN RAISE EXCEPTION 'direct_purchase_note_is_a_delivery_note' USING ERRCODE='23514'; END IF;
     IF note->>'supplier_id' <> sup::text THEN RAISE EXCEPTION 'direct_purchase_note_names_another_supplier' USING ERRCODE='23514'; END IF;
-    -- 176: one slip, a purchase or a withdrawal: the purchase holds the slip (shared) until it ends, a withdrawal waits for it and it for a withdrawal
+    -- 195: one slip, a purchase or a withdrawal: the purchase holds the slip (shared) until it ends, a withdrawal waits for it and it for a withdrawal
     PERFORM pg_advisory_xact_lock_shared(hashtextextended('pur.direct_note:' || p_tenant::text || ':' || eid::text, 0));
     IF EXISTS (SELECT FROM pur.purchase_order o WHERE o.tenant_id = p_tenant AND o.direct_note_id = eid) THEN
         RAISE EXCEPTION 'direct_purchase_note_already_used' USING ERRCODE='23505'; END IF;
@@ -183,6 +183,6 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('WithdrawPurchaseSlip','NONMONETARY','withdraw_purchase_slip','176','SUPPORTED',false);
+    ('WithdrawPurchaseSlip','NONMONETARY','withdraw_purchase_slip','195','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('WithdrawPurchaseSlip','MANDATORY','{withdraw_purchase_slip}','176','C-320 (K-172 (2)): a purchase slip that made no purchase is withdrawn with a reason; it stays readable; synthetic only');
+    ('WithdrawPurchaseSlip','MANDATORY','{withdraw_purchase_slip}','195','C-320 (K-172 (2)): a purchase slip that made no purchase is withdrawn with a reason; it stays readable; synthetic only');

@@ -43,8 +43,8 @@ BEGIN
     IF to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('ops.cash_count_sheet_schema()') IS NULL OR to_regprocedure('ops.stock_sheet_schema()') IS NULL
        OR to_regprocedure('api._approved_request_without(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
         RAISE EXCEPTION '167 requires 124, 144, 147, 150 to 152 and 158' USING ERRCODE='55000'; END IF;
-    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','ac73acaf9c77bd9473a071e0e5d02c068cc380a1d97f1f8a6457ef7484ce921c'), ('api.register_evidence_artifact','4d3a51cde71f56ede1562001423746a7a8de433bd528871fc2c2c6ecd7b91a9a'), ('api.set_account_role','662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1')) v(f, h)
-                WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = (v.f || '(text,uuid,jsonb,text)')::regprocedure)) THEN
+    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent(text,uuid,jsonb,text)','ac73acaf9c77bd9473a071e0e5d02c068cc380a1d97f1f8a6457ef7484ce921c'), ('api.register_evidence_artifact(text,uuid,jsonb,text)','4d3a51cde71f56ede1562001423746a7a8de433bd528871fc2c2c6ecd7b91a9a'), ('api.set_account_role(text,uuid,jsonb,text)','662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1')) v(f, h)
+                WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = v.f::regprocedure)) THEN
         RAISE EXCEPTION '167: an installed body of C/301, C/299 or C-312 differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid IN ('pay.tender'::regclass, 'fin.account_role_assignment'::regclass) AND c.conname IN ('tender_facts_of_one_source','ara_role_known')) IS DISTINCT FROM '664147ef0898084f8e5c74081757d67d111142e0cf55544b8bd7862faf27b4b4' THEN

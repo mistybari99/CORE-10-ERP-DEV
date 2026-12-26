@@ -1,14 +1,14 @@
--- 177 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). A purchase slip that was typed wrongly is taken out of the list on the console (Center K-172 (2);
--- C-320 of C10-ENGINE, 176). Read only: no table, grant, hold or registry row changes here.
+-- 205 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). A purchase slip that was typed wrongly is taken out of the list on the console (Center K-172 (2);
+-- C-320 of C10-ENGINE, 195). Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_direct_purchases (157): a withdrawn slip and the approvals asked for it are left out; 'withdrawn' lists the newest 50 with their reason; 'can_withdraw' says of
 --     each slip whether the reader has the right at its site. Whoever may only withdraw slips reads the list of that shop.
--- K-3: the replaced body is checked by hash first. Renumbering: the file name, the '177' in the messages and the (176) in the comments. Tests:
+-- K-3: the replaced body is checked by hash first. Renumbering: the file name, the '205' in the messages and the (195) in the comments. Tests:
 -- tests/app-direct-purchase.test.mjs.
 DO $check$ BEGIN
     IF to_regclass('pur.direct_note_withdrawal') IS NULL THEN
-        RAISE EXCEPTION '177 requires the withdrawal of a purchase slip (176)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '205 requires the withdrawal of a purchase slip (195)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_direct_purchases(text,uuid,uuid)')) IS DISTINCT FROM '09dca774a43905b9b08d8b0a49857b6e142626766515b22dbe6a915ef2e44706' THEN
-        RAISE EXCEPTION '177 base differs from the reviewed body of api.ui_direct_purchases (157)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '205 base differs from the reviewed body of api.ui_direct_purchases (157)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_direct_purchases(p_subject text, p_tenant uuid, p_scope uuid) RETURNS jsonb
@@ -28,7 +28,7 @@ BEGIN
             EXCEPTION WHEN insufficient_privilege THEN NULL; END;
         END LOOP;
     END IF;
-    -- whoever may only withdraw a slip (176) sees the slips of that shop, as the shop does, without what was paid
+    -- whoever may only withdraw a slip (195) sees the slips of that shop, as the shop does, without what was paid
     IF NOT ok AND place.scope_kind='SITE' THEN
         BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'WithdrawPurchaseSlip'); ok := true;
         EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -70,7 +70,7 @@ BEGIN
                       'site_id', x.site_id, 'site_label', x.site_name, 'registered_at', x.created_at, 'can_withdraw', x.scope_id=ANY(withdraws))
                       || CASE WHEN money THEN jsonb_build_object('total', x.doc->>'total', 'currency', x.base_currency) ELSE '{}'::jsonb END ORDER BY x.n), '[]'::jsonb) FROM named x WHERE x.n<=200 AND x.withdrawn_at IS NULL),
         'more_slips', (SELECT count(*)>200 FROM named x WHERE x.withdrawn_at IS NULL),
-        -- typed wrongly and taken out (176): the newest 50, with the reason. The slip itself stays as it was written
+        -- typed wrongly and taken out (195): the newest 50, with the reason. The slip itself stays as it was written
         'withdrawn', (SELECT coalesce(jsonb_agg(jsonb_build_object('slip_id', x.artifact_id, 'slip_no', x.doc->>'note_no', 'supplier_label', x.supplier_name, 'site_id', x.site_id,
                       'site_label', x.site_name, 'registered_at', x.created_at, 'withdrawn_at', x.withdrawn_at, 'reason', x.reason)
                       || CASE WHEN money THEN jsonb_build_object('total', x.doc->>'total', 'currency', x.base_currency) ELSE '{}'::jsonb END ORDER BY x.n), '[]'::jsonb)

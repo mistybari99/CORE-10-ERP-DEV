@@ -1,23 +1,23 @@
--- 173 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The reads behind C10-PURCHASE's ReverseOperatingExpense (172; Center K-167 (8)): a shop's running cost
+-- 198 (lane L4, C10-CONNECT). The reads behind C10-PURCHASE's ReverseOperatingExpense (172; Center K-167 (8)): a shop's running cost
 -- that was recorded wrongly is taken back. Read only: no table, grant, hold or registry row changes here.
 --   * api._ui_take_back: may this expense still be taken back, and into whose drawer. 'why_not' is null, or BANK_DOCUMENT (paid by the bank: 172 holds it), PAID (a
 --     payment stands on what was owed) or NO_DRAWER (no drawer of the shop can take the money now). While the drawer that paid still runs it must be that one. No amount of
 --     a drawer (K-168 (4)). The books' own checks (a closed month, an account that is not active) stay with the command.
 --   * api.ui_operating_expenses (172): 'take_back' per expense, and 'take_backs', the open requests. Who may take back reads the list too.
 --   * api._ui_involved (170): for this action who recorded the expense, who registered its voucher, whose drawer paid and whose gets the money.
---   * api._ui_may_finish (170): it is taken back at the shop of the expense.   * api.ui_b04_effect_basis (170): plus ReverseOperatingExpense.
---   * api._ui_names (171): an EXPENSE by its words, and the drawer of a request that names the expense and not the shop.
--- K-3: the five replaced bodies are checked by hash first. Renumbering: the file name and the '173' in the messages. Tests: tests/app-expense-back.test.mjs.
+--   * api._ui_may_finish (191): it is taken back at the shop of the expense.   * api.ui_b04_effect_basis (191): plus ReverseOperatingExpense.
+--   * api._ui_names (193): an EXPENSE by its words, and the drawer of a request that names the expense and not the shop.
+-- K-3: the five replaced bodies are checked by hash first. Renumbering: the file name and the '198' in the messages. Tests: tests/app-expense-back.test.mjs.
 DO $check$ BEGIN
-    IF to_regprocedure('api._expense_reversal_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '173 requires the expense taken back (172)' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._expense_reversal_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '198 requires the expense taken back (172)' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api._ui_involved(uuid,text,jsonb)','d2fa907285381c53a9f12bf675043563f946474bb508f715bd4a4e4106cea9c6'),
-            ('api._ui_may_finish(text,uuid,text,jsonb)','9d9f59d6ca1512e390e7a0651199ce2cf39d11772a053675232faf453fd2a9fb'),
-            ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)','e437fdb9e658ba8317a00ff2be4f68f575bfa61bcad282490ad2f3770056b3bf'),
-            ('api._ui_names(uuid,uuid[],boolean)','b74ee5a17d726562c5f0585059c21a1d9401fac0dad4d41e869eee0293ac96be'),
+            ('api._ui_may_finish(text,uuid,text,jsonb)','241852cfa9ec4c012e75a67930af5884cc09f05d7c233c3fb63f95fde0eb283d'),
+            ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)','79ec15ab414eab5de1ca8399a133a34b5e241e66dbdce6141a6e4d7a0a35c8a7'),
+            ('api._ui_names(uuid,uuid[],boolean)','35f53e8a23cfd9a7e245ddc4494c5c2045370364a1dd71d4835f7aa96e7c899c'),
             ('api.ui_operating_expenses(text,uuid,uuid,uuid)','cdf89eeaec87ca2ee3b8800a075861631e7ea83cd35eca8b0e54fa0272db7984')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '173 base differs from the reviewed bodies of 170, 171 and 172' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '198 base differs from the reviewed bodies of 170, 172, 191 and 193' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- may it be taken back, and where the money goes
@@ -72,6 +72,11 @@ BEGIN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
     ELSIF p_action = 'RecordOperatingExpense' THEN
         SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->>'evidence_id')::uuid AND v.kind = 'EXPENSE_VOUCHER';
+    ELSIF p_action IN ('CancelOrder','AcceptReturn') THEN
+        SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
+         WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
+    ELSIF p_action = 'RecordVerifiedRefund' THEN
+        SELECT g.id INTO sc FROM api._customer_advance(p_tenant, (p_document->>'original_tender_id')::uuid) a JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = a.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL;
     ELSIF p_action = 'ReverseOperatingExpense' THEN
         SELECT g.id INTO sc FROM fin.expense_voucher x JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.scope_kind = 'SITE' AND g.site_id = x.site_id
          WHERE x.tenant_id = p_tenant AND x.id = (p_document->>'expense_voucher_id')::uuid;
@@ -96,7 +101,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','ReverseOperatingExpense') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','ReverseOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -158,6 +163,24 @@ BEGIN
         plan := CASE p_action WHEN 'RecordManualBankTender' THEN api._manual_bank_tender_plan(p_tenant, api._manual_bank_tender_request(q))
                               ELSE api._advance_use_plan(p_tenant, api._open_item_allocation_request(q)) END;
         d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'CancelOrder' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a sale is taken back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := api._cancel_order_plan(p_tenant, api._cancel_order_request(q));
+        PERFORM api._return_in_time(p_tenant, (q->>'order_id')::uuid, clock_timestamp());
+        q := plan->'request'; d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'AcceptReturn' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: goods come back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := api._accept_return_plan(p_tenant, api._accept_return_request(q));
+        PERFORM api._return_in_time(p_tenant, (q->>'order_id')::uuid, clock_timestamp());
+        q := plan->'request'; d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'RecordVerifiedRefund' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a customer''s advance goes back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        -- the drawer is chosen when the money is given, so the question need not name one
+        plan := api._advance_refund_plan(p_tenant, api._cash_refund_request(jsonb_build_object('cash_shift_id', '00000000-0000-0000-0000-000000000000') || q));
+        q := plan->'request'; d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action IN ('RecordDisposition','ApproveCountAdjustment') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: waste and count differences are posted only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -223,10 +246,20 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
                 LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
                 LEFT JOIN fin.expense_voucher v ON v.tenant_id = p_tenant AND v.occurrence_id = j.occurrence_id
-    -- the earlier payment whose rest is used, by the bank's reference
-    UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at)
+               WHERE j.effect_slot <> 'pay.customer_advance'
+    -- money a customer left (190): whose, where and when
+    UNION ALL SELECT i.id, 'CUSTOMER_ADVANCE', y.name, jsonb_build_object('site_label', s.name, 'taken_at', n.actual_at)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency, 'owes', trim_scale(api._customer_owes(p_tenant, l.site_id, t.party_id, t.currency))::text) ELSE '{}'::jsonb END
+                FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
+                JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id AND j.effect_slot = 'pay.customer_advance'
+                JOIN pay.tender n ON n.tenant_id = p_tenant AND n.occurrence_id = j.occurrence_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id
+    -- the earlier payment whose rest is used, by the bank's reference; cash at a counter has none and is known by who gave it
+    UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at) || CASE WHEN t.direction = 'INFLOW' THEN jsonb_build_object('customer_label', y.name) ELSE '{}'::jsonb END
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END FROM ids i JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = i.id
-    UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
+                LEFT JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
+    UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at)
+                -- the number on a customer's slip: who approves sets it beside the paper (193)
+                || CASE WHEN t.kind = 'SALE_RETURN_SLIP' THEN jsonb_build_object('paper_no', api._return_slip_no(p_tenant, i.id)) ELSE '{}'::jsonb END FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
                 JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
     -- a running cost by its words: a request to take one back names nothing else
     UNION ALL SELECT i.id, 'EXPENSE', t.description, jsonb_build_object('site_label', s.name, 'account_code', a.account_code, 'paid_from', t.paid_from, 'actual_at', t.actual_at, 'party_label', y.name)
@@ -243,6 +276,15 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 JOIN inv.stock_account k ON k.tenant_id = p_tenant AND k.id = o.account_id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = k.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = m.base_uom_id
     UNION ALL SELECT i.id, 'COUNT', s.name || ' / ' || l.location_code, jsonb_build_object('sheet_no', t.sheet_no, 'counted_at', t.snapshot_at) FROM ids i JOIN inv.count_session t ON t.tenant_id = p_tenant AND t.id = i.id
                 JOIN org.location l ON l.tenant_id = p_tenant AND l.id = t.location_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id
+    -- a sale: who asked for it to be taken back may see no other sale, but this one is open to that person
+    UNION ALL SELECT i.id, 'SALE', t.order_code, jsonb_build_object('sold_at', t.sold_at, 'site_label', s.name, 'customer_label', y.name)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.net_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                FROM ids i JOIN com.customer_order t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
+                JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.customer_id
+    -- a line of a sale: what was sold, to set beside what comes back
+    UNION ALL SELECT i.id, 'SALE_LINE', m.name, jsonb_build_object('line_no', t.line_no, 'sold', trim_scale(t.qty)::text, 'unit', u.unit_code)
+                || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
+                FROM ids i JOIN com.order_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
 $$;
 
 -- ---------------------------------------------------------------- the expenses: the 172 body

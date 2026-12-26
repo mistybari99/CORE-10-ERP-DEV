@@ -93,7 +93,7 @@ await test('PCS-01',async(o,ok)=>{
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
   o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('ManageCashShift','RecordCashHandover','RecordCashTender','ResolveDiversion') ORDER BY 1`;
-  ok(eq(o.cmds.map(c=>c.action_key+':'+c.state),['ManageCashShift:SUPPORTED','RecordCashHandover:SUPPORTED','RecordCashTender:HELD','ResolveDiversion:HELD']),'the drawer and the handover have their commands (152); a tender and a diversion stay HELD');
+  ok(eq(o.cmds.map(c=>c.action_key+':'+c.state),['ManageCashShift:SUPPORTED','RecordCashHandover:SUPPORTED','RecordCashTender:SUPPORTED','ResolveDiversion:HELD']),'the drawer and the handover have their commands (152), cash from a customer too (178); a diversion stays HELD');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?cash_'} ORDER BY 1`).map(r=>r.f);
   ok(eq(o.writers,['api._post_cash_count_difference','api._record_cash_handover','api._record_cash_shift_action']),'only the three writers write a cash table');

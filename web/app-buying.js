@@ -451,7 +451,7 @@ const REFUSALS={
   above:'RECEIPT_ABOVE_ORDER_HELD',
   note:'receipt_note_names_another_order receipt_note_unknown evidence_intent_digest_mismatch',
   future:'issue_date_in_future count_moment_in_future receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future expense_in_future',
-  place:'stock_location_unknown stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed',
+  place:'stock_location_unknown stock_location_is_a_safe stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed',
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
@@ -495,6 +495,8 @@ export const decimalSum=list=>plainNumber(list.reduce((sum,x)=>sum+whole(x),0n))
 // Null when more would be taken than there is.
 export const decimalLess=(from,part)=>whole(from)<whole(part) ? null : plainNumber(whole(from)-whole(part));
 export const validMoney=value=>/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value ?? '') && /[1-9]/.test(value);
+// A safe is a place of a shop too, but no goods go into it.
+const forGoods=body=>{ if (Array.isArray(body.places)) body.places=body.places.filter(x=>x.location_kind!=='SAFE'); return body; };
 // Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
 // left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
 export function billAllocations(row,receipts,qty) {
@@ -519,10 +521,11 @@ const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has n
 
 // The account roles of the engine (K-149) and the kinds of account each one takes.
 const ROLE_KINDS={INVENTORY:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
-  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME',CASH_ON_HAND:'ASSET',OWNER_SUSPENSE:'LIABILITY'};
+  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME',
+  CASH_ON_HAND:'ASSET',OWNER_SUSPENSE:'LIABILITY',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'EXPENSE INCOME',CUSTOMER_RECEIVABLE:'ASSET',CUSTOMER_ADVANCE:'LIABILITY'};
 export function roleAccounts(role,accounts,rows) {
   const kinds=(ROLE_KINDS[role] ?? '').split(' ');
-  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','OWNER_SUSPENSE'];
+  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','OWNER_SUSPENSE','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'];
   const taken=new Set(rows.filter(x=>x.role_key!==role && (own.includes(role) || own.includes(x.role_key)))
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
@@ -531,10 +534,11 @@ export function roleAccounts(role,accounts,rows) {
 // The document comes back exactly as it was sent, with the names behind its ids. Every part of it is shown in words. A part this page has no
 // word or no name for is never dropped in silence: the page says that something is left, and the reference is behind the information button.
 const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.desk.supplier',approved_limit:'ap.desk.limit',account_id:'ap.desk.account',
-  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
+  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',order_id:'ap.read.sale',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
   condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
   party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
+  refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',
   disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf',site_id:'ap.site',
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
   expense_voucher_id:'ap.cost.what',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version'});
@@ -564,16 +568,18 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const nameFor=id=>{
     const x=names.get(id);
     if (!x) return null;
-    if (x.kind==='DOCUMENT') return x.registered_at ? stamp(x.registered_at) : null;
+    if (x.kind==='DOCUMENT') return [x.paper_no ? t('ap.sale.slipNo')+' '+code(x.paper_no) : '',x.registered_at ? stamp(x.registered_at) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
+    if (x.kind==='SALE') return [code(x.label),publicName(x.site_label),publicName(x.customer_label),stamp(x.sold_at)].filter(Boolean).join(' · ');
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     // A running cost still owed has no number either: its label is what the voucher says.
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
+    if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
+    if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     if (x.kind==='EXPENSE') return [publicName(x.label),publicName(x.site_label),has('ap.cost.from.'+x.paid_from) ? t('ap.cost.from.'+x.paid_from) : '',code(x.account_code),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ');
     if (x.kind==='DRAWER') return [publicName(x.label),x.opened_at ? t('ap.cost.openedAt',{time:stamp(x.opened_at)}) : ''].filter(Boolean).join(' · ');
-    if (x.kind==='PAYMENT') return [code(x.label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
@@ -621,11 +627,16 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('strong',{text:signed(x.difference,code)+' '+unitName(x.unit)}));
   };
   const line=x=>{
-    const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
-    const id=x.item_id ?? x.po_line_id, name=nameFor(id);
+    const from=names.get(x.po_line_id ?? x.original_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
+    const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
       el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
+    // Goods of a sale that come back: how much of what was sold, and whether it is sold again.
+    if (x.original_line_id && ['RESTOCK','DISCARD'].includes(x.disposition)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
+      el('small',{className:'ap-card-note',text:[from?.sold===undefined ? '' : t('ap.sale.wasSold')+' '+code(decimalText(from.sold))+' '+unitName(from.unit),
+        t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
+      el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
     const amount=t(doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
@@ -646,6 +657,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
     parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : [])],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
+    // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
+    const kept=names.get(doc.refund_id);
+    if (Number(kept?.owes)>0) parts.push(el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(kept.owes,kept.currency)})}));
     if (doc.disposition_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
     for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
     const whole=doc.lines && orderTotal(doc.lines);
@@ -678,6 +692,11 @@ export function ruleStep(rows,now) {
     step:rule ? null : schema.state==='DRIFT' ? 'drift' : RULE_STEPS.find(x=>!has[x])};
 }
 
+// The paper of an opening list: its columns, their kinds and what each says to the server (119).
+const SHEET_COLUMNS=[['site','KEY','stock.site_code'],['place','KEY','stock.location_code'],['item','KEY','stock.item_code'],['unit','KEY','stock.uom_code'],
+  ['quantity','DECIMAL','stock.qty'],['value','DECIMAL','stock.value'],['stock_account','KEY','stock.inventory_account_code'],['offset_account','KEY','stock.offset_account_code']];
+const SHEET_STEPS=['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'];
+
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -689,6 +708,7 @@ export function deskPage(ctx) {
   state ??= {draft:{},once:{}};
   if (state.signal!==ctx.signal && !state.loading) state.signal=ctx.signal;
   cache.set(key,state);
+  // What the page shows was typed into this draft. A press that begins a new one replaces state.draft: whatever loads after it reads state.draft, never this one.
   const draft=state.draft;
   const active=()=>current() && cache.get(key)===state;
   const offline=()=>!!options.offline?.();
@@ -696,7 +716,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes}[page];
+    method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -726,6 +746,10 @@ export function deskPage(ctx) {
     state.loading=false;
     if (active()) draw();
   }
+  // The server's time, by its last answer. A paper from a phone whose clock runs minutes ahead would be refused, for it may not come from the future. The
+  // answer says whole seconds, so this never runs ahead of the server.
+  const heard=at=>{ const time=Date.parse(at); if (time) state.skew=time-Date.now(); };
+  const clock=()=>Date.now()+(state.skew ?? 0);
   // The same confirmed step keeps its key and its times until the server answers, so sending again never does it twice.
   const once=(name,make)=>state.once[name] ??= make();
   async function send(op,input,scope_id=ws.scope_id) {
@@ -735,7 +759,7 @@ export function deskPage(ctx) {
     if (attempt.result!=='ap.saved') throw {sent:true,reply};
     return reply.body.receipt;
   }
-  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,undefined,ctx.signal);
+  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,heard,ctx.signal);
   const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
   const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
@@ -747,24 +771,24 @@ export function deskPage(ctx) {
     input.value=code(text);
     input.setSelectionRange(at,at);
   }});
-  const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(Date.now()+fallback),
+  const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(clock()+fallback),
     oninput:e=>{ draft[id]=e.target.value; draft[id+'Set']=true; }});
   const until=()=>field('until',t('ws.field.valid_until')+' · '+t('ap.dhaka'),moment('until',86400000));
   const instantOf=id=>{
     const at=dhakaInstant(draft[id] ?? '');
     return at ? at.toISOString() : null;
   };
-  const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>Date.now() ? at : null; };
+  const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>clock() ? at : null; };
   const submit=(text,run)=>el('button',{type:'button',className:'ap-button ap-buy-send',text:t(text),disabled:offline(),onclick:run});
   const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
   const done=(word,receipt,...rest)=>(state.told=true,wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
     receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest));
   // Who decides next. The request and its two reviewers live in the approvals list.
   // An approval has an end. After it the server still says APPROVED but refuses the work, so the page looks at the end itself.
-  const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=Date.now()+(state.skew ?? 0);
+  const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=clock();
   // The place the server keeps for a document lasts one hour. After it a new one is opened, or every further try would be refused.
   const placeFor=step=>{
-    if (step.expires && Date.parse(step.expires)<=Date.now()+5000) { delete step.intent; delete step.expires; }
+    if (step.expires && Date.parse(step.expires)<=clock()+5000) { delete step.intent; delete step.expires; }
     return step;
   };
   const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
@@ -792,7 +816,8 @@ export function deskPage(ctx) {
     async load() {
       const batches=(await ask('openings')).rows.filter(x=>x?.kind==='BATCH' && uuid.test(x.id));
       state.batches=batches;
-      const id=draft.batch ?? (batches.length===1 ? batches[0].id : null);
+      // The list written last is the one at hand. The older ones stay in the choice.
+      const id=draft.batch ?? batches.toSorted((a,b)=>Date.parse(b.as_of)-Date.parse(a.as_of))[0]?.id;
       state.plan=id && batches.some(x=>x.id===id) ? await ask('opening_plan',{batch_id:id}) : null;
       if (state.plan && !['READY','NOT_READY','POSTED'].includes(state.plan.state)) throw Error();
       if (state.plan) draft.batch=id;
@@ -801,7 +826,8 @@ export function deskPage(ctx) {
     view() {
       const choose=field('batch',t('ap.desk.batch'),select('batch',state.batches.map((x,i)=>[x.id,[num(i+1),stamp(x.as_of),t('ap.desk.rows',{n:num(x.row_count)})].join(' · ')]),
         draft.batch,id=>{ draft.batch=id; void work(()=>opening.load()); }));
-      if (!state.batches.length) return wrap(t('ap.desk.noBatch'),ctx.open({...r,op:'stage_opening_r1',record:undefined},t('ap.read.stage_opening_r1')));
+      const write=r.business && deskReady(catalog,'opening_sheet') ? 'opening_sheet' : 'stage_opening_r1', start=ctx.open({...r,op:write,record:undefined},t('ap.read.'+write));
+      if (!state.batches.length) return wrap(t('ap.desk.noBatch'),start);
       const plan=state.plan;
       if (!plan) return wrap(choose);
       const head=[choose,facts([['ap.desk.entity',publicName(plan.entity_label)],['ap.stageAsOf',stamp(plan.as_of)+' · '+t('ap.dhaka')]])];
@@ -836,13 +862,13 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ O23: which account plays which role
   const roles={
     async load() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       state.ready=true;
       state.entity=entity;
       if (!entity) return;
       state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       state.book=await ask('account_roles',{entity_id:entity},state.scope);
-      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      heard(state.book.as_of);
       if (!Array.isArray(state.book.rows) || !Array.isArray(state.book.accounts) || !Array.isArray(state.book.businesses)) throw Error();
     },
     view() {
@@ -870,18 +896,18 @@ export function deskPage(ctx) {
       // Changing an account that is already there needs other people. The request and its approval stay on this page.
       const change=!!(now || draft.forBusiness && row(draft.role,null));
       const asked=(state.book.requests ?? []).find(x=>x.role_key===draft.role && (x.business_id ?? null)===(draft.forBusiness || null));
-      const inTime=asked && Date.parse(asked.effective_from)>Date.now()+state.skew;
+      const inTime=asked && Date.parse(asked.effective_from)>clock();
       const who=field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
         el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
         businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id}))));
-      const leave=button('ap.back',()=>{ state.draft={}; state.error=null; draw(); });
+      const leave=button('ap.back',()=>{ state.draft={entity:draft.entity}; state.error=null; draw(); });
       if (inTime && openRequest(asked)) return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),who,
         facts([['ap.desk.account',asked.account_id ? accountName(asked.account_id,asked.account_code) : t('ap.desk.roleDefault')],
           ['ws.field.effective_from',stamp(asked.effective_from)+' · '+t('ap.dhaka')]]),
         waiting(asked,asked.state==='APPROVED' && asked.review_id ? asked.mine ? submit('ap.desk.changeNow',()=>void work(async()=>{
           await send('set_account_role',{entity_id:state.entity,...(asked.business_id?{business_id:asked.business_id}:{}),role_key:asked.role_key,account_id:asked.account_id,
             expected_revision:Number(asked.expected_revision),effective_from:asked.effective_from,review_id:asked.review_id},state.scope);
-          state.once={}; state.draft={}; await roles.load();
+          state.once={}; state.draft={entity:draft.entity}; await roles.load();
         })) : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : null),
         leave);
       // The first account of a use may start at once, so goods can be received today. Every later change starts later.
@@ -896,7 +922,7 @@ export function deskPage(ctx) {
         change ? field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})) : null,
         choices.length && (!change || on('request_account_role_change')) ? submit(change ? 'ap.desk.ask' : 'ap.desk.save',()=>{
           if (!draft.account) return say('ap.choose');
-          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(Date.now()+state.skew-1000).toISOString()) : later('from');
+          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(clock()-1000).toISOString()) : later('from');
           if (!from) return say('ap.desk.fromRule');
           const input={entity_id:state.entity,...(draft.forBusiness?{business_id:draft.forBusiness}:{}),role_key:draft.role,
             account_id:draft.account==='default'?null:draft.account,expected_revision:Number(now?.revision ?? 0),effective_from:from};
@@ -905,10 +931,10 @@ export function deskPage(ctx) {
             if (!reason) return say('ap.desk.changeReason');
             // The change has to be carried out before it starts, so the approval ends then; a week at most.
             const body=once(JSON.stringify([input,reason]),()=>({...input,reason,
-              valid_until:new Date(Math.min(Date.parse(from),Date.now()+604800000)).toISOString()}));
+              valid_until:new Date(Math.min(Date.parse(from),clock()+604800000)).toISOString()}));
             return void work(async()=>{ await send('request_account_role_change',body); state.once={}; Object.assign(draft,{reason:'',account:''}); await roles.load(); });
           }
-          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
+          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={entity:draft.entity}; await roles.load(); });
         }) : null,leave);
     }};
 
@@ -995,7 +1021,7 @@ export function deskPage(ctx) {
         }
         state.suppliers=ctx.activeSuppliers(parties.rows);
         // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
-        if (state.suppliers.some(x=>x.id===r.record)) draft.supplier ??= r.record;
+        if (state.suppliers.some(x=>x.id===r.record)) state.draft.supplier ??= r.record;
       }
       state.ready=true;
     },
@@ -1079,18 +1105,19 @@ export function deskPage(ctx) {
   const CONDITIONS=['ACCEPTED','DAMAGED','REJECTED','HOLD'];
   const receive={
     async load() {
-      const site=r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
       Object.assign(state,{ready:true,site,scope:null,orders:[]});
       if (!site) return;
       state.scope=await scopeOf('SITE',site);
       if (!state.scope) return;
       await orderList(state.scope);
-      if (draft.po) await receive.pick(draft.po);
+      if (state.draft.po) await receive.pick(state.draft.po);
     },
     async pick(po) {
       const body=await ask('purchase_orders',{po_id:po},state.scope);
       if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
-      if (draft.po!==po) Object.assign(draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
+      forGoods(body);
+      if (state.draft.po!==po) Object.assign(state.draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
         note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined,actualSet:false});
       state.order=body;
     },
@@ -1116,8 +1143,8 @@ export function deskPage(ctx) {
       if (!places.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
       const build=()=>{
         // The field has minutes only. Untouched it means now: a cut minute would lie before an order given seconds ago.
-        const at=draft.actualSet ? instantOf('actual') : new Date(Date.now()-2000).toISOString();
-        if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
+        const at=draft.actualSet ? instantOf('actual') : new Date(clock()-2000).toISOString();
+        if (!at || Date.parse(at)>clock()) return say('ap.no.future');
         if (!draft.note && !validNoteNumber(draft.noteNo)) return say('ap.desk.noteRule');
         const used=draft.lines.filter(x=>x.qty);
         if (!used.length) return say('ap.desk.qtyNone');
@@ -1132,8 +1159,8 @@ export function deskPage(ctx) {
         if (draft.note) return draft.note;
         const note_no=draft.noteNo, stampNote=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
         placeFor(stampNote);
-        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(Date.now()+3600000).toISOString()},state.scope)).intent_id;
-        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(Date.now()-5000).toISOString()},state.scope);
+        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(clock()+3600000).toISOString()},state.scope)).intent_id;
+        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(clock()-5000).toISOString()},state.scope);
         return draft.note=artifact_id;
       };
       if (state.review) {
@@ -1237,14 +1264,14 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B19, B41, B21: office work, done at one legal entity (K-144, K-145)
   const company={
     async find() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       Object.assign(state,{ready:true,entity,scope:null,book:null,order:null});
       if (entity) state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       return !!entity;
     },
     pick:()=>ctx.entity ? null : ctx.entities.length ? field('entity',t('ap.desk.entity'),select('entity',ctx.entities.map(x=>[x.id,displayName(x.label)]),state.entity,
       id=>{ state.draft={entity:id}; state.asked=null; void work(()=>PAGES[page].load()); })) : t('ap.empty')};
-  const lists=(body,...names)=>{ if (!names.every(x=>Array.isArray(body?.[x]))) throw Error(); return body; };
+  const lists=(body,...names)=>{ if (!names.every(x=>Array.isArray(body?.[x]))) throw Error(); return forGoods(body); };
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
   const again=()=>button('ap.again',()=>void work(()=>PAGES[page].load()));
   const fresh=word=>button(word,()=>{ cache.delete(key); draw(); });
@@ -1255,7 +1282,7 @@ export function deskPage(ctx) {
     async load() {
       if (!await company.find()) return;
       await bills.more();
-      if (billing && draft.po) await bills.pick(draft.po);
+      if (billing && state.draft.po) await bills.pick(state.draft.po);
     },
     async more(after) {
       const body=lists(await billRead(after?{after_match_id:after}:{}),'rows','orders','answered');
@@ -1263,7 +1290,7 @@ export function deskPage(ctx) {
     },
     async pick(po) {
       const body=lists(await billRead({po_id:po}),'rows','receipt_lines');
-      if (draft.po!==po) state.draft={entity:draft.entity,po,lines:{}};
+      if (state.draft.po!==po) state.draft={entity:state.draft.entity,po,lines:{}};
       state.order=body;
     },
     // A posted bill and a held one get the same answer. Only the list of waiting bills tells them apart.
@@ -1387,8 +1414,8 @@ export function deskPage(ctx) {
   // The bank's document, kept by the server once. The step remembers its place, so a second press after a lost answer names the same one.
   async function keepAdvice(step,known,scope) {
     placeFor(step);
-    step.intent ??= (await send('open_bank_advice',{...known,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-    return (await send('register_bank_advice',{...known,intent_id:step.intent,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope)).artifact_id;
+    step.intent ??= (await send('open_bank_advice',{...known,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+    return (await send('register_bank_advice',{...known,intent_id:step.intent,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope)).artifact_id;
   }
   const bank={
     async load() {
@@ -1431,7 +1458,7 @@ export function deskPage(ctx) {
   const desk={
     async load() {
       if (!await company.find()) return;
-      state.book=lists(await ask('supplier_payment_desk',{entity_id:state.entity,...(draft.supplier?{supplier_id:draft.supplier}:{})},state.scope),'rows','bills','advances','bank_accounts','documents');
+      state.book=lists(await ask('supplier_payment_desk',{entity_id:state.entity,...(state.draft.supplier?{supplier_id:state.draft.supplier}:{})},state.scope),'rows','bills','advances','bank_accounts','documents');
     },
     suppliers:(word,amount,none)=>{
       const rows=state.book.rows.filter(x=>whole(x[amount]));
@@ -1542,7 +1569,7 @@ export function deskPage(ctx) {
             if (!validNoteNumber(draft.ref)) return say('ap.desk.refRule');
             if (!validMoney(draft.amount)) return say('ap.desk.amountRule');
             if (!at) return say('ap.desk.paidAtRule');
-            if (at.getTime()>Date.now()) return say('ap.no.future');
+            if (at.getTime()>clock()) return say('ap.no.future');
           }
           const known=paper ? factsOf(paper) : {bank_account_id:draft.bank,external_ref:draft.ref,amount:draft.amount,currency,actual_at:at.toISOString()};
           const used=mine.filter(x=>split[x.open_item_id]);
@@ -1620,6 +1647,7 @@ export function deskPage(ctx) {
       if (!state.book) return;
       state.book.withdrawn ??= [];
       if (!['slips','places','requests','withdrawn'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
+      forGoods(state.book);
       const stores=new Set(state.book.places.map(x=>x.site_id));
       if (!state.site && stores.size===1) [state.site]=stores;
       if (!state.buyer && !Array.isArray(state.book.suppliers)) throw Error();
@@ -1704,8 +1732,8 @@ export function deskPage(ctx) {
             if (!total) return say('ap.no.rounding');
             if (whole(total)!==whole(slip.total)) return say('ap.no.slipTotal');
             // The field has minutes only. Untouched it means now.
-            const at=draft.boughtSet ? instantOf('bought') : new Date(Date.now()-2000).toISOString();
-            if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
+            const at=draft.boughtSet ? instantOf('bought') : new Date(clock()-2000).toISOString();
+            if (!at || Date.parse(at)>clock()) return say('ap.no.future');
             if (!later('until')) return say('ap.desk.untilRule');
             const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place}));
             const body=once(JSON.stringify([slip.slip_id,goods,draft.boughtSet && at,later('until')]),()=>({supplier_id:slip.supplier_id,slip_id:slip.slip_id,bought_at:at,lines:goods,valid_until:later('until')}));
@@ -1738,8 +1766,8 @@ export function deskPage(ctx) {
               const scope=await scopeOf('SITE',site);
               if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
               const step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
-              step.intent ??= (await send('open_purchase_slip',{...said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-              const {artifact_id}=await send('register_purchase_slip',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope);
+              step.intent ??= (await send('open_purchase_slip',{...said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+              const {artifact_id}=await send('register_purchase_slip',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope);
               // Who buys goes on with this slip. Who only took it in is told that it is saved.
               state.draft=state.buyer ? {slip:artifact_id} : {saved:true,site};
               state.once={};
@@ -1793,9 +1821,9 @@ export function deskPage(ctx) {
       if (known) return known.sheet_id;
       const said={sheet_kind:kind,sheet_no:draft.sheetNo}, id=JSON.stringify([site,said]);
       const step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
-      step.intent ??= (await send('open_stock_sheet',{...said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-      const {artifact_id}=await send('register_stock_sheet',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope);
-      state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date().toISOString()});
+      step.intent ??= (await send('open_stock_sheet',{...said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+      const {artifact_id}=await send('register_stock_sheet',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope);
+      state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date(clock()).toISOString()});
       return draft.sheet=artifact_id;
     }};
   // The goods the server knows at one place, all pages of it.
@@ -1815,8 +1843,8 @@ export function deskPage(ctx) {
   const amountOf=(qty,unit)=>digits(qty)+' '+unitName(unit);
   const momentOf=(id,from)=>{
     // The field has minutes only. Untouched it means now, or the moment the page gives.
-    const at=draft[id+'Set'] ? instantOf(id) : new Date(from ?? Date.now()-2000).toISOString();
-    return at && Date.parse(at)<=Date.now() ? at : null;
+    const at=draft[id+'Set'] ? instantOf(id) : new Date(from ?? clock()-2000).toISOString();
+    return at && Date.parse(at)<=clock() ? at : null;
   };
   // Work at one site, asked and read at that site: who counts there must not be told what the books hold, whatever else they may do.
   const floor={
@@ -1889,7 +1917,7 @@ export function deskPage(ctx) {
       if (!on('b04_record_count')) return wrap(t('ap.denied'));
       if (!state.shelf?.length) return wrap(floor.head(),again());
       // The count begins when the goods are shown. Whatever moves from then on makes the server ask for a new one.
-      draft.from ??= Date.now()-2000;
+      draft.from ??= clock()-2000;
       const seen=draft.seen ??= {}, entry=x=>seen[x.account_id] ??= {unit:x.base_uom_id};
       const filled=state.shelf.filter(x=>seen[x.account_id]?.qty), blank=state.shelf.length-filled.length;
       const unitOf=x=>x.units.find(u=>u.uom_id===entry(x).unit)?.unit;
@@ -1904,7 +1932,7 @@ export function deskPage(ctx) {
             if (/COUNT_STOCK_MOVED/.test(error?.reply?.body?.reason)) {
               state.review=null;
               for (const x of ['seen','counted','countedSet']) delete draft[x];
-              draft.from=Date.now();
+              draft.from=clock();
             }
             throw error;
           }
@@ -2115,8 +2143,8 @@ export function deskPage(ctx) {
   const RIGHTS={paper:['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'],proof:['RecordEvidence'],ask:['RegisterRuleDefinition'],start:['RegisterRuleDefinition']};
   const method={
     async load() {
-      const {rows}=await ctx.read(ws,'method_definitions',{},date=>{ const at=Date.parse(date); if (at) state.skew=at-Date.now(); },ctx.signal);
-      state.now=ruleStep(rows,Date.now()+(state.skew ?? 0));
+      const {rows}=await ask('method_definitions');
+      state.now=ruleStep(rows,clock());
       const needs=RIGHTS[state.now.step], own=state.now.step==='start' || state.now.step==='answer';
       state.may=!needs || !on('request_method_definition') || catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
         : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
@@ -2127,7 +2155,7 @@ export function deskPage(ctx) {
     },
     view() {
       const {schema,paper,proof,last,yes,request,rule,release,has:did,step}=state.now;
-      const time=at=>stamp(at)+' · '+t('ap.dhaka'), server=ms=>new Date(Date.now()+(state.skew ?? 0)+ms).toISOString();
+      const time=at=>stamp(at)+' · '+t('ap.dhaka'), server=ms=>new Date(clock()+ms).toISOString();
       const again=button('ap.again',()=>void work(()=>method.load()));
       const head=[el('p',{className:'ap-lead',text:t('ap.method.lead')}),facts([['ap.method.rule',t('ap.method.average')]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
@@ -2344,7 +2372,8 @@ export function deskPage(ctx) {
       const party=from==='PAYABLE' || pick.parties.length ? field('party',t(from==='PAYABLE' ? 'ap.cost.owedTo' : 'ap.cost.party'),el('select',{id:'party',onchange:e=>{ draft.party=e.target.value; }},
         el('option',{value:'',text:t(from==='PAYABLE' ? 'ap.choose' : 'ap.cost.partyNone')}),pick.parties.map(x=>el('option',{value:x.party_id,text:displayName(x.party_label,'ap.cost.party'),selected:draft.party===x.party_id})))) : null;
       const amount=()=>field('amount',t(from==='BANK' ? 'ap.desk.paidAmount' : 'ap.cost.amount')+' · '+pick.currency,numeric('amount',draft.amount,value=>{ draft.amount=value; }));
-      const source=missing ? el('p',{className:'ap-note'},t(missing),' ',missing==='ap.cost.noRole' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles')) : null)
+      const source=missing ? el('p',{className:'ap-note'},t(missing),' ',missing==='ap.cost.noRole' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles'))
+        : missing==='ap.cost.noDrawer' && deskReady(catalog,'b04_manage_cash_shift') ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null)
         : from==='CASH' ? pick.drawers.length>1 ? field('drawer',t('ap.cost.whose'),select('drawer',pick.drawers.map(x=>[x.custodian_id,t(x.mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(x.opened_at)})]),draft.drawer,id=>{ draft.drawer=id; }))
           : el('p',{className:'ap-card-note',text:t(pick.drawers[0].mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(pick.drawers[0].opened_at)})})
         : from==='BANK' ? [pick.bank_documents.length || !newDoc ? field('doc',t('ap.desk.bankPaper'),el('select',{id:'doc',onchange:e=>{ draft.doc=e.target.value; draw(); }},el('option',{value:'',text:t(newDoc ? 'ap.desk.newPaper' : 'ap.choose'),selected:!bankDoc}),
@@ -2389,8 +2418,8 @@ export function deskPage(ctx) {
                 try { step.said.bank_evidence_id ??= bankDoc?.bank_evidence_id ?? (advice.kept ??= await keepAdvice(advice.step,advice.facts,await scopeOf('ENTITY',entity) ?? ws.scope_id)); }
                 catch (error) { if (error?.reply?.status===403) error.word='ap.cost.bankWho'; throw error; }
               }
-              step.intent ??= (await send('open_expense_voucher',{...step.said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-              const {artifact_id}=await send('register_expense_voucher',{intent_id:step.intent,...step.said,captured_at:step.at ??= new Date(Date.now()-1000).toISOString()},scope);
+              step.intent ??= (await send('open_expense_voucher',{...step.said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+              const {artifact_id}=await send('register_expense_voucher',{intent_id:step.intent,...step.said,captured_at:step.at ??= new Date(clock()-1000).toISOString()},scope);
               state.draft={site:draft.site,voucher:artifact_id,kept:true};
               state.once={};
               await cost.load();
@@ -2402,13 +2431,13 @@ export function deskPage(ctx) {
   // The server knows which change loosens a control. A change is sent as it is; when others have to agree, the same form asks them.
   const optionsPage={
     async load() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       state.ready=true;
       state.entity=entity;
       if (!entity) return;
       state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       state.book=await ask('business_options',{entity_id:entity},state.scope);
-      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      heard(state.book.as_of);
       lists(state.book,'options','rows','requests');
     },
     view() {
@@ -2423,7 +2452,7 @@ export function deskPage(ctx) {
       const wish=(def,x,own)=>x.mode==='INHERIT' ? t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : says(def,x.mode==='NONE' ? null : x.value);
       // What was asked fits only while nobody changed the rule in between and its start is still to come.
       const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && openRequest(x));
-      const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>Date.now()+state.skew);
+      const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>clock());
       const head=[pick,asOfRow(new Date(state.book.as_of),reload)], def=all.find(x=>x.option_key===draft.option);
       const list=()=>{ state.draft={entity:draft.entity}; Object.assign(state,{error:null,once:{},done:null}); void work(()=>optionsPage.load()); };
       if (state.done) return done('ap.opt.saved',state.done,button('ap.screen.B58',list));
@@ -2469,7 +2498,7 @@ export function deskPage(ctx) {
           void work(async()=>{
             if (state.ask) {
               // Carried out before it starts, so the approval ends then; a week at most.
-              await send('request_business_option',once(JSON.stringify(input),()=>({...input,valid_until:new Date(Math.min(input.effective_from ? Date.parse(input.effective_from) : Infinity,Date.now()+604800000)).toISOString()})));
+              await send('request_business_option',once(JSON.stringify(input),()=>({...input,valid_until:new Date(Math.min(input.effective_from ? Date.parse(input.effective_from) : Infinity,clock()+604800000)).toISOString()})));
               Object.assign(state,{once:{},ask:false});
               return optionsPage.load();
             }
@@ -2496,7 +2525,7 @@ export function deskPage(ctx) {
       if (state.book.business?.business_id!==r.business) throw Error();
       lists(state.book,'businesses');
       lists(state.book.business,'recipes','items','requests');
-      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      heard(state.book.as_of);
     },
     lines:(rows,name,unit)=>el('ul',{className:'ap-rows'},rows.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(name(x))}),
       x.base_qty!==undefined && x.unit!==x.base_unit ? el('small',{className:'ap-card-note',text:'= '+digits(x.base_qty)+' '+unitName(x.base_unit)}) : null),el('strong',{text:digits(x.qty)+' '+unitName(unit(x))})))),
@@ -2538,7 +2567,7 @@ export function deskPage(ctx) {
         })) : null,back);
       const row=x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ draft.version=x.recipe_version_id; draw(); }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.output_label)}),
         el('small',{className:'ap-card-note',text:[t('ap.recipe.version')+' '+num(x.revision),t('ap.recipe.makes',{qty:batch(x.yield,x.unit)}),t('ap.recipe.starts',{time:stamp(x.effective_from)})].join(' · ')})),
-        el('span',{className:'ap-chip',text:t(x.in_force ? 'ws.field.in_effect' : Date.parse(x.effective_from)>Date.now()+state.skew ? 'ap.recipe.ahead' : 'ap.recipe.over')})));
+        el('span',{className:'ap-chip',text:t(x.in_force ? 'ws.field.in_effect' : Date.parse(x.effective_from)>clock() ? 'ap.recipe.ahead' : 'ap.recipe.over')})));
       if (state.past) return wrap(el('h3',{className:'ap-h',text:t('ap.recipe.older')}),el('ul',{className:'ap-cards'},state.past.map(row)),back);
 
       // ---- a new recipe, or the next version of one
@@ -2575,7 +2604,7 @@ export function deskPage(ctx) {
             const body={business_id:r.business,output_item_id:good.item_id,revision:good.next_revision,input_lines:lines.map((x,i)=>({line_key:String(i+1),item_id:x.item,qty:x.qty,uom_id:x.unit})),planned_yield:draft.yields,effective_from:from,reason};
             void work(async()=>{
               // The approval is of use until the recipe starts; a week at most.
-              const receipt=await send('request_recipe',once(JSON.stringify(body),()=>({...body,valid_until:new Date(Math.min(Date.parse(from),Date.now()+604800000)).toISOString()})));
+              const receipt=await send('request_recipe',once(JSON.stringify(body),()=>({...body,valid_until:new Date(Math.min(Date.parse(from),clock()+604800000)).toISOString()})));
               state.draft={request:receipt.request_id};
               state.once={};
               await recipesPage.load();
@@ -2594,7 +2623,100 @@ export function deskPage(ctx) {
         here.more_recipes===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         may && made.length ? button('ap.recipe.new',()=>{ state.draft={form:true}; draw(); }) : null);
     }};
-  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage,recipes:recipesPage};
+  // ------------------------------------------------------------------ B12: the goods on hand on the first day, written by hand (H-21.38)
+  // The codes come from the server (opening_sheet) and never reach the screen. The page writes them into the paper that 105 and 106 take.
+  const sheetTotal=x=>x.how==='all' ? (validMoney(x.price) ? x.price : null)
+    : validRequestQuantity(x.qty) && validPrice(x.price) ? orderTotal([{qty:x.qty,unit_price:x.price}]) : null;
+  const sheet={
+    async load() {
+      const book=lists(await ask('opening_sheet',{business_id:r.business}),'places','goods','can');
+      if (book.business_id!==r.business || !uuid.test(book.scope_id) || !(book.held ? refusalText(book.held,has) : book.accounts?.stock && book.accounts.offset)) throw Error();
+      Object.assign(state,{ready:true,book});
+    },
+    // Only what has not started here yet: the server opens the stock of one product at one place once. The paper has no column for a lot.
+    goods:place=>state.book.goods.filter(x=>x.units?.length && x.by_lot!==true && !x.opened?.includes(place?.site_id)),
+    // Written once for one list. After a lost answer the same paper, times and names go again, so nothing is stored twice.
+    async keep(rows) {
+      const {book}=state, id=JSON.stringify(rows), scope=book.scope_id, moment=ms=>new Date(clock()+ms).toISOString().replace(/\.\d+Z$/,'Z');
+      const step=placeFor(state.once.sheet?.id===id ? state.once.sheet : state.once.sheet={id,name:crypto.randomUUID(),shelf:crypto.randomUUID(),form:crypto.randomUUID(),
+        at:new Date(clock()).toISOString(),taken:moment(0)});
+      const bytes=new TextEncoder().encode(JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock, written by hand (NOT OPERATIONAL)',
+        header:SHEET_COLUMNS.map(([column,kind])=>({column,kind})),rows}));
+      const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+      step.intent ??= (await send('open_evidence_intent',{intent_kind:'OPENING_IMPORT',intent_key:'opening-sheet-'+step.name,target_key:'opening_batch',version_key:'c21-r1',
+        target_digest:hash,expires_at:step.expires ??= moment(3600000)},scope)).intent_id;
+      step.paper ??= (await send('register_opening_source_evidence',{intent_id:step.intent,quarantine_id:step.shelf,expected_content_hash:hash,captured_at:step.taken,
+        source_description:'Opening stock written by hand',content_base64:btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''))},scope)).artifact_id;
+      return send('stage_opening_r1',{artifact_id:step.paper,source_hash:hash,as_of:step.at,template_version_id:step.form,source_timezone:'Asia/Dhaka',
+        blank_policy:'REJECT_REQUIRED_BLANK',mappings:SHEET_COLUMNS.map(([source_column,,target_key])=>({source_column,target_key,required:true}))},scope);
+    },
+    view() {
+      // Who writes the list may not be allowed to read its plan. The home of the business says whose turn it is.
+      if (state.done) return done('ap.open.saved',state.done,el('p',{text:t('ap.open.next')}),ctx.open({level:'b',business:r.business},t('ap.open.home')));
+      const {book}=state, places=book.places, back=button('ap.again',()=>void work(()=>sheet.load()));
+      const lots=book.goods.filter(x=>x.by_lot===true);
+      const lead=[el('p',{className:'ap-lead',text:t('ap.open.lead')}),facts([['ap.desk.entity',publicName(book.entity_label)]]),
+        lots.length ? el('p',{className:'ap-note',text:t('ap.open.byLot',{names:lots.map(x=>displayName(x.item_label)).join(', ')})}) : null,
+        book.more_goods===true ? el('p',{className:'ap-note',text:t('ap.open.more')}) : null];
+      const stop=(word,...links)=>wrap(...lead,el('p',{className:'ap-note',role:'note',text:t(word)}),...links,back);
+      if (book.held) return stop(refusalText(book.held,has),
+        book.held==='OPENING_METHOD_NOT_REGISTERED' && deskReady(catalog,'method_definitions') ? ctx.open({...r,op:'method_definitions',record:undefined},t('ap.read.method_definitions')) : null,
+        book.held==='ACCOUNT_ROLE_UNASSIGNED' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles')) : null);
+      if (!places.length) return stop('ap.desk.noStore',ctx.open({level:'b',business:r.business,hub:'BUSINESS',screen:'B03'},t('ap.screen.B03')));
+      if (!places.some(p=>sheet.goods(p).length)) return stop(book.goods.length>lots.length ? 'ap.open.allOpen' : lots.length ? 'ap.open.onlyLots' : 'ap.open.noGoods',ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')));
+      if (!SHEET_STEPS.every(op=>catalog.ops[op]?.outcome==='SUPPORTED' && book.can.includes(op))) return stop('ap.open.noRight');
+      const placeOf=x=>places.length===1 ? places[0] : places.find(p=>p.location_id===x.place);
+      const goodOf=x=>sheet.goods(placeOf(x)).find(g=>g.item_id===x.item), unitOf=x=>goodOf(x)?.units.find(u=>u.code===x.unit);
+      const placeName=p=>[publicName(p.site_label),publicName(p.location_code)].filter(Boolean).join(' · ');
+      const lines=draft.lines ??= [{}];
+      const sum=()=>{ const all=lines.map(sheetTotal); return all.every(Boolean) ? decimalSum(all) : null; };
+      if (state.review) return wrap(el('section',{className:'ap-card'},lines.map((x,i)=>el('div',{className:'ap-buy-summary'},
+            el('strong',{text:num(i+1)+' · '+displayName(goodOf(x)?.item_label)}),
+            el('span',{text:digits(x.qty)+' '+unitName(x.unit)+' · '+money(sheetTotal(x),book.currency)}),el('small',{className:'ap-card-note',text:placeName(placeOf(x))}))),
+          facts([['ap.desk.total',money(sum(),book.currency)]])),el('p',{className:'ap-note',text:t('ap.open.check')}),
+        submit('ap.open.save',()=>void work(async()=>{
+          state.done=await sheet.keep(state.review);
+          Object.assign(state,{review:null,draft:{},once:{}});
+        })),button('ap.buy.change',()=>{ Object.assign(state,{review:null,error:null}); draw(); }));
+      const total=el('p',{className:'ap-desk-sum',role:'status'});
+      const retotal=()=>{ const all=sum(); total.replaceChildren(t('ap.desk.total')+' ',el('strong',{text:all ? money(all,book.currency) : '—'})); };
+      const form=lines.map((x,i)=>{
+        const id='open-'+i+'-', goods=sheet.goods(placeOf(x)), g=goodOf(x), worth=el('p',{className:'ap-card-note',role:'status'});
+        // One price or one sum: whichever stands on the person's own paper.
+        const tell=()=>{ const all=x.how==='all' ? null : sheetTotal(x); worth.textContent=all ? t('ap.desk.total')+' '+money(all,book.currency) : ''; retotal(); };
+        const pick=select(id+'item',goods.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goodOf(x)?.units[0].code; draw(); });
+        const part=el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+          places.length>1 ? field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,placeName(p)]),x.place,value=>{ x.place=value; draw(); })) : null,
+          placeOf(x) ? field(id+'item',t('ws.field.item_id'),pick) : null,
+          g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',g.units.map(u=>[u.code,unitName(u.code)]),x.unit,value=>{ x.unit=value; draw(); })) : null,
+          g ? field(id+'qty',t('ws.field.qty')+' · '+unitName(x.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; tell(); })) : null,
+          g ? field(id+'how',t('ap.open.how'),el('select',{id:id+'how',onchange:e=>{ x.how=e.target.value; draw(); }},
+            ['one','all'].map(v=>el('option',{value:v,selected:(x.how ?? 'one')===v,text:t('ap.open.'+v,{unit:unitName(x.unit)})})))) : null,
+          g ? field(id+'price',t(x.how==='all' ? 'ap.open.all' : 'ap.open.one',{unit:unitName(x.unit)})+' · '+book.currency,numeric(id+'price',x.price,value=>{ x.price=value; tell(); })) : null,
+          worth,lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+        tell();
+        return part;
+      });
+      return wrap(...lead,form,lines.length<1000 ? button('ap.addItem',()=>{ lines.push({place:lines.at(-1).place}); draw(); }) : null,total,
+        submit('ap.desk.reviewReceipt',()=>{
+          for (const [i,x] of lines.entries()) {
+            const at=(word,params)=>say('ap.open.line',{n:num(i+1),what:t(word,params)});
+            if (!unitOf(x)) return at('ap.open.pick');
+            if (!validRequestQuantity(x.qty)) return at('ap.qtyRule');
+            if (!validRequestQuantity(x.qty,unitOf(x).decimals)) return at('ap.unitScale',{n:unitOf(x).decimals});
+            if (!sheetTotal(x)) return at('ap.open.priceRule');
+            // The books keep six places of money. A price that does not end there is written as one sum instead.
+            if (!validMoney(sheetTotal(x))) return at('ap.open.sumRule');
+            if (lines.some((y,j)=>j<i && y.item===x.item && placeOf(y)===placeOf(x))) return at('ap.open.twice');
+          }
+          Object.assign(state,{error:null,review:lines.map(x=>{
+            const p=placeOf(x);
+            return [p.site_code,p.location_code,goodOf(x).item_code,x.unit,x.qty,sheetTotal(x),book.accounts.stock,book.accounts.offset];
+          })});
+          draw();
+        }),back);
+    }};
+  const PAGES={sheet,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

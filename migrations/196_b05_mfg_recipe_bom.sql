@@ -1,4 +1,4 @@
--- 178 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): B5-1 #187 recipe / BOM, C-211 PublishRecipeBOM r1.
+-- 196 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): B5-1 #187 recipe / BOM, C-211 PublishRecipeBOM r1.
 -- Sources: Master C-211, T-250 mfg.bom, T-257 mfg.recipe_version, FE-095; Center K-150 (1)-(8) (ruled 2026-12-24 17:20Z under H-21.28), K-133, H-21.2 (a),
 -- H-21.4, H-21.5, H-16.21 (1); contract b05/design/contracts.json card B5-1.
 --
@@ -30,16 +30,16 @@
 --   * READ: api.recipe_bom_versions, for whoever may publish recipes in that business.
 -- Synthetic only: every row under the live isolation marker, as 112 and 115.
 -- Lock order: request key, 'mfg.recipe:<tenant>:<business>', the profiles (shared, sorted), then the adoption.
--- K-3: replaces api.set_business_item_profile (166) by one refusal that now asks for the switch, checked by hash. Renumbering: the file name and the two '178' in the registry rows at the end. Tests: tests/b05-recipe-postgres.mjs.
+-- K-3: replaces api.set_business_item_profile (166) by one refusal that now asks for the switch, checked by hash. Renumbering: the file name and the two '196' in the registry rows at the end. Tests: tests/b05-recipe-postgres.mjs.
 
 DO $check$ BEGIN
     IF to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL OR to_regprocedure('api._stock_base_quantity(uuid,uuid,uuid,numeric,timestamptz,timestamptz)') IS NULL
        OR to_regprocedure('api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text)') IS NULL OR to_regprocedure('pol.option_in_force(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('pol.method_document_violation(bytea,text)') IS NULL THEN
-        RAISE EXCEPTION '178 requires 052, 133, 159, 166 and 165' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '196 requires 052, 133, 159, 166 and 165' USING ERRCODE='55000'; END IF;
     IF to_regnamespace('mfg') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'PublishRecipeBOM') THEN
-        RAISE EXCEPTION '178 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '196 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_business_item_profile(text,uuid,jsonb,text)'::regprocedure) IS DISTINCT FROM '5771de194e442dcd946c2d1b75f3da806d9d6397a4b2dd47ef203a061272039a' THEN
-        RAISE EXCEPTION '178 base differs from the reviewed 166 body' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '196 base differs from the reviewed 166 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -555,11 +555,11 @@ GRANT EXECUTE ON FUNCTION api.recipe_bom_versions(text, uuid, uuid, uuid) TO c10
 
 -- ---------------------------------------------------------------- 7. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('PublishRecipeBOM','NONMONETARY','publish_recipe_bom','178','SUPPORTED',false);
+    ('PublishRecipeBOM','NONMONETARY','publish_recipe_bom','196','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('PublishRecipeBOM','MANDATORY','{publish_recipe_bom}','178','C-211 (K-150): an adopted typed NONMONETARY request (052); master data of a business, synthetic only');
+    ('PublishRecipeBOM','MANDATORY','{publish_recipe_bom}','196','C-211 (K-150): an adopted typed NONMONETARY request (052); master data of a business, synthetic only');
 -- the switch of the business, and the schema a recipe method is registered with (133)
 INSERT INTO pol.option_definition (option_key, value_kind, default_value, none_allowed, loosens, place, handler_migration, purpose) VALUES
-    ('pack.production','BOOL','false',false,'NEVER','BUSINESS','178','The business makes goods itself: items it makes, recipes, work orders and goods that become other goods');
+    ('pack.production','BOOL','false',false,'NEVER','BUSINESS','196','The business makes goods itself: items it makes, recipes, work orders and goods that become other goods');
 INSERT INTO pol.capability_handler_schema (action_key, handler_key, schema_version, master_ref) VALUES
     ('PublishRecipeBOM','api.publish_recipe_bom','c10.recipe-method/1','C/211');

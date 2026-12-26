@@ -42,12 +42,14 @@ export const LEDGER_OPS = {
   // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
   account_roles:R({entity_id:'uuid'}),
   set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
-    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
+    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE',
+    'SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
     requiresReads:['account_roles']},
   // The first account of a role needs nobody else. A change of it, and a business's own account beside the entity's, is asked for here, approved
   // by other people, and then carried out by the person who asked: set_account_role with the same fields and the review_id the read gives.
   request_account_role_change:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
-    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
+    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE',
+    'SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
     reason:'text',valid_until:'instant'}),requiresReads:['account_roles']},
   // The options of a business (C-321, K-162 (1), K-176): what may be chosen, what is in force and what waits. A value belongs to the legal entity or
   // to one business of it. mode NONE is no limit, INHERIT goes back to the entity's value or the product's default. expected_revision is the
