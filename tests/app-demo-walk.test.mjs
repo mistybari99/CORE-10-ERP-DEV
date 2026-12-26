@@ -2,11 +2,12 @@
 //   method of cost -> opening stock -> order -> goods received (part of them) -> bill -> bank account and payment (with something paid ahead) ->
 //   a running cost of the shop -> the clerk's two jobs -> customers, rules, prices, drawer -> a sale, its cash and the change -> the whole sale taken back and
 //   its cash given back -> a sale on credit, a part of it taken back, the rest paid -> a safe added and money put into it -> another sale -> the drawer counted
-//   and closed -> the day and the books.
+//   and closed -> the day -> ten cakes sent to the other shop, eight taken in by the clerk there, two settled as lost with another person's approval ->
+//   three of the cakes that arrived sold in that shop -> the books.
 // tests/app-demo-slice1.test.mjs and tests/app-demo-sale.test.mjs walk the same path through the public route. They could not see that a page opened the wrong
 // shop, or that a seller whose rights are complete for the route finds no place at the counter (#112, 8084754074 and 8084811526). This one does.
 // The workspace is the demo bakery as Protected DEV has it, with its five people and nobody else. The Owner gives the clerk
-// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Production and shop to shop have no page yet.
+// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Production has no page yet.
 // FIXTURE, not product: the synthetic sign-ins. UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -20,7 +21,7 @@ import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','books','next_release'];
+const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','sent','arrived','settled','showroom','books','next_release'];
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
 // One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
 const WALK=String.raw`
@@ -179,6 +180,26 @@ with sync_playwright() as pw:
     page=open_(CLERK,COUNTER); press(page,'ডেমো কেক',exact=False); press(page,t('ap.sale.cash')); press(page,t('ap.sale.take'))
     page=open_(CLERK,DRAWER); page.locator('#count').fill('৮০'); press(page,t('ap.sale.do.CLOSE')); press(page,t('ap.sale.do.CLOSE')); says(page,'থাকার কথা','৳৮০','৳০'); shot(page,'drawer-closed')
     page=open_(OWNER,B+'/sales/B31'); press(page,t('ap.report.daily_sales')); says(page,'৳৩৪০','৳১৯০'); done('day',page)
+
+    # ------------------------------------------------------------------ ten cakes to the other shop (W-03): whoever sends does not receive, and a third person agrees to what is lost
+    MOVES='/stock/S09/f/stock_transfers'; SHOP2=B+'/s/'+info['other']
+    page=open_(OWNER,SHOP+MOVES); press(page,t('ap.move.send')); choose(page,'#to','শাখা ২'); page.locator('#sheetNo').fill('SEND-DEMO-1'); choose(page,'#send-0-item','কেক'); page.locator('#send-0-qty').fill('১০')
+    press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.move.saveSend')); says(page,t('ap.move.sendSaved')); done('sent',page)
+    def job(kind):
+        page=open_(OWNER,SHOP2+'/people/S05/f/grant_authority_below_root'); press(page,t('ap.job.open')); choose(page,'#job-who','যিনি এন্ট্রি করেন'); page.locator('#job-kind').select_option(kind); calm(page)
+        page.locator('.ap-job .ap-buy-send').click(); expect(page.locator('.ap-job')).to_contain_text(t('ap.job.finished'),timeout=60000)
+    job('RECEIVER')                                                                                                      # nothing else is given for this step
+    page=open_(CLERK,SHOP2+MOVES); page.locator('#app .ap-order').first.click(); calm(page); press(page,t('ap.move.take')); page.locator('#sheetNo').fill('GOT-DEMO-1'); page.locator('#part-0-qty').fill('৮')
+    press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.move.saveTake')); says(page,t('ap.move.takePart')); done('arrived',page)
+    page=open_(OWNER,SHOP+MOVES); page.locator('#app .ap-order').first.click(); calm(page); press(page,t('ap.move.settle')); page.locator('#kind').select_option(label=t('ap.move.kind.LOST')); calm(page)
+    page.locator('#part-0-qty').fill('২'); page.locator('#reason').fill('কাল্পনিক: পথে নষ্ট'); page.locator('#sheetNo').fill('LOST-DEMO-1'); press(page,t('ap.desk.ask')); approve()
+    page=open_(OWNER,SHOP+MOVES); page.locator('#app .ap-order').filter(has_text='অনুমোদন হয়েছে').first.click(); calm(page); press(page,t('ap.move.saveSettle')); says(page,t('ap.move.settleSaved')); done('settled',page)
+
+    # ------------------------------------------------------------------ three of the cakes that arrived, over the counter of the second shop
+    job('SELLER'); page=open_(CLERK,SHOP2+'/money/S13/f/b04_manage_cash_shift'); page.locator('#count').fill('০'); press(page,t('ap.sale.do.OPEN')); press(page,t('ap.sale.do.OPEN'))
+    page=open_(CLERK,SHOP2+'/sales/S12/f/commit_order')
+    for _ in range(3): press(page,'ডেমো কেক',exact=False)
+    says(page,'৳১৫০'); press(page,t('ap.sale.cash')); page.locator('#given').fill('২০০'); press(page,t('ap.sale.take')); says(page,'৳৫০'); done('showroom',page)
     browser.close()
 `;
 
@@ -219,12 +240,12 @@ async function exercise(host) {
     // ======================================================================== what the books say of it
     const books=Object.fromEntries((await admin`SELECT a.account_code c,trim_scale(sum(l.debit_base-l.credit_base))::text v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id
       WHERE l.tenant_id=${T} GROUP BY 1 HAVING sum(l.debit_base-l.credit_base)<>0`).map(r=>[r.c,r.v]));
-    assert.deepEqual(books,{1100:'150',1200:'-3500',1300:'22130',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-150',5100:'90',5500:'120.5'});
+    assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
     const stock=await admin`SELECT i.name,s.site_code site,trim_scale(sum(CASE WHEN m.to_account_id=k.id THEN m.qty ELSE -m.qty END))::text qty FROM inv.stock_account k
       JOIN inv.movement m ON k.id IN (m.to_account_id,m.from_account_id) JOIN mdm.item i ON i.id=k.item_id JOIN org.location l ON l.id=k.location_id JOIN org.site s ON s.id=l.site_id
       WHERE k.tenant_id=${T} GROUP BY 1,2`;
     const left=(name,at='DEMO-1')=>stock.find(x=>x.name===name.normalize('NFC')&&x.site===at)?.qty;
-    assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2')],['17','60','280','150','30']);
+    assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
     result.books='DONE';
     // ======================================================================== the next release puts the demo's option ON again; what the Owner gave the clerk does not stop it
     const file=readdirSync(new URL('../migrations/',import.meta.url)).find(f=>/^\d{3}_b04_demo_rights\.sql$/.test(f)),sql=readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8');
