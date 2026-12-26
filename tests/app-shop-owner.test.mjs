@@ -36,10 +36,12 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,S,P,D,Q]=[1,2,3,4,5,6,7].map(u);
   Object.assign(window,{ids:{T,E,B,S,P,D,Q},sent:[],asked:[],world:{devices:[],home:null,closed:[],drop:false,refuse:null}});
   if (before) Object.assign(world,before);
-  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','configuration','reviews'];
+  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','configuration','reviews',
+    'operating_expenses','work_orders','stock_transfers','sales_counter','cash_drawers'];
   const commands={enroll_device:'EnrollDevice',revoke_device:'RevokeDevice',create_site:'CreateSite',configure_location:'ConfigureLocation',define_attribute:'DefineAttribute',
     provision_legal_entity:'ProvisionLegalEntity',register_role_key:'RegisterRoleKey',add_member:'AddMember',grant_support:'GrantSupport',
-    grant_authority:'GrantAuthority',grant_authority_below_root:'GrantAuthority',b04_authorize_purchase:'AuthorizePurchase',request_purchase_approval:'AuthorizePurchase'};
+    grant_authority:'GrantAuthority',grant_authority_below_root:'GrantAuthority',b04_authorize_purchase:'AuthorizePurchase',request_purchase_approval:'AuthorizePurchase',
+    b04_dispatch_stock:'DispatchStock',b04_manage_cash_shift:'ManageCashShift',record_yield:'RecordYield'};
   const answers={
     hierarchy:()=>[{kind:'ENTITY',id:E,label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Demo bakery',state:'ACTIVE',subkind:'T01'},
       {kind:'SITE',id:S,parent_id:B,label:'North shop',code:'SHOP-1',subkind:'SHOP',state:'ACTIVE'},{kind:'LOCATION',id:Q,parent_id:S,label:'STORE-1',subkind:'STORE',state:'ACTIVE'}],
@@ -273,6 +275,7 @@ with sync_playwright() as p:
     go('#/b/'+ids['B'])
     path=app.locator('.ap-path li')
     expect(path).to_have_count(7)
+    assert page.evaluate("document.querySelector('.ap-home').firstElementChild.className")=='ap-path-box'
     said=lambda key,lang='BN',**kw:words[key][lang].format(**kw)
     expect(path.nth(0)).to_contain_text(said('ap.home.state.DONE'))
     expect(path.nth(1)).to_contain_text(said('ap.home.WAITING',who=said('ap.home.who.APPROVER')+', '+said('ap.home.who.OWNER')))
@@ -311,6 +314,23 @@ with sync_playwright() as p:
     expect(path.nth(5)).to_contain_text(said('ap.home.needPerson'))
     expect(path.nth(5).get_by_role('button')).to_have_count(0)
     expect(path.nth(4)).to_contain_text(said('ap.home.why.NO_OPEN_SITE'))
+    # The rest of the way through a day (H-21.39): each step has a name and its own page, at the shop where the server names one.
+    more=[dict(no=8,key='expense',state='DONE',waits_on=[]),dict(no=9,key='making',state='YOURS',task='YIELD',op='record_yield',waits_on=[]),
+      dict(no=10,key='transfer',state='YOURS',task='SEND',op='b04_dispatch_stock',site_id=ids['S'],waits_on=[]),dict(no=11,key='sale',state='LATER',after='transfer',site_id=ids['S'],waits_on=[]),
+      dict(no=12,key='sale_back',state='LATER',after='sale',waits_on=[]),dict(no=13,key='day_end',state='WAITING',task='DRAWER_CLOSE',site_id=ids['S'],waits_on=['CLERK'])]
+    page.evaluate('h=>{world.home=h}',dict(home,steps=steps+more)); go('#/o'); go('#/b/'+ids['B'])
+    expect(path).to_have_count(13)
+    assert page.evaluate("document.querySelector('.ap-home').firstElementChild.className")=='ap-kpis'
+    for i,key in enumerate(('expense','making','transfer','sale','sale_back','day_end')): expect(path.nth(7+i)).to_contain_text(said('ap.home.step.'+key))
+    expect(path.nth(8)).to_contain_text(said('ap.home.task.YIELD')); expect(path.nth(12)).to_contain_text(said('ap.home.task.DRAWER_CLOSE'))
+    expect(path.nth(10)).to_contain_text(said('ap.home.LATER',step=said('ap.home.step.transfer')))
+    leads=lambda n:[path.nth(n+i).locator('a').first.get_attribute('href').split('/',3)[3] for i in range(6)]
+    shop='s/'+ids['S']+'/'
+    assert leads(7)==['money/B41/f/operating_expenses','production/PB2/f/record_yield',shop+'stock/S08/f/b04_dispatch_stock',shop+'sales/S12','sales/B31',shop+'money/S13'],leads(7)
+    every('business-home-day')
+    # A shop that is not in the list is not made up: the page of the business opens.
+    page.evaluate('h=>{world.home=h}',dict(home,steps=[dict(x,site_id=ids['Q']) for x in more])); go('#/o'); go('#/b/'+ids['B'])
+    assert leads(0)==['money/B41/f/operating_expenses','production/PB2/f/record_yield','stock/B23/f/b04_dispatch_stock','sales/B31','sales/B31','money/B40'],leads(0)
     # Everything done: the money stands first. Nothing in the lists means nothing, not unknown.
     def show(value):
         # Opened again, the home is read again: a step may have been done in between.

@@ -2348,12 +2348,16 @@ export function mountApp(root, options = {}) {
   // Every number, state and turn is the server's; the page adds nothing up and guesses nobody's right.
   const homeReady = catalog => opState(catalog,'business_home')==='LIVE' && catalog.ops.business_home.kind==='read';
   const STEP_PAGES={price_rule:['B12','method_definitions'],opening:['B12'],order:['B17','purchase_orders'],receipt:['B18'],bill:['B19'],
-    payment:['B41','supplier_payment_desk'],books:['B42']};
+    payment:['B41','supplier_payment_desk'],books:['B42'],
+    // The rest of the way through a day (H-21.39). The last word is the page of the shop, where the server names one.
+    expense:['B41','operating_expenses','S13'],making:['PB2','work_orders'],transfer:['B23','stock_transfers','S08'],sale:['B31','commit_order','S12'],sale_back:['B31'],day_end:['B40',undefined,'S13']};
   const STEP_STATES=['DONE','YOURS','WAITING','LATER','HELD'];
   function stepRoute(b,catalog,step) {
-    const page=(id,op)=>{
-      const row=MENU.find(x=>x.id===id), owner=id[0]==='O';
-      return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
+    const site=b.sites.find(x=>x.id===step.site_id)?.id;
+    const page=(id,op,shop)=>{
+      if (site && shop) id=shop;
+      const row=MENU.find(x=>x.id===id), owner=id[0]==='O', inShop=id[0]==='S';
+      return {level:owner?'o':inShop?'s':'b',business:owner?undefined:b.id,site:inShop?site:undefined,hub:row.group.toUpperCase(),screen:id,
         tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
     };
     // A list of opening stock is written by hand. The page for a prepared file stays in the menu.
@@ -2361,7 +2365,7 @@ export function mountApp(root, options = {}) {
     const op=step.state==='YOURS' && !step.give && typeof wanted==='string' && opState(catalog,wanted)==='LIVE' ? wanted : null;
     if (!op) return page(...STEP_PAGES[step.key]);
     if (['reviews','review_approve'].includes(op)) return page('O06');
-    const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??
+    const own=deskMenu[deskOps[op]] ?? [], id=(site && own.find(x=>x[0]==='S')) ?? own.find(x=>x[0]==='B' || x[0]==='P') ??
       ['B','O'].map(level=>MENU.find(row=>row.id[0]===level && taskOps(catalog,row).includes(op))?.id).find(Boolean);
     return id ? page(id,op) : page(...STEP_PAGES[step.key]);
   }
@@ -2422,8 +2426,8 @@ export function mountApp(root, options = {}) {
       if (!home || home.loading) { box.replaceChildren(el('p',{role:'status',text:t('ap.loading')})); return; }
       if (home.failed!==undefined) { box.replaceChildren(failNote(home,true,'business_home')); return; }
       const parts=[home.steps.length ? path(home) : null,home.figures ? figures(home) : null].filter(Boolean);
-      // With nothing left to do the money comes first.
-      if (home.steps.every(x=>x.state==='DONE')) parts.reverse();
+      // With nothing left to do the money comes first; so it does above the long way of a whole day, where nobody would scroll down to it.
+      if (home.steps.length>7 || home.steps.every(x=>x.state==='DONE')) parts.reverse();
       box.replaceChildren(...parts);
     }
     if (!homes.has(b.id)) {
