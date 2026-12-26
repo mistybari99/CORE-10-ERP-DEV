@@ -13,7 +13,7 @@ test('The page stands under the items, and setting one is a step inside it',()=>
   for (const op of ['set_item_settings','set_item_aside']) assert.ok(stepOps.includes(op) && placeOps.includes(op),op);
   assert.equal(deskReady({ops:{}},'item_settings'),false);
   assert.equal(deskReady({ops},'item_settings'),true);
-  for (const [reason,word] of [['MANUFACTURE_CAPABILITY_HELD','makeOff'],['CLASS_CHANGE_HELD','goodsFixed'],['TRACKING_CHANGE_HELD','goodsFixed'],['item_profile_unit_without_conversion','goodsUnit'],
+  for (const [reason,word] of [['MANUFACTURE_CAPABILITY_HELD','recipeOff'],['CLASS_CHANGE_HELD','goodsFixed'],['TRACKING_CHANGE_HELD','goodsFixed'],['item_profile_unit_without_conversion','goodsUnit'],
     ['item_profile_revision_conflict','changed'],['effective_time_not_after_previous_revision','time']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
 test('A shop says what it does with an item, changes it, and stops using it',()=>{

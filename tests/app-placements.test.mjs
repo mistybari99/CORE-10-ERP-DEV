@@ -41,7 +41,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
   request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
-  withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
+  request_recipe:'PublishRecipeBOM',publish_recipe:'PublishRecipeBOM',withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
 test('every placement is a real place in the app: its screens reach the operation',()=>{

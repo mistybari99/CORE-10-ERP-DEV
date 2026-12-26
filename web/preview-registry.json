@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"80e1eec66d58d1e325504aa874dd866ef3223724cf1fdccf1ced52dd56874879","operations":"878ea99740a0697321ab86b15259d89efc636184ce8c95d8cf1f8d4fc79e77a5"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"e504b160fc269c33a6911384142a0276acd2a024f0ffedb3e9a2e4c23e1faa1d","operations":"b79919ae7ebb0528c422260b5768565a0d5b101377af31e50b5f81bb55d7a77a"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},
@@ -212,7 +212,7 @@
   "MoveStockWithinSite": {"fields":[["from_location_id","uuid",1],["to_location_id","uuid",1],["lines","array",1],["evidence_id","uuid",1]],"operations":["b04_move_stock_within_site"]},
   "ApproveCountAdjustment": {"fields":[["count_id","uuid",1],["discrepancy_ids","array",1],["review_id","uuid",1],["reason","string",1]],"operations":["request_count_approval","b04_approve_count_adjustment"]},
   "ReverseStockMovement": {"fields":[["movement_id","uuid",1],["reason","string",1],["evidence_id","uuid",1],["review_id","uuid",1]],"operations":["request_stock_reversal","b04_reverse_stock_movement"]},
-  "PublishRecipeBOM": {"fields":[["output_item_id","uuid",1],["revision","integer",1],["input_lines","array",1],["planned_yield","string",1],["routing_ref","uuid",1],["effective_from","date-time",1],["review_id","uuid",1]],"operations":[]},
+  "PublishRecipeBOM": {"fields":[["output_item_id","uuid",1],["revision","integer",1],["input_lines","array",1],["planned_yield","string",1],["routing_ref","uuid",1],["effective_from","date-time",1],["review_id","uuid",1]],"operations":["request_recipe","publish_recipe"]},
   "ReturnInputs": {"fields":[["work_order_id","uuid",1],["issue_ref","uuid",1],["lines","array",1],["actual_at","date-time",1],["evidence_id","uuid",1]],"operations":[]},
   "RecordOperationProgress": {"fields":[["work_order_id","uuid",1],["operation_ref","uuid",1],["actual_qty","string",1],["started_at","date-time",1],["ended_at","date-time",3],["evidence_id","uuid",1]],"operations":[]},
   "PublishMenu": {"fields":[["scope_id","uuid",1],["menu_key","string",1],["revision","integer",1],["recipe_version_ids","array",1],["price_version_id","uuid",1],["modifier_ref","uuid",1],["effective_from","date-time",1],["item_bindings","array",3]],"operations":[]},
@@ -509,6 +509,8 @@
   "b04_allocate_landed_cost": {"action":"AllocateLandedCost","fields":[]},
   "b04_execute_period_allocation_slot": {"action":"ExecutePeriodAllocationSlot","fields":[]},
   "b04_publish_period_allocation_schedule": {"action":"PublishPeriodAllocationSchedule","fields":[]},
+  "request_recipe": {"action":"PublishRecipeBOM","fields":[["business_id","uuid",0],["output_item_id","uuid",0],["revision","revision",0],["input_lines","issue_lines",0],["planned_yield","quantity",0],["effective_from","instant",0],["reason","text",0],["valid_until","instant",0]]},
+  "publish_recipe": {"action":"PublishRecipeBOM","fields":[["business_id","uuid",0],["output_item_id","uuid",0],["revision","revision",0],["input_lines","issue_lines",0],["planned_yield","quantity",0],["effective_from","instant",0],["review_id","uuid",0]]},
   "b04_approve_funding_plan": {"action":"ApproveFundingPlan","fields":[]},
   "b04_assign_restricted_fund": {"action":"AssignRestrictedFund","fields":[]},
   "b04_close_restricted_fund": {"action":"CloseRestrictedFund","fields":[]},

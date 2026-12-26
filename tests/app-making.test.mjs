@@ -19,7 +19,7 @@ test('Opening an order is a task of the production place, everything after it is
   assert.equal(deskReady({ops:{}},'release_work_order'),false,'without the list of orders there is no page');
 });
 test('Every refusal of these commands is said in its own words',()=>{
-  for (const [reason,word] of [['PRODUCTION_CAPABILITY_HELD','makeOff'],['work_order_completed','makeEnded'],['work_order_cancelled','makeEnded'],['work_order_recipe_not_in_force','makeRecipe'],
+  for (const [reason,word] of [['PRODUCTION_CAPABILITY_HELD','recipeOff'],['work_order_completed','makeEnded'],['work_order_cancelled','makeEnded'],['work_order_recipe_not_in_force','makeRecipe'],
     ['work_order_output_not_made_here','makeGoods'],['INPUT_NOT_IN_RECIPE_HELD','makeGoods'],['YIELD_WITHOUT_COST_HELD','makeNothingIn'],['work_order_has_materials','makeStillIn'],['yield_approved_by_a_handler','makeHandled'],
     ['yield_reversal_approved_by_its_writer','makeHandled'],['consume_before_the_order','beforeOrder'],['yield_before_its_materials','beforeOrder'],['input_return_before_its_issue','beforeTaken'],
     ['input_return_more_than_taken','backMuch'],['YIELD_APPROVAL_HELD','approval'],['YIELD_ABOVE_APPROVAL_HELD','worthNow'],['YIELD_REVERSAL_ABOVE_APPROVAL_HELD','worthNow'],['YIELD_METHOD_HELD','method'],['made_lot_required','lotNeeded'],['made_expiry_required','lotDate'],

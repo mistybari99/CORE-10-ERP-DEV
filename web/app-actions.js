@@ -889,6 +889,7 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',open_bank_return_advice:'cost',register_bank_return_advice:'cost',
   request_expense_move_approval:'cost',b04_reclassify_operating_expense:'cost',
   business_options:'options',set_business_option:'options',request_business_option:'options',
+  recipes:'recipes',request_recipe:'recipes',publish_recipe:'recipes',
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
@@ -898,13 +899,13 @@ export const salesPages=Object.freeze(['counter','money','prices','choices','dra
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
   market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],names:['account_names'],goods:['item_settings'],counts:['stock_counts'],
-  method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],
+  method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],recipes:['recipes'],
   counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
   advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],names:['O23'],goods:['B07','B06'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
-  method:['B12','O23'],cost:['B41','S13'],options:['B58'],
+  method:['B12','O23'],cost:['B41','S13'],options:['B58'],recipes:['PB1'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['business_home','set_account_name','set_item_settings','set_item_aside','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
@@ -916,11 +917,11 @@ export const stepOps=Object.freeze(['business_home','set_account_name','set_item
   'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
   'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
-  'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','set_business_option','request_business_option']);
+  'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','set_business_option','request_business_option','request_recipe','publish_recipe']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','set_account_name','set_item_settings','set_item_aside','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
   'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_dispatch_stock','b04_confirm_receipt','release_work_order','consume_inputs','return_inputs','record_yield','reverse_yield','b04_record_operating_expense','b04_reverse_operating_expense','b04_reclassify_operating_expense','register_bank_return_advice',
-  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option']);
+  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option','publish_recipe']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
 export function placeScope(rows,kind,id) {
   const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];
