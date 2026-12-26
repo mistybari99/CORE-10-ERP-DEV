@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "09c8d5d006fc1ebdc844aee4339063557356b78ad976e6b9c43888284b95e19f",
  "inputs": 273,
- "app_places_sha256": "0e0de63d0a3217b0f4ceeae60e008cf0d0019eb872632a2f49d4f116dfdab26a",
+ "app_places_sha256": "d3fa28e60cdb8efa54daf8f68b9ed8676427a7becbf8058f7e652b29cc02de37",
  "viewports": [
   320,
   360,
