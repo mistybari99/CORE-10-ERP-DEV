@@ -6,6 +6,7 @@
 --   * api.ui_purchase_orders (157): at a site each line says by_lot and expiry_required, so the receipt asks for the lot before the command refuses it. At the root both are null.
 --   * api.ui_stock_places (230) and api.ui_stock_counts (161): a row carries lot_code and expiry_date; before, two lots of one item were two rows that looked alike. A sheet that a correction
 --     used is no longer among those that wait.
+--     Goods kept by lot can be thrown away lot by lot (166): waste_by_lot says that the console carries lot_id, and a request for waste names its lot.
 --   * api._ui_names (230): a lot has a name for who approves, a stock sheet its number, a difference of a count its lot.
 -- K-3: the four replaced bodies are checked by hash first. Renumbering: the file name and the '235' in the messages. Tests: tests/app-lots.test.mjs.
 DO $check$ BEGIN
@@ -244,6 +245,7 @@ BEGIN
                           'site_id', n.site_id, 'site_label', n.name, 'registered_at', n.created_at) ORDER BY n.created_at DESC, n.artifact_id), '[]'::jsonb)
                          FROM (SELECT * FROM waiting ORDER BY created_at DESC, artifact_id LIMIT 200) n),
             'more_sheets', (SELECT count(*)>200 FROM waiting),
+            'waste_by_lot', true,
             'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind, 'site_id', s.id, 'site_label', s.name)
                           ORDER BY s.name, s.id, l.location_code, l.id), '[]'::jsonb)
                          FROM org.location l JOIN org.site s ON s.tenant_id=p_tenant AND s.id=l.site_id
@@ -252,12 +254,13 @@ BEGIN
             -- waste asked for and not recorded yet, while its sheet is still unused. Each carries a ceiling, so only who sees worth sees one
             'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                           'can_finish', k.can_finish, 'approved_limit', z.payload->>'amount', 'currency', z.payload->>'currency', 'sheet_no', convert_from(f.object_bytes, 'UTF8')::jsonb->>'sheet_no',
-                          'site_id', s.id, 'site_label', s.name, 'location_code', l.location_code, 'item_label', i.name, 'unit', u.unit_code,
+                          'site_id', s.id, 'site_label', s.name, 'location_code', l.location_code, 'item_label', i.name, 'lot_code', o.lot_code, 'expiry_date', api._lot_expiry(p_tenant, o.id), 'unit', u.unit_code,
                           'waste', (k.document-'evidence_ids') || jsonb_build_object('sheet_id', k.document->'evidence_ids'->0)) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
                          FROM api._ui_open_requests(p_subject, p_tenant, 'RecordDisposition') k JOIN pol.action_request z ON z.tenant_id=p_tenant AND z.id=k.request_id
                          JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=(k.document->'evidence_ids'->>0)::uuid
                          JOIN org.location l ON l.tenant_id=p_tenant AND l.id=(k.document->>'location_id')::uuid JOIN org.site s ON s.tenant_id=p_tenant AND s.id=l.site_id
                          JOIN mdm.item i ON i.tenant_id=p_tenant AND i.id=(k.document->>'item_id')::uuid JOIN mdm.unit u ON u.tenant_id=p_tenant AND u.id=(k.document->>'uom_id')::uuid
+                         LEFT JOIN inv.stock_lot o ON o.tenant_id=p_tenant AND o.id=(k.document->>'lot_id')::uuid
                         WHERE worth AND (place.site_id IS NULL OR s.id=place.site_id) AND (place.business_id IS NULL OR s.business_id=place.business_id)
                           AND NOT EXISTS (SELECT FROM inv.disposition x WHERE x.tenant_id=p_tenant AND x.evidence_id=f.id)),
             'rows', '[]'::jsonb, 'next_after', NULL) INTO result;

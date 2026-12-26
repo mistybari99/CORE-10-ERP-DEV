@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "97377a8f628f68f600b9844e2eb4f94b7e2d0e415bacda882d09a25bcab4eb41",
+ "source_sha256": "a559d42e6c9258971298e354c5849bc7454906ece8601c6ac66ed8ab28ffa5f2",
  "inputs": 309,
  "app_places_sha256": "7d9744765bcfb6f379d10c5e32010443c9117bbc391cc062e9b2ebfeb4248d3e",
  "viewports": [
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 304,
-  "covered": 269,
+  "covered": 268,
   "held": 83,
   "gap_functions": 122
  },
@@ -8062,7 +8062,7 @@
     "tests/app-stock-work.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_disposition",

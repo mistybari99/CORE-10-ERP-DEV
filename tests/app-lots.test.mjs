@@ -2,6 +2,7 @@
 //   * the receipt page is told that a line needs a lot and a date, and the receipt takes both; without them, or for goods not kept by lot, it is refused and nothing is written;
 //   * two lots of one item are two rows a person can tell apart, where goods are counted and in what a count found;
 //   * a wrong date is put right with a paper and another person's approval; every date stays readable; who approves reads which goods, which lot and which paper;
+//   * waste is of one lot: the page is told so, the approval names the lot and holds for that lot only, and the goods leave that lot;
 //   * at a shop no quantity; without the right nothing at all; a request overtaken by another correction says so.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -64,7 +65,7 @@ async function exercise(socketDir,database) {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
-    await fixture.routeMoney(['AuthorizePurchase']);
+    await fixture.routeMoney(['AuthorizePurchase','RecordDisposition']);
     await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'CorrectLotExpiry'::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity();
     const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
@@ -234,6 +235,30 @@ async function exercise(socketDir,database) {
     assert.deepEqual([(await lot('M-0')).expiry_date,(await lot('M-0')).expired],[today,false]);
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE inv.stock_lot SET expiry_date=expiry_date-1 WHERE tenant_id=${A.T} AND lot_code='M-0'`;});
     assert.equal((await lot('M-0')).expired,true,'the day after');
+
+    // ======================================================================== the milk of M-0 is past its date and thrown away: of this lot, and no other
+    await done('accountant','set_account_role',{entity_id:entity,role_key:'STOCK_WASTE',account_id:account['5100'],expected_revision:0,effective_from:now(-2000)},leaf);
+    const old=await lot('M-0'),m1=await lot('M-1'),bin={item_id:items[MILK],lot_id:old.lot_id,uom_id:kg,location_id:two.place,qty:'1',disposition_kind:'EXPIRED',reason:'Synthetic: past its date',sheet_id:await sheet('head',two,'WASTE','W-1')};
+    const throwOut=(over={})=>send('head','request_waste_approval',{...bin,approved_limit:'10',valid_until:until(),...over}),page=()=>read('head','stock_places',{},A.R);
+    assert.deepEqual([(await page()).waste_by_lot,(await read('shop','stock_places',{},one.scope)).waste_by_lot],[true,true]);
+    await quiet(async()=>{
+      const {lot_id:_,...loose}=bin;await refused(send('head','request_waste_approval',{...loose,approved_limit:'10',valid_until:until()}),422,'stock_lot_required');
+      await refused(throwOut({lot_id:m1.lot_id}),422,'disposition_lot_not_expired');
+      await refused(throwOut({lot_id:randomUUID()}),422,'stock_lot_unknown');
+      await refused(throwOut({item_id:items['Synthetic eggs']}),422,'stock_lot_of_another_item');
+      for(const lot_id of ['M-0',null,7])assert.equal((await throwOut({lot_id})).status,400,String(lot_id));
+      await refused(send('head','b04_record_disposition',bin),409,'DISPOSITION_APPROVAL_HELD');
+    });
+    const {approval_request_id}=(await throwOut()).body.receipt,shown=async()=>(await page()).requests.map(r=>[r.request_id,r.state,r.can_finish,r.item_label,r.lot_code,r.expiry_date,r.waste]);
+    const yesterday=old.expiry_date;
+    assert.deepEqual(await shown(),[[approval_request_id,'SUBMITTED',false,MILK,'M-0',yesterday,bin]]);
+    const told=(await read('rev1','review_subject',{request_id:approval_request_id},A.R)),which=told.names.find(x=>x.kind==='LOT');
+    assert.deepEqual([told.document.lot_id,which.label,which.lot_code,which.expiry_date],[bin.lot_id,MILK,'M-0',yesterday],'who approves reads which lot');
+    for(const who of ['rev1','rev2'])assert.equal((await reviewBy(who,approval_request_id)).status,200);
+    await quiet(async()=>refused(send('head','b04_record_disposition',{...bin,lot_id:m1.lot_id,disposition_kind:'DAMAGED'}),409,'DISPOSITION_APPROVAL_HELD'));
+    const [finishing]=(await page()).requests;assert.equal(finishing.can_finish,true);
+    const before=(await lot('M-1')).quantity;await done('head','b04_record_disposition',finishing.waste,A.R);
+    assert.deepEqual([(await lot('M-0')).quantity,(await lot('M-1')).quantity,(await page()).requests],['0',before,[]],'the goods left their own lot');
     process.stdout.write(JSON.stringify({receipt:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

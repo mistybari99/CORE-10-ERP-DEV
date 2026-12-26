@@ -30,7 +30,7 @@ export function validArrivalLines(value:unknown,uuid:(v:unknown)=>boolean):boole
 
 const SHEET=['ISSUE','WASTE','COUNT','TRANSFER_OUT','TRANSFER_IN','TRANSFER_SETTLE','INPUT_USE','INPUT_RETURN','YIELD','LOT_DATE'] as const;
 const rest={transfer_id:'uuid',settlement_kind:['RECEIVED_LATER','RETURNED','LOST'],lines:'arrival_lines',reason:'text',actual_at:'instant',sheet_id:'uuid'} as const;
-const waste={item_id:'uuid',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
+const waste={item_id:'uuid',lot_id:'uuid?',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
 // A date that is not there: the lot has none. current_expiry_date is what the read showed, so a date changed meanwhile is refused.
 const lotDate={lot_id:'uuid',current_expiry_date:'date?',expiry_date:'date?',reason:'text',sheet_id:'uuid'} as const;
 const difference={count_id:'uuid',discrepancy_ids:'uuid_list',reason:'text'} as const;

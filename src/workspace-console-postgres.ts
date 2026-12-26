@@ -127,7 +127,7 @@ const slipFacts=said('order_id','reason','return_lines');
 const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
   command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const lotDateOf=(i:In)=>({lot_id:i.lot_id,current_expiry_date:i.current_expiry_date,expiry_date:i.expiry_date,reason:i.reason,evidence_ids:[i.sheet_id]});
-const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
+const wasteOf=(i:In)=>({item_id:i.item_id,...said('lot_id')(i),uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 // W-03: a line is known by its place in the list, so the approval and the command that follows it say the same.
 const numbered=(lines:unknown,after=0)=>((lines??[]) as Record<string,unknown>[]).map((l,n)=>({line_key:String(after+n+1),...l}));
 // PB2: what came out of an order, in the words of the command, for the approval and the command alike; the spoiled lines are numbered after the good ones.
