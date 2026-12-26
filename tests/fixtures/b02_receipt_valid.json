@@ -1849,7 +1849,8 @@
    "227_b05_demo_transit_account.sql",
    "228_ui_work_rights.sql",
    "229_b05_ui_shop_day.sql",
-   "230_ui_cash_difference.sql"
+   "230_ui_cash_difference.sql",
+   "231_b05_shop_day_on_the_way.sql"
   ],
   "violations": [],
   "changed": {
@@ -2504,6 +2505,9 @@
     "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "api.ui_cash_drawers(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid)"
+   ],
+   "231_b05_shop_day_on_the_way.sql": [
+    "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)"
    ]
   }
  },
@@ -12243,7 +12247,8 @@
    "SD-07": "PASS",
    "SD-08": "PASS",
    "SD-09": "PASS",
-   "SD-10": "PASS"
+   "SD-10": "PASS",
+   "SD-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

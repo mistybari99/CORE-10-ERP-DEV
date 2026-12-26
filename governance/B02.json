@@ -4068,7 +4068,8 @@
         "227": "B05-DEMO-TRANSIT-ACCOUNT",
         "228": "UI-WORK-RIGHTS",
         "229": "UI-S13-SHOP-DAY",
-        "230": "UI-CASH-DIFFERENCE"
+        "230": "UI-CASH-DIFFERENCE",
+        "231": "B05-SHOP-DAY-ROADS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5595,6 +5596,9 @@
           "api._ui_names",
           "api.ui_b04_effect_basis",
           "api.ui_cash_drawers"
+        ],
+        "B05-SHOP-DAY-ROADS": [
+          "api.ui_shop_day"
         ]
       },
       "lane_number_map": {
