@@ -23,16 +23,18 @@ END $check$;
 -- which is a right in every business, but for the ones named here: they are about the workspace itself (its people, devices, support, profiles, settings and common lists).
 -- A right that comes later counts by itself. NULL when there is none
 CREATE FUNCTION api._ui_work_places(p_subject text, p_tenant uuid) RETURNS uuid[]
-LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-    SELECT array_agg(DISTINCT g.scope_id) FROM iam._tenant_actor(p_subject, p_tenant) me JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=me.membership_id
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM api._require_bound_subject(p_subject);
+    RETURN (SELECT array_agg(DISTINCT g.scope_id) FROM iam._tenant_actor(p_subject, p_tenant) me JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=me.membership_id
      WHERE (g.scope_id<>me.root_id OR NOT (g.action_key LIKE 'approval\_settings.%' OR g.action_key = ANY (ARRAY['AddMember','GrantAuthority','RevokeAuthority','RegisterRoleKey','AssignRoleKey',
                'EnrollDevice','RevokeDevice','GrantSupport','RevokeSupport','ConfigureSupportLifecycle','SwitchContext','SetDemoMembers','SuspendTenant','ComposeProfile','PreviewActivation','ActivateProfile',
                'RetirePack','ConfigureBusinessReactivation','TransitionCapabilityAssignment','RegisterCapability','ReviewCapabilityRegistration','RegisterParty','RegisterPartyContact','RegisterItem',
                'RegisterBarcode','PublishConversion','DefineAttribute','EnableTracking','PublishMasterAttribute','RegisterIdentityCrosswalk','ResolveDuplicate','RetireMasterIdentity','CaptureOccurrence',
                'PublishPolicy','PublishMetricDefinition','PublishReport','RefreshProjection','ReadScopedProjection','ResolveEffectiveConfiguration','CreateImpactPreview','RunScenario'])))
        AND g.effect='ALLOW' AND g.revoked_at IS NULL
-       AND (SELECT f.fact FROM iam.resolve_scope_fact(p_subject, p_tenant, g.scope_id, g.action_key) f) IN ('ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT')
-$$;
+       AND (SELECT f.fact FROM iam.resolve_scope_fact(p_subject, p_tenant, g.scope_id, g.action_key) f) IN ('ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'));
+END $$;
 ALTER FUNCTION api._ui_work_places(text, uuid) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api._ui_work_places(text, uuid) FROM PUBLIC;
 
