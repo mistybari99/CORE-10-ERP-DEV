@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {chartAsked,chartBooks,chartNow,nextNumber,refusalText} from '../web/app-buying.js';
+import {chartAsked,chartBooks,chartNow,nextNumber,purposeText,refusalText} from '../web/app-buying.js';
 import {deskReady,stepOps} from '../web/app-actions.js';
 import {MENU,screenOps} from '../web/app-main.js';
 
@@ -66,11 +66,32 @@ test('A new account gets the next free number of its kind',()=>{
 test('Whoever decides gets the accounts of the very list that was asked, and what is new in it',async()=>{
   const rows=[chart('bakery/1'),next('bakery/2'),paper('bakery/2'),request('bakery/2','SUBMITTED')], one={account_code:'1000'}, two={account_code:'5000'};
   const asked=[], ask=async input=>{ asked.push(input); return {rows:rows.map(x=>({...x,accounts:input.artifact_id===x.artifact_id && x.artifact_id ? x.kind==='CHART' ? [one] : [one,two] : null}))}; };
-  assert.deepEqual(await chartAsked(ask,{request_id:'rbakery/2',action_key:'RegisterRuleDefinition',document:null}),{accounts:[one,two],known:[one],version:2});
-  assert.deepEqual(await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{account_definition_ref:'cbakery/1'}}),{accounts:[one],known:undefined,version:1});
+  assert.deepEqual(await chartAsked(ask,{request_id:'rbakery/2',action_key:'RegisterRuleDefinition',document:null}),{accounts:[one,two],known:[one],version:2,before:1});
+  assert.deepEqual(await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{account_definition_ref:'cbakery/1'}}),{accounts:[one],known:undefined,version:1,before:undefined});
   asked.length=0;
   assert.equal(await chartAsked(ask,{request_id:'a rule for stock',action_key:'RegisterRuleDefinition',document:null}),null);
   assert.deepEqual(asked,[{}]);
+});
+test('What an account is for goes in with the list and comes out beside its number',async()=>{
+  const lines=[{account_code:'5110',purpose:'দোকান ভাড়া: মাসে একবার'},{account_code:'511',purpose:'Gas'},{account_code:'1000'}];
+  assert.equal(purposeText(lines),'5110: দোকান ভাড়া: মাসে একবার\n511: Gas');
+  assert.equal(purposeText([{account_code:'1000'}]),'');
+  // The server takes 4000 characters. What was written first gives way, whole lines at a time.
+  const many=purposeText(Array.from({length:100},(_,i)=>({account_code:String(5000+i),purpose:'x'.repeat(60)}))).split('\n');
+  assert.ok(many.join('\n').length<=4000 && many.length===59 && many[0].startsWith('5000: ') && many.every(x=>x.length===66));
+  const row={...paper('bakery/1'),source_description:purposeText(lines)}, rows=[row,request('bakery/1','SUBMITTED',{source_description:row.source_description})];
+  const got=await chartAsked(async()=>({rows:rows.map(x=>({...x,accounts:lines.map(({account_code})=>({account_code}))}))}),{request_id:'rbakery/1',action_key:'RegisterRuleDefinition'});
+  assert.deepEqual(got.accounts,[{account_code:'5110',purpose:'দোকান ভাড়া: মাসে একবার'},{account_code:'511',purpose:'Gas'},{account_code:'1000'}]);
+});
+test('A list that goes into the books is compared with the one the company has in them',async()=>{
+  const charts=[1,2,3].map(n=>({...chart('bakery/'+n),accounts:Array.from({length:n},(_,i)=>({account_code:String(i+1)}))})), ask=async()=>({rows:charts});
+  const plan=(entity_id,revision,n)=>({kind:'PLAN',entity_id,revision,definition_id:'cbakery/'+n}), of=async books=>{
+    const {known,before}=await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{entity_id:'e',account_definition_ref:'cbakery/3'}},books); return [known?.length,before]; };
+  assert.deepEqual(await of(async()=>({rows:[plan('e','9',2),plan('e','10',1),plan('other','11',2)]})),[1,1]);     // its newest plan, ten after nine; two versions at once
+  assert.deepEqual(await of(async()=>({rows:[plan('other',1,2)]})),[undefined,undefined]);                          // its first list: nothing to compare with
+  assert.deepEqual(await of(async()=>({rows:[plan('e',1,3)]})),[undefined,undefined]);                              // it has this one already
+  assert.deepEqual(await of(async()=>null),[2,2]);                                                                 // who may not read the books: the version before
+  assert.deepEqual(await of(),[2,2]);
 });
 test('Accounts are added, read by another person and started on the page, and nobody meets a code of the system',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -93,7 +114,7 @@ SCRIPT=r"""async(before)=>{
   if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }
   const none={artifact_id:null,digest:null,intent_id:null,approval_id:null,mine:null,valid_from:null,valid_to:null,created_at:null,accounts:null};
   const rows=artifact=>{
-    const told=(id,accounts)=>({artifact_id:id,account_count:accounts.length,accounts:id===artifact && !world.torn ? accounts : null}), c=world.charts, list=[];
+    const told=(id,accounts)=>({artifact_id:id,source_description:world.silent ? undefined : world.papers.find(p=>p.id===id || 'chart'+p.n===id)?.said ?? 'Synthetic paper',account_count:accounts.length,accounts:id===artifact && !world.torn ? accounts : null}), c=world.charts, list=[];
     for (const x of [...c].reverse()) list.push({...none,kind:'CHART',id:CHART.slice(0,-1)+x.n,chart_key:'bakery',version_key:'bakery/'+x.n,state:'CURRENT',valid_from:at(),...told('chart'+x.n,x.accounts)});
     if (c.length) list.push({...none,kind:'NEXT',id:null,chart_key:'bakery',version_key:'bakery/'+(c.length+1),state:'OPEN'});
     if (world.second) list.push({...none,kind:'CHART',id:CHART.slice(0,-1)+'9',chart_key:'shop',version_key:'shop/1',state:'CURRENT',valid_from:at(),...told('shop1',[a('1900','ASSET')])},{...none,kind:'NEXT',id:null,chart_key:'shop',version_key:'shop/2',state:'OPEN'});
@@ -119,7 +140,7 @@ SCRIPT=r"""async(before)=>{
     open_evidence_intent:x=>{ world.intent=x; return command({intent_id:INTENT}); },
     register_rule_definition_evidence:x=>{
       const text=new TextDecoder().decode(Uint8Array.from(atob(x.content_base64),c=>c.charCodeAt(0))), doc=JSON.parse(text);
-      world.papers.push({id:'paper'+(world.papers.length+1),key:doc.chart_key,version:world.intent.version_key,n:Number(world.intent.version_key.split('/')[1]),hash:x.expected_content_hash,accounts:doc.accounts,doc,...(world.spoil ? {state:'INVALID'} : {})});
+      world.papers.push({id:'paper'+(world.papers.length+1),key:doc.chart_key,version:world.intent.version_key,n:Number(world.intent.version_key.split('/')[1]),hash:x.expected_content_hash,accounts:doc.accounts,doc,said:x.source_description,...(world.spoil ? {state:'INVALID'} : {})});
       return command({artifact_id:'paper'+world.papers.length}); },
     request_chart_definition:x=>{ const p=world.papers.findLast(p=>p.id===x.artifact_id), id=ASK.slice(0,-1)+(world.requests.length+1);
       world.requests.push({id,key:x.chart_key,version:x.version_key,state:'SUBMITTED',hash:x.artifact_hash,paper:p.id,until:x.valid_until}); return command({request_id:id}); },
@@ -271,12 +292,18 @@ with sync_playwright() as p:
     warns('ap.chart.kindRule')
     page.locator('#kind-0').select_option('EXPENSE')
     expect(page.locator('#number-0')).to_have_value('৫১১০')
+    tap('ap.desk.ask')
+    warns('ap.chart.purposeRule')
+    page.locator('#purpose-0').fill('  দোকান   ভাড়া ')
     page.locator('#kind-0').select_option('ASSET')
     expect(page.locator('#number-0')).to_have_value('১১১০')
     page.locator('#kind-0').select_option('EXPENSE')
     tap('ap.chart.more')
     page.locator('#kind-1').select_option('EXPENSE')
     expect(page.locator('#number-1')).to_have_value('৫১২০')          # the first new one counts too
+    tap('ap.desk.ask')
+    warns('ap.chart.purposeRule')
+    page.locator('#purpose-1').fill('গ্যাস বিল')
     page.locator('#number-1').fill('')
     tap('ap.desk.ask')
     warns('ap.chart.numberRule')
@@ -295,6 +322,8 @@ with sync_playwright() as p:
     warns('ap.no.other')
     says('ap.chart.paper')
     expect(row('৫৩০০')).to_contain_text(w('ap.chart.new'))
+    expect(row('৫৩০০')).to_contain_text('গ্যাস বিল')
+    assert page.evaluate('world.papers[0].said')=='5110: দোকান ভাড়া\n5300: গ্যাস বিল',page.evaluate('world.papers[0].said')
     expect(row('১০০০').first.locator('.ap-chip')).to_have_count(0)
     doc=page.evaluate('world.papers[0].doc')
     a=lambda c,k,p=None:dict(account_code=c,account_kind=k,currency=None,parent_code=p)
@@ -306,6 +335,7 @@ with sync_playwright() as p:
     # The list can still be changed before anybody is asked: what is new comes back, what was there does not.
     tap('ap.chart.rewrite')
     expect(page.locator('.ap-buy-line')).to_have_count(2)
+    expect(page.locator('#purpose-1')).to_have_value('গ্যাস বিল')
     page.locator('.ap-buy-line').nth(1).get_by_role('button',name=w('ap.chart.drop'),exact=True).click()
     expect(page.locator('.ap-buy-line')).to_have_count(1)
     expect(page.locator('#number-0')).to_have_value('৫১১০')
@@ -324,12 +354,21 @@ with sync_playwright() as p:
     rows=page.locator('.ap-subject .ap-report-row')
     expect(rows).to_have_count(5)
     expect(rows.nth(0)).to_contain_text('৫১১০')
+    expect(rows.nth(0)).to_contain_text('দোকান ভাড়া')
+    expect(rows.nth(1)).to_contain_text('গ্যাস বিল')
+    expect(page.locator('.ap-subject')).to_contain_text(w('ap.chart.newWhy').replace('{n}','১'))
+    expect(page.locator('.ap-subject')).not_to_contain_text(w('ap.chart.unsaid'))
     expect(rows.nth(1)).to_contain_text(w('ap.chart.new'))
     expect(rows.nth(2).locator('.ap-chip')).to_have_count(0)
     expect(page.locator('.ap-subject')).to_contain_text(w('ap.chart.version').replace('{n}','২'))
     expect(page.locator('.ap-subject')).not_to_contain_text(w('ap.desk.noPaper'))
     look('subject')
-    page.evaluate('world.torn=true')
+    # Where nobody wrote what a new account is for, whoever decides is told so. The old ones are not asked about.
+    page.evaluate('world.silent=true')
+    go('review_subject/'+request,'approvals/O06/'+ids['T'])
+    expect(page.locator('.ap-subject .ap-report-row',has_text=w('ap.chart.unsaid'))).to_have_count(2)
+    look('unsaid')
+    page.evaluate('Object.assign(world,{torn:true,silent:false})')
     go('review_subject/'+request,'approvals/O06/'+ids['T'])
     expect(page.locator('.ap-subject [role=alert]')).to_contain_text(w('ap.chart.unread'))
     page.evaluate('Object.assign(world,{torn:false,closed:true})')
@@ -361,6 +400,7 @@ with sync_playwright() as p:
     page.evaluate('world.spoil=true')
     tap('ap.chart.add')
     page.locator('#kind-0').select_option('EQUITY')
+    page.locator('#purpose-0').fill('মালিকের মূলধন')
     expect(page.locator('#number-0')).to_have_value('৩০০০')
     asked=count('request_chart_definition')
     tap('ap.desk.ask')
@@ -373,6 +413,7 @@ with sync_playwright() as p:
     says('ap.chart.first')
     page.locator('#kind-0').select_option('ASSET')
     expect(page.locator('#number-0')).to_have_value('১০০০')
+    page.locator('#purpose-0').fill('হাতে নগদ')
     look('first')
     tap('ap.desk.ask')
     says('ap.desk.waitingWhy')
@@ -382,8 +423,10 @@ with sync_playwright() as p:
       Object.assign(world,{charts:[{n:1,accounts:old}],requests:[],papers:[{id:'paper1',key:'bakery',version:'bakery/2',n:2,hash:'b'.repeat(64),accounts:[...old,a('1200','ASSET','1000','BDT')]}]}); }''')
     go()
     tap('ap.chart.rewrite')
+    page.locator('#purpose-0').fill('ব্যাংকে টাকা')
     tap('ap.chart.more')
     page.locator('#kind-1').select_option('EXPENSE')
+    page.locator('#purpose-1').fill('বেতন')
     tap('ap.desk.ask')
     says('ap.desk.waitingWhy')
     assert page.evaluate('world.papers.at(-1).doc.accounts')==[a('1000','ASSET'),dict(a('1200','ASSET','1000'),currency='BDT'),a('5000','EXPENSE')],page.evaluate('world.papers.at(-1).doc.accounts')
@@ -392,9 +435,20 @@ with sync_playwright() as p:
     go()
     tap('ap.chart.add')
     page.locator('#kind-0').select_option('EXPENSE')
+    page.locator('#purpose-0').fill('বেতন')
     asked=count('open_evidence_intent')
     tap('ap.desk.ask')
     warns('ap.chart.tooMany')
+    # What does not fit beside the paper is said, never cut off.
+    page.evaluate("world.charts[0].accounts.length=1")
+    go()
+    tap('ap.chart.add')
+    for i in range(62):
+        if i: tap('ap.chart.more')
+        page.locator(f'#kind-{i}').select_option('EXPENSE')
+        page.locator(f'#purpose-{i}').fill('ক'*60)
+    tap('ap.desk.ask')
+    warns('ap.chart.purposeLong')
     assert count('open_evidence_intent')==asked
     # Two companies with two lists: which one is asked, and the other opens with its own accounts.
     page.evaluate("Object.assign(world,{second:true,charts:[{n:1,accounts:[{account_code:'1000',account_kind:'ASSET',currency:null,parent_code:null}]}]})")

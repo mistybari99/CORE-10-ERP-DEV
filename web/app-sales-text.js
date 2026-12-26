@@ -1016,11 +1016,11 @@ export default {
 "ap.chart.add":["নতুন হিসাব যোগ করুন","নতুন account যোগ করুন","Add new accounts"],
 "ap.chart.more":["আরেকটা হিসাব","আরেকটা account","One more account"],
 "ap.chart.newOne":["নতুন হিসাব {n}","নতুন account {n}","New account {n}",{"params":{"n":"text"}}],
-"ap.chart.kind":["হিসাবটা কীসের","Account-টা কীসের","What it is for"],
+"ap.chart.kind":["কোন ধরনের হিসাব","কোন ধরনের account","Kind of account"],
 "ap.chart.number":["হিসাবের নম্বর","Account number","Number of the account"],
 "ap.chart.numberWhy":["পরের খালি নম্বর বসানো আছে। নিজের নম্বর থাকলে সেটা লিখুন। নাম পরে দেবেন।","পরের খালি number বসানো আছে। নিজের number থাকলে সেটা লিখুন। নাম পরে দেবেন।","The next free number is filled in. Use your own if you have one. You give the name later."],
 "ap.chart.drop":["এটা বাদ দিন",0,"Leave this one out"],
-"ap.chart.kindRule":["প্রতিটা হিসাব কীসের, তা বেছে দিন।","প্রতিটা account কীসের, তা বেছে দিন।","Say for each account what it is for."],
+"ap.chart.kindRule":["প্রতিটা হিসাব কোন ধরনের, তা বেছে দিন।","প্রতিটা account কোন ধরনের, তা বেছে দিন।","Choose the kind of each account."],
 "ap.chart.numberRule":["প্রতিটা হিসাবের নম্বর লিখুন, মাঝে ফাঁকা রাখবেন না।","প্রতিটা account-এর number লিখুন, মাঝে space রাখবেন না।","Give each account a number, without spaces."],
 "ap.chart.twice":["{n} নম্বর আগেই আছে। অন্য নম্বর দিন।","{n} number আগেই আছে। অন্য number দিন।","Number {n} is there already. Choose another.",{"params":{"n":"text"}}],
 "ap.chart.tooMany":["এক তালিকায় সবচেয়ে বেশি ৫০০টা হিসাব রাখা যায়।","এক list-এ সবচেয়ে বেশি 500টা account রাখা যায়।","A list holds 500 accounts at most."],
@@ -1047,5 +1047,11 @@ export default {
 "ap.lot.wasteWhich":["লটের পণ্য এখানে প্রতি লটে আলাদা করে আছে। যে লটটা নষ্ট, সেটাই বাছুন।","Lot-এর item এখানে প্রতি lot-এ আলাদা করে আছে। যে lot-টা নষ্ট, সেটাই বাছুন।","Goods kept by lot stand here once for each lot. Choose the lot that is spoiled."],
 "ap.lot.until":["মেয়াদ {day} পর্যন্ত",0,"good until {day}",{"params":{"day":"text"}}],
 "ap.no.expiredLeft":["এখানে এই মালের যা আছে, তার মেয়াদ শেষ। তাই ব্যবহার, পাঠানো বা বিক্রি করা যাবে না। মেয়াদ শেষ মাল হিসেবে বাদ দিন।",0,"What is left of these goods here is past its date, so it cannot be used, sent or sold. Take it out as waste past its date."],
-"ap.no.costPaused":["এই শাখা থামানো আছে, আর ব্যবসার নিয়মে থামানো শাখায় নতুন খরচ লেখা যায় না। শাখা আবার চালু করুন, বা নিয়মটা বদলে নিন।",0,"This shop is paused, and by the rules of the business a paused shop records no new cost. Open the shop again, or have the rule changed."]
+"ap.no.costPaused":["এই শাখা থামানো আছে, আর ব্যবসার নিয়মে থামানো শাখায় নতুন খরচ লেখা যায় না। শাখা আবার চালু করুন, বা নিয়মটা বদলে নিন।",0,"This shop is paused, and by the rules of the business a paused shop records no new cost. Open the shop again, or have the rule changed."],
+"ap.chart.purpose":["এই হিসাবে কী লেখা হবে","এই account-এ কী লেখা হবে","What is this account for?"],
+"ap.chart.purposeWhy":["যেমন: দোকান ভাড়া, গ্যাস বিল। যিনি অনুমোদন দেবেন, তিনি এটা পড়েই বুঝবেন।","যেমন: দোকান ভাড়া, gas bill। যিনি approve করবেন, তিনি এটা পড়েই বুঝবেন।","For example: shop rent, gas bill. Whoever approves reads this."],
+"ap.chart.purposeRule":["প্রতিটা নতুন হিসাবে কী লেখা হবে, তা বলুন।","প্রতিটা নতুন account-এ কী লেখা হবে, তা বলুন।","Say for each new account what it is for."],
+"ap.chart.purposeLong":["একবারে এত হিসাব নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","একবারে এত account নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","That is too much for one time. Ask for fewer new accounts now and the rest later."],
+"ap.chart.unsaid":["কীসের হিসাব, তা লেখা নেই। রাজি হওয়ার আগে জেনে নিন।","কীসের account, তা লেখা নেই। Approve করার আগে জেনে নিন।","Nobody wrote what it is for. Ask before you agree."],
+"ap.chart.newWhy":["“নতুন” লেখা হিসাবগুলো সংস্করণ {n}-এ নেই।","“New” লেখা account-গুলো version {n}-এ নেই।","Accounts marked “New” are not in version {n}.",{"params":{"n":"text"}}]
 };

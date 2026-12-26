@@ -16,7 +16,7 @@ test('Center audit: 135 screens × three languages × five widths', () => {
     explore:{ops:Object.fromEntries(ops.filter(([,o])=>o.outcome!=='SUPPORTED'))}
   };
   // Screens that open for reading as soon as the server has their list. Until then they stay in the "built, not on" group.
-  const lists = [['PB1','recipes'],['S13','operating_expenses'],['S11','stock_counts'],['B24','stock_counts'],['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
+  const lists = [['PB1','recipes'],['S13','operating_expenses'],['B23','stock_transfers'],['S08','stock_transfers'],['PB2','work_orders'],['B29','lots'],['S10','lots'],['S11','stock_counts'],['B24','stock_counts'],['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
     ['B22','stock_on_hand'],['S06','stock_on_hand'],['B17','purchase_orders'],['B18','receipts'],['S07','receipts'],['B30','stock_movements'],
     ['B31','sales'],['B37','customer_dues'],['B40','customer_payments'],
     ['B19','supplier_bills'],['B21','supplier_payables'],['B41','supplier_payments'],['O14','approval_subjects'],['O20','read_scoped_projection'],['O25','evidence_intents'],['O27','scenario_runs']].filter(([,op])=>CONSOLE_OPS[op]?.outcome==='SUPPORTED').map(([id])=>id);

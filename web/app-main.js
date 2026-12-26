@@ -3917,7 +3917,9 @@ export function mountApp(root, options = {}) {
         addWords(module.words);
         // The accounts of a list are read on their own. Whoever may not read them is told what is known without them.
         const lists=['RegisterRuleDefinition','PublishChartOfAccounts'].includes(body?.action_key) && opState(data.catalogs.get(ws.tenant_id),'charts')==='LIVE';
-        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body).catch(e=>{ if (failureOf(e).failed===403) return null; throw e; }) : null;
+        const unlessBarred=e=>{ if (failureOf(e).failed===403) return null; throw e; };
+        const books=opState(data.catalogs.get(ws.tenant_id),'b04_books')==='LIVE' ? ()=>read(ws,'b04_books',{},undefined,signal).catch(unlessBarred) : null;
+        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body,books).catch(unlessBarred) : null;
         cache.set(key,body?.request_id===id ? {body,chart,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;

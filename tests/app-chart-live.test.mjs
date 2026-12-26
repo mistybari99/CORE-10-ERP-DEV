@@ -68,6 +68,8 @@ def journey(browser,info,server):
         expect(paper.locator('.ap-chip')).to_have_count(fresh)
         expect(paper).not_to_contain_text(w('ap.desk.noPaper'))
         expect(paper.locator('[role=note]')).to_have_count(0)
+        # What the new account is for, where the server gives the words that came with the list.
+        if fresh: expect(paper).to_contain_text('দোকান ভাড়া' if info['said'] else w('ap.chart.unsaid'))
         shot(page,'chart-'+name)
         page.locator('.ap-review-actions a[href*="/review_approve/"]').click()
         page.locator('#ap-input-reason').first.fill('Synthetic: read and agreed')
@@ -82,6 +84,8 @@ def journey(browser,info,server):
     expect(page.locator('#number-0')).to_have_value('১০০০')
     tap(page,'ap.chart.more')
     page.locator('#kind-1').select_option('INCOME')
+    page.locator('#purpose-0').fill('হাতে নগদ')
+    page.locator('#purpose-1').fill('বিক্রি')
     shot(page,'chart-first')
     tap(page,'ap.desk.ask')
     says(page,w('ap.desk.waitingWhy'))
@@ -93,20 +97,20 @@ def journey(browser,info,server):
     says(page,w('ap.chart.saved').split('{time}')[0])
     assert tell('current 1')=='done'
     # The company's books take the list: asked on the same page, read again by the reviewer, and used.
-    def publish(name,see):
+    def publish(name,see,fresh):
         tap(page,'ap.again')
         page.locator('.ap-desk .ap-card .ap-report-row button').click()
         page.locator('#reason').fill('Synthetic: the accounts of the bakery')
         shot(page,'chart-give-'+name)
         tap(page,'ap.desk.ask')
         says(page,w('ap.desk.waitingWhy'))
-        agree('subject-books-'+name,see,0)
+        agree('subject-books-'+name,see,fresh)
         tap(page,'ap.desk.checkApproval')
         tap(page,'ap.chart.takeNow')
         says(page,w('ap.chart.taken'))
         says(page,w('ap.chart.nameNext'))
         shot(page,'chart-taken-'+name)
-    publish('first',2)
+    publish('first',2,0)
     assert tell('accounts')==['1000','4000']
 
     # Later the bakery needs one account for its costs.
@@ -114,6 +118,7 @@ def journey(browser,info,server):
     tap(page,'ap.chart.add')
     page.locator('#kind-0').select_option('EXPENSE')
     expect(page.locator('#number-0')).to_have_value('৫০০০')
+    page.locator('#purpose-0').fill('দোকান ভাড়া')
     page.locator('#number-0').fill('4000')
     tap(page,'ap.desk.ask')
     says(page,w('ap.chart.twice').replace('{n}',bn('4000')))
@@ -126,7 +131,7 @@ def journey(browser,info,server):
     says(page,w('ap.chart.saved').split('{time}')[0])
     shot(page,'chart-started')
     assert tell('current 2')=='done'
-    publish('more',3)
+    publish('more',3,1)
     assert tell('accounts')==['1000','4000','5100']
     # The new account is there to be named and chosen.
     page.goto(company+'account_names')
@@ -188,9 +193,10 @@ async function serve(socketDir,database) {
     const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const [{said}]=await admin`SELECT coalesce(bool_or('source_description'=ANY(p.proargnames)),false) AS said FROM pg_proc p WHERE p.oid=to_regprocedure('api.chart_definitions(text,uuid,uuid,uuid)')`;
     const users={};
     for (const who of ['keeper','rev1']) users[who]={token:await H.token(who),subject:S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,users,said}));
     for await (const message of createInterface({input:process.stdin})) {
       const [task,who]=message.split(' ');
       console.log(JSON.stringify(await tasks[task](who)));

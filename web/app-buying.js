@@ -729,6 +729,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
   } else parts.push(el('dl',{className:'ap-desk-facts'},head),chart ? null : el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
   // Nobody agrees to a list of accounts without having read it.
+  if (chart?.accounts && chart.known?.length && chart.accounts.some(x=>!chart.known.some(y=>y.account_code===x.account_code))) parts.push(el('p',{className:'ap-note',text:t('ap.chart.newWhy',{n:code(String(chart.before))})}));
   if (chart) parts.push(chart.accounts ? chartRows({el,t,has,code,publicName,profile},chart.accounts,chart.known) : el('p',{className:'ap-note',role:'alert',text:t('ap.chart.unread')}));
   // Said before the vote. Afterwards only a new request helps.
   if (body.involved===true && body.mine!==true) parts.unshift(el('p',{className:'ap-note',role:'note',text:t('ap.desk.voteLost')}));
@@ -787,22 +788,33 @@ export function nextNumber(kind,accounts) {
   while (used.has(String(n))) n+=10;
   return String(n);
 }
+// What each account is for, one to a line, in the words of whoever wrote the list. It goes in beside the paper, for a chart itself has numbers and kinds only.
+// The newest stand first, so what no longer fits is the oldest; by then it has its name.
+export const purposeText=accounts=>accounts.filter(x=>x.purpose).reduce((text,x)=>{ const more=(text && text+'\n')+x.account_code+': '+x.purpose; return more.length>4000 ? text : more; },'');
+const purposes=(row,accounts)=>accounts?.map(x=>{
+  const line=row.source_description?.split?.('\n').find(y=>y.startsWith(x.account_code+': '));
+  return line ? {...x,purpose:line.slice(x.account_code.length+2)} : x;
+});
 // The accounts of a list. What the version before does not have stands first, and says so.
 function chartRows(say,accounts,known) {
   const {el,t,has,code}=say;
   const old=known && new Set(known.map(x=>x.account_code)), fresh=x=>!!old && !old.has(x.account_code);
   return el('ul',{className:'ap-rows'},[...accounts.filter(fresh),...accounts.filter(x=>!fresh(x))].map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:accountWords(x.account_code,x.account_names,say)}),
-    el('small',{className:'ap-card-note',text:[has('ws.value.'+x.account_kind) ? t('ws.value.'+x.account_kind) : '',x.parent_code ? t('ap.chart.under',{name:accountWords(x.parent_code,accounts.find(y=>y.account_code===x.parent_code)?.account_names,say)}) : ''].filter(Boolean).join(' · ')})),
+    el('small',{className:'ap-card-note',text:[x.account_names ? '' : x.purpose,has('ws.value.'+x.account_kind) ? t('ws.value.'+x.account_kind) : '',x.parent_code ? t('ap.chart.under',{name:accountWords(x.parent_code,accounts.find(y=>y.account_code===x.parent_code)?.account_names,say)}) : ''].filter(Boolean).join(' · ')}),
+      !fresh(x) || x.purpose || x.account_names ? null : el('small',{className:'ap-card-note',text:t('ap.chart.unsaid')})),
     fresh(x) ? el('span',{className:'ap-chip',text:t('ap.chart.new')}) : null)));
 }
 // The list that a request is about, for whoever decides on it. Null when it is about something else.
-export async function chartAsked(ask,{request_id,action_key,document:doc}) {
-  const rows=(await ask({})).rows, of=(x,part)=>part.rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts;
-  const row=action_key==='PublishChartOfAccounts' ? rows.find(x=>x.kind==='CHART' && x.id===doc?.account_definition_ref) : rows.find(x=>x.kind==='REQUEST' && x.id===request_id);
+export async function chartAsked(ask,{request_id,action_key,document:doc},books) {
+  const rows=(await ask({})).rows, of=async x=>purposes(x,(await ask({artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts);
+  const taking=action_key==='PublishChartOfAccounts', row=taking ? rows.find(x=>x.kind==='CHART' && x.id===doc?.account_definition_ref) : rows.find(x=>x.kind==='REQUEST' && x.id===request_id);
   if (!row) return null;
-  const {last}=chartNow(rows,0,row.chart_key), accounts=of(row,await ask({artifact_id:row.artifact_id}));
-  const known=row.kind==='REQUEST' && last?.chart_key===row.chart_key ? of(last,await ask({artifact_id:last.artifact_id})) : undefined;
-  return {accounts,known,version:versionNo(row)};
+  const {last}=chartNow(rows,0,row.chart_key), older=()=>rows.filter(x=>x.kind==='CHART' && x.chart_key===row.chart_key && versionNo(x)<versionNo(row)).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
+  // A company takes a list in the place of the one in its books. Who may not read the books compares with the version before.
+  const book=taking && books ? await books() : null, plan=book?.rows.filter(x=>x?.kind==='PLAN' && x.entity_id===doc.entity_id).toSorted((a,b)=>Number(b.revision)-Number(a.revision))[0];
+  const base=!taking ? last?.chart_key===row.chart_key ? last : null : book ? rows.find(x=>x.kind==='CHART' && x.id===plan?.definition_id && x.id!==row.id) : older();
+  const accounts=await of(row), known=base ? await of(base) : undefined;
+  return {accounts,known,version:versionNo(row),before:known && versionNo(base)};
 }
 
 // The paper of an opening list: its columns, their kinds and what each says to the server (119).
@@ -3129,7 +3141,7 @@ export function deskPage(ctx) {
       const rows=lists(await ask('charts'),'rows').rows, now=chartNow(rows,clock(),state.draft.key), of=async x=>{
         const accounts=x && (await ask('charts',{artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts;
         if (x && !Array.isArray(accounts)) throw Error();      // no list is begun from one that cannot be read
-        return accounts ?? null;
+        return purposes(x,accounts) ?? null;
       };
       const books=now.last?.state==='CURRENT' && catalog.ops.b04_books?.outcome==='SUPPORTED'
         ? await ask('b04_books').catch(error=>{ if (error?.failure?.failed===403) return null; throw error; }) : null;
@@ -3200,27 +3212,31 @@ export function deskPage(ctx) {
       const old=known ?? [], begin=lines=>{ state.draft={key:draft.key,lines}; state.error=null; draw(); };
       if (now.step==='ask' && !draft.lines) return wrap(...head,told,el('h3',{className:'ap-h',text:t('ap.chart.paper')}),rows(written,known ?? undefined),until(),
         submit('ap.desk.ask',()=>{ const end=later('until'); if (!end) return say('ap.desk.untilRule'); chart.act(()=>chart.request(now.paper,end)); }),
-        button('ap.chart.rewrite',()=>begin(written.filter(x=>!old.some(y=>y.account_code===x.account_code)).map(x=>({kind:x.account_kind,number:x.account_code,parent:x.parent_code,currency:x.currency})))),today);
+        button('ap.chart.rewrite',()=>begin(written.filter(x=>!old.some(y=>y.account_code===x.account_code)).map(x=>({kind:x.account_kind,number:x.account_code,parent:x.parent_code,currency:x.currency,purpose:x.purpose})))),today);
       if (last && !draft.lines) return wrap(...head,told,today,(state.mayGive && state.companies.some(c=>!c.taken) ? button : submit)('ap.chart.add',()=>begin([{}])),again());
-      const lines=draft.lines ??= [{}], added=()=>lines.map(x=>({account_code:x.number ?? '',account_kind:x.kind,currency:x.currency ?? null,parent_code:x.parent ?? null}));
+      const lines=draft.lines ??= [{}], added=()=>lines.map(x=>({account_code:x.number ?? '',account_kind:x.kind,currency:x.currency ?? null,parent_code:x.parent ?? null,purpose:x.purpose?.trim().replace(/\s+/g,' ')}));
       return wrap(...head,told,lines.map((x,i)=>el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ap.chart.newOne',{n:num(i+1)})}),
           field('kind-'+i,t('ap.chart.kind'),select('kind-'+i,ACCOUNT_KINDS.map(k=>[k,t('ws.value.'+k)]),x.kind,kind=>{
             // The number is worked out, and free to change.
             if (!x.number || x.number===x.offered) x.number=x.offered=kind ? nextNumber(kind,[...old,...added().filter((_,j)=>j!==i)]) : '';
             Object.assign(x,{kind,parent:null}); draw(); })),
+          field('purpose-'+i,t('ap.chart.purpose'),el('input',{id:'purpose-'+i,required:true,maxlength:60,value:x.purpose ?? '',oninput:e=>{ x.purpose=e.target.value; }}),t('ap.chart.purposeWhy')),
           field('number-'+i,t('ap.chart.number'),numeric('number-'+i,x.number,value=>{ x.number=value; }),t('ap.chart.numberWhy')),
           lines.length>1 ? el('button',{type:'button',className:'ap-line-remove',text:t('ap.chart.drop'),onclick:()=>{ lines.splice(i,1); draw(); }}) : null)),
         button('ap.chart.more',()=>{ lines.push({}); draw(); }),until(),
         submit('ap.desk.ask',()=>{
           const accounts=added(), end=later('until');
           if (accounts.some(x=>!ACCOUNT_KINDS.includes(x.account_kind))) return say('ap.chart.kindRule');
+          if (accounts.some(x=>!x.purpose)) return say('ap.chart.purposeRule');
           if (accounts.some(x=>!validNoteNumber(x.account_code))) return say('ap.chart.numberRule');
           const all=[...old,...accounts], twice=all.find((x,i)=>all.some((y,j)=>j>i && y.account_code===x.account_code));
           if (twice) return say('ap.chart.twice',{n:accountText(twice)});
           if (all.length>500) return say('ap.chart.tooMany');
+          const about=purposeText([...accounts,...old]);
+          if (accounts.some(x=>!about.split('\n').includes(x.account_code+': '+x.purpose))) return say('ap.chart.purposeLong');
           if (!end) return say('ap.desk.untilRule');
           chart.act(async()=>{
-            const hash=await handIn({target_key:'account_definition_ref',version_key:now.version,key:'accounts-',about:t('ap.read.charts')},
+            const hash=await handIn({target_key:'account_definition_ref',version_key:now.version,key:'accounts-',about},
               {schema_version:'b04.chart_of_accounts.r1',chart_key:now.key,scope_id:ws.scope_id,accounts:all.map(({account_code,account_kind,currency,parent_code})=>({account_code,account_kind,currency,parent_code}))});
             const paper=(await ask('charts')).rows.find(x=>x.kind==='PAPER' && x.digest===hash && x.state==='READY');
             if (!paper) throw {sent:true,word:'ap.chart.notTaken'};
