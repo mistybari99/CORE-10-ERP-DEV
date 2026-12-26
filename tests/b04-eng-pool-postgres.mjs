@@ -78,7 +78,7 @@ await test('EP-01',async(o,ok)=>{
   const w=await fn('api.set_business_item_profile(text,uuid,jsonb,text)');o.command=w;
   ok(w?.def&&w.owner==='c10_definer'&&w.cfg==='{"search_path=pg_catalog, pg_temp"}'&&w.app&&!w.reader&&!w.pub,'C-311: same owner, ACL and pinned search_path');
   o.k1=(await admin`SELECT g.state||':'||g.handler||':'||(SELECT string_agg(h.from_migration||'->'||h.to_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) k FROM iam.grantable_action g WHERE g.action_key='SetBusinessItemProfile'`)[0].k;
-  ok(o.k1==='SUPPORTED:set_business_item_profile:115->211','C-311: opened once, by 212 and not by 118');
+  ok(o.k1==='SUPPORTED:set_business_item_profile:115->212','C-311: opened once, by 212 and not by 118');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guards of 116 are in place');
 });
