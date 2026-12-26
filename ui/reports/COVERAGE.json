@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "c609cc2f8f0b577e008dba1b806c0685c0cdfd577856c7e9ca4f1144c8fa63e0",
- "inputs": 276,
+ "source_sha256": "9527d9a20555c1c87e1bd955bdee0a8d8dc572fa3f994c635f28587952cd6c80",
+ "inputs": 277,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
