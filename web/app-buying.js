@@ -699,6 +699,7 @@ export function deskPage(ctx) {
   state ??= {draft:{},once:{}};
   if (state.signal!==ctx.signal && !state.loading) state.signal=ctx.signal;
   cache.set(key,state);
+  // What the page shows was typed into this draft. A press that begins a new one replaces state.draft: whatever loads after it reads state.draft, never this one.
   const draft=state.draft;
   const active=()=>current() && cache.get(key)===state;
   const offline=()=>!!options.offline?.();
@@ -852,7 +853,7 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ O23: which account plays which role
   const roles={
     async load() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       state.ready=true;
       state.entity=entity;
       if (!entity) return;
@@ -890,14 +891,14 @@ export function deskPage(ctx) {
       const who=field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
         el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
         businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id}))));
-      const leave=button('ap.back',()=>{ state.draft={}; state.error=null; draw(); });
+      const leave=button('ap.back',()=>{ state.draft={entity:draft.entity}; state.error=null; draw(); });
       if (inTime && openRequest(asked)) return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),who,
         facts([['ap.desk.account',asked.account_id ? accountName(asked.account_id,asked.account_code) : t('ap.desk.roleDefault')],
           ['ws.field.effective_from',stamp(asked.effective_from)+' · '+t('ap.dhaka')]]),
         waiting(asked,asked.state==='APPROVED' && asked.review_id ? asked.mine ? submit('ap.desk.changeNow',()=>void work(async()=>{
           await send('set_account_role',{entity_id:state.entity,...(asked.business_id?{business_id:asked.business_id}:{}),role_key:asked.role_key,account_id:asked.account_id,
             expected_revision:Number(asked.expected_revision),effective_from:asked.effective_from,review_id:asked.review_id},state.scope);
-          state.once={}; state.draft={}; await roles.load();
+          state.once={}; state.draft={entity:draft.entity}; await roles.load();
         })) : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : null),
         leave);
       // The first account of a use may start at once, so goods can be received today. Every later change starts later.
@@ -924,7 +925,7 @@ export function deskPage(ctx) {
               valid_until:new Date(Math.min(Date.parse(from),clock()+604800000)).toISOString()}));
             return void work(async()=>{ await send('request_account_role_change',body); state.once={}; Object.assign(draft,{reason:'',account:''}); await roles.load(); });
           }
-          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
+          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={entity:draft.entity}; await roles.load(); });
         }) : null,leave);
     }};
 
@@ -1011,7 +1012,7 @@ export function deskPage(ctx) {
         }
         state.suppliers=ctx.activeSuppliers(parties.rows);
         // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
-        if (state.suppliers.some(x=>x.id===r.record)) draft.supplier ??= r.record;
+        if (state.suppliers.some(x=>x.id===r.record)) state.draft.supplier ??= r.record;
       }
       state.ready=true;
     },
@@ -1095,19 +1096,19 @@ export function deskPage(ctx) {
   const CONDITIONS=['ACCEPTED','DAMAGED','REJECTED','HOLD'];
   const receive={
     async load() {
-      const site=r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
       Object.assign(state,{ready:true,site,scope:null,orders:[]});
       if (!site) return;
       state.scope=await scopeOf('SITE',site);
       if (!state.scope) return;
       await orderList(state.scope);
-      if (draft.po) await receive.pick(draft.po);
+      if (state.draft.po) await receive.pick(state.draft.po);
     },
     async pick(po) {
       const body=await ask('purchase_orders',{po_id:po},state.scope);
       if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
       forGoods(body);
-      if (draft.po!==po) Object.assign(draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
+      if (state.draft.po!==po) Object.assign(state.draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
         note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined,actualSet:false});
       state.order=body;
     },
@@ -1254,7 +1255,7 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B19, B41, B21: office work, done at one legal entity (K-144, K-145)
   const company={
     async find() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       Object.assign(state,{ready:true,entity,scope:null,book:null,order:null});
       if (entity) state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       return !!entity;
@@ -1272,7 +1273,7 @@ export function deskPage(ctx) {
     async load() {
       if (!await company.find()) return;
       await bills.more();
-      if (billing && draft.po) await bills.pick(draft.po);
+      if (billing && state.draft.po) await bills.pick(state.draft.po);
     },
     async more(after) {
       const body=lists(await billRead(after?{after_match_id:after}:{}),'rows','orders','answered');
@@ -1280,7 +1281,7 @@ export function deskPage(ctx) {
     },
     async pick(po) {
       const body=lists(await billRead({po_id:po}),'rows','receipt_lines');
-      if (draft.po!==po) state.draft={entity:draft.entity,po,lines:{}};
+      if (state.draft.po!==po) state.draft={entity:state.draft.entity,po,lines:{}};
       state.order=body;
     },
     // A posted bill and a held one get the same answer. Only the list of waiting bills tells them apart.
@@ -1448,7 +1449,7 @@ export function deskPage(ctx) {
   const desk={
     async load() {
       if (!await company.find()) return;
-      state.book=lists(await ask('supplier_payment_desk',{entity_id:state.entity,...(draft.supplier?{supplier_id:draft.supplier}:{})},state.scope),'rows','bills','advances','bank_accounts','documents');
+      state.book=lists(await ask('supplier_payment_desk',{entity_id:state.entity,...(state.draft.supplier?{supplier_id:state.draft.supplier}:{})},state.scope),'rows','bills','advances','bank_accounts','documents');
     },
     suppliers:(word,amount,none)=>{
       const rows=state.book.rows.filter(x=>whole(x[amount]));
@@ -2421,7 +2422,7 @@ export function deskPage(ctx) {
   // The server knows which change loosens a control. A change is sent as it is; when others have to agree, the same form asks them.
   const optionsPage={
     async load() {
-      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      const entity=ctx.entity ?? state.draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
       state.ready=true;
       state.entity=entity;
       if (!entity) return;
