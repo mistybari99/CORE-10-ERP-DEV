@@ -286,6 +286,12 @@ async function exercise(socketDir,database) {
         idempotency_key:key('pz'),payload_hash:'0'.repeat(64)})})`;});
     const left=await list('maker',A.R);assert.deepEqual([left.places,left.targets].map(l=>l.map(p=>p.site_label)),[['CAF','FAR','ONE','TWO'],['CAF','FAR','ONE','TWO']].map(l=>l.map(x=>'Synthetic '+x)));
 
+    // ---- a worth with more places than an approval can carry: the ceiling is the next amount it can
+    await bring(one,'Synthetic salt','3','10');
+    const s11=await sheet('sender','TRANSFER_OUT','OUT-5',one),odd=(await done('sender','b04_dispatch_stock',{...load,lines:[goods(items['Synthetic salt'],'1')],sheet_id:s11,dispatched_at:now(-50)},one.scope)).result_id;
+    const s12=await sheet('lead','TRANSFER_SETTLE','ST-6',one),thirds={...lost,transfer_id:odd,lines:[arrived((await row(odd)).lines[0],'1')],actual_at:now(),sheet_id:s12};await asked(thirds,'rev1');
+    assert.deepEqual([(await wait()).find(r=>r.transfer_id===odd).amount,(await balance('1350')).slice(-6)],['12.857143','714286'],'90 for seven, and one of them is lost');assert.equal((await settle(thirds)).status,200);
+
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{await refused(call('maker','stock_transfers',{},A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');await closed(['nobody'],'stock_transfers',{},A.R);

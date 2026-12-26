@@ -228,7 +228,8 @@ BEGIN
         -- nobody types the amount: it is what these goods are worth in the books, worked out by the engine
         plan := api._transfer_event_plan(p_tenant, api._transfer_request(q, 'SettleTransfer'), q->>'settlement_kind', clock_timestamp());
         PERFORM api._transfer_sheet_once(p_tenant, (plan->>'site_id')::uuid, 'TRANSFER_SETTLE', (plan->>'evidence_id')::uuid, plan->>'sheet_no');
-        d := plan->>'effect_digest'; amt := plan->>'value'; cur := plan->>'currency';
+        -- a worth may have eight places and an approval carries six: its amount is the highest value it covers, so it goes up
+        d := plan->>'effect_digest'; amt := trim_scale(ceil((plan->>'value')::numeric * 1000000) * 0.000001)::text; cur := plan->>'currency';
     ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
