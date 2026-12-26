@@ -659,7 +659,7 @@
     "effective_at": "now()",
     "evidence_id": "gen_random_uuid()"
    },
-   "produced_by": "api._link_lots (198)"
+   "produced_by": "api._link_lots (201)"
   },
   "inv.pack_unit": {
    "columns": [
@@ -3027,7 +3027,7 @@
  "fk_count": 148,
  "engines": {
   "_link_lots": {
-   "migration": "198",
+   "migration": "201",
    "card": "#188 B5-2",
    "produces": [
     "inv.lot_genealogy_edge"

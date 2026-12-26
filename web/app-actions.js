@@ -61,6 +61,27 @@ const choices = {
   effect:['ALLOW','DENY'], transition:['PAUSE','RESUME','ARCHIVE'], locale:['BN','ENG_BNG','EN'],
   entity_kind:['mdm.party','mdm.item_variant'], value_type:['TEXT','DECIMAL','INTEGER','BOOLEAN','DATE','ENUM'], role_kind:['REVIEWER']
 };
+// Center H-21.38 (1): a technical key is offered by its name. Each line is [the key the server keeps, the word on the screen].
+// The last choice of such a list stays 'another value', so nothing the server accepts is lost.
+const named={
+  site_kind:['SHOP','SHOWROOM','FACTORY','WAREHOUSE','BRANCH'].map(k=>[k,'ap.pick.'+k.toLowerCase()]),
+  location_kind:['STORE','SHELF','ROOM','COUNTER','FREEZER'].map(k=>[k,'ap.key.'+k]),
+  base_currency:[['BDT','ap.key.BDT']], currency:[['BDT','ap.key.BDT']],
+  jurisdiction_key:[['BD','ap.key.BD']], timezone:[['Asia/Dhaka','ap.key.Dhaka']],
+  sensitivity:['internal','personal','public'].map(k=>[k,'ap.key.'+k]),
+  reviewer_role:['stock_checker','cash_checker'].map(k=>[k,'ap.role.'+k]),
+  purpose_key:['purchases','running_costs','salaries','repairs'].map(k=>[k,'ap.key.'+k]),
+};
+const namedFor=(name,op)=>Object.hasOwn(named,name) && !(name==='reviewer_role' && op!=='register_role_key') ? named[name] : null;
+// The short code printed on papers. The app writes the first free one; whoever wants another may change it.
+const codeFields={site_code:['site_kind','SITE'],location_code:['location_kind','LOCATION']};
+export function freeCode(kind,rows) {
+  const used=new Set((rows ?? []).flatMap(row=>[row?.code,row?.label]).filter(x=>typeof x==='string').map(x=>x.toUpperCase()));
+  const base=/^[A-Za-z0-9_.:/-]{1,40}$/.test(kind ?? '') ? kind.toUpperCase() : 'PLACE';
+  for (let n=1;;n+=1) if (!used.has(base+'-'+n)) return base+'-'+n;
+}
+// A name typed with spaces becomes the key the server keeps.
+export const keyText=text=>text.trim().replace(/\s+/g,'_');
 function sourceFor(name, op) {
   const work = ['delegate_authority','check_scope'].includes(op);
   switch (name) {
@@ -170,6 +191,40 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   }
 }
 
+// One button adds the device in hand (Center H-21.38). The browser makes the key pair itself. The private half is
+// made so that it can never be read out, not even by this page, and is kept in this browser only.
+const vault=(mode,run)=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('core10-device',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('keys');
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+    const db=open.result, tx=db.transaction('keys',mode), ask=run(tx.objectStore('keys'));
+    tx.oncomplete=()=>{ db.close(); resolve(ask.result); };
+    tx.onabort=tx.onerror=()=>{ db.close(); reject(tx.error); };
+  };
+});
+export const deviceKeysWork=()=>!!globalThis.crypto?.subtle && !!globalThis.indexedDB;
+export const savedDevice=id=>vault('readonly',keys=>keys.get(id));
+export const DEVICE_KINDS=Object.freeze(['android-phone','android-tablet','iphone','ipad','windows-computer','mac-computer','linux-computer','device']);
+export function deviceKind(agent=globalThis.navigator?.userAgent ?? '',touch=globalThis.navigator?.maxTouchPoints ?? 0) {
+  if (/iPhone|iPod/.test(agent)) return 'iphone';
+  // An iPad calls itself a Mac; only the iPad has a touch screen.
+  if (/iPad/.test(agent) || /Macintosh/.test(agent) && touch>1) return 'ipad';
+  if (/Android/.test(agent)) return /Mobile/.test(agent) ? 'android-phone' : 'android-tablet';
+  return /Windows/.test(agent) ? 'windows-computer' : /Macintosh/.test(agent) ? 'mac-computer' : /Linux|CrOS/.test(agent) ? 'linux-computer' : 'device';
+}
+// The kind behind a name this app made. A name a person once typed has no kind.
+export const deviceNameKind=key=>/-[0-9a-f]{8}$/.test(key ?? '') && DEVICE_KINDS.includes(key.slice(0,-9)) ? key.slice(0,-9) : null;
+export async function makeDevice(id) {
+  const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+  const print=await crypto.subtle.digest('SHA-256',await crypto.subtle.exportKey('spki',keys.publicKey));
+  const fingerprint=[...new Uint8Array(print)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const made={privateKey:keys.privateKey,publicKey:keys.publicKey,fingerprint,device_key:deviceKind()+'-'+fingerprint.slice(0,8)};
+  // Kept before the server hears of it: a device the server knows without its key here would be of no use.
+  await vault('readwrite',store=>store.put(made,id));
+  return made;
+}
+
 // Paper entries use the server's published schema and exact version hash. Never collect sensitive or reference facts.
 export function paperFields(row) {
   if (row?.kind !== 'FORM' || row.can_capture !== true || row.in_force !== true || !Array.isArray(row.fields)) return [];
@@ -268,6 +323,8 @@ export function actionSheet(ctx) {
     const dynamic = facts.map((fact,i) => ['fact'+i, types[fact.kind] ?? 'text', fact.required ? 1 : 3, fact]);
     for (const [name,type,group,fact] of [...plan.fields,...dynamic]) {
       if (Object.hasOwn(bound,name)) continue;
+      // Nobody knows the running number of a field's last change. The list of fields does.
+      if (op==='define_attribute' && name==='expected_version') continue;
       const optional = group === 3;
       const title = (fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
         : label('ws.field.' + name,t('ap.task'))) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
@@ -305,14 +362,15 @@ export function actionSheet(ctx) {
       } else if (type === 'enum') {
         control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
       } else if ((name==='rounding' && op==='publish_conversion') || (name==='scheme' && op==='register_barcode') ||
-                 (name==='role_key' && party) || (name==='item_kind' && item)) {
-        const keys = party ? [['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]]
+                 (name==='role_key' && party) || (name==='item_kind' && item) || (!fact && namedFor(name,op))) {
+        const list = !fact && namedFor(name,op);
+        const keys = list ? list.map(([value,word]) => [value,t(word)]) : party ? [['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]]
           : item ? [['GOODS',t('ap.itemFlow.goods')],['SERVICE',t('ap.itemFlow.service')]]
           : name==='rounding' ? [['HALF_EVEN',t('ap.roundEven')]] : [['EAN13','EAN-13']];
         const other = t(party ? 'ap.otherRole' : 'ap.customValue');
         control = picker([...keys,['*',other]],false,false,title);
-        const custom = el('input',{id:party?'ap-role-other':'ap-custom-key',type:'text','aria-label':other,
-          autocapitalize:party?'none':'characters'});
+        const custom = el('input',{id:party?'ap-role-other':list?'ap-other-'+name:'ap-custom-key',type:'text','aria-label':other,
+          autocapitalize:party || list?'none':'characters'});
         extra = el('label',{},other,custom);
         const toggle = () => {
           extra.hidden = custom.disabled = control.value!=='*';
@@ -320,7 +378,9 @@ export function actionSheet(ctx) {
         };
         control.addEventListener('change',toggle);
         toggle();
-        fields.push({name:'customKey',type:'customKey',control:custom});
+        fields.push({name:list?'customKey:'+name:'customKey',type:'customKey',control:custom});
+        // One name and no other to choose from: it is chosen, and can still be changed.
+        if (list?.length===1) control.value = list[0][0];
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
@@ -332,6 +392,19 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (name==='attribute_key' && op==='define_attribute') box.append(el('small',{text:t('ap.key.english')}));
+      if (Object.hasOwn(codeFields,name)) {
+        const [from] = codeFields[name];
+        const fill = () => {
+          if (control.dataset.typed) return;
+          const kind = fields.find(f=>f.name===from)?.control.value;
+          control.value = freeCode(kind==='*' ? '' : kind,data.hierarchy);
+        };
+        control.addEventListener('input',() => { control.dataset.typed = control.value.trim() ? '1' : ''; });
+        control.addEventListener('blur',fill);
+        control.fillCode = fill;
+        box.append(el('small',{text:t('ap.key.codeFilled')}));
+      }
       if (op==='capture_occurrence' && name==='occurred_at') control.step='1';
       if (type==='multi' && siteTime) control.required = !optional;
       if (type === 'confirm') {
@@ -362,6 +435,10 @@ export function actionSheet(ctx) {
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
+    for (const {name,control} of fields) if (control.fillCode) {
+      control.fillCode();
+      fields.find(f=>f.name===codeFields[name][0])?.control.addEventListener('change',control.fillCode);
+    }
     connectivity();
     for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
   }
@@ -371,10 +448,9 @@ export function actionSheet(ctx) {
     target.addEventListener('change', renderFields);
     const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
     const pinned = route.record && ['b04_books','treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
-    const selfDevice = op==='enroll_device';
-    if (targets.length===1 && (pinned || selfDevice || fixedSite || (op==='preview_activation' && route.record))) {
+    if (targets.length===1 && (pinned || fixedSite || (op==='preview_activation' && route.record))) {
       target.value = '0';
-      if (pinned || selfDevice) target.disabled = true;
+      if (pinned) target.disabled = true;
       target.dispatchEvent(new Event('change'));
       if (pinned && op==='b04_publish_chart_of_accounts') {
         target.replaceWith(el('strong',{className:'ap-approved-chart',text:rowTitle(targets[0],0)}));
@@ -438,10 +514,10 @@ export function actionSheet(ctx) {
     for (const { name, type, control, fact } of fields) {
       if (barcode && route.record && name==='item_id' && control.value!==route.record) return;
       if (type==='customKey') continue;
-      if (['role_key','rounding','scheme','item_kind'].includes(name) && control.value==='*') {
-        const custom = fields.find(f=>f.type==='customKey').control;
+      if ((['role_key','rounding','scheme','item_kind'].includes(name) || namedFor(name,op)) && control.value==='*') {
+        const custom = fields.find(f=>f.type==='customKey' && (f.name==='customKey' || f.name==='customKey:'+name)).control;
         if (!custom.value.trim()) { custom.value=''; custom.reportValidity(); return; }
-        input[name] = custom.value.trim();
+        input[name] = namedFor(name,op) ? keyText(custom.value) : custom.value.trim();
         continue;
       }
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
@@ -453,7 +529,7 @@ export function actionSheet(ctx) {
         return;
       }
       if (!raw) continue;
-      const value = barcode && name==='code' ? raw.replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+      const value = op==='define_attribute' && name==='attribute_key' ? keyText(raw) : barcode && name==='code' ? raw.replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
         : type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
@@ -467,6 +543,11 @@ export function actionSheet(ctx) {
       }
       if (fact) (input.values ??= []).push({ key:fact.key, kind:fact.kind, value });
       else input[name] = value;
+    }
+    if (op==='define_attribute') {
+      const last = (data.configuration ?? []).filter(row => row.attribute_key===input.attribute_key && row.entity_kind===input.entity_kind)
+        .map(row => Number(row.version)).filter(Number.isSafeInteger);
+      if (last.length) input.expected_version = Math.max(...last);
     }
     if (!actionPlan(op,spec,catalog,ctx.marker,ws)) return;
     submit.disabled = true;
@@ -695,6 +776,7 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
   method_definitions:'method',record_release_evidence:'method',review_capability_registration:'method',register_capability:'method',
   request_method_definition:'method',register_method_definition:'method',
   operating_expenses:'cost',open_expense_voucher:'cost',register_expense_voucher:'cost',request_operating_expense_approval:'cost',b04_record_operating_expense:'cost',
+  request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
@@ -713,17 +795,18 @@ export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'
   method:['B12','O23'],cost:['B41','S13'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
-export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+export const stepOps=Object.freeze(['business_home','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
   'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval',
   'open_purchase_slip','register_purchase_slip','request_direct_purchase_approval','b04_record_direct_purchase',
   'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment',
   'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
-  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval']);
+  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
+  'request_expense_reversal_approval','b04_reverse_operating_expense']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
-  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_record_operating_expense',
+  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_record_operating_expense','b04_reverse_operating_expense',
   'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
 export function placeScope(rows,kind,id) {

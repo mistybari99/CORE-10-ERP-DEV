@@ -258,11 +258,11 @@ const WRITERS={
   'api.register_bank_account/4':['pay.bank_account'],                    // 147 C-314
   'api.correct_lot_expiry/4':['inv.lot_expiry_correction'],                 // 194 K-171 (1): the expiry date of a lot, C-319
   'api.publish_recipe_bom/4':['mfg.bom','mfg.bom_line','mfg.recipe_version'],   // 196 B5-1 (K-150): a recipe version and its list of materials, C-211
-  'api.release_work_order/4':['mfg.work_order'],                        // 197 B5-2: an order, C-035; the state of an order is written by the three below
-  'api.consume_inputs/4':['mfg.work_order'],                            // 197 B5-2: materials taken, C-036
-  'api.record_yield/4':['mfg.work_order','mfg.yield','mfg.yield_output_line','mfg.yield_waste_line'],   // 198 B5-2: the goods an order made, C-037
-  'api._made_lot/5':['inv.stock_lot'],                                  // 198 B5-2: the lot of goods that were made, private, for the two above and below
-  'api.transform_lot/4':['mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation'],   // 199 B5-2: goods that become other goods, C-038
+  'api.release_work_order/4':['mfg.work_order'],                        // 200 B5-2: an order, C-035; the state of an order is written by the three below
+  'api.consume_inputs/4':['mfg.work_order'],                            // 200 B5-2: materials taken, C-036
+  'api.record_yield/4':['mfg.work_order','mfg.yield','mfg.yield_output_line','mfg.yield_waste_line'],   // 201 B5-2: the goods an order made, C-037
+  'api._made_lot/5':['inv.stock_lot'],                                  // 201 B5-2: the lot of goods that were made, private, for the two above and below
+  'api.transform_lot/4':['mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation'],   // 202 B5-2: goods that become other goods, C-038
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
   'api.set_business_option/4':['pol.option_value'],                     // 165 K-162 (1): the options of a business
 };
@@ -287,7 +287,7 @@ const ROLE={
   LOOKUP:['api._approved_ceiling/6','api._approved_request/7'],
   // 138 (K-156 (5)): shows which approved requests the 056 gate would still take. It decides nothing: private, writes nothing, and every caller is
   // a console read that writes nothing and calls no writer and no gateway of its own (checked below)
-  LISTER:['api._ui_open_requests/3'],
+  LISTER:['api._ui_open_effects/2','api._ui_open_requests/3'],
   OPEN_CORE:['api._open_request/10'],
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
@@ -330,14 +330,14 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // 160 E6: RecordCount stores what was counted and who counted; it books nothing. The difference is C-209 (ADOPT), which refuses the counter
   COUNT:['api.record_count/4'],
-  // 197 B5-2: an order is opened, its materials leave the shelf: both write the order (state, version) and consume no approval. What an order may make
+  // 200 B5-2: an order is opened, its materials leave the shelf: both write the order (state, version) and consume no approval. What an order may make
   // or take is the adopted recipe (ADOPT), a departure from it is judged at RecordYield (ADOPT), which alone completes an order
   ORDER_STEP:['api.consume_inputs/4','api.release_work_order/4'],
-  // 198 B5-2: opens or finds the lot of goods that were made; it decides nothing, its two callers are ADOPT
+  // 201 B5-2: opens or finds the lot of goods that were made; it decides nothing, its two callers are ADOPT
   LOT_OPENER:['api._made_lot/5'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api._ui_vote_void/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
+  READ:['api._ui_business_steps/6','api._ui_vote_void/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 188: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
@@ -380,8 +380,8 @@ const ADOPT={
   'api.manage_cash_shift/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'cash_shift_same_person'/},
   'api.set_business_option/4':{via:'api._adopt_request'},           // 165 K-162 (1): a change that loosens a control, adopted by its requester (a change that does not needs no request)
   'api.publish_recipe_bom/4':{via:'api._adopt_request'},            // 196 B5-1 (K-150 (7)): C-211, a recipe, adopted by its requester
-  'api.record_yield/4':{via:'api._enforce_native_effect'},          // 198 B5-2: C-037, the 056 effect approval when the recipe was not followed
-  'api.transform_lot/4':{via:'api._enforce_native_effect'},         // 199 B5-2: C-038, the 056 effect approval, always
+  'api.record_yield/4':{via:'api._enforce_native_effect'},          // 201 B5-2: C-037, the 056 effect approval when the recipe was not followed
+  'api.transform_lot/4':{via:'api._enforce_native_effect'},         // 202 B5-2: C-038, the 056 effect approval, always
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
@@ -414,7 +414,7 @@ const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_in
 // these four run as their caller (SECURITY INVOKER) and leave the live marker to it, or to the caller of that caller; every other writer refuses outside a live marker itself
 const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13','api._use_customer_advance/6','api._w3_advance_item/6'];
 const PRIMITIVE_CALLERS={
-  'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
+  'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_effects/2','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
@@ -480,7 +480,7 @@ DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c1
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
 for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
 DML_ACL['pur.purchase_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 137: the state follows the receipts
-DML_ACL['mfg.work_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 197: the state follows the steps
+DML_ACL['mfg.work_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 200: the state follows the steps
 DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)
@@ -668,8 +668,8 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.PLATFORM_CONSUMER)chk(f==='api.register_capability/9'?/rv\.reviewer_id\s*=\s*a\.actor_id/.test(body(f)):calls(f,'api._require_platform_review'),f,'consumes a review of another person');
   for(const f of ROLE.PLATFORM_REVIEW_AHEAD)chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'records a review only (independence is checked where it is consumed)');
   o.review_ahead_consumers={'sas.platform_command_review':callersOf('sas.independent_platform_approval'),'pol.capability_registration_review':FNS.filter(x=>/FROM\s+pol\.capability_registration_review/.test(x.body)&&!x.writes.has('pol.capability_registration_review')).map(x=>x.fn)};
-  chk(eq(o.review_ahead_consumers['pol.capability_registration_review'],['api.register_capability/9','api.ui_method_definitions/3'])&&ROLE.READ.includes('api.ui_method_definitions/3'),
-    'pol.capability_registration_review','its only consumer is register_capability (reviewer <> actor); 133 has the one read that shows these rows, pinned READ (writes nothing)');
+  chk(eq(o.review_ahead_consumers['pol.capability_registration_review'],['api._ui_business_steps/6','api.register_capability/9','api.ui_method_definitions/3'])&&['api._ui_business_steps/6','api.ui_method_definitions/3'].every(f=>ROLE.READ.includes(f)),
+    'pol.capability_registration_review','its only consumer is register_capability (reviewer <> actor); 133 has the read that shows these rows and the home of a business asks only whether one is there, both pinned READ (write nothing)');
   chk(/r\.requested_by\s*=\s*a\.actor_id\s+THEN\s+RAISE\s+EXCEPTION\s+'review_by_requester'/.test(body('api.review_resource_policy/4')),'api.review_resource_policy/4','requester refusal');
   chk(/q\s*:=\s*GREATEST\(p_required_reviewer_count,\s*coalesce\(cur\.required_reviewer_count,\s*0\)\)/.test(body('api.request_resource_policy/8')),'api.request_resource_policy/8','quorum floor: at least the count in force');
   chk(/n\s*<\s*r\.required_reviewer_count[^;]*THEN\s+RAISE\s+EXCEPTION\s+'resource_policy_not_approved'/.test(body('api.apply_resource_policy/2'))&&/r\.requested_by\s*<>\s*a\.actor_id/.test(body('api.apply_resource_policy/2')),'api.apply_resource_policy/2','quorum of approvals, requester applies');

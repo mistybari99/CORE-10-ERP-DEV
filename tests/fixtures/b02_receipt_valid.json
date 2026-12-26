@@ -1816,9 +1816,12 @@
    "194_b04_eng_lot_date.sql",
    "195_b04_eng_slip_withdraw.sql",
    "196_b05_mfg_recipe_bom.sql",
-   "197_b05_mfg_work_order.sql",
-   "198_b05_mfg_yield.sql",
-   "199_b05_mfg_transform.sql"
+   "197_ui_business_home.sql",
+   "198_ui_expense_taken_back.sql",
+   "199_b04_pay_options.sql",
+   "200_b05_mfg_work_order.sql",
+   "201_b05_mfg_yield.sql",
+   "202_b05_mfg_transform.sql"
   ],
   "violations": [],
   "changed": {
@@ -2350,15 +2353,29 @@
    "196_b05_mfg_recipe_bom.sql": [
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "197_b05_mfg_work_order.sql": [
+   "197_ui_business_home.sql": [],
+   "198_ui_expense_taken_back.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
+   ],
+   "199_b04_pay_options.sql": [
+    "api._bank_account_needs_review(p_tenant uuid, p_entity uuid)",
+    "api._operating_expense_plan(p_tenant uuid, p_q jsonb)",
+    "api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_bank_account(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "200_b05_mfg_work_order.sql": [
     "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "ops.stock_sheet_schema()",
     "ops.stock_sheet_violation(p_body bytea)"
    ],
-   "198_b05_mfg_yield.sql": [
+   "201_b05_mfg_yield.sql": [
     "api._work_order_state(p_tenant uuid, p_order uuid)"
    ],
-   "199_b05_mfg_transform.sql": []
+   "202_b05_mfg_transform.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4591,7 +4608,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 175,
+   "ops": 178,
    "screens": 41,
    "status_read": "held",
    "visibility": "BUILT"
@@ -10874,7 +10891,8 @@
    "VM-07": "PASS",
    "VM-08": "PASS",
    "VM-09": "PASS",
-   "VM-10": "NOT_RUN"
+   "VM-10": "NOT_RUN",
+   "VM-11": "PASS"
   },
   "b04_ef_postgres": "pass",
   "b04_ef_not_run": {
@@ -11503,6 +11521,26 @@
    "SW-08": "PASS",
    "SW-09": "PASS",
    "SW-10": "NOT_RUN"
+  },
+  "b04_pop_postgres": "pass",
+  "b04_pop_not_run": {
+   "POP-10": [
+    "a screen of the options",
+    "a ruling on a limit for petty cash",
+    "Operational Activation"
+   ]
+  },
+  "b04_pop_cases": {
+   "POP-01": "PASS",
+   "POP-02": "PASS",
+   "POP-03": "PASS",
+   "POP-04": "PASS",
+   "POP-05": "PASS",
+   "POP-06": "PASS",
+   "POP-07": "PASS",
+   "POP-08": "PASS",
+   "POP-09": "PASS",
+   "POP-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {

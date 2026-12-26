@@ -114,7 +114,7 @@ def exercise(info,browser,count):
     expect(form.locator('[role=alert]:visible')).to_be_visible()
     assert not p.writes
     form.locator('#ap-input-site_code').fill('STATION')
-    form.locator('#ap-input-site_kind').fill('SHOP')
+    form.locator('#ap-input-site_kind').select_option('SHOP')
     form.locator('#ap-start-now').check()
     p.allow='create_site'
     submit.click()

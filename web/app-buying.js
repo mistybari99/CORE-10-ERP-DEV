@@ -415,15 +415,20 @@ const REFUSALS={
   payShop:'PAYMENT_ADVANCE_SITE_HELD ADVANCE_OTHER_SHOP_HELD',
   payAbove:'supplier_payment_over_allocated supplier_payment_exceeds_tender allocate_open_item_above_advance allocate_open_item_above_bill open_item_allocation_exceeds_tender',
   payPaper:'supplier_payment_evidence_mismatch supplier_payment_evidence_unknown expense_bank_evidence_mismatch expense_bank_evidence_unknown',
-  tookPart:'expense_same_person payment_same_person',
+  tookPart:'expense_same_person payment_same_person expense_reversal_same_person',
+  // The same words as the list of costs uses for one that cannot be taken back (BACK_WHY).
+  backBank:'EXPENSE_BANK_REVERSAL_HELD',
+  backPaid:'expense_reversal_is_paid',
+  backDrawer:'expense_reversal_custodian_unknown expense_reversal_no_shift expense_reversal_shift_state expense_reversal_cash_account',
+  backChanged:'expense_reversal_other_drawer',
   cashShort:'expense_not_enough_cash',
   drawer:'expense_no_shift expense_shift_state expense_custodian_unknown',
   drawerTime:'expense_before_last_event',
   drawerOpen:'site_cash_drawer_running',
-  period:'expense_period_closed',
+  period:'expense_period_closed expense_reversal_period_closed',
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
-  done:'opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
+  done:'expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed',
   worth:'DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
@@ -433,7 +438,7 @@ const REFUSALS={
   slipTotal:'direct_purchase_total_differs_from_note',
   slipTwice:'direct_purchase_note_no_already_recorded',
   slipOther:'direct_purchase_note_names_another_supplier direct_purchase_note_is_a_delivery_note direct_purchase_note_unknown',
-  account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid',
+  account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
   method:'OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
   profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
   unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD stock_unit_unknown stock_conversion_missing stock_conversion_inexact',
@@ -450,7 +455,7 @@ const REFUSALS={
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
-  changed:'stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  changed:'expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
   time:'effective_time_not_live effective_time_not_after_previous_revision',
   nothing:'account_role_nothing_to_clear account_role_default_needs_account',
   source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
@@ -524,7 +529,10 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
   refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',
   disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf',site_id:'ap.site',
-  expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs'});
+  expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
+  expense_voucher_id:'ap.cost.what'});
+// Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
+const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
@@ -545,6 +553,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
     if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    if (x.kind==='EXPENSE') return [publicName(x.label),publicName(x.site_label),has('ap.cost.from.'+x.paid_from) ? t('ap.cost.from.'+x.paid_from) : '',code(x.account_code),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ');
     if (x.kind==='DRAWER') return [publicName(x.label),x.opened_at ? t('ap.cost.openedAt',{time:stamp(x.opened_at)}) : ''].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
@@ -568,7 +577,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (has('ws.value.'+value)) return t('ws.value.'+value);
     return key==='reason' ? value : null;
   };
-  const wordOf=key=>key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
@@ -889,7 +898,7 @@ export function deskPage(ctx) {
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
   // Approved, and still of no use: the server does not take this approval.
-  const useless=x=>x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : null;
+  const useless=x=>x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? null;
   // Who asked may open it, and once it is approved also who the server says can finish it: somebody with the right who did not approve it.
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
@@ -2146,7 +2155,7 @@ export function deskPage(ctx) {
       state.choices=null;
       if (!state.book) return;
       lists(state.book,'rows','vouchers','requests');
-      if (state.draft.request) state.request=state.book.requests.find(x=>x.request_id===state.draft.request) ?? {state:'CLOSED'};   // the server lists open ones only
+      if (state.draft.request) state.request=[...state.book.requests,...state.book.take_backs ?? []].find(x=>x.request_id===state.draft.request) ?? {state:'CLOSED'};   // the server lists open ones only
       const site=state.draft.fresh && state.site;
       if (!site) return;
       // What a voucher may name is listed at the shop.
@@ -2159,8 +2168,9 @@ export function deskPage(ctx) {
       state.book={...state.book,rows:[...state.book.rows,...body.rows],next_after:body.next_after};
     },
     shop:x=>publicName(x.site_label),
+    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
     about:(x,q=x.expense)=>facts([['ap.site',cost.shop(x)],['ap.cost.what',publicName(q.description)],['ap.cost.amount',money(q.amount,q.currency)],['ap.cost.account',code(x.account_code)],
-      ['ap.cost.from',t('ap.cost.from.'+q.paid_from)],['ap.cost.drawerIs',x.drawer ? [publicName(x.drawer.site_label),t('ap.cost.openedAt',{time:stamp(x.drawer.opened_at)})].filter(Boolean).join(' · ') : ''],['ap.cost.party',publicName(x.party_label)],['ap.desk.bankFrom',code(x.account_alias)],['ap.desk.bankRef',code(q.external_ref)],
+      ['ap.cost.from',t('ap.cost.from.'+q.paid_from)],['ap.cost.drawerIs',cost.till(x.drawer)],['ap.cost.party',publicName(x.party_label)],['ap.desk.bankFrom',code(x.account_alias)],['ap.desk.bankRef',code(q.external_ref)],
       ['ap.desk.due',q.due_date ? ctx.day(q.due_date) : ''],['ap.cost.at',stamp(q.actual_at)+' · '+t('ap.dhaka')]]),
     line:(x,q=x.expense)=>[el('strong',{text:publicName(q.description) || t('ap.cost.voucher')}),' · ',money(q.amount,q.currency),
       el('small',{className:'ap-card-note',text:[cost.shop(x),t('ap.cost.from.'+q.paid_from),stamp(q.actual_at)].filter(Boolean).join(' · ')})],
@@ -2179,9 +2189,44 @@ export function deskPage(ctx) {
         });
       })];
     },
+    // A cost that was written wrongly: taken back whole, with a reason and another person's approval. The right one is a new voucher (K-167 (8)).
+    back(id) {
+      const row=state.book.rows.find(x=>x.expense_id===id), request=draft.request ? state.request : null, lost=useless(request), home=cost.home();
+      // An approval that is of no use any more leaves its reason, not its drawer.
+      if (lost) draft.reason ??= request.reason;
+      const card=el('section',{className:'ap-card'},el('strong',{text:t('ap.read.b04_reverse_operating_expense')}),row ? cost.about(row,row) : facts([['ap.site',cost.shop(request)],['ap.cost.what',publicName(request.description)],['ap.cost.amount',money(request.amount,request.currency)],['ap.cost.account',code(request.account_code)]]),
+        request?.reason && !lost ? facts([['ap.cost.backTo',cost.till(request.drawer)],['ws.field.reason',request.reason]]) : null);
+      if (state.done || row?.taken_back) return done('ap.desk.undone',state.done,card,fresh('ap.read.operating_expenses'));
+      const open=!!request && openRequest(request), pick=row?.take_back?.drawers ?? [], why=BACK_WHY[row?.take_back?.why_not];
+      if (open && !lost) return wrap(card,waiting(request,[button('ap.desk.checkApproval',()=>void work(()=>cost.load())),submit('ap.desk.undoNow',()=>void work(async()=>{
+        state.done=await send('b04_reverse_operating_expense',{expense_id:id,reason:request.reason,...(request.custodian_id ? {custodian_id:request.custodian_id} : {})},state.scope);
+      }))]),home,el('small',{text:t('ap.desk.sameRequest')}));
+      const note=lost ? el('p',{className:'ap-note',role:'note',text:t(lost)}) : request ? waiting(request) : null;
+      if (why) return wrap(card,lost===why ? null : note,el('p',{className:'ap-note',role:'note',text:t(why)}),home);
+      if (!row?.take_back || !state.wide || !on('request_expense_reversal_approval')) return wrap(card,note,home);
+      if (pick.length===1) draft.till=pick[0].custodian_id;
+      return wrap(card,note,el('p',{className:'ap-lead',text:t('ap.desk.undoWhy')}),
+        pick.length>1 ? field('till',t('ap.cost.backTo'),select('till',pick.map(x=>[x.custodian_id,cost.till(x)]),draft.till,x=>{ draft.till=x; }))
+          : pick.length ? facts([['ap.cost.backTo',cost.till(pick[0])]]) : null,
+        // One line, as the server wants it.
+        field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:200,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim();
+          if (pick.length && !pick.some(x=>x.custodian_id===draft.till)) return say('ap.cost.drawerRule');
+          if (!reason) return say('ap.desk.reasonRule');
+          if (!later('until')) return say('ap.desk.untilRule');
+          const said={expense_id:id,reason,...(pick.length ? {custodian_id:draft.till} : {}),valid_until:later('until')};
+          void work(async()=>{
+            draft.request=(await send('request_expense_reversal_approval',once(JSON.stringify(said),()=>said))).approval_request_id;
+            state.once={};
+            await cost.load();
+          });
+        }),home);
+    },
     view() {
       const siteField=()=>r.site || !ctx.sites.length ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
         id=>{ state.draft={site:id,...(draft.fresh ? {fresh:true,what:draft.what,amount:draft.amount} : {})}; void work(()=>cost.load()); }));
+      if (draft.back && state.book) return cost.back(draft.back);
       if (state.done) return done('ap.cost.saved',state.done,fresh('ap.read.operating_expenses'));
       if (!state.book) return wrap(ctx.sites.length ? siteField() : t('ap.sitesNone'),state.site ? el('p',{className:'ap-note',text:t('ap.desk.noPlace')}) : null,again());
 
@@ -2211,6 +2256,7 @@ export function deskPage(ctx) {
       const all=openRequests(state.book.requests,'expense').filter(x=>here(x.expense.site_id)), taken=new Set(all.filter(x=>!x.vote_not_counted).map(x=>x.expense.voucher_id));
       // An approval that does not count leaves its voucher open, and goes from the list once somebody asked again.
       const asked=all.filter(x=>!x.vote_not_counted || !taken.has(x.expense.voucher_id));
+      const backs=openRequests(state.book.take_backs,'expense_id').filter(x=>uuid.test(x.expense_id)), wanted=new Set(backs.filter(x=>!useless(x)).map(x=>x.expense_id));
       const open=state.book.vouchers.filter(x=>here(x.expense.site_id) && !taken.has(x.voucher_id)), rows=state.book.rows.filter(x=>here(x.site_id));
       return wrap(state.wide ? null : siteField(),el('p',{className:'ap-lead',text:t('ap.cost.lead')}),
         on('register_expense_voucher') ? submit('ap.cost.new',()=>{ state.draft={fresh:true,site:draft.site}; void work(()=>cost.load()); }) : null,
@@ -2219,6 +2265,12 @@ export function deskPage(ctx) {
           Object.assign(state,{request:x,error:null});
           draw();
         }),
+        askedCards('ap.read.b04_reverse_operating_expense',backs,x=>[el('strong',{text:publicName(x.description)}),' · ',money(x.amount,x.currency),
+          el('small',{className:'ap-card-note',text:[cost.shop(x),x.reason].filter(Boolean).join(' · ')})],x=>{
+            state.draft={site:draft.site,back:x.expense_id,request:x.request_id};
+            Object.assign(state,{request:x,error:null});
+            draw();
+          }),
         open.length ? [el('h3',{className:'ap-h',text:t('ap.cost.vouchers')}),el('ul',{className:'ap-cards'},open.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',
           onclick:()=>{ state.draft={site:draft.site,voucher:x.voucher_id}; draw(); }},el('span',{className:'ap-row-name'},cost.line(x))))))] : null,
         state.book.more_vouchers===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
@@ -2227,7 +2279,9 @@ export function deskPage(ctx) {
           // Taken back is not paid, though nothing is open on it any more. The sum is struck out, with the day and the reason.
           x.taken_back ? el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:t('ap.desk.undone')}),el('s',{text:money(x.amount,x.currency)}),
             el('small',{className:'ap-card-note',text:[stamp(x.taken_back.at),x.taken_back.reason].filter(Boolean).join(' · ')}))
-          : el('div',{className:'ap-balances'},el('strong',{text:money(x.amount,x.currency)}),x.open===undefined ? null : el('span',{text:whole(x.open) ? t('ap.desk.open')+' '+money(x.open,x.currency) : t('ap.desk.state.CLEARED')})))))]
+          : el('div',{className:'ap-balances'},el('strong',{text:money(x.amount,x.currency)}),x.open===undefined ? null : el('span',{text:whole(x.open) ? t('ap.desk.open')+' '+money(x.open,x.currency) : t('ap.desk.state.CLEARED')}),
+            x.take_back && !wanted.has(x.expense_id) && state.wide && on('request_expense_reversal_approval')
+              ? button('ap.desk.undo',()=>{ state.draft={site:draft.site,back:x.expense_id}; Object.assign(state,{request:null,error:null}); draw(); }) : null))))]
           : !asked.length && !open.length ? el('p',{text:t('ap.cost.none')}) : null,
         state.book.next_after ? button('ap.desk.more',()=>void work(cost.more)) : null,again());
     },

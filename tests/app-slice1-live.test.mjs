@@ -368,6 +368,32 @@ def journey(browser,info,server):
         shot(page,'cost-payables')
         page.close()
 
+        # The cost was a mistake. It is taken back whole: a reason, another person's approval, and nothing is owed for it any more.
+        page=person('head')
+        page.goto(origin+'/#/b/'+business+'/money/B41/f/operating_expenses')
+        tap(page,'ap.desk.undo')
+        page.locator('#reason').fill('Synthetic: the wrong month')
+        tap(page,'ap.desk.ask')
+        says(page,w('ap.desk.waitingWhy'))
+        desk=person('rev1')
+        desk.goto(origin+'/#/o/approvals/O06')
+        desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+        for text in ('Synthetic rent','Synthetic mill','Synthetic: the wrong month','৭৫.৫'): expect(desk.locator('.ap-subject')).to_contain_text(text)
+        expect(desk.locator('.ap-subject [role=note]')).to_have_count(0)
+        shot(desk,'cost-back-subject')
+        desk.close()
+        assert tell('approve ReverseOperatingExpense')=='approved'
+        tap(page,'ap.desk.checkApproval')
+        with page.expect_response(origin+'/api/v1/workspace/b04_reverse_operating_expense') as saved:
+            tap(page,'ap.desk.undoNow')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.desk.undone'))
+        tap(page,'ap.read.operating_expenses')
+        for text in (w('ap.desk.undone'),'Synthetic: the wrong month'): expect(rows(page)).to_contain_text(text)
+        expect(rows(page)).not_to_contain_text(w('ap.desk.open'))
+        shot(page,'cost-back')
+        page.close()
+
     # B17: goods bought at the market without an order. The slip at the shop, the goods, one page closed in between, two approvals, and the stock.
     if info['market']:
         page=person('buyer')
@@ -543,7 +569,7 @@ async function serve(socketDir,database) {
     const {A}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
     const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase,sheets=!!CONSOLE_OPS.b04_record_count,costs=!!CONSOLE_OPS.b04_record_operating_expense;
-    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[]),...(sheets?['IssueStock','RecordDisposition','ApproveCountAdjustment']:[]),...(costs?['RecordOperatingExpense']:[])]);
+    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[]),...(sheets?['IssueStock','RecordDisposition','ApproveCountAdjustment']:[]),...(costs?['RecordOperatingExpense','ReverseOperatingExpense']:[])]);
     for (const action of ['ReverseStockMovement','SetAccountRole','RegisterBankAccount'])
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -597,6 +623,8 @@ async function serve(socketDir,database) {
     if (costs) {
       await grantAt('shop','RegisterExpenseEvidence',siteScope);
       await A.grant('head','RecordOperatingExpense');
+      await A.grant('head','ReverseOperatingExpense');
+      await grantAt('head','ReverseOperatingExpense',siteScope);
     }
     if (sheets) {
       for (const action of ['RegisterStockSheetEvidence','IssueStock','RecordCount']) await grantAt('shop',action,siteScope);

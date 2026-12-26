@@ -70,7 +70,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the sixteen roles, with the four of a sale (174, 189) and the one of making goods (197)');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the sixteen roles, with the four of a sale (174, 189) and the one of making goods (200)');
 });
 
 // ======================================================================== the count sheet
