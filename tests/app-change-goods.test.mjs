@@ -354,6 +354,9 @@ with sync_playwright() as p:
     tap('ap.desk.more')
     expect(app).to_contain_text('CH-৭৭')
     offers('ap.desk.more',0)
+    # ------------------------------------------------ where colours are mixed the same task opens the same page
+    go('/packs/PP1','transform_lot')
+    expect(page.locator('#in-0-item')).to_be_visible()
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit',env:{...process.env,PYTHONUTF8:'1'},timeout:300000});

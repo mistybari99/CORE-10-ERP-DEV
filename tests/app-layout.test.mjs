@@ -89,7 +89,7 @@ with sync_playwright() as p:
           .map(row=>[row.id,row.group.toLowerCase()])""", 'O17 O25 O26 O27 O29 B05 B31 B32 B33 B34 B38 B39 B45 B47 B48 B49 B50 B51 B53 B54 B56 B57 B59 S14 PB1 PB2 PB3 PB6 PB7 PR1 PR2 PR3 PP1 PP2 PP3 PRG PM1 PM2 PM3 PI1 PI2 PC1 PC2 PC3 PC4 PE1 PE2 PS1 PS2 PT1 PT2 PA1 PD1'.split())
         assert len(plans)==53
         # Audit, scenarios, sales, prices and recipes stop being plans as soon as the server has their list.
-        opened=[key for key,op in (('O25','evidence_intents'),('O27','scenario_runs'),('B31','sales'),('B32','sales_setup'),('PB1','recipes'),('PB2','work_orders'),('PB3','transformations'),('PM2','release_work_order'),('PB5','stock_transfers')) if op in catalog['ops']]
+        opened=[key for key,op in (('O25','evidence_intents'),('O27','scenario_runs'),('B31','sales'),('B32','sales_setup'),('PB1','recipes'),('PB2','work_orders'),('PB3','transformations'),('PM2','release_work_order'),('PP1','transform_lot'),('PB5','stock_transfers')) if op in catalog['ops']]
         plans=[row for row in plans if row[0] not in opened]
         for key,group in plans:
             base='o/' if key.startswith('O') else 'b/'+business+'/'
