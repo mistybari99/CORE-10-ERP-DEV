@@ -98,15 +98,13 @@ await test('PCS-01',async(o,ok)=>{
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?cash_'} ORDER BY 1`).map(r=>r.f);
   ok(eq(o.writers,['api._post_cash_count_difference','api._record_cash_handover','api._record_cash_shift_action']),'only the three writers write a cash table');
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
-  // since 232 these select policies ask for the marker once per statement (the form of 122); the rows they admit are the same
-  const ONCE=MARK.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced, has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd,
       has_table_privilege('c10_definer',c.oid,'DELETE') del, has_table_privilege('c10_app_writer',c.oid,'SELECT') app_r, has_table_privilege('c10_app_writer',c.oid,'INSERT') app_w,
       (SELECT array_agg(g.tgname::text ORDER BY g.tgname) FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND g.tgtype & 7 = 7 AND g.tgenabled='O') trg,
       (SELECT count(*)::int FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgfoid='iam.reject_identity_retarget'::regproc AND g.tgenabled='O') kept,
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${TABLES}::regclass[]) ORDER BY 1`;
-  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&x.kept===1&&eq(x.trg,['guard_b04_producer',...(x.t==='pay.cash_custody'?['handover_fits_its_drawers']:x.t==='pay.cash_shift'?['site_not_closed']:[])])&&eq(x.pol,{c10_definer_select:ONCE,c10_definer_insert:MARK})),
+  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&x.kept===1&&eq(x.trg,['guard_b04_producer',...(x.t==='pay.cash_custody'?['handover_fits_its_drawers']:x.t==='pay.cash_shift'?['site_not_closed']:[])])&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),
     'the three tables: forced row security, INSERT for the definer only, append-only, the producer guard, policies bound to tenant and live marker, nothing for the app role');
   o.uses=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='check_w4_cash_ledger_use' AND tgenabled='O' ORDER BY 1`).map(r=>r.t);ok(eq(o.uses,['fin.open_item','pay.bank_account']),'the ledger account use is also checked from the side of a bank account and of an open item');
   o.fk=(await admin`SELECT conname n FROM pg_constraint WHERE contype='f' AND convalidated AND conname = ANY(${['cash_shift_evidence_id_fkey','cash_shift_occurrence_id_fkey','cash_shift_actor_id_fkey','cash_shift_cash_ledger_account_id_fkey','cash_shift_event_shift_id_fkey',

@@ -201,10 +201,9 @@ await test('F-01',async(o,ok)=>{
 
 await test('F-02',async(o,ok)=>{
   const bind='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))';
-  const once=bind.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');   // the select policy asks for the marker once per statement since 224; the same rows
   for(const [t,g] of [['fiscal_period','guard_b04_fiscal_period_producer:7:fin.guard_b04_fiscal_period_insert'],['account','guard_b04_account_producer:7:fin.guard_b04_account_insert']]){
     o[t+'_policies']=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='fin' AND tablename=${t} ORDER BY 1`).map(r=>r.p);
-    ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+bind,'c10_definer_select:SELECT:{c10_definer}:'+once+':']),t+': exact policies bound to the live marker');
+    ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+bind,'c10_definer_select:SELECT:{c10_definer}:'+bind+':']),t+': exact policies bound to the live marker');
     const cons=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${'fin.'+t})`).map(r=>r.d);
     ok(cons.includes('FOREIGN KEY (synthetic_marker_id) REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT'),t+': marker FK');
     const [n]=await admin`SELECT attnotnull FROM pg_attribute WHERE attrelid=to_regclass(${'fin.'+t}) AND attname='synthetic_marker_id'`;ok(n?.attnotnull===true,t+': marker NOT NULL');

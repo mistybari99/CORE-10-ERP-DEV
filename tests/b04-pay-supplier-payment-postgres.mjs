@@ -143,14 +143,12 @@ await test('PSP-01',async(o,ok)=>{
     'tender_bank_account_id_fkey','tender_party_id_fkey','tender_evidence_id_fkey','tender_bank_ledger_account_id_fkey']}) ORDER BY 1`).map(r=>r.n);ok(o.more.length===7,'three column checks and the four links of a tender (bank account, party, evidence, ledger account)');
   o.notnull=(await admin`SELECT attnotnull n FROM pg_attribute WHERE attrelid='fin.open_item_allocation'::regclass AND attname='tender_id'`)[0].n;ok(o.notnull,'an allocation without a tender cannot be stored');
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
-  // since 232 these select policies ask for the marker once per statement (the form of 122); the rows they admit are the same
-  const ONCE=MARK.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced, has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd,
       has_table_privilege('c10_definer',c.oid,'DELETE') del, has_table_privilege('c10_app_writer',c.oid,'SELECT') app_r, has_table_privilege('c10_app_writer',c.oid,'INSERT') app_w,
       (SELECT array_agg(g.tgname::text ORDER BY g.tgname) FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND g.tgtype & 7 = 7 AND g.tgenabled='O') trg,
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
-  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:ONCE,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
+  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
   ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_customer_advance','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_customer_cash_reversal','guard_allocation_not_an_expense','guard_allocation_not_taken_back','guard_open_item_not_taken_back'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer','tender_gives_back_a_payment','tender_gives_back_an_advance']}),
     'each has its producer guard, which fires before 087\'s own check');
   o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];

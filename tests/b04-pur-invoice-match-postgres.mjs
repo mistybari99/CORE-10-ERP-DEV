@@ -132,8 +132,8 @@ await test('PIM-01',async(o,ok)=>{
       (SELECT pg_get_expr(q.polqual,q.polrelid) FROM pg_policy q WHERE q.polrelid=c.oid AND q.polname='c10_definer_select') u
     FROM pg_class c WHERE c.oid = ANY(${[...W2,'mdm.conversion','mdm.item','org.location','fin.fiscal_period']}::regclass[])`).map(r=>[r.t,r.f?r.u:'NOT FORCED']));
   ok([...(E4?[]:HELD4),'mdm.conversion','mdm.item','org.location'].every(t=>o.rls[t]==='(tenant_id = aud.rls_tenant())')
-    &&[...(E4?HELD4:[]),...OPEN3].every(t=>o.rls[t]==='((tenant_id = aud.rls_tenant()) AND (( SELECT sas.live_synthetic_marker() AS live_synthetic_marker) IS NOT NULL))')
-    &&o.rls['fin.fiscal_period']==='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = ( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)))',
+    &&[...(E4?HELD4:[]),...OPEN3].every(t=>o.rls[t]==='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))')
+    &&o.rls['fin.fiscal_period']==='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))',
     'forced row security with the definer tenant policy on the tenant tables the plan reads; the three match tables (118) and fiscal periods are bound to the live marker too');
   o.k1_new=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler LIKE '%supplier_invoice%' AND handler<>'match_supplier_invoice'`)[0].n;
   ok(o.k1_new===0,'no K-1 row: the core is not a command');
