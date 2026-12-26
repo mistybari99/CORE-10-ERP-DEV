@@ -38,9 +38,10 @@ const ACTIONS={
     'MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation',
     'RegisterBankAccount','RegisterBankPaymentEvidence','RegisterExpenseEvidence','RecordOperatingExpense',
     'ReverseOperatingExpense','CorrectLotExpiry','WithdrawPurchaseSlip','PublishRecipeBOM',
-    'ReclassifyOperatingExpense','SetAccountName','ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','TransformLot','ReverseYield','CancelWorkOrder'],
+    'ReclassifyOperatingExpense','SetAccountName','ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','TransformLot','ReverseYield','CancelWorkOrder',
+    'SetBusinessOption','RegisterStockSheetEvidence'],
   approver:['ReviewAction','TransitionRequest'],clerk:['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1']};
-const PEOPLE=Object.keys(ACTIONS),SCOPES=5,EACH=39,NEW=4,LAST=4,MADE=9;      // the root, the entity, the business and two sites; 34 + 2 + 3 actions, four of them later, four later still, nine last
+const PEOPLE=Object.keys(ACTIONS),SCOPES=5,EACH=41,NEW=4,LAST=4,MADE=11;      // the root, the entity, the business and two sites; 36 + 2 + 3 actions, four of them later, four later still, eleven last
 
 if (process.argv.length===2) {
   test('Demo members: ON gives three people exactly their own actions, OFF revokes them, only in the demo workspace',()=>{
@@ -245,7 +246,7 @@ async function exercise(host) {
     assert.deepEqual(D.delta(c4,await D.census()),{'aud.audit_record':1,'ops.command_receipt':1,'ops.occurrence':1,'sas.platform_authority_grant':2,'sas.trust_isolation_class':2});
     assert.deepEqual(await platform(),[...SET('ACTIVE'),...SET('REVOKED')].sort());await reach(true);await batchAgain('demo members: ON, 0 grants written, platform access ON','batch after ON');
     assert.deepEqual((await admin`SELECT c.result_projection->>'state' s,(c.result_projection->>'by_batch')::boolean b,c.actor_id=${OWNER} o,jsonb_array_length(c.result_projection->'grant_ids') n FROM ops.command_receipt c
-      WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['ON',true,false,20],['ON',true,false,20],['ON',true,false,45],['OFF',false,true,196],['OFF',false,true,0],['ON',false,true,195],['ON',true,false,0]]);
+      WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['ON',true,false,20],['ON',true,false,20],['ON',true,false,55],['OFF',false,true,206],['OFF',false,true,0],['ON',false,true,205],['ON',true,false,0]]);
 
     // the Owner may give the clerk the three rights of the valuation method (K-160 (3)) and the fifteen of the counter sale (K-192 (2)(a)) on screen, SwitchContext
     // among them (a page finds the shop of a person through it):

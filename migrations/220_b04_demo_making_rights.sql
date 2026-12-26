@@ -1,4 +1,4 @@
--- THE DEMO WORKSPACE, WHO MAY MAKE GOODS (C10-INTEGRATOR, lane L0; Center K-174, K-191 (6), K-198 (6), K-197 (3); the Owner's standing yes for rights inside
+-- THE DEMO WORKSPACE, WHO MAY MAKE GOODS (C10-INTEGRATOR, lane L0; Center K-174, K-191 (6), K-198 (6), K-197 (3), K-209 (1); the Owner's standing yes for rights inside
 -- the option "demo members": DEMO-RIGHTS-STANDING, E-140, E-141). Only the DEV demo workspace (sas.tenant.setup_key 'demo-preview-owner'); only under the live
 -- synthetic marker.
 --
@@ -6,7 +6,10 @@
 --      ReleaseWorkOrder, ConsumeInputs, ReturnInputs, RecordYield and TransformLot (213 to 215), ReverseYield and CancelWorkOrder (216).
 --      A yield that did not follow its recipe, every transformation, a yield taken back and an order cancelled still need another person's yes; the demo's
 --      approver gives it. The Owner still holds no approval action.
---   2. ReclassifyOperatingExpense (210) and SetAccountName (217) are in the registry now, so they stand in the list with the others. The list of rights
+--   2. TWO RIGHTS without which none of these can begin (C10-FLOW walked it, K-209 (1)): SetBusinessOption, because making goods (pack.production) is off until
+--      a business switches it on; RegisterStockSheetEvidence, because every taking, giving back and yield needs its paper. An option that loosens a control
+--      still needs another person's yes.
+--   3. ReclassifyOperatingExpense (210) and SetAccountName (217) are in the registry now, so they stand in the list with the others. The list of rights
 --      that wait for their commands (201) is empty and goes.
 --
 -- Everything else in api._switch_demo_members is the body of 201 word for word; its hash is checked first. Who else may hold what does not change.
@@ -22,7 +25,7 @@ DO $check$ BEGIN
          IS DISTINCT FROM '3c0ec1da9060aa43c40f6b2c983ff944bffd3c4b55cc05264accfbb30230176e' THEN
         RAISE EXCEPTION '220: the demo members switch is not the one of 201' USING ERRCODE='55000'; END IF;
     IF (SELECT count(*) FROM iam.grantable_action g WHERE g.action_key IN ('ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','TransformLot','ReverseYield','CancelWorkOrder',
-          'ReclassifyOperatingExpense','SetAccountName'))<>9 THEN
+          'ReclassifyOperatingExpense','SetAccountName','SetBusinessOption','RegisterStockSheetEvidence'))<>11 THEN
         RAISE EXCEPTION '220: a right of making goods, of a cost moved or of an account name is not in the registry' USING ERRCODE='55000'; END IF;
 END $check$;
 
@@ -43,7 +46,8 @@ DECLARE
         'CorrectLotExpiry','WithdrawPurchaseSlip','PublishRecipeBOM',                                     -- C-319, C-320, C-211 (194 to 196)
         'ReclassifyOperatingExpense','SetAccountName',                                                    -- C-326, C-325: they waited for their commands in 201
         'ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','TransformLot',                   -- 220: goods made from other goods
-        'ReverseYield','CancelWorkOrder'];                                                                -- 220: a yield taken back, an order cancelled
+        'ReverseYield','CancelWorkOrder',                                                                 -- 220: a yield taken back, an order cancelled
+        'SetBusinessOption','RegisterStockSheetEvidence'];                                                -- 220: making goods switched on, and its papers
     c_approver constant text[] := ARRAY['ReviewAction','TransitionRequest'];
     c_clerk constant text[] := ARRAY['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'];
     -- not given here: the Owner may give these on screen, the three of the valuation method to the clerk only (K-160 (3)), those of the counter sale to the
