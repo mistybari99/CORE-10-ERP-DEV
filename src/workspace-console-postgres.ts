@@ -161,6 +161,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  // 207 reader: the way of every chart of accounts, and the accounts of one paper.
+  charts:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.chart_definitions(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)??null}::uuid)`}),
   // 132 reader: the steps of the method definition path at the workspace root.
   method_definitions:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_method_definitions(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
@@ -249,6 +251,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 // C-299 (#280): only the two pairs admitted by 105. A retry must keep its original quarantine object id.
+// a chart of accounts (084, 207): its family and the schema of its paper
+const CHART={family:'account_definition_ref',schema:'b04.chart_of_accounts.r1'};
 const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
   const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
     subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
@@ -383,6 +387,11 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.schema_version as string},${[] as string[]}::uuid[],${i.proof_id as string}::uuid,${t}::uuid,${i.review_id as string}::uuid,${k})`),
   request_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_method_definition(${s},${t}::uuid,${sc}::uuid,${i.action_key as string},
     ${i.version_key as string},${i.schema_version as string},${i.artifact_id as string}::uuid,${i.artifact_hash as string},${i.intent_id as string}::uuid,${i.valid_until as string}::timestamptz,${k}::text)`),
+  // the typed forms of 065 and 084: the family and its schema are said here, once
+  request_chart_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_method_definition(${s},${t}::uuid,${sc}::uuid,${CHART.family}::text,${i.chart_key as string}::text,
+    ${i.version_key as string}::text,${CHART.schema}::text,${i.artifact_id as string}::uuid,${i.artifact_hash as string}::text,${i.intent_id as string}::uuid,${i.valid_until as string}::timestamptz,${k}::text)`),
+  register_chart_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_method_definition(${s},${t}::uuid,${sc}::uuid,${CHART.family}::text,${i.approval_id as string}::uuid,
+    ${i.effective_from as string}::timestamptz,NULL::timestamptz,${k}::text)`),
   register_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_method_definition(${s},${t}::uuid,${sc}::uuid,${i.approval_id as string}::uuid,
     ${i.effective_from as string}::timestamptz,${(i.effective_to as string|undefined)??null}::timestamptz,${k}::text)`),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
@@ -566,6 +575,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
+  charts:['api.chart_definitions'],request_chart_definition:['api.request_method_definition'],register_chart_definition:['api.register_method_definition'],
   method_definitions:['api.ui_method_definitions'],record_release_evidence:['api.record_evidence'],review_capability_registration:['api.review_capability_registration'],
   register_capability:['api.register_capability'],request_method_definition:['api.request_method_definition'],register_method_definition:['api.register_method_definition'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],

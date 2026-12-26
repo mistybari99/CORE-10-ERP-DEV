@@ -7,7 +7,7 @@
 --   * api._ui_request_state (new, private): that one question, for every read.
 --   * api._ui_open_requests: every list of the requests with an amount has it from here, for as long as the approval would have counted, and until somebody has asked again for the same.
 --   * the home of a business: an approval that no longer counts is no step that is done; the step is to ask, as before the request.
---   * Replaced: api._ui_open_requests (154), api.ui_account_roles (212), api.ui_bank_accounts (212), api.ui_business_options (165), api.ui_stock_documents (161), api.ui_opening_plan (212), api.ui_method_definitions (133), api.ui_b04_books (114), api.ui_b04_treasury (114), api.ui_my_requests (078), api.ui_review_subject (170), api._ui_business_steps (197), api.ui_work_orders (211).
+--   * Replaced: api._ui_open_requests (154), api.ui_account_roles (212), api.ui_bank_accounts (212), api.ui_business_options (165), api.ui_stock_documents (161), api.ui_opening_plan (212), api.ui_method_definitions (133), api.ui_b04_books (114), api.ui_b04_treasury (114), api.ui_my_requests (078), api.ui_review_subject (170), api._ui_business_steps (197), api.chart_definitions (207), api.ui_work_orders (211).
 -- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '213' in the messages and 205 in the comments. Tests: tests/app-ask-again.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_open_requests(text,uuid,text)')) IS DISTINCT FROM '9d9e8ec9c7d194bb897bdb0a06e817dd92892c8c64990eded0d7e86c36cca03f' THEN
@@ -34,6 +34,8 @@ DO $check$ BEGIN
         RAISE EXCEPTION '213 base differs from the reviewed body of api.ui_review_subject (170)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_business_steps(uuid,uuid,uuid,uuid,boolean,jsonb)')) IS DISTINCT FROM '9bfd4ee8e9e4ecfc529c11850f95c99e7de78817646ae1513e581458566a1535' THEN
         RAISE EXCEPTION '213 base differs from the reviewed body of api._ui_business_steps (197)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.chart_definitions(text,uuid,uuid,uuid)')) IS DISTINCT FROM '111be9ca713a799a5123e20be11275989d7bbc9b8e4d4aa8a60fff63dd835d7f' THEN
+        RAISE EXCEPTION '213 base differs from the reviewed body of api.chart_definitions (207)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_work_orders(text,uuid,uuid,uuid,uuid,text)')) IS DISTINCT FROM '8ce460dd2f0f74868b197c680ba68520eb3b1eb44cb482fa1336b3f0bf984f54' THEN
         RAISE EXCEPTION '213 base differs from the reviewed body of api.ui_work_orders (211)' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('pol.approvers_current(uuid,uuid,timestamptz)') IS NULL THEN RAISE EXCEPTION '213 requires 205' USING ERRCODE='55000'; END IF;
@@ -47,7 +49,10 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                  AND NOT EXISTS (SELECT FROM pol.review_intent_binding b WHERE b.tenant_id=p_tenant AND b.request_id=p_request AND b.intent_version='CR-B02-REQUEST-LIFECYCLE-E/v1' AND clock_timestamp()>=b.valid_until)
                  AND NOT EXISTS (SELECT FROM pol.approval_stage_assignment g JOIN pol.default_approval_route o ON o.tenant_id=p_tenant AND o.id=g.default_route_id WHERE g.tenant_id=p_tenant AND g.request_id=p_request
                       AND clock_timestamp() >= (SELECT max(d.reviewed_at) FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=p_request AND d.decision='APPROVE')
-                                               + make_interval(mins => (o.parameters->>'expiry_minutes')::integer)) THEN p_state
+                                               + make_interval(mins => (o.parameters->>'expiry_minutes')::integer))
+                 -- and an approval of the default route counts no more once the workspace adopted a setting (133, 164, 208: APPROVAL_ROUTE_SUPERSEDED)
+                 AND NOT EXISTS (SELECT FROM pol.approval_stage_assignment g JOIN pol.action_request r ON r.tenant_id=p_tenant AND r.id=g.request_id WHERE g.tenant_id=p_tenant AND g.request_id=p_request
+                      AND g.default_route_id IS NOT NULL AND NOT coalesce(pol.default_route_serves(p_tenant, r.scope_id, r.action_key, r.payload), false)) THEN p_state
                 -- where a used approval is written down: the enforcement of an amount (035) and the five tables of 205
                 WHEN EXISTS (SELECT FROM pol.effect_enforcement e WHERE e.tenant_id=p_tenant AND e.approval_request_id=p_request)
                   OR EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=p_request AND (
@@ -918,6 +923,79 @@ BEGIN
         can := NULL;
     END LOOP;
     RETURN result;
+END $$;
+
+CREATE OR REPLACE FUNCTION api.chart_definitions(p_subject text, p_tenant uuid, p_scope uuid, p_artifact uuid)
+RETURNS TABLE (kind text, id uuid, chart_key text, version_key text, state text, artifact_id uuid, digest text, intent_id uuid, approval_id uuid, mine boolean,
+               valid_from timestamptz, valid_to timestamptz, created_at timestamptz, account_count integer, accounts jsonb)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); fam constant text := 'account_definition_ref'; ver constant text := '^(.+)/([1-9][0-9]{0,8})$';
+        ok boolean; a text; me uuid; at timestamptz;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
+    IF p_tenant IS NULL OR p_scope IS NULL OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id = p_tenant AND s.id = p_scope AND s.scope_kind = 'TENANT') THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    ok := coalesce(api._ui_owner_reads(p_subject, p_tenant, p_scope), false) OR api._ui_may_vote(p_subject, p_tenant);
+    IF NOT ok THEN
+        FOREACH a IN ARRAY ARRAY['RegisterRuleDefinition','RegisterRuleDefinitionEvidence','PublishChartOfAccounts'] LOOP
+            BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, a); ok := true; EXIT; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+        END LOOP;
+    END IF;
+    IF NOT ok THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
+    PERFORM api._aud_context(p_tenant);
+    at := clock_timestamp();
+    RETURN QUERY
+      WITH def AS (
+        SELECT d.* FROM pol.registered_definition d WHERE d.tenant_id = p_tenant AND d.scope_id = p_scope AND d.family_key = fam),
+      paper AS (
+        SELECT ar.id AS artifact, ar.content_hash::text AS dg, ar.created_at AS handed, it.id AS intent, it.version_key AS vk, it.expires_at AS until, c.actor_id AS who,
+               CASE WHEN encode(sha256(ar.object_bytes), 'hex') = ar.content_hash::text THEN api._ui_b04_json(ar.object_bytes) END AS doc
+          FROM ops.evidence_intent it
+          JOIN ops.artifact_typed_subject ts ON ts.tenant_id = p_tenant AND ts.rule_definition_intent_id = it.id
+          JOIN ops.artifact_provenance pv ON pv.tenant_id = p_tenant AND pv.id = ts.provenance_id
+          JOIN ops.evidence_artifact ar ON ar.tenant_id = p_tenant AND ar.id = pv.artifact_id
+          JOIN ops.command_receipt c ON c.tenant_id = p_tenant AND c.id = pv.producer_receipt_id
+         WHERE it.tenant_id = p_tenant AND it.scope_id = p_scope AND it.intent_kind = 'RULE_DEFINITION' AND it.target_key = fam
+         ORDER BY ar.created_at DESC, ar.id LIMIT 200),
+      way AS (
+        SELECT 'NEXT'::text AS k, NULL::uuid AS i, x.ck, x.ck||'/'||(max(x.n) + 1)::text AS vk, 'OPEN'::text AS st, NULL::uuid AS artifact, NULL::text AS dg, NULL::uuid AS intent,
+               NULL::uuid AS approval, NULL::boolean AS own, NULL::timestamptz AS vf, NULL::timestamptz AS vt, NULL::timestamptz AS made
+          FROM (SELECT substring(d.version_key FROM ver) AS ck, substring(d.version_key FROM '/([1-9][0-9]{0,8})$')::bigint AS n FROM def d) x GROUP BY x.ck
+        UNION ALL
+        SELECT 'PAPER', p.artifact, substring(p.vk FROM ver), p.vk,
+               CASE WHEN EXISTS (SELECT FROM def d WHERE d.definition_artifact_id = p.artifact) THEN 'REGISTERED'
+                    WHEN fin.chart_definition_violation(p.doc) IS NOT NULL OR p.doc->>'chart_key' IS DISTINCT FROM substring(p.vk FROM ver) OR p.doc->>'scope_id' <> p_scope::text THEN 'INVALID'
+                    WHEN EXISTS (SELECT FROM def d WHERE d.version_key = p.vk) THEN 'VERSION_TAKEN'
+                    WHEN p.until <= at THEN 'EXPIRED' ELSE 'READY' END,
+               p.artifact, p.dg, p.intent, NULL, p.who = me, NULL, p.until, p.handed
+          FROM paper p
+        UNION ALL
+        (SELECT 'REQUEST', q.id, q.payload->>'definition_key', q.payload->>'version_key', api._ui_request_state(p_tenant, q.id, q.state), (q.payload->>'definition_artifact_id')::uuid, q.payload->>'definition_hash',
+                (q.payload->>'evidence_intent_id')::uuid,
+                CASE WHEN api._ui_request_state(p_tenant, q.id, q.state) = 'APPROVED' AND NOT EXISTS (SELECT FROM pol.registered_definition d JOIN pol.review_decision y ON (y.tenant_id, y.id) = (d.tenant_id, d.approval_id)
+                                                                WHERE d.tenant_id = p_tenant AND y.request_id = q.id)
+                     THEN (SELECT y.id FROM pol.review_decision y WHERE y.tenant_id = p_tenant AND y.request_id = q.id AND y.decision = 'APPROVE' ORDER BY y.reviewed_at DESC, y.id LIMIT 1) END,
+                q.requested_by = me, NULL, b.valid_until, q.created_at
+           FROM pol.action_request q LEFT JOIN pol.review_intent_binding b ON b.tenant_id = p_tenant AND b.request_id = q.id
+          WHERE q.tenant_id = p_tenant AND q.scope_id = p_scope AND q.action_key = 'RegisterRuleDefinition' AND q.payload->>'family_key' = fam
+          ORDER BY q.created_at DESC, q.id LIMIT 200)
+        UNION ALL
+        SELECT 'CHART', d.id, substring(d.version_key FROM ver), d.version_key,
+               CASE WHEN d.effective_from > at THEN 'FUTURE' WHEN d.effective_to <= at THEN 'ENDED' ELSE 'CURRENT' END,
+               d.definition_artifact_id, d.definition_hash, NULL, d.approval_id, NULL, d.effective_from, d.effective_to, NULL
+          FROM def d)
+      SELECT w.k, w.i, w.ck, w.vk, w.st, w.artifact, w.dg, w.intent, w.approval, w.own, w.vf, w.vt, w.made,
+             CASE WHEN jsonb_typeof(b.doc->'accounts') = 'array' THEN jsonb_array_length(b.doc->'accounts') END,
+             CASE WHEN w.artifact = p_artifact THEN b.doc->'accounts' END
+        FROM way w LEFT JOIN LATERAL (
+          SELECT CASE WHEN encode(sha256(e.object_bytes), 'hex') = w.dg THEN api._ui_b04_json(e.object_bytes) END AS doc
+            FROM ops.evidence_artifact e WHERE e.tenant_id = p_tenant AND e.id = w.artifact) b ON true
+       ORDER BY w.k, w.made DESC NULLS LAST, w.vf DESC NULLS LAST, w.vk, w.i;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 CREATE OR REPLACE FUNCTION api.ui_work_orders(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_after uuid, p_show text) RETURNS jsonb

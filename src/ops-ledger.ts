@@ -60,6 +60,12 @@ export const LEDGER_OPS = {
   // by other people, and then carried out by the person who asked: set_account_role with the same fields and the review_id the read gives.
   request_account_role_change:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:ACCOUNT_ROLES,account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
     reason:'text',valid_until:'instant'}),requiresReads:['account_roles']},
+  // K-189 (2), K-196 (207, 208): a chart of accounts on the public way: the paper (open_evidence_intent and register_rule_definition_evidence, family account_definition_ref),
+  // the request, another person's review, the registration by who asked. b04_publish_chart_of_accounts then gives it to a legal entity. charts names every value these take,
+  // and with artifact_id the accounts of that paper, for the one who votes and for the next version.
+  charts:R({artifact_id:'uuid?'}),
+  request_chart_definition:{...C('RegisterRuleDefinition',{chart_key:'key',version_key:'key',artifact_id:'uuid',artifact_hash:'hash',intent_id:'uuid',valid_until:'instant'}),requiresReads:['charts']},
+  register_chart_definition:{...C('RegisterRuleDefinition',{approval_id:'uuid',effective_from:'instant'}),requiresReads:['charts']},
   b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
   // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key

@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "5618c7f055b2a685f42b3568e3677f084e0a44ec7c3c73c6a8bc77ea649ed78a",
+ "source_sha256": "6914579b6e6ce7856ce3ded9ed2d5b2e02f0a41af1d34a16c9f0c94827b7f22c",
  "inputs": 279,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 279,
+  "ops": 282,
   "covered": 264,
   "held": 84,
-  "gap_functions": 129
+  "gap_functions": 128
  },
  "ops": [
   {
@@ -6878,6 +6878,68 @@
    "covered": true
   },
   {
+   "op": "charts",
+   "route": "POST /api/v1/workspace/charts",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.chart_definitions",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_chart_definition",
+   "route": "POST /api/v1/workspace/request_chart_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_chart_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_chart_definition",
+   "route": "POST /api/v1/workspace/register_chart_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_chart_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_register_chart_definition",
    "route": "POST /api/v1/workspace/b04_register_chart_definition",
    "kind": "command",
@@ -13711,10 +13773,6 @@
   {
    "function": "api.account_names",
    "migration": "204_b04_eng_account_names.sql"
-  },
-  {
-   "function": "api.chart_definitions",
-   "migration": "207_b04_eng_chart_paper.sql"
   },
   {
    "function": "api.stock_transfers",

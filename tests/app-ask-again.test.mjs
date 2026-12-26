@@ -180,15 +180,13 @@ async function exercise(socketDir,database) {
     const bank2={entity_id:entity,account_alias:'second-bank',currency:'XTS',masked_reference:'**** 0002',ledger_account_id:(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,'1030','ASSET',NULL::text) AS id`)[0].id};
     const newBank=(await done('owner','request_bank_account',{...bank2,reason:'Synthetic: a second bank',valid_until:until()},A.R)).request_id,register=review_id=>send('owner','register_bank_account',{...bank2,review_id},leaf);
     const bankRow=async()=>(await read('owner','bank_accounts',{entity_id:entity},leaf)).requests.find(r=>r.request_id===newBank),kept=await lost('owner',newBank,async()=>(await read('owner','bank_accounts',{entity_id:entity},leaf)).requests.find(r=>r.request_id===newBank),register);
-    // FIXTURE: approved on the default route instead, now and longer ago than such an approval stands
+    // FIXTURE: approved on the default route instead: this workspace has a setting since, so that approval counts no more (the time it stands: tests/app-charts.test.mjs)
     {const [{p}]=await admin`SELECT DISTINCT policy_version_id p FROM pol.approval_stage_assignment WHERE tenant_id=${A.T} AND request_id=${newBank}`;
-      const [{id:route,mins}]=await admin`SELECT id, (parameters->>'expiry_minutes')::int mins FROM api._default_approval_route(${A.T}::uuid)`;
-      const as=(policy_version_id,default_route_id,later)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
-        await tx`UPDATE pol.approval_stage_assignment SET policy_version_id=${policy_version_id}, default_route_id=${default_route_id} WHERE tenant_id=${A.T} AND request_id=${newBank}`;
-        await tx`UPDATE pol.review_decision SET reviewed_at=reviewed_at+${later}::int*interval '1 minute' WHERE tenant_id=${A.T} AND request_id=${newBank}`;});
-      await as(null,route,0);assert.equal((await bankRow()).state,'APPROVED');
-      await as(null,route,-mins);const late=await bankRow();assert.deepEqual([late.state,late.review_id],['ASK_AGAIN',null]);await quiet(async()=>assert.notEqual((await register(kept)).status,200));
-      await as(p,null,mins);assert.equal((await bankRow()).review_id,kept);}
+      const [{id:route}]=await admin`SELECT id FROM api._default_approval_route(${A.T}::uuid)`;
+      const as=(policy_version_id,default_route_id)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+        await tx`UPDATE pol.approval_stage_assignment SET policy_version_id=${policy_version_id}, default_route_id=${default_route_id} WHERE tenant_id=${A.T} AND request_id=${newBank}`;});
+      await as(null,route);const late=await bankRow();assert.deepEqual([late.state,late.review_id],['ASK_AGAIN',null]);await quiet(async()=>assert.equal((await register(kept)).status,409));
+      await as(p,null);assert.equal((await bankRow()).review_id,kept);}
     assert.equal((await register(kept)).status,200);await may('rev1',false);assert.equal(await subject('owner',newBank),'ADOPTED');await may('rev1',true);
 
     // a period, in the page of the books; its command needs the right at the legal entity too
