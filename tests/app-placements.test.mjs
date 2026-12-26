@@ -30,7 +30,11 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   b04_record_disposition:'RecordDisposition',b04_record_count:'RecordCount',request_count_approval:'ApproveCountAdjustment',b04_approve_count_adjustment:'ApproveCountAdjustment',
   publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute',
   record_release_evidence:'RecordEvidence',review_capability_registration:'ReviewCapabilityRegistration',register_capability:'RegisterCapability',
-  request_method_definition:'RegisterRuleDefinition',register_method_definition:'RegisterRuleDefinition'};
+  request_method_definition:'RegisterRuleDefinition',register_method_definition:'RegisterRuleDefinition',
+  open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',request_operating_expense_approval:'RecordOperatingExpense',
+  b04_record_operating_expense:'RecordOperatingExpense',
+  request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
+  set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
 test('every placement is a real place in the app: its screens reach the operation',()=>{
