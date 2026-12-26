@@ -13731,6 +13731,7 @@
   "ap.right.ReverseYield": {"type": "label", "terms": [], "EN": "Take back a wrong entry of goods made", "BN": "তৈরি মালের ভুল লেখা ফিরিয়ে নেওয়া", "ENG_BNG": "তৈরি মালের ভুল entry ফিরিয়ে নেওয়া"},
   "ap.right.ReclassifyOperatingExpense": {"type": "label", "terms": [], "EN": "Move a cost to another account", "BN": "খরচ অন্য হিসাবে সরানো", "ENG_BNG": "খরচ অন্য account-এ সরানো"},
   "ap.right.SetAccountName": {"type": "label", "terms": [], "EN": "Give an account its name", "BN": "হিসাবের নাম দেওয়া", "ENG_BNG": "Account-এর নাম দেওয়া"},
+  "ap.right.PaySupplierInCash": {"type": "label", "terms": [], "EN": "Pay a supplier's bill in cash", "BN": "সরবরাহকারীর বিল নগদে শোধ করা", "ENG_BNG": "Supplier-এর bill নগদে শোধ করা"},
   "ap.right.TransitionRequest": {"type": "label", "terms": [], "EN": "Take back one's own request", "BN": "নিজের অনুরোধ তুলে নেওয়া", "ENG_BNG": "নিজের request তুলে নেওয়া"},
   "ap.job.title": {"type": "label", "terms": [], "EN": "Give someone a job", "BN": "কাউকে একটা কাজে বসান", "ENG_BNG": "কাউকে একটা job দিন"},
   "ap.job.lead": {"type": "label", "terms": [], "EN": "Choose the job, for example selling. All the rights it needs are given together.", "BN": "কাজটা বাছুন, যেমন বিক্রি। তাতে যত অধিকার লাগে সব একবারে দেওয়া হবে।", "ENG_BNG": "Job বাছুন, যেমন sales। যত right লাগে সব একবারে দেওয়া হবে।"},

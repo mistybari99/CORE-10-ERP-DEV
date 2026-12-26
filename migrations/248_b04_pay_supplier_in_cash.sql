@@ -9,14 +9,15 @@
 --    of the command without its evidence_id, the bills included. A kind of its own, so that no expense is proven by it and no payment of a bill by the voucher of an expense.
 -- 2. THE REQUEST: site_id, custodian_id (whose drawer pays), party_id, amount, currency, actual_at, allocations [{open_item_id, amount}], evidence_id. The order of the bills says nothing.
 -- 3. A SECOND PERSON, ALWAYS, for exactly this payment. A vote does not count when it is of the cashier, of the one who registered the voucher or of one who entered a bill it pays (168); the
---    person who asks never counts (056). A later use of the money left over (C-202) asks the same: a vote of the cashier whose drawer paid does not count there either, and it looks back at
---    every approver of the cash payment, not only at the one the tender names.
+--    person who asks never counts (056). At a later use of the money left over (C-202) a vote of the cashier whose drawer paid does not count either, and C-202 looks back at every approver of
+--    the cash payment, not only at the one the tender names.
 -- 4. ONE HANDING OVER IS RECORDED ONCE: a second voucher that pays bills with the same drawer, supplier, amount and moment is refused. A running cost with the same facts (C-318) is not compared.
 -- What is wrong with the payment is said before the approval is asked, in the words of 151 and 144. A bill of another shop and one that does not exist get one and the same answer: the right at
 --   one shop says nothing about another.
 -- Not here: a payment that names no bill (no voucher can be registered for it, and 151 holds it), a bill of another shop out of this drawer (each shop's cash is its own), another currency, cash
 --   back from a supplier, a command for the private correction of a wrongly named bill (144). The page's side is C10-CONNECT's: api.ui_b04_effect_basis (what an approver is asked to
---   approve) and api._ui_involved do not know this command yet, so the application cannot ask for its approval until they do.
+--   approve) and api._ui_involved do not know this command yet, so the application cannot ask for its approval until they do; for C-202 api._ui_involved (198) does not name the cashier yet,
+--   so the page still offers them the vote and the use is then refused here with payment_same_person.
 -- Lock order: the key, the custodian, the voucher, the account roles (shared), the ledger account of the advance, the bills in id order. 151 takes its own of these in the same order.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (211), api._payment_approved_by (168) and api.allocate_open_item (190), each checked by hash first; signature, owner
 --   and ACL unchanged; the changes are the pair SUPPLIER_CASH in the first two, the second key in the third and the cashier in the last. One new key, PaySupplierInCash.
@@ -578,7 +579,7 @@ BEGIN
       LEFT JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id
      WHERE i.id IS NULL OR i.entity_id <> ent OR l.site_id IS DISTINCT FROM (q->>'site_id')::uuid OR l.business_id IS DISTINCT FROM (pos->>'business_id')::uuid ORDER BY e.n LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503', DETAIL=k; END IF;
-    SELECT sum((e->>'amount')::numeric) INTO paid FROM jsonb_array_elements(al) e;
+    SELECT coalesce(sum((e->>'amount')::numeric), 0) INTO paid FROM jsonb_array_elements(al) e;
     rest := (q->>'amount')::numeric - paid;
     IF rest < 0 THEN RAISE EXCEPTION 'supplier_payment_exceeds_tender' USING ERRCODE='23514'; END IF;
     IF rest > 0 THEN                                                                 -- the supplier's advance at the drawer's shop (K-145 (5))
