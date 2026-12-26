@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 83,
+    "count": 84,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1779,6 +1779,24 @@
         "tests": [
           "tests/b05-sale-return-postgres.mjs",
           "tests/app-sales.test.mjs"
+        ]
+      },
+      "inv.lot_expiry_correction": {
+        "migration": "migrations/194_b04_eng_lot_date.sql",
+        "line": 44,
+        "purpose": "The corrections of a lot's expiry date: append-only revisions per lot with the date before and after, the reason, the paper, the reviewed request and the receipt; the date in force is the last one, else that of the goods receipt",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-171 (1) (ruled 2026-12-25): lot date correction = C-319, always a second person, a reason and a document, the old date stays readable, before real use",
+          "C10-OWNER-MASTER K_Corrections K-153 (ruled 2026-12-25): lots, expiry dates and first expiry first out"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.correct_lot_expiry"
+        ],
+        "sole_writer": "api.correct_lot_expiry",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-lot-date-postgres.mjs"
         ]
       }
     }
