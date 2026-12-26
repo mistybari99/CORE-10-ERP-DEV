@@ -1001,6 +1001,8 @@ export function deskPage(ctx) {
     state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null;
   }));
   const writing=r.op!=='purchase_orders', billing=r.op==='b04_match_supplier_invoice';
+  // The list of suppliers carries `name`; the reads of a page say `supplier_label`.
+  const sellers=rows=>ctx.activeSuppliers(rows).map(x=>({id:x.id,label:x.name}));
   const orders={
     async load() {
       if (!writing) await orderList();
@@ -1011,7 +1013,7 @@ export function deskPage(ctx) {
           // Who may not read orders has none of their own here. Any other failure is shown: an approval could be hidden behind it.
           try { await orderList(); } catch (error) { if (error?.failure?.failed!==403) throw error; }
         }
-        state.suppliers=ctx.activeSuppliers(parties.rows);
+        state.suppliers=sellers(parties.rows);
         // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
         if (state.suppliers.some(x=>x.id===r.record)) state.draft.supplier ??= r.record;
       }
@@ -1647,7 +1649,7 @@ export function deskPage(ctx) {
       const list=async op=>{ try { return (await ask(op)).rows; } catch (error) { if (error?.failure?.failed===403) return null; throw error; } };
       // A slip is written at a site, and that site's list says who may be named on it. Who may open the company's list has it already.
       const parties=state.buyer ? await list('parties') : null, named=parties ? null : state.buyer ? (await atSite())?.suppliers : state.book.suppliers;
-      state.suppliers=parties ? ctx.activeSuppliers(parties) : named?.map(x=>({id:x.supplier_id,label:x.supplier_label})) ?? null;
+      state.suppliers=parties ? sellers(parties) : named?.map(x=>({id:x.supplier_id,label:x.supplier_label})) ?? null;
       if (state.buyer) takeGoods(await list('items') ?? []);
     },
     view() {

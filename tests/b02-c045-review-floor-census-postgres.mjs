@@ -149,7 +149,8 @@ const NAME_ONLY={'com.price_rule':['approved_by'],'pol.tracking_version':['previ
 // key into a review table, and a CHECK keeps the approver apart from the person who paid. Its writers are the two private payment writers (CF-02, CF-03).
 const APPROVER={'pay.tender':{cols:{approver_id:'iam.principal'},check:['tender_cash_other_approver','CHECK ((approver_id <> actor_id))']},
   'fin.expense_voucher':{cols:{approver_id:'iam.principal'},check:['expense_voucher_other_approver','CHECK ((approver_id <> actor_id))']},   // 167: a shop's running cost
-  'fin.expense_reversal':{cols:{approver_id:'iam.principal'},check:['expense_reversal_other_approver','CHECK ((approver_id <> actor_id))']}};   // 172: one that was taken back
+  'fin.expense_reversal':{cols:{approver_id:'iam.principal'},check:['expense_reversal_other_approver','CHECK ((approver_id <> actor_id))']},   // 172: one that was taken back
+  'fin.expense_reclassification':{cols:{approver_id:'iam.principal'},check:['expense_reclassification_other_approver','CHECK ((approver_id <> actor_id))']}};   // 210: one that was moved to another account
 // 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
 // table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
 // route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
@@ -158,8 +159,11 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item','fin.open_item_allocation','inv.lot_expiry_correction','inv.stock_lot','mfg.bom','mfg.bom_line','mfg.recipe_version','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.option_value','pol.settings_publication',
-  'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
+const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item','fin.open_item_allocation','inv.lot_expiry_correction','inv.stock_lot','mfg.bom','mfg.bom_line',
+  'mfg.recipe_version','mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation','mfg.work_order','mfg.work_order_cancellation','mfg.yield','mfg.yield_output_line',
+  'mfg.yield_reversal','mfg.yield_waste_line','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.option_value','pol.settings_publication','pro.activation_plan',
+  'pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event',
+  'tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
   ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
@@ -249,6 +253,7 @@ const WRITERS={
   'api._post_advance_use/6':['fin.open_item_allocation'],                   // 149
   'api._reverse_supplier_payment_allocation/6':['fin.open_item_allocation'],   // 144 W3
   'api.record_operating_expense/4':['fin.expense_voucher','fin.open_item','pay.tender'],   // 167 C-318: a running cost, its voucher (approver_id) and what paid it, or what is owed
+  'api.reclassify_operating_expense/4':['fin.expense_reclassification'],   // 210 K-185 (6), C-326: a running cost moved to another expense account (approver_id)
   'api.reverse_operating_expense/4':['fin.expense_reversal','pay.tender'],   // 172 K-167 (8): a running cost taken back (approver_id), and the money put back into a drawer
   // fin.open_item is an effect table since 167, whose command writes one itself; the two private writers it had before
   'api._post_supplier_invoice_match/6':['fin.open_item'],                // 143 W2: what is owed for a supplier's bill
@@ -256,6 +261,13 @@ const WRITERS={
   'api.register_bank_account/4':['pay.bank_account'],                    // 147 C-314
   'api.correct_lot_expiry/4':['inv.lot_expiry_correction'],                 // 194 K-171 (1): the expiry date of a lot, C-319
   'api.publish_recipe_bom/4':['mfg.bom','mfg.bom_line','mfg.recipe_version'],   // 196 B5-1 (K-150): a recipe version and its list of materials, C-211
+  'api.release_work_order/4':['mfg.work_order'],                        // 213 B5-2: an order, C-035; the state of an order is written by the three below
+  'api.consume_inputs/4':['mfg.work_order'],                            // 213 B5-2: materials taken, C-036
+  'api.record_yield/4':['mfg.work_order','mfg.yield','mfg.yield_output_line','mfg.yield_waste_line'],   // 214 B5-2: the goods an order made, C-037
+  'api._made_lot/5':['inv.stock_lot'],                                  // 214 B5-2: the lot of goods that were made, private, for the two above and below
+  'api.transform_lot/4':['mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation'],   // 215 B5-2: goods that become other goods, C-038
+  'api.reverse_yield/4':['mfg.work_order','mfg.yield_reversal'],          // 216 K-174 (5): a yield taken back
+  'api.cancel_work_order/4':['mfg.work_order','mfg.work_order_cancellation'],   // 216 K-174 (5): an order closed with nothing in the pot
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
   'api.set_business_option/4':['pol.option_value'],                     // 165 K-162 (1): the options of a business
 };
@@ -285,6 +297,8 @@ const ROLE={
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
   GATE:['api._adopt_request/10','pol.effect_approval_valid/12','api._enforce_native_effect/8','api._consume_native_effect_approval/9'],
+  // 218 (K-185 (8)): whether the people who approved may still approve; reads only, and stands behind every use of a vote (checked below)
+  STANDING:['pol.approvers_current/3'],
   HELD:['api.activate_profile/10','api.transition_capability_assignment/11','api.post_journal/4'],
   TRANSITION:['api.transition_request/7'],
   NO_REVIEW_REF:['api._provision_business/11','api.provision_business/11','api.provision_business_hierarchy/4','api.retire_pack/6'],
@@ -323,13 +337,18 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // 160 E6: RecordCount stores what was counted and who counted; it books nothing. The difference is C-209 (ADOPT), which refuses the counter
   COUNT:['api.record_count/4'],
+  // 213 B5-2: an order is opened, its materials leave the shelf: both write the order (state, version) and consume no approval. What an order may make
+  // or take is the adopted recipe (ADOPT), a departure from it is judged at RecordYield (ADOPT), which alone completes an order
+  ORDER_STEP:['api.consume_inputs/4','api.release_work_order/4'],
+  // 214 B5-2: opens or finds the lot of goods that were made; it decides nothing, its two callers are ADOPT
+  LOT_OPENER:['api._made_lot/5'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
   READ:['api._ui_business_steps/6','api._ui_vote_void/4','api.lot_expiry_dates/3','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 188: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
-    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
+    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_approvers/0','pol.require_current_initial_review_membership/0',
     'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0','pur.order_state_after_reversal/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
@@ -362,12 +381,17 @@ const ADOPT={
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   // 167 C-318: always with an approval; a vote of an involved person does not count
   'api.record_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_same_person'/},
-  // 167: the same, and a vote of who recorded the expense does not count either
+  // 172 and 210: the same, and a vote of who recorded the expense does not count either
+  'api.reclassify_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_reclassification_same_person'/},
   'api.reverse_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_reversal_same_person'/},
   // 152 C-201: only the posting of a counted difference is approved; a vote of an involved person does not count
   'api.manage_cash_shift/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'cash_shift_same_person'/},
   'api.set_business_option/4':{via:'api._adopt_request'},           // 165 K-162 (1): a change that loosens a control, adopted by its requester (a change that does not needs no request)
   'api.publish_recipe_bom/4':{via:'api._adopt_request'},            // 196 B5-1 (K-150 (7)): C-211, a recipe, adopted by its requester
+  'api.record_yield/4':{via:'api._enforce_native_effect'},          // 214 B5-2: C-037, the 056 effect approval when the recipe was not followed
+  'api.transform_lot/4':{via:'api._enforce_native_effect'},         // 215 B5-2: C-038, the 056 effect approval, always
+  'api.reverse_yield/4':{via:'api._enforce_native_effect',extra:/RAISE EXCEPTION 'yield_reversal_approved_by_its_writer'/},   // 216 K-174 (5): always, and never by whoever wrote the yield
+  'api.cancel_work_order/4':{via:'api._adopt_request'},             // 216 K-174 (5): always, adopted by its requester
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
@@ -384,11 +408,11 @@ const ADOPT={
 ROLE.ADOPT=Object.keys(ADOPT);
 const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval','api._consume_effect_approval',
   'api._require_platform_review','api._publish_locale','api._provision_business','fin._request_chart_definition','fin._register_chart_definition',
-  'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
+  'pol.effect_approval_valid','pol.request_fully_approved','pol.approvers_current','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-025 RecordReceiptEvidence r1 (137), C-206 IssueStock r1, C-033 RecordDisposition r1 (159), C-209 ApproveCountAdjustment r1 (160), C-040 CommitOrder (177), C-268 CancelOrder (180) and C-043 AcceptReturn (184) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_operating_expense/4','api.record_verified_refund/4','api.reverse_operating_expense/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine; 177 and 178: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 180 and 181: the sale taken back has its approval, the money given back is bound to it; 190: a customer's own advance pays the customer's bill, called by allocate_open_item alone
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.reclassify_operating_expense/4','api.record_cash_tender/4','api.record_operating_expense/4','api.record_verified_refund/4','api.record_yield/4','api.reverse_operating_expense/4','api.reverse_yield/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.consume_inputs/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.record_yield/4','api.return_inputs/4','api.reverse_stock_movement/4','api.reverse_yield/4','api.transform_lot/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine; 177 and 178: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 180 and 181: the sale taken back has its approval, the money given back is bound to it; 190: a customer's own advance pays the customer's bill, called by allocate_open_item alone
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,
@@ -404,6 +428,7 @@ const PRIMITIVE_CALLERS={
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
+  'pol.approvers_current':['pol.effect_approval_valid/12','pol.require_current_approvers/0'],
   'sas.independent_platform_approval':['api._require_platform_review/5'],
 };
 // private helpers: never executable by an app role or PUBLIC (only reachable through a pinned caller)
@@ -456,7 +481,7 @@ const PRIMITIVES={
   'pol.require_quorum/2':[/IF\s+p_derived\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'review_quorum_not_configured'/,/p_stated\s+IS\s+DISTINCT\s+FROM\s+p_derived\s+THEN\s+RAISE\s+EXCEPTION\s+'review_quorum_mismatch'/],
   'aud.effective_independence/2':[/CASE\s+WHEN\s+f\.m\s+THEN\s+'ANOTHER_PERSON'\s+WHEN\s+s\.id\s+IS\s+NOT\s+NULL\s+THEN\s+s\.mode\s+ELSE\s+'ANOTHER_PERSON'\s+END/,
     /CASE\s+WHEN\s+f\.m\s+THEN\s+'MANDATORY_FLOOR'\s+WHEN\s+s\.id\s+IS\s+NOT\s+NULL\s+THEN\s+'SETTING'\s+ELSE\s+'DEFAULT'\s+END/],
-  'pol.effect_approval_valid/12':[/r\.state\s*=\s*'APPROVED'/,G.FULLY_APPROVED,/p_independent\s+AND\s+\(d\.reviewer_id\s*=\s*r\.requested_by\s+OR\s+d\.reviewer_id\s*=\s*p_actor\)/],
+  'pol.effect_approval_valid/12':[/AND\s+pol\.approvers_current\(p_tenant,\s*r\.id,\s*p_at\)/,/r\.state\s*=\s*'APPROVED'/,G.FULLY_APPROVED,/p_independent\s+AND\s+\(d\.reviewer_id\s*=\s*r\.requested_by\s+OR\s+d\.reviewer_id\s*=\s*p_actor\)/],
   'sas.independent_platform_approval/4':[/r\.decision\s*=\s*'APPROVE'::text/,/r\.reviewer_id\s*<>\s*independent_platform_approval\.p_actor/],
 };
 // the only non-owner DML on the surface (table -> sorted 'role:PRIVILEGE[(column)]')
@@ -466,6 +491,7 @@ DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c1
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
 for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
 DML_ACL['pur.purchase_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 137: the state follows the receipts
+DML_ACL['mfg.work_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 213: the state follows the steps
 DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)
@@ -629,6 +655,9 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.GATE)if(f!=='pol.effect_approval_valid/12')chk(privateOk(f),f,'private');
   for(const g of ['api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval']){
     const cs=callersOf(g);o['callers '+g]=cs;chk(cs.every(c=>ROLE.ADOPT.includes(c)||ROLE.GATE.includes(c)),g,'every caller is a pinned adoption path: '+cs.filter(c=>!ROLE.ADOPT.includes(c)&&!ROLE.GATE.includes(c)));}
+  // 218: a used vote is the vote of somebody who may still approve, on both routes
+  for(const f of ROLE.STANDING)chk(privateOk(f)&&BY.get(f).writes.size===0&&/pol\.authorized_at\(p_tenant,\s*d\.reviewer_id,\s*r\.scope_id,\s*'ReviewAction',\s*p_at\)/.test(body(f))&&/count\(DISTINCT\s+d\.reviewer_id\)/i.test(body(f)),f,'private, writes nothing, counts the different people who may approve now');
+  for(const t of ['pol.review_intent_consumption','pol.registered_definition','pol.policy_version','sas.support_lifecycle_setting','org.locale_policy'])chk(insertGate(t,'pol.require_current_approvers',/NOT\s+pol\.approvers_current\(NEW\.tenant_id,\s*rq,\s*clock_timestamp\(\)\)\s+THEN\s+RAISE/),t,'a used vote is asked for again');
   // the HELD gateway raises unconditionally
   const held=BY.get('api._consume_effect_approval/7');
   chk(!!held&&/^\s*BEGIN\s+RAISE\s+EXCEPTION\s+'HELD:[^']*'\s+USING\s+ERRCODE\s*=\s*'55000'(\s*,\s*DETAIL\s*=\s*'[^']*')?\s*;\s*END\s*$/.test(held.body),HELD_GATE,'unconditional HELD');
@@ -703,6 +732,9 @@ await test('CF-03',async(o,ok)=>{
   // evidence-cited lifecycle steps: the cited review is a tenant evidence artifact; a resume is never reviewed by its own actor's evidence
   for(const f of ROLE.COUNT){chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)||Object.keys({...WRITERS,...ENGINE_CALLERS}).some(w=>w.startsWith(c+'/'))),f,'records a count only: no gateway, no other writer and no stock or journal engine');
     chk(/IF w\.actor_id = \(plan->>'observer_id'\)::uuid THEN RAISE EXCEPTION/.test(body('api.approve_count_adjustment/4'))&&/d\.reviewer_id = \(plan->>'observer_id'\)::uuid\) THEN\s+RAISE EXCEPTION/.test(body('api.approve_count_adjustment/4')),f,'the counter neither books nor approves the difference');}
+  for(const f of ROLE.ORDER_STEP){chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)||Object.keys(WRITERS).some(w=>w.startsWith(c+'/'))),f,'a step of an order only: no gateway and no other writer');
+    chk([...body(f).matchAll(/SET\s+state\s*=\s*([^,\s]+)/gi)].every(m=>m[1]==="'IN_PROGRESS'")&&!/'COMPLETED'(?!\s+THEN\s+RAISE)/.test(body(f)),f,'never completes an order');}
+  for(const f of ROLE.LOT_OPENER){const cs=callersOf(BY.get(f)?.nm);chk(privateOk(f)&&eq(cs,['api.record_yield/4','api.transform_lot/4'])&&cs.every(c=>ROLE.ADOPT.includes(c)),f,'private; only the two adoption paths that make goods open a lot: '+cs);}
   for(const f of ROLE.EVIDENCE_REF)chk(calls(f,'api._tenant_artifact')&&/api\._tenant_artifact\(p_tenant,\s*p_review\)/.test(body(f)),f,'review_id is a tenant evidence artifact');
   chk(/RAISE\s+EXCEPTION\s+'tenant_resume_review_not_independent'/.test(body('api._tenant_transition/15')),'api._tenant_transition/15','resume review not the actor\'s own');
   for(const f of ['api._site_event/14','api._tenant_transition/15'])chk(privateOk(f),f,'private');

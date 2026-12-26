@@ -20503,6 +20503,16 @@
         "required_by": "migrations/202_b04_tenant_links.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-081, K-115, K-122, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; the three tenant links of N-195 add three FKs (the conversion of an invoice allocation and of a supplier return line, the source line of a period allocation schedule), so the pin moves 0/1607 -> 0/1610, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-076",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "3161855529630e28fce16ed91c7d3c32fc9e375056b7b221451f27f5ef132cf5",
+        "sha256_after": "d08e6ce152de9146e969f9a43b3c4c94f14362d455efb2ac2f1229da86f7935c",
+        "required_by": "migrations/217_b04_eng_account_names.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-152, K-153, K-174, K-183, K-185 (6), K-189 (5), K-198, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 210 adds eight (fin.expense_reclassification), 211 one (the subject of the bank's document), 213 to 215 seventy-seven (a work order, its materials, its goods and a transformation), 216 twelve (a yield taken back, an order cancelled) and 217 four (fin.account_name), so the pin moves 0/1610 -> 0/1712, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
