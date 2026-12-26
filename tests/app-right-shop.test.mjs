@@ -1,9 +1,9 @@
 // Which shop, and which company, a page works at is what was chosen last (found by C10-FLOW, #112 8084754074): the page was one choice behind, so goods of one shop could be
-// taken into another. The browser part runs the real app against a scripted server.
+// taken into another. The counter and the cash drawer had the same fault (C10-REVIEW-2, #496 8085037511). The browser part runs the real app against a scripted server.
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
-test('Goods are received at the shop that was chosen, and an account is given its use in the company that was chosen',()=>{
+test('Goods are received, sold and paid for at the shop that was chosen, and an account is given its use in the company that was chosen',()=>{
   execFileSync('python3',['-c',String.raw`
 import json,os
 from pathlib import Path
@@ -23,6 +23,8 @@ SCRIPT=r"""async()=>{
   Object.assign(window,{ids:{T,E,E2,B,S,S2,SS,SS2,ES,ES2,PO,PO2,LINE,ITEM,KG,SHELF,ACC,ACC2},sent:[],asked:[]});
   const shop={[SS]:{po:PO,code:'PO-ONE',site:S},[SS2]:{po:PO2,code:'PO-TWO',site:S2}}, given={[E]:{},[E2]:{}}, place={[ES]:E,[ES2]:E2};
   const order=({po,code})=>({po_id:po,order_code:code,supplier_label:'Synthetic mill',entity_label:'Synthetic company',ordered_at:at,state:'ORDERED',lines:1});
+  const till=site_id=>({as_of:at,complete:true,business_id:B,site_id,site_label:'x',my_id:ACC,currency:'BDT',missing:[],drawers:[{cash_shift_id:site_id===S?PO:PO2,custodian_id:ACC,mine:true,opened_at:site_id===S?'2026-12-20T03:11:00Z':'2026-12-20T03:22:00Z',
+    currency:'BDT',state:'OPEN',held_for:null,can_release:false,closed_at:null,counted:null,expected:null,difference:null,unpaid_sales:0}]});
   const answers={
     hierarchy:()=>({rows:[[E,'First company'],[E2,'Second company']].map(([id,label])=>({kind:'ENTITY',id,label,currency:'BDT',state:'ACTIVE'})).concat([{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
       {kind:'SITE',id:S,parent_id:B,label:'North shop',state:'ACTIVE'},{kind:'SITE',id:S2,parent_id:B,label:'South shop',state:'ACTIVE'}])}),
@@ -33,15 +35,18 @@ SCRIPT=r"""async()=>{
       ? input.po_id!==shop[scope].po ? no(403,'forbidden') : {...order(shop[scope]),as_of:at,notes:[],places:[{location_id:SHELF,location_code:'SHELF-1',site_id:shop[scope].site}],requests:[],
           rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Wheat flour',uom_id:KG,unit:'kg',qty:'10',received:'0',on_hold:'0',refused:'0'}]}
       : {rows:[order(shop[scope])],next_after:null},
+    sales_counter:({site_id},scope)=>shop[scope]?.site!==site_id?no(403,'forbidden'):{...till(site_id),settings:{revision:1,max_discount_percent:'0',walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true},walk_in:{id:ACC,label:'Walk-in'},
+      price_list:{id:LINE,currency:'BDT',lines:[{item_id:ITEM,uom_id:KG,item_label:'Synthetic cake',unit:'pcs',unit_price:'12',on_sale:true}]},customers:[],customers_more:1,unpaid:[],unpaid_count:0,advances:[],give_back:[],give_back_count:0,advance_missing:[]},
+    cash_drawers:({site_id},scope)=>shop[scope]?.site!==site_id?no(403,'forbidden'):till(site_id),
     account_roles:({entity_id},scope)=>place[scope]!==entity_id?no(403,'forbidden'):{as_of:at,businesses:[],requests:[],accounts:[{account_id:entity_id===E?ACC:ACC2,account_code:entity_id===E?'1111':'2222',account_kind:'ASSET',currency:null},
       {account_id:LINE,account_code:entity_id===E?'1112':'2223',account_kind:'EXPENSE',currency:null}],rows:Object.entries(given[entity_id]).map(([role_key,account_id])=>({role_key,business_id:null,account_id,account_code:'x',revision:1,next:null}))},
     set_account_role:({entity_id,role_key,account_id},scope)=>place[scope]!==entity_id?no(403,'forbidden'):(given[entity_id][role_key]=account_id,ok())};
-  const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','account_roles','items','units','parties'], commands={b04_record_receipt_evidence:'RecordReceiptEvidence',open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterDeliveryNote',set_account_role:'SetAccountRole'};
+  const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','account_roles','items','units','parties','sales_counter','cash_drawers'], commands={commit_order:'CommitOrder',b04_manage_cash_shift:'ManageCashShift',open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',b04_record_receipt_evidence:'RecordReceiptEvidence',open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterDeliveryNote',set_account_role:'SetAccountRole'};
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id})=>{
     if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
-      screens:{b04_purchase:{ops:Object.keys(commands).slice(0,3),authority:Object.values(commands).slice(0,3)},account_roles:{ops:['set_account_role'],authority:['SetAccountRole']}},explore:{ops:{}}}};
+      screens:{...Object.fromEntries(['sales_counter','cash_drawers','b04_tenders'].map(x=>[x,{ops:Object.keys(commands).slice(0,4),authority:Object.values(commands).slice(0,4)}])),b04_purchase:{ops:Object.keys(commands).slice(4,7),authority:Object.values(commands).slice(4,7)},account_roles:{ops:['set_account_role'],authority:['SetAccountRole']}},explore:{ops:{}}}};
     (commands[op]?sent:asked).push({op,input,scope_id});
     const answer=answers[op]?.(input??{},scope_id) ?? {rows:[]};
     return structuredClone(answer.status ? answer : {status:200,body:answer});
@@ -83,6 +88,21 @@ with sync_playwright() as p:
     expect(desk).not_to_contain_text('Wheat flour')
     reads=[x for x in page.evaluate('asked') if x['op']=='purchase_orders']
     assert all(x['input'].get('po_id') in (None,ids['PO'] if x['scope_id']==ids['SS'] else ids['PO2']) for x in reads),reads
+    # ------------------------------------------------ the counter and the drawer of two shops
+    for path,op,read in (('/sales/S12','commit_order','sales_counter'),('/money/S13','b04_manage_cash_shift','cash_drawers')):
+        page.evaluate('x=>{ location.hash=x; }','#/b/'+ids['B']+path+'/f/'+op)      # as the home of the business opens it
+        expect(page.locator('#site')).to_be_visible()
+        for site,scope in (('S','SS'),('S2','SS2'),('S','SS')):
+            page.evaluate('asked.length=0')
+            page.locator('#site').select_option(ids[site])
+            page.wait_for_function('op=>asked.some(x=>x.op===op)',arg=read)
+            expect(page.locator('#site')).to_have_value(ids[site])
+            if op=='commit_order' and site=='S2':                    # a name looked for in the one shop is not looked for in the next
+                page.locator('#who').fill('Rahima')
+                tap('ap.screen.O28')
+                page.wait_for_function('op=>asked.filter(x=>x.op===op).length===2',arg=read)
+            got=[(x['scope_id'],x['input']['site_id'],x['input'].get('find')) for x in page.evaluate('asked') if x['op']==read]
+            assert got==[(ids[scope],ids[site],None)]+([(ids[scope],ids[site],'Rahima')] if len(got)==2 else []),(op,site,got)
     # ------------------------------------------------ two companies of one workspace
     go('#/o/money/O23','account_roles')
     page.locator('#entity').select_option(ids['E2'])

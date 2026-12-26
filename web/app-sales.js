@@ -160,7 +160,7 @@ export function salesPage(ctx) {
   const again=()=>state.seen ? asOfRow(new Date(state.seen.at),()=>void work(()=>PAGES[page].load())) : button('ap.again',()=>void work(()=>PAGES[page].load()));
 
   // ------------------------------------------------------------------ which shop, and what the server says of it
-  const oneSite=()=>r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+  const oneSite=()=>r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
   const siteField=()=>r.site || ctx.sites.length<2 ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
     id=>{ state.draft={site:id}; state.done=null; void work(()=>PAGES[page].load()); }));
   // A long list of customers is cut by the server, and it says so. A name finds the others.
@@ -175,7 +175,7 @@ export function salesPage(ctx) {
     if (!state.site) return;
     state.scope=await scopeOf('SITE',state.site);
     if (!state.scope) return;
-    const body=saw(await ask(op,{business_id:r.business,site_id:state.site,...(op==='sales_counter' && draft.who?{find:draft.who}:{})},state.scope));
+    const body=saw(await ask(op,{business_id:r.business,site_id:state.site,...(op==='sales_counter' && state.draft.who?{find:state.draft.who}:{})},state.scope));
     if (!body.complete || !Array.isArray(body.drawers) || !Array.isArray(body.missing)) throw Error();
     state.book=body;
   }
