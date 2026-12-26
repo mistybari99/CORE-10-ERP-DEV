@@ -118,7 +118,9 @@ async function exercise(socketDir,database) {
 
     // ---- drawers: counted, opened and closed by their keepers
     const sha=t=>createHash('sha256').update(t).digest('hex');
-    const drawer=async(who,action,counted_amount,ago)=>{
+    // dated now, or `ago` ms: never ahead of the clock, which a fast machine would still find in the future; the short wait keeps each event after the one before
+    const drawer=async(who,action,counted_amount,ago=0)=>{
+      await wait(5);
       const count={site_id:one.id,custodian_id:P[who],action,actual_at:now(ago),currency:'XTS',counted_amount};
       const sheet=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',request:count});
       const [{intent_id}]=await H.as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${A.T}::uuid,${tx.json({scope_id:one.scope,intent_kind:'CASH_COUNT',intent_key:key('cc'),target_key:'cash_count',version_key:'c201-r1',target_digest:sha(sheet),expires_at:until()})}::jsonb,${key('ci')})`);
@@ -219,19 +221,19 @@ async function exercise(socketDir,database) {
     // ======================================================================== the drawer changes after the approval
     const cab=await record(spent({amount:'50',description:'Synthetic cab',actual_at:now(-9)})),late={expense_id:cab,reason:'Synthetic: not ours',custodian_id:P.till},stale=await agreed(late);
     assert.deepEqual(await flags(),[[stale,'APPROVED',true,false,null]]);
-    await drawer('till','CLOSE','450',50);const other=(await row(cab)).take_back;
+    await drawer('till','CLOSE','450');const other=(await row(cab)).take_back;
     assert.deepEqual([other.why_not,other.drawers.map(d=>d.custodian_id)],[null,[P.till2]],'the drawer that paid is closed: another running one of the shop takes the money');
     for(const over of [{site_id:two.id},{cash_ledger_account_id:account['1020']}])      // not a drawer of another shop, and not one of another cash account
       await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
         await tx`UPDATE pay.cash_shift SET ${tx(over)} WHERE tenant_id=${A.T} AND custodian_id=${P.till2}`;
         const [{d}]=await tx`SELECT api._ui_take_back(${A.T}::uuid,${cab}::uuid) d`;assert.deepEqual(d,{why_not:'NO_DRAWER',drawers:[]});throw Object.assign(new Error('undo'),{undo:true});}).catch(e=>{if(!e.undo)throw e;});
     assert.deepEqual(await flags(),[[stale,'APPROVED',false,false,'DRAWER_CHANGED']]);await quiet(async()=>refused(undo(late),422,'expense_reversal_no_shift'));
-    await drawer('till','OPEN','450',60);
+    await drawer('till','OPEN','450');
     assert.deepEqual([(await row(cab)).take_back.drawers.map(d=>d.custodian_id).sort(),await flags()],[[P.till,P.till2].sort(),[[stale,'APPROVED',false,false,'DRAWER_CHANGED']]],'the same keeper, a new drawer: the approval was for the old one');
     await quiet(async()=>refused(undo(late),409,'APPROVAL_INVALID'));
-    await drawer('till','CLOSE','450',70);await drawer('till2','CLOSE','300',70);
+    await drawer('till','CLOSE','450');await drawer('till2','CLOSE','300');
     assert.deepEqual([(await row(cab)).take_back,(await waiting()).map(r=>r.why_not)],[{why_not:'NO_DRAWER',drawers:[]},['NO_DRAWER']]);
-    await drawer('till2','OPEN','300',80);const next={...late,custodian_id:P.till2},fresh=await agreed(next);
+    await drawer('till2','OPEN','300');const next={...late,custodian_id:P.till2},fresh=await agreed(next);
     assert.deepEqual((await flags()).find(r=>r[0]===fresh),[fresh,'APPROVED',true,false,null]);for(const who of ['till','till2'])assert.equal((await read(who,'review_subject',{request_id:fresh})).involved,true,who+': whose drawer paid, whose gets the money');
     // the right at the root lets a person ask; it is carried out at the shop, so the list does not offer it to them
     await A.grant('boss2','ReverseOperatingExpense');const far=(await ask(next,'boss2')).body.receipt.approval_request_id;await reviewBy('rev1',far);
