@@ -64,7 +64,7 @@ START=r"""async ([catalog,lang])=>{
   names.push(N(CAKE,'ITEM','Milk cake'),N(SHEET,'DOCUMENT',null,{document_kind:'STOCK_SHEET',registered_at:at}),
     N(WO,'WORK_ORDER','12',{site_label:'Factory',item_label:'Milk cake',planned:'20',unit:'kg',state:'IN_PROGRESS',materials:[{item_id:FLOUR,item_label:'T20 flour',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'12',used_qty:'13.5'},{item_id:SUGAR,item_label:'Sugar',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'3',used_qty:'0'}]}),
     N(MADE,'YIELD','12',{site_label:'Factory',item_label:'Milk cake',made:'18',spoiled:'0',unit:'kg',made_at:at,sheet_no:'Y-1'}));
-  window.madeLess=()=>{ asked[15]=['RecordYield','3105','BDT',{work_order_id:WO,output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'18',location_id:PLACE,lot_code:'MC-7',expiry_date:'2027-01-05'}],waste_lines:[{line_key:'2',item_id:CAKE,uom_id:KG,qty:'1.5'}],cost_evidence_ids:[SHEET],final:true,actual_at:at}]; };
+  window.madeLess=()=>{ asked[15]=['RecordYield','3105','BDT',{work_order_id:WO,waste_lines:[{line_key:'2',item_id:CAKE,uom_id:KG,qty:'1.5'}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'18',location_id:PLACE,lot_code:'MC-7',expiry_date:'2027-01-05'}],cost_evidence_ids:[SHEET],final:true,actual_at:at}]; };
   window.madeWrong=()=>{ asked[15]=['ReverseYield','3105','BDT',{yield_id:MADE,reason:'Written twice',evidence_id:SHEET}]; };
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];

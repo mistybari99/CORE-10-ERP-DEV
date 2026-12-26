@@ -592,6 +592,7 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version',
   work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',cost_evidence_ids:'ap.desk.papers'});
 // Goods that were made: the good ones and the spoiled ones are two lists, and nobody ordered them.
+// The server keeps them in no order that says anything: they are read in this one.
 const SUBJECT_LISTS=Object.freeze({output_lines:'ap.make.goodQty',waste_lines:'ap.make.badQty'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged',
@@ -714,7 +715,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     .flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]);
   const parts=[];
   if (doc && typeof doc==='object') {
-    const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
+    const turn=([key])=>Object.keys(SUBJECT_LISTS).indexOf(key);
+    const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object')).sort((a,b)=>turn(a)-turn(b));
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
     parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : []),...(chart ? ['account_definition_ref','revision'] : [])],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
