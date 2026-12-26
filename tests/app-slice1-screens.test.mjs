@@ -108,7 +108,7 @@ SCRIPT=r'''async(before)=>{
     status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
     items:()=>({rows:[{kind:'UNIT',id:KG,code:'kg',label:'kg',unit_precision:3},{kind:'ITEM',id:ITEM,label:'T20 flour',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'}]}),
-    parties:()=>({rows:[{id:SUP,label:'Synthetic mill',state:'ACTIVE',roles:['supplier']}]}),
+    parties:()=>({rows:[{id:SUP,name:'Synthetic mill',state:'ACTIVE',roles:['supplier']}]}),
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     method_definitions:()=>({rows:[{kind:'SCHEMA',action_key:'ApproveOpening',handler_key:'c21.approve-opening',schema_version:'c10.stock-valuation-method.r1',version_key:'ApproveOpening/1',state:world.noRule ?? 'NONE'}]}),

@@ -55,7 +55,7 @@ SCRIPT=r"""async(before)=>{
     status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
     items:()=>({rows:[{kind:'UNIT',id:KG,code:'kg',label:'kg',unit_precision:3},{kind:'ITEM',id:FLOUR,label:'T20 flour',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'},{kind:'ITEM',id:SUGAR,label:'Sugar',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'}]}),
-    parties:()=>world.noList?no(403,'forbidden'):({rows:[{id:SUP,label:'Synthetic trader',state:'ACTIVE',roles:['supplier']}]}),
+    parties:()=>world.noList?no(403,'forbidden'):({rows:[{id:SUP,name:'Synthetic trader',state:'ACTIVE',roles:['supplier']}]}),
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S},{kind:'PLACE',scope_id:SS2,scope_kind:'SITE',label:'South WH-2',entity_id:E,business_id:B,site_id:S2}]}),
     my_requests:()=>({rows:world.ask?[{kind:'MINE',id:REQ,state:world.state}]:[]}),
     direct_purchases:(input,scope)=>{

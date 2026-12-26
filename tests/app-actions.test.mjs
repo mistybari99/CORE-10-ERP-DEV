@@ -1,3 +1,4 @@
+import {readdirSync,readFileSync} from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { actionPlan, eligibleRows, sendAttempt, numericInput } from '../web/app-actions.js';
@@ -130,6 +131,25 @@ test('start now uses one server instant and key across transport failure and ret
   assert.deepEqual(seen[1],seen[0]);
 });
 
+test('a start the server calls too late is sent once more with a new moment and a new key, and never twice as itself',async()=>{
+  const committed={status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:'r'}}}, late=reason=>({status:422,body:{code:'invalid',reason}});
+  for (const [op,field,reason] of [['configure_location','effective_from','effective_time_not_live'],['grant_authority','valid_from','grant_interval_not_live']]) {
+    const attempts=new Map(), seen=[], replies=[null,late(reason),committed,late(reason),late(reason),late(reason),committed]; let calls=0;
+    const press=async()=>{ const state={}; await sendAttempt(state,async(_,body)=>{ seen.push(body); return replies.shift(); },op,{tenant_id:'demo',scope_id:'root'},{x:1},attempts,()=>new Date(++calls*1000).toISOString()); return !!state.done; };
+    assert.equal(await press(),false);                      // the line dropped: the same key and moment go again
+    assert.equal(await press(),true);
+    assert.deepEqual(seen[1],seen[0]);
+    assert.notEqual(seen[2].idempotency_key,seen[1].idempotency_key);
+    assert.ok(seen[2].input[field]>seen[1].input[field]);
+    assert.equal(await press(),false); assert.equal(seen.length,5);     // still late: the person is told, no endless sending
+    assert.equal(await press(),true); assert.equal(new Set(seen.slice(2).map(x=>x.idempotency_key)).size,5);
+  }
+  // A time the person chose is not changed behind their back.
+  const seen=[], attempts=new Map();
+  await sendAttempt({},async(_,body)=>{ seen.push(body); return late('grant_interval_not_live'); },'grant_authority',{tenant_id:'demo',scope_id:'root'},{valid_from:'2026-01-01T00:00:00Z'},attempts);
+  assert.equal(seen.length,1);
+});
+
 test('missing item or inactive barcode receipts retain the attempt for a verified replay',async()=>{
   const id='12345678-1234-1234-1234-123456789abc';
   for (const op of ['register_item','register_barcode']) {
@@ -147,4 +167,23 @@ test('missing item or inactive barcode receipts retain the attempt for a verifie
     assert.equal(state.done,true);
     assert.equal(keys[0],keys[1]);
   }
+});
+
+// 038 api._live_instant: the server takes no other moment than now. Whatever form it is, the app writes that moment itself.
+test('no form asks for a time that the server would only refuse',async()=>{
+  const {LIVE_NOW}=await import('../web/app-actions.js'),{SCREENS}=await import('../web/workspace.js');
+  const bodies={};
+  for (const file of readdirSync(new URL('../migrations/',import.meta.url)).sort()) {
+    const sql=readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8');
+    for (const m of sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION api\.(\w+)\(.*?AS \$(\w*)\$(.*?)\$\2\$/gs)) bodies[m[1]]=m[3];
+  }
+  const live=(name,seen=[])=>!!bodies[name] && !seen.includes(name) && (/_live_instant\(p_|_live_instant\(eff/.test(bodies[name]) ||
+    [...bodies[name].matchAll(/api\.(_site_event|_create_native_site)\(/g)].some(m=>live(m[1],[...seen,name])));
+  const starts=new Map(),walk=x=>{ if (!x || typeof x!=='object') return;
+    if (typeof x.op==='string' && Array.isArray(x.fields)) { const f=x.fields.find(f=>f?.type==='start'); if (f) starts.set(x.op,f.name); }
+    for (const v of Object.values(x)) walk(v); };
+  walk(SCREENS);
+  const want=Object.fromEntries([...starts].filter(([op])=>live(op)));
+  assert.ok(Object.keys(want).length>=8,JSON.stringify(want));
+  assert.deepEqual(Object.fromEntries(Object.entries(LIVE_NOW).sort()),Object.fromEntries(Object.entries(want).sort()));
 });
