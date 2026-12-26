@@ -24,6 +24,8 @@
 //   ER-11  one writer: the application role, the owner and the definer without the movement cannot write a reversal row; no update or delete.
 //   ER-12  synthetic never promoted: with the marker dead the 088 hold again, nothing written.
 //   ER-13  NOT_RUN with re-entry.
+//   ER-14  a workspace that never adopted an approval setting (214, K-210): one independent reviewer, for 24 hours, until a setting is adopted; the
+//          journal of the reversal names the default route.
 // Fixtures: the b04-eng-opening shape (direct synthetic rows for what no admitted writer produces yet; the item profile through C-311 after
 // its in-test promotion; opening sheets through their own writers). Movements of other sources come from the private engine, disclosed.
 // Usage: node tests/b04-eng-reversal-postgres.mjs local <unix-socket-dir> <database>
@@ -45,7 +47,7 @@ const INVALID='23514:reverse_stock_movement_request_invalid';
 const EFFECT=['inv.stock_account','inv.movement','inv.movement_reversal','fin.cost_layer','fin.journal','fin.journal_line','ops.command_receipt','aud.audit_record','ops.occurrence','pol.review_intent_consumption'];
 const noEffect=c=>EFFECT.every(t=>!c[t]);
 
-const worlds=await setup({a:[...ROUTE_MEMBERS,'stager','boss','clerk','clerk2','setter','nob'],b:[...ROUTE_MEMBERS,'other','bstager']},
+const worlds=await setup({a:[...ROUTE_MEMBERS,'stager','boss','clerk','clerk2','setter','nob'],b:[...ROUTE_MEMBERS,'other','bstager'],c:[...ROUTE_MEMBERS,'other','bstager']},
   {beforePin:async o=>({pa:await H.routePolicy(o.a,'ApproveOpening'),pb:await H.routePolicy(o.b,'ApproveOpening')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
 const approve=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.approve_opening(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one));
@@ -388,6 +390,37 @@ await test('ER-12',async(o,ok)=>{
   try{o.dead=(await admin`SELECT foundation.live_synthetic_marker() m`)[0].m===null;ok(o.dead,'marker dead');const x=await nw(()=>reverse('clerk',A,a.q));o.dead_call=x.out;ok(x.out===HOLD&&noEffect(x.changed),'marker dead: the 088 hold again, nothing written');
   }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
   const v=await reverse('clerk',A,a.q);ok(v.replayed===false&&Number((await pool(BA,I.sugar)).q)===0,'marker live again: the same approval reverses');
+});
+
+// ======================================================================== a workspace without an approval setting (214, K-210)
+await test('ER-14',async(o,ok)=>{
+  const C=worlds.c,ACT='ReverseStockMovement',EC=await entity(C);
+  for(const a of ['ApproveOpening',ACT,'CreateSite','CreateLocation','RegisterItem'])await C.grant('other',a);
+  for(const k of ['rev1','other'])await C.grant(k,'ReviewAction');
+  for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grantAt(C,'bstager',a,EC.L);
+  const BC=await business(C,EC.E),SC=await site(C,'other',BC),LC=await location(C,'other',SC);await grantAt(C,'other','SetBusinessItemProfile',BC.scope);
+  await period(C.T,EC.E,first(-1),last(1));await account(C.T,EC.E,'1300');await account(C.T,EC.E,'3900','EQUITY');
+  const UC=await unit(C.T,'kg','MASS',3),IC=await regItem('other',C.T,'Synthetic flour without a setting',UC);await profile(BC,IC,UC,{},'other',C.T);
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+    VALUES (${uuid()},${C.T},'method_version_ref','ApproveOpening/1',${C.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+  await sleep(3000);
+  const r=await ready([[SC.code,LC.code,IC.code,'kg','12','240','1300','3900']],{X:C,leaf:EC.L,who:'bstager'},{requester:'other',reviewers:['rev1']}),m=(await approve('other',C,r.q,key('c'))).movement_ids[0];
+  const pl={movement_id:m,reason:'synthetic: typed for another shop',evidence_id:EV[C.T]},q=await ask('other',pl,ACT,C);
+  const [st]=await admin`SELECT id, stage_key sk, required_reviewer_count::int n, default_route_id d, policy_version_id p FROM pol.approval_stage_assignment WHERE request_id=${q.request_id}`;ok(st.n===1&&st.d&&!st.p,'one independent reviewer, on the default route');
+  const vote=async who=>{const [i]=await admin`SELECT version::int v, payload_hash::text h FROM pol.action_request WHERE id=${q.request_id}`;return as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${C.T}::uuid,${q.request_id}::uuid,'APPROVE','synthetic independent review',
+    '{}'::uuid[],${i.v}::bigint,${st.sk},${i.h},${st.d}::uuid,${st.id}::uuid,${key('rv')})`.then(one));};
+  o.own=await refusal(()=>vote('other'));ok(o.own==='42501:reviewer_not_independent','whoever asks does not review');
+  const good={...pl,review_id:(await vote('rev1')).review_id},BACK=new Error('back');
+  const inside=async change=>{let out;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await change(tx);await tx`SET LOCAL session_replication_role=origin`;
+    out=await refusal(()=>as('other',t=>t`SELECT * FROM api.reverse_stock_movement(${S('other')},${C.T}::uuid,${t.json(good)},${key('in')})`,{begin:g=>tx.savepoint(g)}));throw BACK;}).catch(e=>{if(e!==BACK)throw e;});return out;};
+  o.superseded=await inside(tx=>tx`INSERT INTO pol.settings_adoption SELECT (jsonb_populate_record(a,jsonb_build_object('id',${uuid()}::text,'publication_id',${uuid()}::text,'tenant_id',${C.T}::text))).* FROM pol.settings_adoption a WHERE a.tenant_id=${A.T} LIMIT 1`);
+  ok(o.superseded.startsWith('55000:HELD: APPROVAL_ROUTE_SUPERSEDED'),'a setting was adopted since: this approval is no longer used');
+  o.late=await inside(tx=>tx`UPDATE pol.review_decision SET reviewed_at=reviewed_at-interval '1441 minutes' WHERE request_id=${q.request_id}`);ok(o.late==='23514:review_window_closed','a day later it has run out');
+  const other=await nw(()=>reverse('other',C,{...good,reason:'another reason'}));o.other=other.out;ok(other.out!=='OK'&&noEffect(other.changed),'exactly what was approved');
+  const v=await reverse('other',C,good),[j]=await admin`SELECT j.default_route_id d, j.policy_version_id p, (SELECT sum(l.debit_base)::text FROM fin.journal_line l WHERE l.journal_id=j.id) v FROM fin.journal j JOIN inv.movement_reversal r ON r.occurrence_id=j.occurrence_id WHERE r.id=${v.result_id}`;
+  o.journal=j;ok(j.d===st.d&&j.p===null&&Number(j.v)===240,'its journal names the default route, at the value of the entry');
+  const p=await pool(BC,IC,EC.E);ok(Number(p.q)===0&&Number(p.v)===0,'nothing is left of the wrong entry');
+  o.twice=await refusal(()=>reverse('other',C,good));ok(o.twice.startsWith('23505:'),'once');
 });
 
 notRun('ER-13','Reversal of goods receipts, issues, waste and counts, of tracked stock, and a reversal by a site\'s own grant are not built: each source is admitted by its own card in api._reversible_stock_sources(); lots are E7; the 052 request route lives at the tenant root.',
