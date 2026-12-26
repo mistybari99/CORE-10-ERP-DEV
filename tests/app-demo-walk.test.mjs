@@ -7,92 +7,15 @@
 // tests/app-demo-slice1.test.mjs and tests/app-demo-sale.test.mjs walk the same path through the public route. They could not see that a page opened the wrong
 // shop, or that a seller whose rights are complete for the route finds no place at the counter (#112, 8084754074 and 8084811526). This one does.
 // The workspace is the demo bakery as Protected DEV has it, with its five people and nobody else. The Owner gives the clerk
-// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Production has no page yet.
-// FIXTURE, not product: the synthetic sign-ins. UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
+// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Goods
+// made here have a walk of their own: tests/app-demo-making-walk.test.mjs. The people, the phone and the app: ui/tests/lib-demo-walk.mjs. SYNTHETIC data only.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
-import {readdirSync,readFileSync} from 'node:fs';
-import {createInterface} from 'node:readline';
 import test from 'node:test';
-import {uiHarness} from '../ui/tests/lib-ui.mjs';
-import {createApp} from '../src/server.ts';
-import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
-import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
-import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
+import {STOCK_RULE,walkDemo} from '../ui/tests/lib-demo-walk.mjs';
+import {withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
-const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
 const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','sent','arrived','settled','showroom','books','next_release'];
-const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
-// One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
-const WALK=String.raw`
-import json, os, re, sys, time
-from playwright.sync_api import sync_playwright, expect
-info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=time.time(); taken=[0]
-t=lambda key: info['words'][key]
-CLERK,OWNER,APPROVER,REGISTRAR,CHECKER='demo_clerk','owner','demo_approver','registrar','checker'
-B='b/'+info['business']; SHOP=B+'/s/'+info['site']; METHOD='o/money/O23/'+info['T']+'/f/method_definitions'
-WHY='কাল্পনিক: মিলিয়ে দেখেছি'
-
-def store(page,one):
-    user=dict(id=one['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
-    session=dict(access_token=one['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
-    return "localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');"
-
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium')); pages={}; refused=[]
-
-    def seat(sessions):
-        # a page per person; a renewed session is a new page
-        for one in sessions:
-            if one['who'] in pages: pages[one['who']].close()
-            page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2); page.set_default_timeout(15000)
-            page.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
-            page.on('response',lambda r: refused.append([r.status,r.url.split('/')[-1]]) if r.status>=400 and r.request.method=='POST' else None)
-            page.add_init_script(store(page,one)); pages[one['who']]=page
-    seat(info['sessions'])
-
-    def calm(page): page.wait_for_load_state('networkidle'); page.wait_for_timeout(350)
-    def text(page): return re.sub(r'\s+',' ',page.inner_text('#app'))
-    def open_(who,path):
-        global born
-        if time.time()-born>180:
-            print(json.dumps({'renew':True}),flush=True); seat(json.loads(sys.stdin.readline())); born=time.time()
-        page=pages[who]; page.goto('about:blank'); page.goto(origin+'/#/'+path); expect(page.locator('#app h1, #app h2').first).to_be_visible(); calm(page); return page
-    def press(page,name,role='button',exact=True): page.locator('#app').get_by_role(role,name=name,exact=exact).first.click(); calm(page)
-    def says(page,*words):
-        for one in words: expect(page.locator('#app')).to_contain_text(one)
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'wider than the phone: '+page.evaluate('location.hash')
-    def turn(who):
-        page=open_(who,B); press(page,t('ap.home.do'),'link'); return page
-    def choose(page,field,name):
-        # the option that carries this name; two that do are told apart by the one that ends with it
-        page.locator(field).first.wait_for()   # the page may still be reading: without this the walk was red by chance on a busy machine
-        found=[x for x in page.evaluate('s=>[...document.querySelector(s).options].map(o=>o.text)',field) if name in x]; assert found,(field,name)
-        page.locator(field).select_option(label=([x for x in found if x.split(' · ')[0].endswith(name)] or found)[0]); calm(page)
-    def approve():
-        page=open_(APPROVER,'o/approvals/O06'); press(page,'অ্যাপ্রুভ করুন','link'); page.locator('#ap-input-reason').fill(WHY); press(page,t('ap.check')); says(page,'অ্যাপ্রুভ হয়েছে')
-    def shot(page,name):
-        taken[0]+=1
-        if shots: page.screenshot(path=os.path.join(shots,'%02d-%s.png'%(taken[0],name)),full_page=True)
-    def done(step,page=None):
-        if page: shot(page,step)
-        print(json.dumps({'done':step}),flush=True)
-
-    # ------------------------------------------------------------------ how stock is valued: seven steps, four people
-    for n in range(3):
-        page=open_(OWNER,B); press(page,t('ap.home.giveOpen')); press(page,t('ap.check'))
-    page=turn(CLERK); press(page,t('ap.method.paperNow')); page.locator('#app input[type=checkbox]').check(); press(page,t('ap.method.proofNow'))
-    page=open_(CHECKER,METHOD); page.locator('#reason').fill(WHY); press(page,t('ap.method.yes'))
-    page=open_(REGISTRAR,METHOD); press(page,t('ap.method.listNow'))
-    page=turn(CLERK); press(page,t('ap.desk.ask'),exact=False)
-    approve()
-    page=turn(CLERK); press(page,t('ap.method.startNow')); shot(page,'method')
-    for n in range(10):
-        page=open_(CLERK,B)
-        if page.get_by_role('link',name=t('ap.home.do'),exact=True).count(): break
-        page.wait_for_timeout(8000)                                               # it starts within a minute
-    done('method')
-
+const WALK=STOCK_RULE+String.raw`
     # ------------------------------------------------------------------ the first stock, by name: goods made elsewhere, not produced here
     page=turn(CLERK)
     for n,(shop,item,qty,price) in enumerate([('১','ময়দা','১০০','৬০'),('১','চিনি','৪০','১১০'),('২','ময়দা','৩০','৬২'),('১','কেক','২০','৩০'),('১','পাউরুটি','৬০','১৫'),('১','বিস্কুট','১০','১৮০')]):
@@ -201,57 +124,14 @@ with sync_playwright() as pw:
     page=open_(CLERK,SHOP2+'/sales/S12/f/commit_order')
     for _ in range(3): press(page,'ডেমো কেক',exact=False)
     says(page,'৳১৫০'); press(page,t('ap.sale.cash')); page.locator('#given').fill('২০০'); press(page,t('ap.sale.take')); says(page,'৳৫০'); done('showroom',page)
-    browser.close()
 `;
 
 if (process.argv.length===2) test('The demo path on a phone, pressed and written by its own five people from the opening stock to the end of the day',()=>{
   assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',[]),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
 });
-else await exercise(process.argv[2]);
-
-async function exercise(host) {
-  const H=await uiHarness('flow',PEOPLE.slice(1),{socketDir:host,database:'flow'}),{admin,w,verify,S}=H,result={};
-  const D=await demoWorkspace(host,'flow',S('owner'));let app,child;
-  try {
-    // ======================================================================== the workspace and its people, as in tests/app-demo-slice1.test.mjs
-    await H.setup({});await D.arm();await D.signIn();await D.bootstrap();
-    await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
-      (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
-    await D.apply(D.batch());
-    const [{t:T,business,site,other}]=await admin`SELECT t.id t,b.id business,a.id site,z.id other FROM sas.tenant t JOIN org.business b ON b.tenant_id=t.id AND b.setup_key='demo-seed/bakery'
-      JOIN org.site a ON a.tenant_id=t.id AND a.site_code='DEMO-1' JOIN org.site z ON z.tenant_id=t.id AND z.site_code='DEMO-2' WHERE t.setup_key=${DEMO_KEY}`;
-
-    // ======================================================================== the real app with locally signed sessions
-    const tokens=new Map(),sessions=async()=>{const all=[];for(const who of PEOPLE){const token=await H.token(who);tokens.set(token,who);all.push({who,subject:S(who),token});}return all;};
-    const auth={getUser:async jwt=>{const who=tokens.get(jwt);return {data:{user:who?{id:S(who),is_anonymous:false}:null},error:null};}};
-    const queries={...createRestrictedRootQueries(w),registered:async id=>{const token=[...tokens].findLast(([,who])=>S(who)===id)?.[0];
-      return !!token&&w.begin(async tx=>{await tx`SELECT api.bind_subject(${token})`;return (await tx`SELECT api.session_registered(${id}) AS ok`)[0].ok;});}};
-    const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
-    app=createApp({sql:w,trust:H.trust,auth,queries,browserAuth:{url:'/auth/v1'}},{workspaces:a=>lifecycle.workspaces(a),workspaceConsole:createWorkspaceConsole(w,verify)});
-    await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
-
-    // ======================================================================== the walk; a session is renewed before it runs out
-    child=spawn('python3',['-c',WALK],{stdio:['pipe','pipe','inherit']});
-    const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('the walk stopped: '+c))));gone.catch(()=>{});
-    const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
-    put({origin:'http://127.0.0.1:'+app.address().port,words,T,business,site,other,sessions:await sessions()});
-    for await(const line of createInterface({input:child.stdout})){const said=JSON.parse(line);if(said.renew)put(await sessions());else result[said.done]='DONE';}
-    await gone;
-
-    // ======================================================================== what the books say of it
-    const books=Object.fromEntries((await admin`SELECT a.account_code c,trim_scale(sum(l.debit_base-l.credit_base))::text v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id
-      WHERE l.tenant_id=${T} GROUP BY 1 HAVING sum(l.debit_base-l.credit_base)<>0`).map(r=>[r.c,r.v]));
-    assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
-    const stock=await admin`SELECT i.name,s.site_code site,trim_scale(sum(CASE WHEN m.to_account_id=k.id THEN m.qty ELSE -m.qty END))::text qty FROM inv.stock_account k
-      JOIN inv.movement m ON k.id IN (m.to_account_id,m.from_account_id) JOIN mdm.item i ON i.id=k.item_id JOIN org.location l ON l.id=k.location_id JOIN org.site s ON s.id=l.site_id
-      WHERE k.tenant_id=${T} GROUP BY 1,2`;
-    const left=(name,at='DEMO-1')=>stock.find(x=>x.name===name.normalize('NFC')&&x.site===at)?.qty;
-    assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
-    result.books='DONE';
-    // ======================================================================== the next release puts the demo's option ON again; what the Owner gave the clerk does not stop it
-    const file=readdirSync(new URL('../migrations/',import.meta.url)).find(f=>/^\d{3}_b04_demo_rights\.sql$/.test(f)),sql=readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8');
-    const said=await D.apply(`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${sql.slice(sql.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`);
-    assert.ok(said.some(n=>/^demo rights: ON, \d+ grants written$/.test(n)),said.join(' | '));result.next_release='DONE';
-  } finally {child?.kill();await new Promise(r=>app?app.close(r):r());await D.end();await w.end();await admin.end();}
-  process.stdout.write(JSON.stringify(result));
-}
+else await walkDemo(process.argv[2],WALK,async({books,left,nextRelease,result})=>{
+  assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
+  assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
+  result.books='DONE';
+  await nextRelease();result.next_release='DONE';
+});
