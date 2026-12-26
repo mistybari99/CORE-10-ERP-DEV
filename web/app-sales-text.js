@@ -427,6 +427,8 @@ export default {
 "ap.sale.handAmount":["কত টাকা",0,"How much"],
 "ap.sale.handCheck":["আগে গুনে নিন। অন্যের ড্রয়ার হলে দুজনে মিলে গুনুন।","আগে count করুন। অন্যের drawer হলে দুজনে মিলে।","Count it first. With another person's drawer, count it together."],
 "ap.sale.handNone":["এই শাখায় অন্য কোনো খোলা ড্রয়ার বা সিন্দুক নেই। সিন্দুক শাখার একটা জায়গা হিসেবে যোগ করতে হয়।","এই Site-এ অন্য কোনো খোলা drawer বা safe নেই। Safe একটা location হিসেবে যোগ করতে হয়।","No other open drawer or safe at this shop. A safe is added as a place of this shop."],
+"ap.sale.handUnsure":["টাকাটা লেখা হয়েছে কি না নিশ্চিত নয়। আবার লেখার আগে নিচের দেওয়া-নেওয়ার তালিকা দেখুন।","টাকাটা record হয়েছে কি না নিশ্চিত নয়। আবার লেখার আগে নিচের list দেখুন।","It is not certain whether this cash was recorded. Look at the list of cash given and taken before you record it again."],
+"ap.sale.handLater":["অন্য ড্রয়ার গোনার পর দেখা যাবে","অন্য drawer count-এর পর দেখা যাবে","Shown once the other drawer is counted"],
 "ap.sale.handed":["টাকা দেওয়া-নেওয়া: {n}টি","Cash handover: {n}টি","Cash given and taken: {n}",{"params":{"n":"text"}}],
 "ap.sale.countAgain":["আবার গুনব",0,"Count again"],
 "ap.sale.count.OPEN":["শুরুতে কত টাকা আছে",0,"Cash at the start"],
