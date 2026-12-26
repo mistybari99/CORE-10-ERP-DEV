@@ -796,7 +796,7 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
-  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',shop_day:'day',
+  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',request_cash_difference_approval:'drawer',b04_post_cash_difference:'drawer',shop_day:'day',
   sale:'voucher',open_return_slip:'voucher',register_return_slip:'voucher',request_sale_return_approval:'voucher',cancel_order:'voucher',request_part_return_approval:'voucher',accept_return:'voucher',b04_record_verified_refund:'voucher'});
 export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','day','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
@@ -818,7 +818,7 @@ export const stepOps=Object.freeze(['business_home','request_opening_approval','
   'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment',
   'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
-  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
+  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','request_cash_difference_approval','b04_post_cash_difference','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
   'request_expense_reversal_approval','b04_reverse_operating_expense','set_business_option','request_business_option']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',

@@ -537,7 +537,7 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',
   disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf',site_id:'ap.site',
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
-  expense_voucher_id:'ap.cost.what'});
+  expense_voucher_id:'ap.cost.what',cash_shift_id:'ap.sale.drawer',count:'ap.sale.off.title',counted:'ap.sale.counted',expected:'ap.sale.expected',difference:'ap.sale.difference'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged'};
 // ---------------------------------------------------------------- the rules a business sets for itself (K-161 (5), K-162 (1), K-176)
@@ -554,7 +554,7 @@ export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
-const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
+const SUBJECT_MONEY=['approved_limit','amount','unit_price','counted','expected'];
 export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
@@ -574,6 +574,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     if (x.kind==='EXPENSE') return [publicName(x.label),publicName(x.site_label),has('ap.cost.from.'+x.paid_from) ? t('ap.cost.from.'+x.paid_from) : '',code(x.account_code),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ');
     if (x.kind==='DRAWER') return [publicName(x.label),x.opened_at ? t('ap.cost.openedAt',{time:stamp(x.opened_at)}) : ''].filter(Boolean).join(' · ');
+    if (x.kind==='CASH_SHIFT') return [publicName(x.label),[stamp(x.opened_at),x.closed_at ? stamp(x.closed_at) : ''].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
@@ -590,18 +591,20 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
     if (key==='paid_from') return has('ap.cost.from.'+value) ? t('ap.cost.from.'+value) : null;
     if (key==='description') return publicName(value) || null;
+    if (key==='count') return has('ap.sale.off.'+value) ? t('ap.sale.off.'+value) : null;
+    if (key==='difference') return /^-?\d+(\.\d+)?$/.test(value) ? (value[0]==='-' ? '−' : '+')+money(value.replace('-',''),currency) : null;
     if (/^\d{4}-\d\d-\d\d$/.test(value)) return day(value) || null;
     if (/^\d{4}-\d\d-\d\dT/.test(value)) return stamp(value)+' · '+t('ap.dhaka');
     if (/^\d+(\.\d+)?$/.test(value)) return code(decimalText(value));
     if (has('ws.value.'+value)) return t('ws.value.'+value);
     return key==='reason' ? value : null;
   };
-  const wordOf=key=>key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
       if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
-        || object===doc && key==='amount' && value===body.amount || key==='direction' && value==='OUTFLOW') continue;
+        || object===doc && key==='amount' && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
       // A quantity says its unit. Without the name of the unit it is not said at all.
       const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;

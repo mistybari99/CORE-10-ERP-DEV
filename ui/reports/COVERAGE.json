@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "39ea9dfddc0d9a1b83899bbdfbc0bd68b5aadf062824168162000265be7bf929",
- "inputs": 274,
- "app_places_sha256": "153ed2a2b71e82314c66c7937e7396c151de900778d1c9dcaac2ba7cbba51873",
+ "source_sha256": "72b59e8acc3c2bc73f84c24c9869e4bf09fba012ca6a7de760276c12619f0a74",
+ "inputs": 275,
+ "app_places_sha256": "8366aafe0c239b7e310fdcf8e646a77b007d9b02050f89061a426f5725440898",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 272,
-  "covered": 272,
+  "ops": 274,
+  "covered": 274,
   "held": 85,
   "gap_functions": 121
  },
@@ -12454,6 +12454,159 @@
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_cash_difference_approval",
+   "route": "POST /api/v1/workspace/request_cash_difference_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_cash_difference_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.title",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.why",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.OPENING",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.otherDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.openedAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.did.OFF_ASKED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_post_cash_difference",
+   "route": "POST /api/v1/workspace/b04_post_cash_difference",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.manage_cash_shift",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.b04_post_cash_difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.title",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.OPENING",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.otherDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.openedAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.now",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.did.OFF_POSTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
    "covered": true

@@ -287,6 +287,8 @@
  "ws.op.open_cash_sheet": {"BN":"ক্যাশ গোনার কাগজ খুলুন","ENG_BNG":"Cash count sheet খুলুন","EN":"Start a cash count sheet"},
  "ws.op.register_cash_sheet": {"BN":"ক্যাশ গোনার কাগজ জমা দিন","ENG_BNG":"Cash count sheet জমা দিন","EN":"File a cash count sheet"},
  "ws.op.b04_manage_cash_shift": {"BN":"ক্যাশ শিফট খোলা বা বন্ধ","ENG_BNG":"Cash Shift খোলা/বন্ধ","EN":"Open or close a cash shift"},
+ "ws.op.request_cash_difference_approval": {"BN":"ড্রয়ারের কমবেশি খাতায় তোলার অনুমোদন চান","ENG_BNG":"Drawer-এর difference খাতায় তোলার approval চান","EN":"Ask to put a drawer difference into the books"},
+ "ws.op.b04_post_cash_difference": {"BN":"ড্রয়ারের কমবেশি খাতায় তুলুন","ENG_BNG":"Drawer-এর difference খাতায় তুলুন","EN":"Put a drawer difference into the books"},
  "ws.op.open_handover_sheet": {"BN":"টাকা দেওয়া-নেওয়ার কাগজ খুলুন","ENG_BNG":"Handover-এর কাগজ খুলুন","EN":"Start a handover paper"},
  "ws.op.register_handover_sheet": {"BN":"টাকা দেওয়া-নেওয়ার কাগজ জমা দিন","ENG_BNG":"Handover-এর কাগজ জমা দিন","EN":"File a handover paper"},
  "ws.op.b04_record_cash_handover": {"BN":"নগদ হস্তান্তর রেকর্ড","ENG_BNG":"Cash Handover Record","EN":"Record a cash handover"},

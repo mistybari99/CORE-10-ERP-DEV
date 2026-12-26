@@ -47,6 +47,7 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.deepEqual(['return_paper_required','return_slip_mismatch','return_slip_used','return_slip_no_used','return_too_late'].map(x=>salesRefusal(x)),['ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paperTwice','ap.sale.no.late']);
   assert.equal(salesRefusal('return_more_than_sold'),'ap.sale.no.back');
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
+  assert.deepEqual(['cash_difference_already_posted','cash_difference_other_count'].map(x=>salesRefusal(x)),['ap.sale.no.taken','ap.sale.no.again']);
   assert.deepEqual(['cash_tender_bills_owed','cash_tender_advance_without_name','customer_advance_used_up','CUSTOMER_ADVANCE_OTHER_SITE_HELD','CUSTOMER_ADVANCE_OFF'].map(x=>salesRefusal(x)),['ap.sale.no.owes','ap.sale.no.named','ap.sale.no.advance','ap.sale.no.far','ap.sale.no.more']);
   assert.equal(salesRefusal('something_new'),'ap.no.other');
 });
@@ -151,7 +152,7 @@ async function start(words) {
   const commands={set_sales_settings:'SetSalesSettings',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',commit_order:'CommitOrder',b04_record_cash_tender:'RecordCashTender',
     open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',b04_manage_cash_shift:'ManageCashShift',open_handover_sheet:'OpenEvidenceIntent',register_handover_sheet:'RegisterCashCountEvidence',b04_record_cash_handover:'RecordCashHandover',
     open_return_slip:'OpenEvidenceIntent',register_return_slip:'RegisterSaleReturnEvidence',request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund',
-    use_customer_advance:'AllocateOpenItem',request_advance_refund_approval:'RecordVerifiedRefund'};
+    use_customer_advance:'AllocateOpenItem',request_advance_refund_approval:'RecordVerifiedRefund',request_cash_difference_approval:'ManageCashShift',b04_post_cash_difference:'ManageCashShift'};
   const shift={}, owedBack=()=>world.sales.filter(x=>x.back?.left);
   const answers={
     hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
@@ -172,8 +173,8 @@ async function start(words) {
       ...crowd(input.find,[{id:RAHIM,label:people[RAHIM],credit:!world.noCredit}]),drawers:drawers(),unpaid_count:world.sales.filter(x=>x.owed!=='0').length,unpaid:world.sales.filter(x=>x.owed!=='0').map(bill),
       advance_missing:world.noAdvanceRole?['ACCOUNT_ROLE_UNASSIGNED:CUSTOMER_ADVANCE']:[],advances_count:world.advances.filter(x=>x.left!=='0').length,advances:world.advances.filter(x=>x.left!=='0'),
       give_back_count:owedBack().length,give_back:owedBack().map(x=>({order_id:x.id,order_code:x.order_code,customer_label:people[x.customer_id],cancelled_at:at,currency:'BDT',amount:x.back.left}))}),
-    cash_drawers:()=>({as_of:at,complete:true,business_id:B,site_id:S,site_label:'North WH-1',my_id:world.me,currency:'BDT',missing:[],...(world.safes?{safes:world.safes}:{}),
-      drawers:world.drawers.map(d=>({...d,mine:d.custodian_id===world.me,...(world.safes?{handovers:d.custodian_id===world.me?world.handed:world.told ?? null}:{}),can_release:d.state==='HELD' && world.releasable,unpaid_sales:d.state==='CLOSED'?null:world.sales.filter(x=>x.owed!=='0' && !x.on_credit).length}))}),
+    cash_drawers:()=>({as_of:at,complete:true,business_id:B,site_id:S,site_label:'North WH-1',my_id:world.me,currency:'BDT',missing:[],...(world.safes?{safes:world.safes}:{}),...(world.offs?{can_post_difference:!world.mayNot}:{}),
+      drawers:world.drawers.map(d=>({...d,...(world.offs?{differences:world.offs.filter(x=>x.of===d.cash_shift_id).map(({of,...x})=>x)}:{}),mine:d.custodian_id===world.me,...(world.safes?{handovers:d.custodian_id===world.me?world.handed:world.told ?? null}:{}),can_release:d.state==='HELD' && world.releasable,unpaid_sales:d.state==='CLOSED'?null:world.sales.filter(x=>x.owed!=='0' && !x.on_credit).length}))}),
     sales:input=>list(input,world.sales.map(row)),
     customer_dues:input=>list(input,world.sales.filter(x=>x.owed!=='0').map(row)),
     customer_payments:input=>list(input,[...world.advances.map(x=>({id:x.tender_id,business_id:B,site_id:S,site_label:'North WH-1',kind:'ADVANCE',order_id:null,order_code:null,customer_id:x.customer_id,customer_label:x.customer_label,currency:'BDT',amount:x.amount,paid_at:at})),
@@ -216,6 +217,8 @@ async function start(words) {
       return ok({order_id:SALE(n),order_code:'BK-'+n,net_amount:net}); },
     b04_record_cash_tender:input=>{ const x=world.sales.find(y=>y.id===input.order_id), kept=Number(input.advance_amount ?? 0); if (kept) keep(input.party_id ?? x.customer_id,input.advance_amount); if (x) { x.paid=String(Number(input.amount)-kept); x.owed=String(Number(x.owed)-Number(input.amount)+kept); } return ok({}); },
     open_cash_sheet:()=>ok({intent_id:RECEIPT}),register_cash_sheet:()=>ok({artifact_id:PROOF}),
+    request_cash_difference_approval:input=>{ Object.assign(world.offs.find(x=>x.posting?.sheet_id===input.sheet_id),{can_ask:false,requests:[{request_id:PROOF,state:'SUBMITTED',mine:true,asked_at:at,valid_until:input.valid_until,can_finish:false,vote_not_counted:false}]}); return ok({approval_request_id:PROOF}); },
+    b04_post_cash_difference:input=>{ Object.assign(world.offs.find(x=>x.posting?.sheet_id===input.sheet_id) ?? world.offs[0],{posted:true,posting:null,can_ask:false,requests:[]}); return ok({result_id:RECEIPT}); },
     open_handover_sheet:()=>ok({intent_id:RECEIPT}),register_handover_sheet:()=>ok({artifact_id:PROOF}),
     b04_record_cash_handover:input=>{ const out=input.from_custodian_id===world.me, other=out?input.to_custodian_id:input.from_custodian_id;
       world.handed.unshift({id:SALE(world.handed.length+1),out,amount:input.amount,currency:'BDT',at,safe:other===BACK?'SAFE-1':null,drawer_opened_at:other===BACK?null:at,drawer_mine:other===BACK?null:false}); return ok({result_id:RECEIPT}); },
@@ -449,6 +452,22 @@ async function start(words) {
     async()=>{ world.me=ME; world.withinLimit=true; await go(s+'/money/S13/f/b04_manage_cash_shift'); await fill('count','100'); await tap('ap.sale.do.OPEN'); await tap('ap.sale.do.OPEN'); await sees('ap.sale.did.OPEN');
       await fill('count','99'); await tap('ap.sale.do.CLOSE'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.did.CLOSE'); const told=root.querySelector('.ap-desk-done').innerText;
       for (const x of [w('ap.sale.difference'),'−৳১','৳৯৯']) if (!told.includes(x)) throw Error('the note does not say '+x+': '+told); return 'drawer-closed'; },
+    // A counted difference goes into the books: asked for with one press, approved by another person, then posted, with exactly what the count says and no amount written by anybody.
+    async()=>{ const here=world.drawers[0].cash_shift_id, posting={site_id:S,custodian_id:ME,cash_shift_id:here,currency:'BDT',actual_at:at,sheet_id:BACK}, page=async()=>{ await go(b+'/sales/B31'); await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.openMine'); };
+      hides('ap.sale.off.title'); world.offs=[{of:here,count:'CLOSE',difference:'-1',counted_at:at,posted:false,why_not:null,posting,can_ask:true,requests:[]},{of:here,count:'OPENING',difference:'5',counted_at:at,posted:true,why_not:null,posting:null,can_ask:false,requests:[]}];
+      await page(); await sees('ap.sale.off.title'); await sees('ap.sale.off.CLOSE'); await says('−৳১'); hides('ap.sale.off.OPENING'); hides('ap.sale.off.now'); await tap('ap.desk.ask'); await sees('ap.sale.did.OFF_ASKED'); await sees('ap.desk.asked.SUBMITTED'); hides('ap.desk.ask');
+      const {input:{valid_until,...asks},scope_id}=last('request_cash_difference_approval'); same([asks,scope_id],[posting,T]); same(Date.parse(valid_until)>Date.parse(at),true); return 'off-asked'; },
+    async()=>{ const q=world.offs[0].requests[0], page=async()=>{ await go(b+'/sales/B31'); await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.off.title'); };
+      // The keeper's own yes does not count: said, and asked for again. Somebody else's request is finished by who asked.
+      Object.assign(q,{state:'APPROVED',vote_not_counted:true}); world.offs[0].can_ask=true; await tap('ap.desk.checkApproval'); await sees('ap.sale.off.involved'); hides('ap.sale.off.now'); await until(()=>named('ap.desk.ask'),'to ask again');
+      Object.assign(q,{state:'SUBMITTED',vote_not_counted:false,mine:false}); world.offs[0].can_ask=false; await page(); await sees('ap.desk.askerFinishes'); hides('ap.sale.off.now');
+      Object.assign(q,{state:'APPROVED',mine:true,can_finish:true}); await tap('ap.desk.checkApproval'); await until(()=>named('ap.sale.off.now'),'the last step'); return 'off-approved'; },
+    async()=>{ // No answer: the same words with the same key, and once in the books.
+      world.drop='b04_post_cash_difference'; await tap('ap.sale.off.now'); await sees('ap.desk.unknown'); await tap('ap.sale.sendAgain'); await sees('ap.sale.did.OFF_POSTED'); hides('ap.sale.off.title'); const [x,y]=sent.filter(z=>z.op==='b04_post_cash_difference'); same([y.key,y.input,y.scope_id],[x.key,x.input,SS]); same(Object.keys(y.input).length,6);
+      // Still on hold, without an account, and for who has no right to it: each says why, and offers nothing.
+      const page=async()=>{ await go(b+'/sales/B31'); await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.off.title'); }, one=Object.assign(world.offs[0],{posted:false,posting:x.input,can_ask:false,requests:[],why_not:'cash_shift_state'});
+      await page(); await sees('ap.sale.off.release'); one.why_not='ACCOUNT_ROLE_UNASSIGNED:CASH_OVER_SHORT'; await page(); await sees('ap.sale.lack.role',{name:w('ap.role.CASH_OVER_SHORT')}); one.why_not=null; world.mayNot=true; await page(); await sees('ap.sale.off.other');
+      for (const k of ['ap.desk.ask','ap.sale.off.now']) hides(k); delete world.offs; delete world.mayNot; await go(b+'/sales/B31'); await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.openMine'); hides('ap.sale.off.title'); },
     // The day of a shop: what is still open stands first; a running drawer tells no amount; another day is one touch away.
     async()=>{ await go(s+'/money/S13/f/shop_day'); await sees('ap.close.state.OPEN'); await sees('ap.close.soFar'); await sees('ap.close.wait.DRAWER_RUNNING',{n:'১'}); await sees('ap.close.wait.SALE_UNPAID',{n:'৩'}); await sees('ap.close.earlier',{n:'২'});
       same([last0('shop_day').scope_id,'day' in last0('shop_day').input],[SS,false]); await sees('ap.close.running'); await sees('ap.close.notPosted'); await says('−৳৩'); await says('৳৬৭'); await sees('ap.close.cash.TO_SAFE'); await says('−৳৫০'); await says('−৳৩৩'); hides('ap.close.disagree');

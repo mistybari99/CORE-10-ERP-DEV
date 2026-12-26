@@ -55,6 +55,10 @@ START=r"""async ([catalog,lang])=>{
   const KEPT='eeeeeeec-1111-4111-8111-111111111111', IN='eeeeeeed-1111-4111-8111-111111111111';
   names.push(N(IN,'PAYMENT',null,{customer_label:'Rahim',paid_at:at}));
   window.goesBack=owes=>{ names.push(N(KEPT,'CUSTOMER_ADVANCE','Rahim',{site_label:'North',taken_at:at,amount:'40',currency:'BDT',owes})); asked[15]=['RecordVerifiedRefund','40','BDT',{refund_id:KEPT,original_tender_id:IN,amount:'40',currency:'BDT'}]; };
+  // what was counted too much or too little in a drawer: which drawer, which count and how much. A drawer that still runs says only how much
+  const TILL='eeeeeeee-1111-4111-8111-111111111111', KEEPER='eeeeeeee-2222-4222-8222-222222222222';
+  window.countedOff=closed=>{ names.push(N(TILL,'CASH_SHIFT','Corner shop',{opened_at:'2026-12-20T03:00:00Z',closed_at:closed ? at : null}));
+    asked[15]=['ManageCashShift',closed ? '20' : '5','BDT',{site_id:PLACE,custodian_id:KEEPER,action:'POST_DIFFERENCE',actual_at:at,currency:'BDT',evidence_id:NOTE,cash_shift_id:TILL,...(closed ? {count:'CLOSE',counted:'480',expected:'500',difference:'-20'} : {count:'OPENING',difference:'5'})}]; };
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -184,6 +188,17 @@ with sync_playwright() as engine:
         expect(paper.locator('[role=note]')).to_have_count(0)
         expect(paper.locator('a[href*="/review_approve/"]')).to_be_visible()
         fits('advance-back')
+        # A drawer that was counted differently: the approver reads which one, what was counted, what it should have been and which way it differs.
+        page.evaluate("countedOff(true)")
+        show(1); show(15)
+        for text in ('Corner shop',w('ap.sale.off.CLOSE'),d('480'),d('500'),'−৳'+d('20')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        expect(paper).not_to_contain_text('POST_DIFFERENCE')
+        fits('drawer-difference')
+        page.evaluate("countedOff(false)")
+        show(1); show(15)
+        for text in ('Corner shop',w('ap.sale.off.OPENING'),'+৳'+d('5')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

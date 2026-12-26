@@ -29,13 +29,13 @@ const REFUSALS={
   customer:'sale_customer_not_a_customer walk_in_customer_unknown walk_in_customer_not_a_customer walk_in_customer_of_another_business cash_tender_order_of_another_customer',
   second:'price_same_person cash_shift_same_person cancel_order_same_person accept_return_same_person',
   approver:'cash_refund_same_person',
-  taken:'order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
+  taken:'cash_difference_already_posted order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
   paper:'return_paper_required return_slip_mismatch return_slip_used sale_return_slip_invalid',
   paperTwice:'return_slip_no_used',
   late:'return_too_late',
   back:'return_more_than_sold order_partly_returned accept_return_review_mismatch',
   start:'effective_time_not_live effective_time_not_after_previous_version',
-  again:'cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
+  again:'cash_difference_other_count cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
   setup:'SALE_POLICY_HELD CASH_TENDER_POLICY_HELD CASH_REFUND_POLICY_HELD CUSTOMER_ADVANCE_POLICY_HELD BUSINESS_TIMEZONE_HELD cash_shift_account_invalid cash_shift_site_ledger_mismatch',
   small:'sale_amount_too_small return_qty_too_small'};
 const refusalWord=new Map(Object.entries(REFUSALS).flatMap(([word,keys])=>keys.split(' ').map(key=>[key,word])));
@@ -587,9 +587,26 @@ export function salesPage(ctx) {
       return wrap(siteField(),state.done ? good('ap.sale.did.'+state.done,{},state.done==='CLOSE' && past.some(d=>d.cash_shift_id===state.last) ? counted(past.find(d=>d.cash_shift_id===state.last)) : null) : null,again(),lacking(book.missing),
         !mine && can && !book.missing.length && !draft.closing ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.openMine')}),...count(null,'OPEN')) : null,
         !can ? el('p',{className:'ap-note',text:t('ap.denied')}) : null,live.map(card),
+        offs(book),
         past.length ? el('details',{},el('summary',{text:t('ap.sale.closed',{n:num(past.length)})}),el('ul',{className:'ap-rows'},past.map(d=>el('li',{className:'ap-report-row'},
           el('div',{},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),el('small',{className:'ap-card-note',text:stamp(d.closed_at)})),counted(d),handed(d))))) : null);
     }};
+
+  // What was counted too much or too little and is not in the books yet, of every drawer here. Nobody writes an amount: the count says it. Another person allows it first (210).
+  function offs(book) {
+    const list=book.drawers.flatMap(d=>(d.differences ?? []).filter(x=>!x.posted).map(x=>[d,x])), may=book.can_post_difference;
+    return list.length ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.off.title')}),el('p',{className:'ap-card-note',text:t('ap.sale.off.why')}),list.map(([d,x])=>{
+      const q=x.requests.find(a=>a.can_finish) ?? x.requests.find(a=>!a.vote_not_counted) ?? x.requests[0], send=(op,more,scope)=>{ state.done=null; go(op,{...x.posting,...more},scope); };
+      return el('div',{className:'ap-group'},el('strong',{text:t('ap.sale.off.'+x.count)}),facts([['ap.sale.drawer',t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')],['ap.sale.openedAt',stamp(d.opened_at)],['ap.sale.off.at',stamp(x.counted_at)],['ap.sale.difference',signed(x.difference,d.currency)]]),
+        x.why_not==='cash_shift_state' ? el('p',{className:'ap-note',text:t('ap.sale.off.release')}) : x.why_not ? el('p',{className:'ap-note',text:missingWord(x.why_not)}) : null,
+        q ? el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}) : null,
+        q?.can_finish && on('b04_post_cash_difference') ? submit(t('ap.sale.off.now'),()=>send('b04_post_cash_difference',{},state.scope))
+          : q?.vote_not_counted ? el('p',{className:'ap-note',text:t('ap.sale.off.involved')})
+          : q ? [x.why_not ? null : el('p',{className:'ap-card-note',text:t(q.mine ? 'ap.desk.waitingWhy' : 'ap.desk.askerFinishes')}),button('ap.desk.checkApproval',()=>void work(()=>drawer.load()))]
+          : may || x.why_not ? null : el('p',{className:'ap-card-note',text:t('ap.sale.off.other')}),
+        x.can_ask && on('request_cash_difference_approval') ? submit(t('ap.desk.ask'),()=>send('request_cash_difference_approval',{valid_until:clock(86400000)},ws.scope_id)) : null);
+    })) : null;
+  }
 
   // ------------------------------------------------------------------ S13, B43: the day of a shop, to close it (209). It only tells; each step has its own page.
   const signed=(n,cur)=>(n.startsWith('-')?'−':'')+money(n.replace('-',''),cur);
@@ -794,6 +811,8 @@ export function salesPage(ctx) {
     async b04_manage_cash_shift(receipt,input) { for (const k of ['facts','count','closing']) delete draft[k]; state.done=input.action; await drawer.load(); },
     async open_handover_sheet(receipt,input,scope) { await step('register_handover_sheet',{...draft.facts,intent_id:receipt.intent_id,captured_at:clock()},scope); },
     async register_handover_sheet(receipt,input,scope) { await step('b04_record_cash_handover',{...draft.facts,sheet_id:receipt.artifact_id},scope); },
+    async request_cash_difference_approval() { state.done='OFF_ASKED'; await drawer.load(); },
+    async b04_post_cash_difference() { state.done='OFF_POSTED'; await drawer.load(); },
     async b04_record_cash_handover() { delete draft.facts; delete draft.hand; delete draft.unsure; state.done='HAND'; await drawer.load(); }
   };
   const PAGES={counter,money:moneyPage,prices,choices,drawer,day,voucher};

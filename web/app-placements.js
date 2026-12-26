@@ -57,7 +57,9 @@ export const APP_PLACEMENTS = Object.freeze([
     register_cash_sheet: 'ap.read.register_cash_sheet ap.sale.count.OPEN ap.sale.count.CLOSE ap.site ap.sale.myDrawer ap.sale.do.OPEN ap.sale.do.CLOSE ap.sale.do.RELEASE',
     open_handover_sheet: 'ap.read.open_handover_sheet ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND',
     register_handover_sheet: 'ap.read.register_handover_sheet ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND',
-    b04_record_cash_handover: 'ap.read.b04_record_cash_handover ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND ap.sale.did.HAND ap.sale.handed'}),
+    b04_record_cash_handover: 'ap.read.b04_record_cash_handover ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND ap.sale.did.HAND ap.sale.handed',
+    request_cash_difference_approval: 'ap.read.request_cash_difference_approval ap.sale.off.title ap.sale.off.why ap.sale.off.CLOSE ap.sale.off.OPENING ap.site ap.sale.myDrawer ap.sale.otherDrawer ap.sale.openedAt ap.sale.off.at ap.sale.difference ap.desk.ask ap.sale.did.OFF_ASKED',
+    b04_post_cash_difference: 'ap.read.b04_post_cash_difference ap.sale.off.title ap.sale.off.CLOSE ap.sale.off.OPENING ap.site ap.sale.myDrawer ap.sale.otherDrawer ap.sale.openedAt ap.sale.off.at ap.sale.difference ap.sale.off.now ap.sale.did.OFF_POSTED'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S13 B43', {
     shop_day: 'ap.read.shop_day ap.close.which ap.close.open ap.close.cash ap.close.drawers ap.close.stock ap.close.left ap.sale.counted ap.sale.received'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B19', {supplier_bills: 'ap.report.supplier_bills ap.desk.bill ap.desk.due ap.desk.open'}),
@@ -248,6 +250,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   ...Object.fromEntries(['open_handover_sheet', 'register_handover_sheet', 'b04_record_cash_handover'].map(op => [op, Object.freeze({
     from_custodian_id: 'ap.sale.handWho', to_custodian_id: 'ap.sale.handWho', amount: 'ap.sale.handAmount', currency: 'ap.sale.handAmount', actual_at: 'ap.sale.do.HAND',
     expires_at: 'ap.sale.do.HAND', intent_id: 'ap.sale.do.HAND', captured_at: 'ap.sale.do.HAND', sheet_id: 'ap.sale.do.HAND'})])),
+  ...Object.fromEntries(['request_cash_difference_approval', 'b04_post_cash_difference'].map(op => [op, Object.freeze({
+    site_id: 'ap.site', custodian_id: 'ap.sale.myDrawer ap.sale.otherDrawer', cash_shift_id: 'ap.sale.openedAt', currency: 'ap.sale.difference', actual_at: 'ap.sale.off.at', valid_until: 'ap.desk.ask', sheet_id: 'ap.sale.off.title'})])),
   b04_resolve_invoice_match: Object.freeze({match_id: 'ap.read.supplier_invoices', decision: 'ap.desk.billOther ap.desk.billDrop', other_bill_ids: 'ap.desk.billAlike'}),
   ...Object.fromEntries(['request_bank_account', 'register_bank_account'].map(op => [op, Object.freeze({account_alias: 'ap.desk.bankName', currency: 'ap.desk.paidAmount',
     masked_reference: 'ap.desk.bankLast', ledger_account_id: 'ap.desk.account', review_id: 'ap.desk.bankAdd'})])),
@@ -303,6 +307,7 @@ export const APP_SCREENS = Object.freeze({
   customer_advance: group('B04', 'sales_counter', 'AllocateOpenItem RecordVerifiedRefund', {use_customer_advance: ['sales_counter'], request_advance_refund_approval: ['sales_counter']}),
   sale_return: group('B04', 'sale', 'CancelOrder AcceptReturn RegisterSaleReturnEvidence', {open_return_slip: ['sale'], register_return_slip: ['sale'], request_sale_return_approval: ['sale'], cancel_order: ['sale'], request_part_return_approval: ['sale'], accept_return: ['sale']}),
   cash_drawers: group('B04', 'cash_drawers', 'ManageCashShift RegisterCashCountEvidence RecordCashHandover', {open_cash_sheet: ['cash_drawers'], register_cash_sheet: ['cash_drawers'], b04_manage_cash_shift: ['cash_drawers'],
+    request_cash_difference_approval: ['cash_drawers'], b04_post_cash_difference: ['cash_drawers'],
     open_handover_sheet: ['cash_drawers'], register_handover_sheet: ['cash_drawers'], b04_record_cash_handover: ['cash_drawers']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
