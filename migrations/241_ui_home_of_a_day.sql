@@ -2,8 +2,9 @@
 -- Read only: no table, grant, hold or registry row changes here, and no rule.
 --   THE GAP. The numbered way ended at the books. A person who had bought, received and paid found no next step to running costs, to making goods, to the shop, the sale, a return and the drawer.
 --   * api._ui_day_steps (new, private): the steps after the seventh, each from what stands in the records: expense, making, transfer, sale, sale_back, day_end. A cost taken back and a yield taken back
---     are not done. A sale stays done when the customer brings the goods back: that is the step after it. transfer stands there only where the business has two open shops. While the business has not
---     switched production on, making says SWITCH_ON with optional: true: a shop that makes nothing has nothing to do there, and the page need not wait for it.
+--     are not done. A sale is done when its money came or when it is on credit (TAKE_CASH until then), and stays done when the customer brings the goods back: that is the step after it, and it is
+--     done when nothing is owed back any more (GIVE_CASH). Both name the sale (order_id). transfer stands there only where the business has two open shops. While the business has not
+--     switched production on, making says SWITCH_ON with optional: true: a shop that makes nothing has nothing to do there, and the page need not wait for it. The same for goods between two shops and goods back from a customer that nobody has begun.
 --   * A step at one shop says which one (site_id). An account the books still need is named (role_key) and asked for before the work that would be refused without it.
 --   * api._ui_rule_task and api._ui_step (new, private): the task of a method and what a step says, as 239 had them, now for more than one method and more than seven steps. api._ui_place_for: the shop where I can, else
 --     where somebody can. api._ui_business_steps and api.ui_business_home (197) use them; the first seven steps say what they said.
@@ -74,7 +75,7 @@ BEGIN
     -- a review is for whoever reviews, wherever the work is
     IF job='REVIEW' THEN op := 'review_approve'; acts := ARRAY['ReviewAction']; places := ARRAY[root]; END IF;
     step := jsonb_build_object('no', p_no, 'key', p_draft->'key') || jsonb_strip_nulls(jsonb_build_object('after', p_draft->'after', 'starts_at', p_draft->'starts_at', 'task', job, 'op', op,
-                'site_id', p_draft->'site_id', 'optional', p_draft->'optional', 'role_key', p_draft->'role_key'));
+                'site_id', p_draft->'site_id', 'order_id', p_draft->'order_id', 'optional', p_draft->'optional', 'role_key', p_draft->'role_key'));
     IF st IS NULL THEN
         IF platform IS NOT NULL THEN
             can := ARRAY(SELECT p.id FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id WHERE m.tenant_id=p_tenant AND m.scope_id=root AND NOT p.id = ANY (never)
@@ -139,12 +140,25 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE c.tenant_id=p_tenant AND coalesce(e.state, 'OPEN')<>'CLOSED' ORDER BY (c.custodian_id=p_me) DESC, coalesce(e.state, 'OPEN')='OPEN' DESC, c.opened_at DESC, c.id LIMIT 1
 $$;
 
+-- Cash is taken or given at the drawer that is open at this shop; only by whose drawer it is where the business says so. Without an open one, that comes first.
+CREATE FUNCTION api._ui_drawer_task(p_tenant uuid, p_place uuid, p_me uuid, p_own boolean, p_task jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE r record;
+BEGIN
+    IF p_place IS NULL THEN RETURN '{"state":"HELD","reason":"NO_OPEN_SITE"}'; END IF;      -- the shop has closed since
+    SELECT * INTO r FROM api._ui_live_drawer(p_tenant, ARRAY[p_place], p_me);
+    RETURN CASE WHEN r.now='OPEN' THEN p_task || CASE WHEN p_own THEN jsonb_build_object('only', r.custodian_id) ELSE '{}'::jsonb END
+                WHEN r.now='HELD' THEN jsonb_build_object('task', 'DRAWER_OPEN', 'op', 'b04_manage_cash_shift', 'acts', ARRAY['ManageCashShift'], 'never', ARRAY[r.custodian_id, r.held_by])
+                ELSE jsonb_build_object('task', 'DRAWER_OPEN', 'op', 'b04_manage_cash_shift', 'acts', ARRAY['ManageCashShift'], 'papers', ARRAY['OpenEvidenceIntent','RegisterCashCountEvidence']) END
+           || jsonb_build_object('places', ARRAY[p_place], 'place', p_place);
+END $$;
+
 -- The steps after the books, as drafts for api._ui_step.
 CREATE FUNCTION api._ui_day_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_shops uuid[], p_open jsonb, p_goods boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
 DECLARE
     at timestamptz := clock_timestamp(); root uuid := mdm._tenant_root(p_tenant); leaf uuid := api._entity_scope(p_tenant, p_entity); biz uuid := api._sales_business_scope(p_tenant, p_business);
-    sold boolean; r record; o record; d jsonb; x uuid; k text; second boolean; goods boolean; result jsonb := '[]';
+    sold boolean; paid boolean; own boolean; r record; o record; d jsonb; x uuid; k text; second boolean; goods boolean; result jsonb := '[]';
     paper constant text[] := ARRAY['OpenEvidenceIntent','RegisterStockSheetEvidence'];
     no_shop constant jsonb := '{"state":"HELD","reason":"NO_OPEN_SITE"}';
 BEGIN
@@ -229,15 +243,22 @@ BEGIN
         k := api._ui_role_missing(p_tenant, p_entity, p_business, ARRAY['GOODS_IN_TRANSIT'], at);
         x := api._ui_place_for(p_tenant, ARRAY['DispatchStock'], p_shops, p_me);
         d := CASE WHEN NOT goods THEN '{"state":"LATER","after":"receipt"}'::jsonb
-                  WHEN k IS NOT NULL THEN jsonb_build_object('task', 'SWITCH_ON', 'op', 'set_account_role', 'acts', ARRAY['SetAccountRole'], 'places', ARRAY[leaf], 'role_key', k)
-                  ELSE jsonb_build_object('task', 'SEND', 'op', 'b04_dispatch_stock', 'acts', ARRAY['DispatchStock'], 'papers', paper, 'places', ARRAY[x], 'place', x) END;
+                  WHEN k IS NOT NULL THEN jsonb_build_object('task', 'SWITCH_ON', 'op', 'set_account_role', 'acts', ARRAY['SetAccountRole'], 'places', ARRAY[leaf], 'role_key', k, 'optional', true)
+                  ELSE jsonb_build_object('task', 'SEND', 'op', 'b04_dispatch_stock', 'acts', ARRAY['DispatchStock'], 'papers', paper, 'places', ARRAY[x], 'place', x, 'optional', true) END;
     END IF;
     IF d IS NOT NULL THEN result := result || jsonb_build_array(d || '{"key":"transfer"}'); END IF;
 
-    -- ---- a sale: the settings, the price, an open drawer. What the customer brings back later does not undo that something was sold
+    -- ---- a sale: the settings, the price, an open drawer, and the money, unless it is on credit. What the customer brings back later does not undo that something was sold
     d := NULL;
     sold := EXISTS (SELECT FROM com.customer_order c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id WHERE c.tenant_id=p_tenant AND s.business_id=p_business);
-    IF sold THEN d := '{"state":"DONE"}';
+    paid := sold AND EXISTS (SELECT FROM com.customer_order c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id WHERE c.tenant_id=p_tenant AND s.business_id=p_business
+                               AND (c.on_credit OR c.open_item_id IS NULL OR api._order_unpaid(p_tenant, c.open_item_id)<=0));
+    own := coalesce((SELECT g.cash_only_into_own_drawer FROM com.sales_setting g WHERE g.tenant_id=p_tenant AND g.business_id=p_business ORDER BY g.revision DESC LIMIT 1), false);
+    IF paid THEN d := '{"state":"DONE"}';
+    ELSIF sold THEN
+        SELECT c.id, api._site_scope(p_tenant, c.site_id) AS place INTO r FROM com.customer_order c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id
+         WHERE c.tenant_id=p_tenant AND s.business_id=p_business ORDER BY c.sold_at DESC, c.id LIMIT 1;
+        d := api._ui_drawer_task(p_tenant, r.place, p_me, own, jsonb_build_object('task', 'TAKE_CASH', 'op', 'b04_record_cash_tender', 'acts', ARRAY['RecordCashTender'], 'order_id', r.id));
     ELSIF NOT goods THEN d := '{"state":"LATER","after":"receipt"}';
     ELSIF cardinality(p_shops)=0 THEN d := no_shop;
     ELSIF NOT api._has_effect_rule(p_tenant, 'CommitOrder', at) THEN d := '{"state":"HELD","reason":"SALE_POLICY_HELD"}';
@@ -266,11 +287,21 @@ BEGIN
     END IF;
     result := result || jsonb_build_array(d || '{"key":"sale"}');
 
-    -- ---- goods back from a customer: always with another person's yes
+    -- ---- goods back from a customer: always with another person's yes; and the money that goes back with them
     d := NULL;
     IF NOT sold THEN d := '{"state":"LATER","after":"sale"}';
     ELSIF EXISTS (SELECT FROM com.customer_order c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id WHERE c.tenant_id=p_tenant AND s.business_id=p_business
-             AND (EXISTS (SELECT FROM com.order_cancellation z WHERE z.tenant_id=p_tenant AND z.order_id=c.id) OR EXISTS (SELECT FROM com.return_case z WHERE z.tenant_id=p_tenant AND z.order_id=c.id))) THEN d := '{"state":"DONE"}';
+             AND (EXISTS (SELECT FROM com.order_cancellation z WHERE z.tenant_id=p_tenant AND z.order_id=c.id) OR EXISTS (SELECT FROM com.return_case z WHERE z.tenant_id=p_tenant AND z.order_id=c.id))) THEN
+        -- what is still owed to a customer; who agreed to the return does not give its money
+        SELECT z.* INTO r FROM (
+            SELECT c.id, c.site_id, y.returned_at AS at, y.approver_id, com.return_owed_back(p_tenant, y.id)>0 AS owed FROM com.return_case y JOIN com.customer_order c ON c.tenant_id=p_tenant AND c.id=y.order_id WHERE y.tenant_id=p_tenant AND c.business_id=p_business
+            UNION ALL
+            SELECT c.id, c.site_id, y.cancelled_at, y.approver_id, EXISTS (SELECT FROM fin.open_item_allocation a WHERE a.tenant_id=p_tenant AND a.open_item_id=c.open_item_id AND a.original_allocation_id IS NULL
+                                                                              AND NOT EXISTS (SELECT FROM fin.open_item_allocation b WHERE b.tenant_id=p_tenant AND b.original_allocation_id=a.id))
+              FROM com.order_cancellation y JOIN com.customer_order c ON c.tenant_id=p_tenant AND c.id=y.order_id WHERE y.tenant_id=p_tenant AND c.business_id=p_business) z ORDER BY z.owed, z.at DESC, z.id LIMIT 1;
+        d := CASE WHEN NOT r.owed THEN '{"state":"DONE"}'::jsonb
+                  ELSE api._ui_drawer_task(p_tenant, api._site_scope(p_tenant, r.site_id), p_me, own,
+                         jsonb_build_object('task', 'GIVE_CASH', 'op', 'b04_record_verified_refund', 'acts', ARRAY['RecordVerifiedRefund'], 'order_id', r.id, 'never', ARRAY[r.approver_id])) END;
     ELSE
         SELECT q.*, a.action, api._site_scope(p_tenant, c.site_id) AS place INTO r FROM unnest(ARRAY['AcceptReturn','CancelOrder']) a(action)
           CROSS JOIN LATERAL jsonb_to_recordset(p_open->a.action) AS q(request_id uuid, approved boolean, asked_by uuid, voted uuid[], document jsonb, asked_at timestamptz)
@@ -279,7 +310,7 @@ BEGIN
         IF r.request_id IS NULL THEN SELECT api._site_scope(p_tenant, c.site_id) INTO x FROM com.customer_order c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id
               WHERE c.tenant_id=p_tenant AND s.business_id=p_business ORDER BY c.sold_at DESC, c.id LIMIT 1;
         ELSE x := r.place; END IF;
-        d := CASE WHEN r.request_id IS NULL THEN jsonb_build_object('task', 'REQUEST', 'op', 'request_part_return_approval', 'acts', ARRAY['AcceptReturn','AcceptReturn'], 'places', ARRAY[x,root])
+        d := CASE WHEN r.request_id IS NULL THEN jsonb_build_object('task', 'REQUEST', 'op', 'request_part_return_approval', 'acts', ARRAY['AcceptReturn','AcceptReturn'], 'places', ARRAY[x,root], 'optional', true)
                   WHEN r.approved THEN jsonb_build_object('task', 'FINISH', 'op', CASE r.action WHEN 'AcceptReturn' THEN 'accept_return' ELSE 'cancel_order' END, 'acts', ARRAY[r.action], 'places', ARRAY[x], 'never', r.voted)
                   ELSE jsonb_build_object('task', 'REVIEW', 'never', r.asked_by || r.voted || com.sale_hands(p_tenant, (r.document->>'order_id')::uuid)) END || jsonb_build_object('place', x);
     END IF;
@@ -287,7 +318,7 @@ BEGIN
 
     -- ---- the drawer is counted and closed
     d := NULL;
-    IF NOT sold THEN d := '{"state":"LATER","after":"sale"}';
+    IF NOT paid THEN d := '{"state":"LATER","after":"sale"}';
     ELSIF EXISTS (SELECT FROM pay.cash_shift c JOIN org.site s ON s.tenant_id=p_tenant AND s.id=c.site_id JOIN pay.cash_shift_event e ON e.tenant_id=p_tenant AND e.shift_id=c.id AND e.kind='CLOSE'
                    WHERE c.tenant_id=p_tenant AND s.business_id=p_business) THEN d := '{"state":"DONE"}';
     ELSE
@@ -422,7 +453,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); is_owner boolean; 
         rights constant text[] := ARRAY['RegisterRuleDefinition','RecordEvidence','StageOpeningR1','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','RegisterBankAccount',
             'RecordManualBankTender','ReviewAction',
             'RegisterExpenseEvidence','RecordOperatingExpense','SetBusinessOption','SetBusinessItemProfile','PublishRecipeBOM','ReleaseWorkOrder','ConsumeInputs','RecordYield','SetAccountRole','DispatchStock','ConfirmReceipt',
-            'SettleTransfer','SetSalesSettings','PreparePriceList','ApprovePrice','ManageCashShift','CommitOrder','AcceptReturn','CancelOrder'];
+            'SettleTransfer','SetSalesSettings','PreparePriceList','ApprovePrice','ManageCashShift','CommitOrder','RecordCashTender','AcceptReturn','CancelOrder','RecordVerifiedRefund'];
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -459,7 +490,7 @@ END $$;
 
 DO $own$ DECLARE f text; BEGIN
     FOREACH f IN ARRAY ARRAY['api._ui_place_for(uuid,text[],uuid[],uuid)','api._ui_rule_task(uuid,text)','api._ui_step(uuid,uuid,boolean,integer,jsonb)','api._ui_role_missing(uuid,uuid,uuid,text[],timestamptz)',
-                             'api._ui_live_drawer(uuid,uuid[],uuid)','api._ui_day_steps(uuid,uuid,uuid,uuid,uuid[],jsonb,boolean)'] LOOP
+                             'api._ui_live_drawer(uuid,uuid[],uuid)','api._ui_drawer_task(uuid,uuid,uuid,boolean,jsonb)','api._ui_day_steps(uuid,uuid,uuid,uuid,uuid[],jsonb,boolean)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);
     END LOOP;

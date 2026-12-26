@@ -95,8 +95,11 @@ async function exercise(host) {
         order_lines:[{line_key:'1',item_id:cake.id,uom_id:cake.uom,qty:'2'}]},site.scope);need={...need,sold:o.order_id};},
       request_part_return_approval:async(who,s)=>{const sold=await read(who,'sale',{order_id:need.sold},at(s.site_id).scope);need.back={order_id:need.sold,reason:'কাল্পনিক: একটা বেশি নেওয়া হয়েছিল',return_lines:[{original_line_id:sold.lines[0].id,qty:'1',uom_id:sold.lines[0].uom_id,condition:'GOOD',disposition:'RESTOCK'}]};
         need.request=(await done(who,'request_part_return_approval',{...need.back,valid_until:until()})).approval_request_id;},
+      b04_record_cash_tender:async(who,s)=>{assert.equal(s.order_id,need.sold,'the sale whose money did not come yet');await done(who,'b04_record_cash_tender',{cash_shift_id:need.drawer,order_id:need.sold,amount:'100',currency:'BDT'},at(s.site_id).scope);},
       accept_return:(who,s)=>done(who,'accept_return',need.back,at(s.site_id).scope),
-      b04_manage_cash_shift:async(who,s)=>{if(s.task==='DRAWER_OPEN')need.drawer=await drawer(who,'OPEN',at(s.site_id),'0');else await drawer(who,'CLOSE',at(s.site_id),'0');},
+      b04_record_verified_refund:async(who,s)=>{assert.equal(s.order_id,need.sold,'the sale of which something came back');const {scope}=at(s.site_id),{refund:r}=await read(who,'sale',{order_id:s.order_id},scope);
+        await done(who,'b04_record_verified_refund',{refund_id:r.return_id,original_tender_id:r.tender_id,cash_shift_id:need.drawer,amount:r.amount,currency:r.currency},scope);},
+      b04_manage_cash_shift:async(who,s)=>{if(s.task==='DRAWER_OPEN')need.drawer=await drawer(who,'OPEN',at(s.site_id),'0');else await drawer(who,'CLOSE',at(s.site_id),'50');},
     };
     // the records bent inside one transaction, the home read in it, and all of it put back
     const bent=async(k,sqls,who='owner')=>{let out;await H.as(who,async tx=>{await tx`SET LOCAL session_replication_role=replica`;for(const q of sqls){const r=await tx.unsafe(q);assert.ok(r.count>0,q);}await tx`SET LOCAL session_replication_role=origin`;
@@ -154,9 +157,11 @@ async function exercise(host) {
       // who sent the goods does not take them in: somebody else gets that right
       transfer:['owner SWITCH_ON set_account_role','GIVE clerk b04_dispatch_stock','clerk SEND b04_dispatch_stock','GIVE '+taker+' b04_confirm_receipt',taker+' RECEIVE b04_confirm_receipt'],
       sale:['GIVE clerk set_sales_settings','clerk SWITCH_ON set_sales_settings','GIVE clerk prepare_price_list','clerk PRICE prepare_price_list','GIVE clerk approve_price','clerk PRICE approve_price',
-        'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order'],
-      sale_back:['GIVE clerk request_part_return_approval','clerk REQUEST request_part_return_approval','approver REVIEW review_approve','clerk FINISH accept_return'],
+        'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order','GIVE clerk b04_record_cash_tender','clerk TAKE_CASH b04_record_cash_tender'],
+      sale_back:['GIVE clerk request_part_return_approval','clerk REQUEST request_part_return_approval','approver REVIEW review_approve','clerk FINISH accept_return','GIVE clerk b04_record_verified_refund','clerk GIVE_CASH b04_record_verified_refund'],
       day_end:['clerk DRAWER_CLOSE b04_manage_cash_shift']});
+    // two cakes of 50 sold and paid, one brought back and paid back: the count agrees with the books
+    assert.deepEqual((await admin`SELECT trim_scale(expected_amount)::text e, trim_scale(counted_amount)::text c FROM pay.cash_shift_event WHERE tenant_id=${T} AND kind='CLOSE'`).map(x=>[x.e,x.c]),[['50','50']]);
     assert.deepEqual((await home()).filter(s=>s.state==='DONE').map(s=>s.key),['price_rule','opening','books','expense','making','transfer','sale','sale_back','day_end']);
     // why goods moved is said in the list of movements, in both directions, and nothing of this day is 'other'
     const moves=(await read('owner','stock_movements',here)).rows;
@@ -189,11 +194,26 @@ async function exercise(host) {
     says(await bent('sale',unsold,'clerk'),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');says(await bent('sale',[...unsold,'DELETE FROM pay.cash_shift_event'],'clerk'),'YOURS','SELL','commit_order');
     says(await bent('sale',noPrice,'clerk'),'YOURS','PRICE','approve_price');says(await bent('sale',[...noPrice,'UPDATE com.sales_setting SET price_needs_second_person=true'],'clerk'),'WAITING','PRICE','approve_price');
     says(await bent('sale',[...unsold,"UPDATE com.price_rule SET effective_from=now()+interval '1 day'"]),'WAITING','START',undefined);
+    // the money of a sale did not come: the sale is not done, and the day does not end before it; on credit nobody waits for it
+    const unpaid=['DELETE FROM fin.open_item_allocation','DELETE FROM com.return_line','DELETE FROM com.return_case'],openDrawer='DELETE FROM pay.cash_shift_event',soldId=(await admin`SELECT id FROM com.customer_order WHERE tenant_id=${T}`)[0].id;
+    const cash=await bent('sale',[...unpaid,openDrawer],'clerk');says(cash,'YOURS','TAKE_CASH','b04_record_cash_tender');assert.deepEqual([cash.order_id,cash.site_id],[soldId,await siteOf('com.customer_order')]);
+    says(await bent('day_end',[...unpaid,openDrawer],'clerk'),'LATER',undefined,undefined);says(await bent('sale',[...unpaid,'UPDATE com.customer_order SET on_credit=true'],'clerk'),'DONE',undefined,undefined);
+    // into an open drawer, and only by whose it is where the business says so
+    says(await bent('sale',unpaid,'clerk'),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');
+    const others=[holds(neither,'RecordCashTender',main.scope),holds(neither,'RecordCashTender',sites.find(s=>s!==main&&s.id!==main.id)?.scope??main.scope)],own='UPDATE com.sales_setting SET cash_only_into_own_drawer=';
+    says(await bent('sale',[...unpaid,openDrawer,...others,own+'false'],neither),'YOURS','TAKE_CASH','b04_record_cash_tender');says(await bent('sale',[...unpaid,openDrawer,...others,own+'true'],neither),'WAITING','TAKE_CASH','b04_record_cash_tender');
+    // nobody has to bring anything back, or send anything to another shop: the page need not wait for it; what was begun is not optional
+    for(const [k,sqls,want] of [['sale_back',['DELETE FROM com.return_line','DELETE FROM com.return_case'],true],['transfer',['DELETE FROM inv.transfer'],true],['transfer',['DELETE FROM inv.transfer_event_line','DELETE FROM inv.transfer_event'],undefined]])
+      assert.equal((await bent(k,sqls,'clerk')).optional,want,k);
+    // the money of what came back is still owed: given by somebody else than who agreed to the return
+    const owed=["DELETE FROM fin.open_item_allocation WHERE original_allocation_id IS NOT NULL",'DELETE FROM pay.tender WHERE return_id IS NOT NULL',openDrawer],back=await bent('sale_back',owed,'clerk');
+    says(back,'YOURS','GIVE_CASH','b04_record_verified_refund');assert.deepEqual([back.order_id,back.optional],[soldId,undefined]);
+    says(await bent('sale_back',[...owed,'UPDATE com.return_case SET returned_by=approver_id, approver_id=returned_by'],'clerk'),'WAITING','GIVE_CASH','b04_record_verified_refund');
     // goods were sold: that stays so when they come back; and nothing comes back before a sale
     says(await bent('sale_back',unsold),'LATER',undefined,undefined);
     // one right of these steps at one shop of the business opens the home, whichever it is
     for(const a of ['RegisterExpenseEvidence','RecordOperatingExpense','SetBusinessOption','SetBusinessItemProfile','PublishRecipeBOM','ReleaseWorkOrder','ConsumeInputs','RecordYield','SetAccountRole','DispatchStock','ConfirmReceipt','SettleTransfer',
-      'SetSalesSettings','PreparePriceList','ApprovePrice','ManageCashShift','CommitOrder','AcceptReturn','CancelOrder'])assert.equal((await bent('expense',[holds(neither,a,main.scope)],neither)).state,'DONE',a);
+      'SetSalesSettings','PreparePriceList','ApprovePrice','ManageCashShift','CommitOrder','RecordCashTender','AcceptReturn','CancelOrder','RecordVerifiedRefund'])assert.equal((await bent('expense',[holds(neither,a,main.scope)],neither)).state,'DONE',a);
     // a business with one open shop has nothing to send, unless goods are still on the way
     assert.equal(await bent('transfer',['DELETE FROM inv.transfer',`DELETE FROM iam.scope_registry WHERE site_id='${main.id}'`]),undefined);
   } finally {await D.end();await w.end();await admin.end();}
