@@ -796,20 +796,20 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
-  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',
+  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',shop_day:'day',
   sale:'voucher',open_return_slip:'voucher',register_return_slip:'voucher',request_sale_return_approval:'voucher',cancel_order:'voucher',request_part_return_approval:'voucher',accept_return:'voucher',b04_record_verified_refund:'voucher'});
-export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','voucher']);
+export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','day','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
   market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],counts:['stock_counts'],
   method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],
-  counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],voucher:['sale']});
+  counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],day:['shop_day'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
   advance:['B21'],market:['B17','S07'],use:['S10'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
   method:['B12','O23'],cost:['B41','S13'],options:['B58'],
-  counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
+  counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],day:['S13','B43'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['business_home','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',

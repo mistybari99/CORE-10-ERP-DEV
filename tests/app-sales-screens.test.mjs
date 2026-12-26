@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
+import {readFileSync,readdirSync} from 'node:fs';
 import {basketTotal,changeDue,openTills,salesRefusal,shortCost,validMoney,validPercent} from '../web/app-sales.js';
 import {deskOps,deskReady,placeOps,salesPages,stepOps} from '../web/app-actions.js';
 import {APP_REPORTS,MENU,screenOps,screenState,taskOps,validReport} from '../web/app-main.js';
@@ -31,6 +32,12 @@ test('Money goes into an open drawer of the person, or of another one only where
   assert.deepEqual(ids({cash_only_into_own_drawer:true}),[1]);
   assert.deepEqual(ids({cash_only_into_own_drawer:false}),[1,2]);
   assert.deepEqual(ids(null),[1]);
+});
+test('Each reason for which the day of a shop says that goods moved has a word',()=>{
+  const words=JSON.parse(readFileSync('web/app-locales.json','utf8')).messages, file=readdirSync('migrations').find(f=>f.endsWith('_b05_ui_shop_day.sql'));
+  const said=/CASE o\.origin_namespace ([\s\S]*?) AS kind/.exec(readFileSync('migrations/'+file,'utf8'))[1], kinds=new Set([...said.matchAll(/(?:THEN|ELSE) '([A-Z_]+)'/g)].map(m=>m[1]));
+  assert.ok(kinds.size>=13,[...kinds].join(' '));
+  for (const k of kinds) assert.ok(words['ap.close.move.'+k]?.BN,k);
 });
 test('A refusal of a sale has its own words, and an unknown one is still explained',()=>{
   assert.equal(salesRefusal('stock_negative_not_allowed'),'ap.sale.no.stock');
@@ -173,6 +180,13 @@ async function start(words) {
       ...world.sales.filter(x=>x.paid!=='0').map(x=>({id:RECEIPT,kind:'BILL',business_id:B,site_id:S,site_label:'North WH-1',order_id:x.id,order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],
       currency:'BDT',amount:x.paid,paid_at:at}))]),
     daily_sales:input=>list(input,[{day:'2026-12-24',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:1,back_net:'24',given_back:'9',to_give_back:'15',back_cost:'4',back_parts:1,back_waste:'1.25',advance_in:'7',advance_back:'2',from_advance:'5'}]),
+    // A day of a shop: today it still runs, yesterday is settled.
+    shop_day:input=>{ const today='2026-12-24',day=input.day ?? today,past=day<today,till=world.closeDrawer ?? {}; return {as_of:at,complete:!world.longDay,business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',day,today,from_at:at,to_at:at,over:past,state:past?'SETTLED':'OPEN',
+      drawers:past ? [] : [{cash_shift_id:TILL,custodian_id:world.me,mine:true,opened_at:at,counted_at:null,state:'OPEN',currency:'BDT'},{cash_shift_id:RECEIPT,custodian_id:OTHER,mine:false,opened_at:at,counted_at:at,state:'CLOSED',currency:'BDT',opening:'100',tenders_in:'24',tenders_out:'7',handovers_in:'0',handovers_out:'50',expected:'67',counted:'64',difference:'-3',difference_posted:false,opening_difference:'2',opening_difference_posted:true,...till}],
+      sales:past ? [] : [{currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:0,back_parts:0,back_net:'0',back_cost:'3.5',back_waste:'0',given_back:'0',to_give_back:'0',advance_in:'0',advance_back:'0',from_advance:'0'}],
+      cash:past ? [] : [{kind:'CUSTOMERS_IN',count:2,amount:'24',currency:'BDT'},{kind:'RUNNING_COST',count:1,amount:'-7',currency:'BDT'},{kind:'TO_SAFE',count:1,amount:'-50',currency:'BDT'}],cash_net:past?'0':'-33',cash_agrees:!world.cashOff,
+      stock:[{item_id:CAKE,item_label:label[CAKE],unit:'pcs',began:'12',moves:past?[]:[{kind:'SOLD',qty:'-3'},{kind:'WASTED',qty:'-1.5'}],left:past?'12':'7.5'}],
+      open:past ? [] : [{kind:'DRAWER_RUNNING',count:1,earlier:0},{kind:'DIFFERENCE_NOT_POSTED',count:1,earlier:0},{kind:'SALE_UNPAID',count:3,earlier:2,amount:'10'}]}; },
     below_cost:input=>list(input,[{id:RECEIPT,order_id:SALE(1),order_code:'BK-1',sold_at:at,day:'2026-12-24',item_id:CAKE,item_label:label[CAKE],qty:'1',unit:'pcs',net:'8',cost:'10.5',loss:'2.5',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT'}]),
     sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',returned:x.returned ?? '0',return_rules:world.rules ?? {paper_required:false,days_limit:null,last_day:null,too_late:false},
       returns:x.parts ?? [],refund:x.refund ? {return_id:SHELF,tender_id:RECEIPT,paid_at:at,currency:'BDT',cash_only_from_own_drawer:true,drawers:drawers(),...x.refund} : null,
@@ -214,10 +228,10 @@ async function start(words) {
       return ok({}); }};
   const reads=Object.keys(answers).filter(x=>!commands[x]);
   const catalog=()=>({ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
-    screens:Object.fromEntries(['sales_setup','sales_counter','cash_drawers','b04_tenders','sale_return','customer_advance','b04_bank'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}});
+    screens:Object.fromEntries(['sales_setup','sales_counter','cash_drawers','shop_day','b04_tenders','sale_return','customer_advance','b04_bank'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}});
   const post=async(op,{input,scope_id,idempotency_key})=>{
     if (op==='catalog') return {status:200,body:catalog()};
-    asked.push({op,scope_id});
+    asked.push({op,scope_id,input});
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     if (world.refuse[op]) { const x=world.refuse[op]; delete world.refuse[op]; return no(...x); }
     if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
@@ -240,9 +254,10 @@ async function start(words) {
   const named=key=>[...root.querySelectorAll('button')].find(b=>b.innerText.trim()===w(key) && !b.disabled);
   const tap=async key=>{ await until(()=>named(key),key+' button'); named(key).click(); await pause(0); };
   const tap2=async(key,p)=>{ const find=()=>[...root.querySelectorAll('button')].find(x=>x.innerText.trim()===w(key,p) && !x.disabled); await until(find,key); find().click(); await pause(0); };
-  const fill=async(field,value)=>{ await until(()=>document.getElementById(field),field); const x=document.getElementById(field); x.value=value; x.dispatchEvent(new Event(x.tagName==='SELECT'?'change':'input',{bubbles:true})); await pause(0); };
+  const fill=async(field,value)=>{ await until(()=>document.getElementById(field),field); const x=document.getElementById(field); x.value=value; x.dispatchEvent(new Event(x.tagName==='SELECT' || x.type==='date'?'change':'input',{bubbles:true})); await pause(0); };
   const go=async hash=>{ location.hash='#/o'; await pause(30); location.hash=hash; await pause(30); };
   const goods=async name=>{ await until(()=>[...root.querySelectorAll('.ap-goods button')].some(b=>b.innerText.includes(name)),name); [...root.querySelectorAll('.ap-goods button')].find(b=>b.innerText.includes(name)).click(); };
+  const last0=op=>asked.filter(x=>x.op===op).at(-1); // the last read
   const last=op=>sent.filter(x=>x.op===op).at(-1), count=op=>sent.filter(x=>x.op===op).length;
   const b='#/b/'+B, s=b+'/s/'+S;
 
@@ -434,6 +449,17 @@ async function start(words) {
     async()=>{ world.me=ME; world.withinLimit=true; await go(s+'/money/S13/f/b04_manage_cash_shift'); await fill('count','100'); await tap('ap.sale.do.OPEN'); await tap('ap.sale.do.OPEN'); await sees('ap.sale.did.OPEN');
       await fill('count','99'); await tap('ap.sale.do.CLOSE'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.did.CLOSE'); const told=root.querySelector('.ap-desk-done').innerText;
       for (const x of [w('ap.sale.difference'),'−৳১','৳৯৯']) if (!told.includes(x)) throw Error('the note does not say '+x+': '+told); return 'drawer-closed'; },
+    // The day of a shop: what is still open stands first; a running drawer tells no amount; another day is one touch away.
+    async()=>{ await go(s+'/money/S13/f/shop_day'); await sees('ap.close.state.OPEN'); await sees('ap.close.soFar'); await sees('ap.close.wait.DRAWER_RUNNING',{n:'১'}); await sees('ap.close.wait.SALE_UNPAID',{n:'৩'}); await sees('ap.close.earlier',{n:'২'});
+      same([last0('shop_day').scope_id,'day' in last0('shop_day').input],[SS,false]); await sees('ap.close.running'); await sees('ap.close.notPosted'); await says('−৳৩'); await says('৳৬৭'); await sees('ap.close.cash.TO_SAFE'); await says('−৳৫০'); await says('−৳৩৩'); hides('ap.close.disagree');
+      await sees('ap.sale.costBack'); await says('৳৩.৫'); await says(w('ap.close.move.SOLD')+' −৩'); await says(w('ap.close.move.WASTED')+' −১.৫'); await says(w('ap.close.left')+' ৭.৫'); if (!root.querySelector('a[href*="/f/b04_manage_cash_shift"]')) throw Error('no way to the drawer'); return 'day-open'; },
+    async()=>{ await fill('day','2026-12-23'); await sees('ap.close.state.SETTLED'); same(last0('shop_day').input,{business_id:B,site_id:S,day:'2026-12-23'}); await sees('ap.close.nothing'); await sees('ap.close.noSales'); await sees('ap.close.noCash'); hides('ap.close.soFar'); hides('ap.sale.myDrawer'); await says(w('ap.close.left')+' ১২'); return 'day-settled'; },
+    async()=>{ world.cashOff=true; world.longDay=true; world.closeDrawer={difference:'0',opening_difference:null}; await go(b+'/money/B43/f/shop_day'); await fill('day','2026-12-24'); await sees('ap.close.disagree'); await sees('ap.close.cut'); await sees('ap.close.even');
+      for (const k of ['cashOff','longDay','closeDrawer']) delete world[k]; answers.shop_day=()=>no(403,'not_authorized'); await tap('ap.again'); await sees('ap.denied'); return 'day-refused'; },
+    // Who sells in one shop only opens a receipt of that shop, though the link says only the business. Who may read it nowhere is told so, and a server that does not answer is not taken for a refusal.
+    async()=>{ const one=answers.sale, places=answers.grant_places, link=b+'/sales/B31/f/sale/'+SALE(1), tries=()=>asked.filter(x=>x.op==='sale').length; answers.grant_places=()=>({rows:places().rows.filter(x=>x.scope_kind==='SITE')}); answers.sale=(input,scope)=>scope===SS ? one(input) : no(403,'not_authorized');
+      await go(link); await sees('ap.sale.soldAt'); same(last0('sale').scope_id,SS); answers.sale=()=>no(403,'not_authorized'); let n=tries(); await go(b+'/sales/B31'); await go(link); await sees('ap.denied'); same(tries()-n,2);
+      answers.sale=()=>no(503,'unavailable'); n=tries(); await go(b+'/sales/B31'); await go(link); await until(()=>named('ap.retry'),'the way to try again'); hides('ap.denied'); same(tries()-n,1); Object.assign(answers,{sale:one,grant_places:places}); await go(b+'/sales/B31'); await go(link); await sees('ap.sale.soldAt'); return 'voucher-clerk'; },
     // Another place than the person's own, and a read the server refuses.
     async()=>{ answers.grant_places=()=>({rows:[]}); await go(b+'/sales/S12/f/commit_order'); await sees('ap.desk.noPlace'); answers.sales_setup=()=>no(403,'not_authorized'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.denied'); }
   ];

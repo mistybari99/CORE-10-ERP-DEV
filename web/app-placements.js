@@ -28,7 +28,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B18 S07', {receipts: 'ap.report.receipts ap.desk.note'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B30', {stock_movements: 'ap.report.stock_movements ap.desk.undo'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B31', {
-    sales: 'ap.report.sales ap.sale.byBill ap.desk.open ap.sale.seeVoucher', daily_sales: 'ap.report.daily_sales ap.sale.received ap.sale.cost', below_cost: 'ap.report.below_cost ap.sale.loss ap.sale.soldFor ap.sale.cost ap.sale.seeVoucher'}),
+    sales: 'ap.report.sales ap.sale.byBill ap.desk.open ap.sale.seeVoucher', daily_sales: 'ap.report.daily_sales ap.sale.received ap.sale.cost ap.sale.costBack', below_cost: 'ap.report.below_cost ap.sale.loss ap.sale.soldFor ap.sale.cost ap.sale.seeVoucher'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B37', {customer_dues: 'ap.report.customer_dues ap.sale.take'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B40', {customer_payments: 'ap.report.customer_payments ap.sale.seeVoucher'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B31', {
@@ -58,6 +58,8 @@ export const APP_PLACEMENTS = Object.freeze([
     open_handover_sheet: 'ap.read.open_handover_sheet ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND',
     register_handover_sheet: 'ap.read.register_handover_sheet ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND',
     b04_record_cash_handover: 'ap.read.b04_record_cash_handover ap.sale.hand ap.sale.handWho ap.sale.handUnsure ap.sale.handLater ap.sale.handTo ap.sale.handFrom ap.sale.handAmount ap.sale.handCheck ap.sale.sure.HAND ap.sale.do.HAND ap.sale.did.HAND ap.sale.handed'}),
+  ...at('task', 'app-sales.js', 'app-sales-screens', 'S13 B43', {
+    shop_day: 'ap.read.shop_day ap.close.which ap.close.open ap.close.cash ap.close.drawers ap.close.stock ap.close.left ap.sale.counted ap.sale.received'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B19', {supplier_bills: 'ap.report.supplier_bills ap.desk.bill ap.desk.due ap.desk.open'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B21', {supplier_payables: 'ap.report.supplier_payables ap.desk.open ap.desk.unused'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B41', {supplier_payments: 'ap.report.supplier_payments ap.desk.bankRef'}),
