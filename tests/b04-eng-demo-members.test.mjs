@@ -256,6 +256,15 @@ async function exercise(host) {
     assert.equal(await fact('clerk',T,R,'CommitOrder'),'ROOT_ALLOW_FACT');for(const a of ACTIONS.approver)assert.equal(await fact('clerk',T,R,a),'NO_CURRENT_GRANT','a clerk who sells does not approve');
     assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${given}::uuid[])`;});
+    // the fifteen of the counter sale may be given to registrar and checker too (the Owner gave the checker AcceptReturn on screen, Protected DEV, 26 December)
+    given.length=0;for(const who of BOTH)for(const a of SELL)given.push(await give(T,(await seats()).find(x=>x.open&&x.who===who).id,a,R));
+    await rightsAgain('ON, 0 grants written','rights, with a registrar and a checker who sell');
+    assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));
+    for(const who of BOTH){assert.equal(await fact(who,T,R,'AcceptReturn'),'ROOT_ALLOW_FACT');assert.equal(await fact(who,T,R,'ReviewAction'),'NO_CURRENT_GRANT');}
+    // OFF ends their memberships, so what was given on them has no effect; ON gives a new membership without any right
+    await call('owner',OFF);assert.deepEqual(await seated(),[]);for(const who of BOTH)assert.notEqual(await fact(who,T,R,'AcceptReturn'),'ROOT_ALLOW_FACT');
+    await call('owner',ON);assert.deepEqual(await seated(),BOTH);for(const who of BOTH)assert.equal(await fact(who,T,R,'AcceptReturn'),'NO_CURRENT_GRANT');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${given}::uuid[])`;});
     // a membership that a person gave registrar and checker while the option was OFF is not the option's: ON uses it, OFF leaves it
     await call('owner',OFF);assert.deepEqual(await seated(),[]);const theirs=[];for(const who of BOTH)theirs.push(await join(T,R,who));
     const mineOnly=async()=>(await seats()).filter(m=>m.open).map(m=>m.id).sort();
@@ -303,8 +312,8 @@ async function exercise(host) {
       await damage(who+' was removed','DEMO_MEMBERS_MEMBERSHIP_ENDED',`UPDATE iam.membership SET state='ENDED' WHERE ${mine}`,`UPDATE iam.membership SET state='ACTIVE' WHERE ${mine}`);
       await damage(who+' holds more','DEMO_MEMBERS_BOTH_SIDES',...add(who,'ApproveOpening'));
     }
-    // no right at all for these two, also none that the approver, the clerk or the Owner may hold
-    for(const who of BOTH)for(const a of ['ReviewAction','RecordEvidence','RegisterItem'])await damage(`${who} holds ${a}`,'DEMO_MEMBERS_BOTH_SIDES',...add(who,a));
+    // for these two nothing but the counter sale: none of what the approver, the Owner or the option's clerk holds, nor the rights of the valuation method
+    for(const who of BOTH)for(const a of ['ReviewAction','TransitionRequest','RegisterItem','OpenEvidenceIntent',...METHOD])await damage(`${who} holds ${a}`,'DEMO_MEMBERS_BOTH_SIDES',...add(who,a));
     await damage('registrar and checker are one person','DEMO_MEMBERS_ONE_PERSON',`UPDATE ops.command_receipt SET result_projection=result_projection||'{"checker_id":"${P.registrar}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`,
       `UPDATE ops.command_receipt SET result_projection=result_projection||'{"checker_id":"${P.checker}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`);
     const [{id:rootId,m:marker}]=await admin`SELECT record_id id,isolation_marker_id m FROM sas.trust_isolation_class WHERE record_kind='ROOT'`;

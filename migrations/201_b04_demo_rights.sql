@@ -14,7 +14,10 @@
 --      it back there. Until now the option refused to go ON as soon as the clerk held one of them (DEMO_MEMBERS_BOTH_SIDES), and a release that runs ON
 --      again would have stopped. Any other extra right still stops it, by the same name.
 --
--- The clerk still never approves, the approver still only reviews and may hold none of these, and registrar and checker still hold nothing. Everything else
+-- The registrar and the checker MAY hold the same fifteen, when the Owner gives them on screen: on Protected DEV the Owner gave the checker AcceptReturn on
+-- 26 December, and the option would have stopped this release for it. The option itself still gives these two nothing.
+--
+-- The clerk still never approves, and the approver still only reviews and may hold none of these. Everything else
 -- in api._switch_demo_members is the body of 173 word for word; its hash is checked first.
 --
 -- Both directions. OFF revokes the Owner's new rights with the other rights of the option, by the same receipt; ON gives them back. A right that the Owner
@@ -52,9 +55,10 @@ DECLARE
     c_owner_later constant text[] := ARRAY['ReclassifyOperatingExpense','SetAccountName'];
     c_approver constant text[] := ARRAY['ReviewAction','TransitionRequest'];
     c_clerk constant text[] := ARRAY['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'];
-    -- not given here: the Owner may give these to the clerk on screen (K-160 (3)); they are the clerk's side, the approver may not hold them
-    c_clerk_may constant text[] := ARRAY['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence',
-        'CommitOrder','RecordCashTender','ManageCashShift','RecordCashHandover','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice',   -- K-192 (2)(a): the counter
+    -- not given here: the Owner may give these on screen, the three of the valuation method to the clerk only (K-160 (3)), those of the counter sale to the
+    -- clerk, the registrar and the checker; the approver may hold none of them
+    c_clerk_may constant text[] := ARRAY['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'];
+    c_sells constant text[] := ARRAY['CommitOrder','RecordCashTender','ManageCashShift','RecordCashHandover','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice',   -- K-192 (2)(a): the counter
         'RegisterParty','AllocateOpenItem','CancelOrder','AcceptReturn','RecordVerifiedRefund','RegisterSaleReturnEvidence','SwitchContext'];
     ctx0 text := current_setting('c10.aud_tenant', true); t sas.tenant; root uuid; at timestamptz; last jsonb; n bigint; missing text; people jsonb := '[]'; plat uuid[];
     who record; m uuid; given uuid[]; closed uuid[]; joined uuid[]; ended uuid[]; new_members uuid[] := '{}'; ids uuid[]; x uuid; s uuid; first boolean := true; changed boolean; res jsonb; a bigint;
@@ -112,7 +116,7 @@ BEGIN
             END IF;
             -- one person never holds both sides, and nothing a person decided is overruled
             IF EXISTS (SELECT FROM iam.authority_grant g WHERE g.tenant_id=p_tenant AND g.membership_id=m AND g.revoked_at IS NULL AND g.effect='ALLOW'
-                         AND CASE WHEN who.o=1 THEN g.action_key=ANY(c_approver) ELSE NOT g.action_key=ANY(CASE WHEN who.o=3 THEN who.actions||c_clerk_may ELSE who.actions END) END) THEN
+                         AND CASE WHEN who.o=1 THEN g.action_key=ANY(c_approver) ELSE NOT g.action_key=ANY(who.actions||CASE WHEN who.o=3 THEN c_clerk_may||c_sells WHEN who.o>3 THEN c_sells ELSE '{}' END) END) THEN
                 RAISE EXCEPTION 'HELD: DEMO_MEMBERS_BOTH_SIDES: the % holds an action that belongs to another person; nothing written', who.part USING ERRCODE='55000'; END IF;
             IF EXISTS (SELECT FROM iam.authority_grant g WHERE g.tenant_id=p_tenant AND g.membership_id=m AND g.action_key=ANY(who.actions)
                          AND ((g.effect='DENY' AND g.revoked_at IS NULL)
