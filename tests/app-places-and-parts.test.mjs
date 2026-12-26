@@ -91,10 +91,10 @@ async function exercise(host) {
     await give('visitor','ReviewAction');
     assert.deepEqual((await seen())[1],[business,other.b].sort());
     await drop();await refused(call('visitor','hierarchy'),403);
-    // ---- who sells or keeps the drawer finds his shop too, though a business home is not for him; so does who has his right at a place inside the shop
+    // ---- who sells or keeps the drawer finds his shop too, and on its home the way of the day without one figure; so does who has his right at a place inside the shop
     await give('visitor','CommitOrder',one.scope);
     assert.deepEqual(await seen(false),[[entity],[business],[one.id],[]]);
-    await refused(call('visitor','business_home',{business_id:business}),403);
+    const way=(await call('visitor','business_home',{business_id:business})).body;assert.deepEqual([way.figures,way.steps.length>0],[null,true]);
     await drop();
     const shelf=uuid();await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,site_id,location_id,valid_from)
       SELECT ${shelf},tenant_id,'LOCATION',entity_id,business_id,site_id,${two.place},${now(-86400000)} FROM iam.scope_registry WHERE id=${two.scope} AND NOT EXISTS (SELECT FROM iam.scope_registry WHERE scope_kind='LOCATION' AND location_id=${two.place})`;

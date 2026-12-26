@@ -13772,6 +13772,7 @@
   "ap.job.kind": {"type": "label", "terms": [], "EN": "Which job", "BN": "কোন কাজ", "ENG_BNG": "কোন job"},
   "ap.job.SELLER": {"type": "label", "terms": [], "EN": "Selling at the counter", "BN": "দোকানে বিক্রি", "ENG_BNG": "Counter-এ বিক্রি"},
   "ap.job.PRICES": {"type": "label", "terms": [], "EN": "Setting the prices", "BN": "দাম ঠিক করা", "ENG_BNG": "Price ঠিক করা"},
+  "ap.job.RECEIVER": {"type": "label", "terms": [], "EN": "Taking in goods from another shop", "BN": "অন্য শাখার মাল বুঝে নেওয়া", "ENG_BNG": "অন্য branch-এর মাল বুঝে নেওয়া"},
   "ap.job.until": {"type": "label", "terms": [], "EN": "Until when", "BN": "কবে পর্যন্ত", "ENG_BNG": "কবে পর্যন্ত"},
   "ap.job.can": {"type": "label", "terms": [], "EN": "What this person may do", "BN": "এই কাজে যা যা করতে পারবেন", "ENG_BNG": "এই job-এ যা যা করতে পারবেন"},
   "ap.job.here": {"type": "label", "terms": [], "EN": "In this shop", "BN": "এই শাখায়", "ENG_BNG": "এই branch-এ"},

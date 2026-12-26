@@ -18,15 +18,15 @@ import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
 import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
-import {LEDGER_OPS, balancedLines} from './ops-ledger.ts';
+import {LEDGER_OPS, balancedLines, validAccountNames} from './ops-ledger.ts';
 import {STOCK_OPS, validIssueLines, validCountLines,validTransferLines,validArrivalLines} from './ops-stock.ts';
+import {PRODUCTION_OPS, validUseLines, validMadeLines, validSpoiledLines} from './ops-production.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
 import {PURCHASING_OPS, validOrderLines, validReceiptLines,validBoughtLines, validInvoiceLines} from './ops-purchasing.ts';
 import {SALES_OPS, validPriceLines, validReturnLines, validSaleLines, validSellFrom} from './ops-sales.ts';
 import {PAYMENTS_OPS, paysOneThing, validPaymentLines} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
-import {PRODUCTION_OPS} from './ops-production.ts';
 import {FUNDING_OPS} from './ops-funding.ts';
 import {CONSOLIDATION_OPS} from './ops-consolidation.ts';
 
@@ -58,13 +58,13 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...TREASURY_OPS,
   ...LEDGER_OPS,
   ...STOCK_OPS,
+  ...PRODUCTION_OPS,
   ...PURCHASING_OPS,
   ...SALES_OPS,
   ...REPORT_OPS,
   ...MANUAL_PURCHASE_OPS,
   ...PAYMENTS_OPS,
   ...COSTING_OPS,
-  ...PRODUCTION_OPS,
   ...FUNDING_OPS,
   ...CONSOLIDATION_OPS,
 });
@@ -91,6 +91,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
   parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
   items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
+  item_settings:{group:'B03',read:'item_settings',authority:['SetBusinessItemProfile'],ops:{set_item_settings:['item_settings'],set_item_aside:['item_settings']}},
   units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
@@ -103,17 +104,21 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
   opening_staging:{group:'B03',read:'opening_staging',authority:['StageOpeningR1'],ops:{stage_opening_r1:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
+  charts:{group:'B04',read:'charts',authority:['RegisterRuleDefinition','RegisterRuleDefinitionEvidence','PublishChartOfAccounts'],ops:{request_chart_definition:['charts'],register_chart_definition:['charts']}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   account_roles:{group:'B04',read:'account_roles',authority:['SetAccountRole'],ops:{set_account_role:['account_roles'],request_account_role_change:['account_roles']}},
   business_options:{group:'B04',read:'business_options',authority:['SetBusinessOption'],ops:{set_business_option:['business_options'],request_business_option:['business_options']}},
   recipes:{group:'B04',read:'recipes',authority:['PublishRecipeBOM'],ops:{request_recipe:['recipes'],publish_recipe:['recipes']}},
+  account_names:{group:'B04',read:'account_names',authority:['SetAccountName'],ops:{set_account_name:['account_names']}},
   b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
   b04_open_items:{group:'B04',authority:['RecognizeReceivable','AllocateOpenItem','ReverseTenderAllocation'],ops:{b04_recognize_receivable:[],request_advance_use_approval:['supplier_payment_desk'],b04_allocate_open_item:[],b04_reverse_tender_allocation:[]}},
+  lots:{group:'B04',read:'lots',authority:['CorrectLotExpiry'],ops:{request_lot_expiry:['lots'],correct_lot_expiry:['lots']}},
   b04_stock:{group:'B04',authority:['ReserveStock','ReleaseReservation','ReverseStockMovement','RecordDisposition'],ops:{b04_reserve_stock:[],b04_release_reservation:[],request_stock_reversal:['stock_movements'],b04_reverse_stock_movement:[],request_waste_approval:['stock_places'],b04_record_disposition:[]}},
   b04_transfer:{group:'B04',authority:['SettleTransfer','DispatchStock','ConfirmReceipt','IssueStock','MoveStockWithinSite','RecordCount','ApproveCountAdjustment'],ops:{request_transfer_settlement_approval:['stock_transfers'],b04_settle_transfer:['stock_transfers'],open_stock_sheet:['stock_places'],register_stock_sheet:['stock_places'],b04_dispatch_stock:[],b04_confirm_receipt:[],b04_issue_stock:[],b04_move_stock_within_site:[],b04_record_count:[],request_count_approval:['stock_counts'],b04_approve_count_adjustment:[]}},
+  production:{group:'B04',read:'work_orders',authority:['ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','CancelWorkOrder','ReverseYield'],ops:{release_work_order:['work_orders'],consume_inputs:['work_orders'],return_inputs:['work_orders'],record_yield:['work_orders'],request_yield_approval:['work_orders'],request_work_order_cancellation:['work_orders'],cancel_work_order:['work_orders'],request_yield_reversal_approval:['work_orders'],reverse_yield:['work_orders']}},
   b04_quality:{group:'B04',authority:['PlaceQualityHold','RecordInspection','ReleaseQuality','OpenRecall','PrepareRecallTraceSnapshot','TraceLotGenealogy','PackStock','ApproveFEFOException','ValidateMaterialCompatibility'],ops:{b04_place_quality_hold:[],b04_record_inspection:[],b04_release_quality:[],b04_open_recall:[],b04_prepare_recall_trace_snapshot:[],b04_trace_lot_genealogy:[],b04_pack_stock:[],b04_approve_fefo_exception:[],b04_validate_material_compatibility:[]}},
   b04_purchase:{group:'B04',authority:['RecordPurchaseRequestSynthetic','ResolveInvoiceMatch','RecordDirectPurchase','WithdrawPurchaseSlip','RecordPurchaseRequest','PublishRFQ','RecordSupplierQuote','ApproveSupplierQualification','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','ClosePurchaseOrder','ReturnSupplierGoods','RegisterNonInvoiceSupplierCreditBasis','ResolveAdvance','CertifyGrowerDelivery','RecordTradeDocument','RegisterTradeShipment'],ops:{record_purchase_request_synthetic:['manual_purchase_options','purchase_requests'],b04_record_purchase_request:[],b04_publish_rfq:[],b04_record_supplier_quote:[],b04_approve_supplier_qualification:[],request_purchase_approval:['purchase_orders'],b04_authorize_purchase:[],open_delivery_note:['purchase_orders'],register_delivery_note:['purchase_orders'],request_receipt_approval:['purchase_orders'],b04_record_receipt_evidence:[],open_purchase_slip:['direct_purchases'],register_purchase_slip:['direct_purchases'],withdraw_purchase_slip:['direct_purchases'],request_direct_purchase_approval:['direct_purchases'],b04_record_direct_purchase:[],b04_match_supplier_invoice:[],b04_resolve_invoice_match:['supplier_invoices'],b04_close_purchase_order:[],b04_return_supplier_goods:[],b04_register_non_invoice_supplier_credit_basis:[],b04_resolve_advance:[],b04_certify_grower_delivery:[],b04_record_trade_document:[],b04_register_trade_shipment:[]}},
-  b04_tenders:{group:'B04',authority:['RegisterBankAccount','RecordOperatingExpense','ReverseOperatingExpense','RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],request_bank_account:['bank_accounts'],register_bank_account:['bank_accounts'],open_bank_advice:['supplier_payment_desk'],register_bank_advice:['supplier_payment_desk'],request_supplier_payment_approval:['supplier_payment_desk'],b04_record_manual_bank_tender:[],open_expense_voucher:['operating_expenses'],register_expense_voucher:['operating_expenses'],request_operating_expense_approval:['operating_expenses'],b04_record_operating_expense:[],request_expense_reversal_approval:['operating_expenses'],b04_reverse_operating_expense:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
+  b04_tenders:{group:'B04',authority:['RegisterBankAccount','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],request_bank_account:['bank_accounts'],register_bank_account:['bank_accounts'],open_bank_advice:['supplier_payment_desk'],register_bank_advice:['supplier_payment_desk'],request_supplier_payment_approval:['supplier_payment_desk'],b04_record_manual_bank_tender:[],open_expense_voucher:['operating_expenses'],register_expense_voucher:['operating_expenses'],request_operating_expense_approval:['operating_expenses'],b04_record_operating_expense:[],request_expense_reversal_approval:['operating_expenses'],b04_reverse_operating_expense:[],open_bank_return_advice:['operating_expenses'],register_bank_return_advice:['operating_expenses'],request_expense_move_approval:['operating_expenses'],b04_reclassify_operating_expense:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
   cash_drawers:{group:'B04',read:'cash_drawers',authority:['ManageCashShift','RegisterCashCountEvidence','RecordCashHandover'],ops:{open_cash_sheet:['cash_drawers'],register_cash_sheet:['cash_drawers'],b04_manage_cash_shift:['cash_drawers'],request_cash_difference_approval:['cash_drawers'],b04_post_cash_difference:['cash_drawers'],open_handover_sheet:['cash_drawers'],register_handover_sheet:['cash_drawers'],b04_record_cash_handover:['cash_drawers']}},
   b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
   sales_setup:{group:'B04',read:'sales_setup',authority:['SetSalesSettings','PreparePriceList','ApprovePrice'],ops:{set_sales_settings:['sales_setup'],prepare_price_list:['sales_setup'],approve_price:['sales_setup']}},
@@ -238,7 +243,11 @@ function check(rule:Rule,v:unknown):boolean{
     case 'count_lines':return validCountLines(v,isUuid);
     case 'transfer_lines':return validTransferLines(v,isUuid);
     case 'arrival_lines':return validArrivalLines(v,isUuid);
+    case 'use_lines':return validUseLines(v,isUuid);
+    case 'made_lines':return validMadeLines(v,isUuid);
+    case 'spoiled_lines':return validSpoiledLines(v,isUuid);
     case 'price_lines':return validPriceLines(v,isUuid);
+    case 'account_names':return validAccountNames(v);
     case 'sale_lines':return validSaleLines(v,isUuid);
     case 'return_lines':return validReturnLines(v,isUuid);
     // a number of days, or null: no limit
