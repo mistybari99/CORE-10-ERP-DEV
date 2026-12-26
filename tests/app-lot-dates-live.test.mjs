@@ -133,11 +133,42 @@ def journey(browser,info,server):
     expect(paper.locator('[role=note]')).to_have_count(0)
     shot(page,'lots-subject')
     page.close()
-    assert tell('approve')=='approved'
+    assert tell('approve CorrectLotExpiry')=='approved'
     tap(head,'ap.desk.checkApproval')
     tap(head,'ap.lot.now')
     says(head,w('ap.lot.saved'))
     shot(head,'lots-done')
+    # One lot went bad: it is chosen among the lots, who approves reads which one, and the goods leave that lot and no other.
+    if info['waste']:
+        head.goto(company.replace('/B29/f/','/B27/f/')+'b04_record_disposition')
+        tap(head,'ap.desk.newWaste')
+        store=head.locator('#place option',has_text='ONE')
+        expect(head.locator('#place')).to_be_visible()                  # two shops, so the store is asked first
+        head.locator('#place').select_option(value=store.first.get_attribute('value'))
+        expect(head.locator('#item option',has_text=bn('M-2'))).to_have_count(1)
+        head.locator('#item').select_option(label=next(x for x in head.locator('#item option').all_inner_texts() if bn('M-2') in x))
+        put(head,'qty','2')
+        head.locator('#kind').select_option('EXPIRED')
+        put(head,'reason','Synthetic: left in the sun')
+        put(head,'sheetNo','W-1')
+        tap(head,'ap.desk.ask')
+        says(head,w('ap.no.lotFresh'))                          # its last day has not come
+        head.locator('#kind').select_option('SPOILED')
+        shot(head,'lots-waste')
+        tap(head,'ap.desk.ask')
+        says(head,w('ap.desk.waitingWhy'))
+        page=person('rev1')
+        page.goto(origin+'/#/o/approvals/O06')
+        page.locator('.ap-review a[href*="/review_subject/"]').first.click()
+        for text in ('Synthetic milk',bn('M-2'),'Synthetic: left in the sun'): expect(page.locator('.ap-subject')).to_contain_text(text)
+        shot(page,'lots-waste-subject')
+        page.close()
+        assert tell('approve RecordDisposition')=='approved'
+        tap(head,'ap.desk.checkApproval')
+        tap(head,'ap.desk.saveWaste')
+        says(head,w('ap.desk.wasteSaved'))
+        left=tell('left')
+        assert left==info['left'],left
     head.close()
     assert not errors,errors
     kept=tell('kept')
@@ -178,7 +209,7 @@ async function serve(socketDir,database) {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
-    await fixture.routeMoney(['AuthorizePurchase']);
+    await fixture.routeMoney(['AuthorizePurchase','RecordDisposition']);
     await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'CorrectLotExpiry'::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity();
     const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
@@ -236,7 +267,7 @@ async function serve(socketDir,database) {
     for(const s of [one,two])for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence'])await grantAt('head',action,s.scope);
     await A.grant('head','CorrectLotExpiry');await A.grant('head','RecordDisposition');await A.grant('checker','ApproveCountAdjustment');
     await grantAt('nobody','RegisterItem',one.scope);await B.grant('outsider','CorrectLotExpiry');
-    for(const [role_key,code] of [['INVENTORY','1300'],['GOODS_RECEIVED_NOT_INVOICED','2100']])await done('accountant','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
+    for(const [role_key,code] of [['INVENTORY','1300'],['GOODS_RECEIVED_NOT_INVOICED','2100'],['STOCK_WASTE','5100']])await done('accountant','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item settings are in force
 
     const reviewBy=async(who,request_id,seenBy=who)=>{const r=(await read(seenBy,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
@@ -252,8 +283,12 @@ async function serve(socketDir,database) {
     const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10),days={far:day(300),near:day(30),past:day(-3)};
     const kept=async()=>(await admin`SELECT z.lot_code, z.expiry_date::text AS came, (api._lot_expiry(${A.T}::uuid,z.id))::text AS now, (SELECT count(*)::int FROM inv.lot_expiry_correction c WHERE c.lot_id=z.id) AS n
       FROM inv.stock_lot z WHERE z.tenant_id=${A.T} ORDER BY z.lot_code`).map(x=>Object.values(x).join(' '));
-    const approve=async()=>{
-      const [{id}]=await admin`SELECT id FROM pol.action_request WHERE tenant_id=${A.T} AND action_key='CorrectLotExpiry' AND state='SUBMITTED'`;
+    // Whether goods are thrown away lot by lot is said by the page's own read.
+    const waste=(await read('head','stock_places',{},A.R)).waste_by_lot===true;
+    const left=async()=>(await admin`SELECT z.lot_code||' '||trim_scale(sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END)) AS x FROM inv.stock_lot z JOIN inv.stock_account a ON a.tenant_id=z.tenant_id AND a.lot_id=z.id
+      JOIN inv.movement m ON m.tenant_id=z.tenant_id AND a.id IN (m.from_account_id,m.to_account_id) WHERE z.tenant_id=${A.T} GROUP BY z.lot_code ORDER BY 1`).map(r=>r.x);
+    const approve=async action=>{
+      const [{id}]=await admin`SELECT id FROM pol.action_request WHERE tenant_id=${A.T} AND action_key=${action} AND state='SUBMITTED'`;
       for (const who of ['rev1','rev2']) assert.equal((await reviewBy(who,id)).status,200);
       return 'approved';
     };
@@ -263,8 +298,11 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['shop','head','rev1','rev2']) users[who]={token:await H.token(who),subject:S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,bakery:bakery.id,one:one.id,days,users,want:[['M-1',days.far,days.near,1].join(' '),['M-2',days.near,days.near,0].join(' ')]}));
-    for await (const message of createInterface({input:process.stdin})) console.log(JSON.stringify(message==='kept' ? await kept() : await approve()));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,bakery:bakery.id,one:one.id,days,users,waste,left:['M-1 10','M-2 4'],want:[['M-1',days.far,days.near,1].join(' '),['M-2',days.near,days.near,0].join(' ')]}));
+    for await (const message of createInterface({input:process.stdin})) {
+      const [task,about]=message.split(' ');
+      console.log(JSON.stringify(await {kept,left,approve}[task](about)));
+    }
   } finally {
     server?.close();
     await Promise.all([admin.end(),w.end()]);
