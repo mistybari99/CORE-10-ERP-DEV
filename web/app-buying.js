@@ -2580,6 +2580,8 @@ export function deskPage(ctx) {
         }),making.back(x));
     },
     kind:q=>['yield','cancellation','reversal'].find(k=>q[k]),
+    // An approval nobody can use any more: the server said so in the list, or when it was used because the goods are worth more now. It holds the order no longer.
+    dead:q=>useless(q) ?? (state.spent?.has(q.request_id) ? 'ap.no.worth' : null),
     // Exactly what was asked goes out again, without the names the list gave it.
     said(q) {
       const pick=(x,...keys)=>Object.fromEntries(keys.filter(k=>x[k]!=null).map(k=>[k,x[k]]));
@@ -2591,18 +2593,18 @@ export function deskPage(ctx) {
       const x=state.book.orders.find(o=>o.work_order_id===q.work_order_id), kind=making.kind(q), said=making.said(q);
       const [op,word,finished]={yield:['record_yield','ap.make.saveMade','ap.make.madeSaved'],cancellation:['cancel_work_order','ap.make.cancel','ap.make.cancelSaved'],
         reversal:['reverse_yield','ap.make.undo','ap.make.undoSaved']}[kind];
-      const mine=q.mine===true || q.can_finish===true;
       return wrap(kind==='yield' && x ? making.made(said,x) : el('section',{className:'ap-card'},el('strong',{text:making.title(q)}),facts([['ap.make.asks',t('ap.make.ask.'+kind)],['ws.field.reason',q[kind].reason]])),
-        waiting(q,mine ? [button('ap.desk.checkApproval',()=>void work(making.load)),submit(word,()=>void work(async()=>{
+        making.dead(q) ? el('p',{className:'ap-note',role:'note',text:t(making.dead(q))}) : waiting(q,[button('ap.desk.checkApproval',()=>void work(making.load)),submit(word,()=>void work(async()=>{
           // Cancelling is a right of the workspace, the other two of the site.
-          state.done=await send(op,said,kind==='cancellation' ? ws.scope_id : state.scope);
+          try { state.done=await send(op,said,kind==='cancellation' ? ws.scope_id : state.scope); }
+          catch (error) { if (refusalText(error?.reply?.body?.reason)==='ap.no.worth') (state.spent ??= new Set()).add(q.request_id); throw error; }
           state.doneWord=finished;
           making.reset({mode:'list',open:q.work_order_id});
-        }))] : []),el('small',{text:t('ap.desk.sameRequest')}),making.back(x));
+        }))]),el('small',{text:t('ap.desk.sameRequest')}),making.back(x));
     },
 
     one(x) {
-      const live=openRequests(state.book.requests,'work_order_id').find(q=>q.work_order_id===x.work_order_id), open=['RELEASED','IN_PROGRESS'].includes(x.state), used=making.inPot(x);
+      const live=openRequests(state.book.requests,'work_order_id').find(q=>q.work_order_id===x.work_order_id && !making.dead(q)), open=['RELEASED','IN_PROGRESS'].includes(x.state), used=making.inPot(x);
       const take=open && !live && making.can('take','consume_inputs'), finish=open && !live && used && making.can('finish','record_yield');
       const acts=[finish ? making.main('finish','ap.make.finish',x) : null,take ? making[finish ? 'go' : 'main']('take',used ? 'ap.make.takeMore' : 'ap.make.take',x) : null,
         open && !live && used && making.left(x).length && making.can('give_back','return_inputs') ? making.go('back','ap.make.giveBack',x) : null,

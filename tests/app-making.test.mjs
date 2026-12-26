@@ -28,7 +28,7 @@ test('Every refusal of these commands is said in its own words',()=>{
 });
 test('A cake is made: opened, materials in, some back, finished; and what is not by the recipe ends only with a second person',()=>{
   execFileSync('python3',['-c',String.raw`
-import json,os
+import json,os,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
@@ -75,7 +75,7 @@ SCRIPT=r"""async(before)=>{
       orders:world.orders.map(o=>({work_order_id:o.id,work_order_no:o.no,state:state(o),output_item_id:CAKE,item_label:'Plain cake',base_uom_id:KG,unit:'kg',units:[{uom_id:KG,unit:'kg'}],precision:3,planned_qty:o.planned,planned_start:o.start,open_from:o.start,
         by_lot:world.lots,expiry_required:world.lots,materials:Object.values(goods).map(({per,...g})=>({...g,planned_qty:String(per*Number(o.planned)),used_qty:String(inPot(o,g.item_id))})),
         taken:o.taken.map(l=>({...l,base_qty:String(l.base_qty),returned_qty:String(l.returned_qty)})),made:o.made})),
-      requests:world.asks.filter(x=>['SUBMITTED','APPROVED'].includes(x.state)).map(x=>({request_id:x.request_id,review_id:x.review_id,state:x.state,mine:true,can_finish:false,asked_at:at,valid_until:x.valid_until,work_order_id:x.order,work_order_no:order(x.order).no,item_label:'Plain cake',
+      requests:world.asks.filter(x=>['SUBMITTED','APPROVED'].includes(x.state)).map(x=>({request_id:x.request_id,review_id:x.review_id,state:x.state,mine:!cook(),can_finish:false,vote_not_counted:x.lost===true,asked_at:at,valid_until:x.valid_until,work_order_id:x.order,work_order_no:order(x.order).no,item_label:'Plain cake',
         [x.kind]:x.kind==='yield'?{...x.said,output_lines:x.said.output_lines.map(label),waste_lines:x.said.waste_lines.map(label)}:x.said}))},
     open_stock_sheet:({expires_at,...said},scope)=>scope===SS?(world.intent=said,ok({intent_id:INTENT})):no(403,'forbidden'),
     register_stock_sheet:({intent_id,captured_at,...said},scope)=>scope!==SS?no(403,'forbidden'):!same(said,world.intent)?no(422,'invalid','evidence_intent_digest_mismatch'):(
@@ -346,10 +346,12 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ the entry was wrong: two people take it back, and the order is open again
     tap('ap.make.undo')
-    page.locator('#sheetNo').fill('UN-1')
     tap('ap.desk.ask')
     warns('ap.desk.changeReason')
     page.locator('#reason').fill('Weighed with the tray')
+    tap('ap.desk.ask')
+    warns('ap.desk.sheetRule')                                       # the paper that says it was wrong
+    page.locator('#sheetNo').fill('UN-1')
     look('undo')
     tap('ap.desk.ask')
     says('ap.desk.waiting')
@@ -383,6 +385,7 @@ with sync_playwright() as p:
     expect(page.locator('#until')).to_have_count(0)                  # the page does not judge it by itself
     tap('ap.make.saveMade')
     says('ap.make.needsTitle')
+    expect(page.locator('.ap-desk [role=alert]',has_text=re.compile(r'.'))).to_have_count(0)   # a second person is the next step, not a failure
     offers('ap.make.saveMade',0)
     look('finish-needs')
     page.locator('#until').fill('2026-12-24T09:00')
@@ -397,10 +400,34 @@ with sync_playwright() as p:
     go(place,'work_orders',me='cook')
     page.locator('.ap-cards .ap-order').last.click()
     for key in ('ap.make.takeMore','ap.make.finish','ap.make.giveBack'): offers(key,0)     # what was asked may not change under the approval
+    offers('ap.make.seeAsked',0)
+    tap('ap.back')
+    approve()
+    tap('ap.again')
+    says('ap.desk.askerFinishes')                                    # somebody else's request: it is seen, not opened
+    expect(page.locator('.ap-desk-asked .ap-order')).to_have_count(0)
+    # An approval whose vote does not count any more holds nothing.
     go(place,'work_orders',me='owner')
+    page.evaluate("world.asks.at(-1).lost=true")
+    tap('ap.again')
+    page.locator('.ap-desk-asked .ap-order').click()
+    says('ap.cost.lost')
+    tap('ap.back')
+    offers('ap.make.finish',1)
+    page.evaluate("Object.assign(world.asks.at(-1),{lost:false,state:'SUBMITTED'})")
+    go(place,'work_orders')
     page.locator('.ap-desk-asked .ap-order').click()
     approve()
     tap('ap.desk.checkApproval')
+    # The goods are worth more now than what was approved: it is said, and the order lets go of that request.
+    page.evaluate("world.refuse='YIELD_ABOVE_APPROVAL_HELD'")
+    tap('ap.make.saveMade')
+    warns('ap.no.worth')
+    offers('ap.make.saveMade',0)
+    tap('ap.back')
+    offers('ap.make.finish',1)
+    go(place,'work_orders',refuse=None)
+    page.locator('.ap-desk-asked .ap-order').click()
     tap('ap.make.saveMade')
     says('ap.make.madeSaved')
     assert sent('record_yield')[-1]['input']==tried,sent('record_yield')[-1]
@@ -429,7 +456,8 @@ with sync_playwright() as p:
     # ------------------------------------------------ who works at the oven opens and cancels nothing; everything was spoiled; a bag; somebody else was faster
     go(place,'work_orders',me='cook')
     offers('ap.make.new',0)
-    page.evaluate("world.orders.unshift({id:'c0000009-0000-4000-8000-000000000000',no:9,planned:'50',start:'2026-12-24T03:00:00Z',taken:[],made:null})")
+    page.evaluate("world.orders.unshift({id:'c0000009-0000-4000-8000-000000000000',no:9,planned:'50',start:new Date().toISOString(),taken:[],made:null})")
+    opened=order()['start']
     tap('ap.again')
     page.locator('.ap-order').first.click()
     offers('ap.make.cancel',0)
@@ -442,6 +470,7 @@ with sync_playwright() as p:
     tap('ap.make.saveTake')
     says('ap.make.takeSaved')
     sack=sent('consume_inputs')[-1]['input']
+    assert sack['actual_at']==opened,sack                            # untouched, and never before the order takes an entry
     assert sack['lines']==[dict(item_id=ids['FLOUR'],uom_id=ids['BAG'],qty='1',location_id=ids['SHELF'])],sack
     tap('ap.make.toOrder')
     tap('ap.make.finish')
