@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "f0cb2469ddd474b4a9e938748e571e535616e8bac39389efd3e013a27dfef837",
- "inputs": 276,
+ "source_sha256": "291f6f4520f8ecc807aea90a6196c5a5460c39509ad3ae21fcbbeb89c8ee4080",
+ "inputs": 277,
  "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 274,
+  "ops": 277,
   "covered": 271,
   "held": 85,
-  "gap_functions": 120
+  "gap_functions": 119
  },
  "ops": [
   {
@@ -2247,6 +2247,68 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "item_settings",
+   "route": "POST /api/v1/workspace/item_settings",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_item_settings",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_item_settings",
+   "route": "POST /api/v1/workspace/set_item_settings",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessItemProfile",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_business_item_profile",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_item_settings"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_item_aside",
+   "route": "POST /api/v1/workspace/set_item_aside",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessItemProfile",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_business_item_profile",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_item_aside"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "register_item_variant",
@@ -13843,10 +13905,6 @@
   {
    "function": "api.demo_environment_status",
    "migration": "107_h21_demo_marker.sql"
-  },
-  {
-   "function": "api.set_business_item_profile",
-   "migration": "115_b03_business_item_profile.sql"
   },
   {
    "function": "api.set_demo_members",
