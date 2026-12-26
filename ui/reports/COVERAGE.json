@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d",
- "inputs": 312,
+ "source_sha256": "70aa7be3c3aa159e3ae27b3d9ea03d0aaa83dd65dbd4b50a5755d66081b02c28",
+ "inputs": 313,
  "app_places_sha256": "b9ca09124f738448e25c6f81cdb77a4844e5a1bf954bdff74e4e65f16ba9c99f",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 305,
+  "ops": 308,
   "covered": 282,
   "held": 83,
-  "gap_functions": 122
+  "gap_functions": 121
  },
  "ops": [
   {
@@ -9260,6 +9260,68 @@
    "covered": false
   },
   {
+   "op": "transformations",
+   "route": "POST /api/v1/workspace/transformations",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_transformations",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_transform_approval",
+   "route": "POST /api/v1/workspace/request_transform_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_transform_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "transform_lot",
+   "route": "POST /api/v1/workspace/transform_lot",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.transform_lot",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.transform_lot"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_approve_supplier_qualification",
    "route": "POST /api/v1/workspace/b04_approve_supplier_qualification",
    "kind": "command",
@@ -15007,10 +15069,6 @@
   {
    "function": "api.work_orders",
    "migration": "214_b05_mfg_yield.sql"
-  },
-  {
-   "function": "api.transform_lot",
-   "migration": "215_b05_mfg_transform.sql"
   },
   {
    "function": "api.transformations",
