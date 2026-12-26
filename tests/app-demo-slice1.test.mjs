@@ -1,6 +1,7 @@
 // Slice 1 on the demo bakery, end to end through the public route (Center H-21.32 (3), H-21.33 (7)); run after every release:
 //   opening stock -> purchase order -> goods receipt -> supplier bill -> bank account and payment -> use of what was paid ahead -> stock, ledger,
-//   trial balance, what is owed -> a running cost of the shop, paid out of the Owner's pocket and still owed (C10-REVIEW-2, #470).
+//   trial balance, what is owed -> a running cost of the shop, paid out of the Owner's pocket and still owed (C10-REVIEW-2, #470)
+//   -> a wrong cost taken back by the Owner with the approver's yes (K-197).
 // Everything a person does goes through createWorkspaceConsoleRoute with a signed token, on the demo workspace as Protected DEV has it
 // (ui/tests/lib-ui-money.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo files through the protected batch), and only by the five people
 // the 'demo members' option gives it (E-133, E-135, E-138): the Owner, the approver, the store clerk, the registrar and the checker. Nobody is
@@ -27,7 +28,7 @@ import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-
 import {DEMO_KEY,VALUATION,demoWorkspace,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const STEPS=Object.fromEntries(['method','opening','order','receipt','bill','payment','advance','stock','ledger','trial_balance','owed','running_cost'].map(k=>[k,'DONE']));
+const STEPS=Object.fromEntries(['method','opening','order','receipt','bill','payment','advance','stock','ledger','trial_balance','owed','running_cost','cost_taken_back'].map(k=>[k,'DONE']));
 if (process.argv.length===2) {
   test('Slice 1 on the demo bakery: opening, order, receipt, bill, payment, stock, ledger and what is owed agree',()=>{
     assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),{opening_without_method:'HELD',...STEPS});
@@ -245,6 +246,17 @@ async function exercise(host) {
     assert.deepEqual((await costs()).rows.map(r=>[r.paid_from,r.account_code,number(r.amount)]),[['PAYABLE','5600',80],['OWNER','5500',120.5]]);
     result.running_cost='DONE';
     await look('12-running-cost','b/{business}/s/{site}/money/S13/f/operating_expenses',['কাল্পনিক দোকান ভাড়া','১২০.৫','কাল্পনিক বিদ্যুৎ বিল','৮০']);
+
+    // ======================================================================== 8. the rent was wrong: the Owner takes it back, and only with the approver's yes
+    const rent=(await costs()).rows.find(r=>r.account_code==='5500'),back={expense_id:rent.expense_id,reason:'কাল্পনিক: ভাড়া দুইবার লেখা'};
+    assert.deepEqual([rent.taken_back,rent.take_back.why_not??null],[null,null]);
+    await quiet(async()=>{assert.equal((await send('demo_clerk','b04_reverse_operating_expense',back,one.scope)).status,403);await refused(send('owner','b04_reverse_operating_expense',back,one.scope),409,'APPROVAL_INVALID');});
+    await review((await done('owner','request_expense_reversal_approval',{...back,valid_until:until()})).approval_request_id);
+    await done('owner','b04_reverse_operating_expense',back,one.scope);
+    const undone=(await read('owner','trial_balance',here)).rows;
+    assert.deepEqual(['5500','5600','2300','2200','1200','1300'].map(c=>sum(undone,c)-sum(before,c)),[0,80,0,-80,0,0]);
+    assert.deepEqual((await costs()).rows.map(r=>[r.account_code,r.taken_back?.reason??null]),[['5600',null],['5500',back.reason]],'it stays in the list, marked');
+    result.cost_taken_back='DONE';
     assert.deepEqual(await people(),five);
     await pictures.end();
     process.stdout.write(JSON.stringify(result));
