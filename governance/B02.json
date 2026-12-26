@@ -4068,7 +4068,23 @@
         "227": "B05-DEMO-TRANSIT-ACCOUNT",
         "228": "UI-WORK-RIGHTS",
         "229": "UI-S13-SHOP-DAY",
-        "230": "UI-CASH-DIFFERENCE"
+        "230": "UI-CASH-DIFFERENCE",
+        "231": "B04-ENG-COUNTED-DELIVERY",
+        "232": "B04-ENG-PROFILE-OPEN",
+        "233": "B04-ENG-DIRECT-LOTS",
+        "234": "UI-WORK-ORDERS",
+        "235": "UI-METHOD-OF-ACTION",
+        "236": "UI-LEDGER-AVERAGE",
+        "237": "UI-RECIPES",
+        "238": "UI-ITEM-SETTINGS",
+        "239": "UI-LOTS",
+        "240": "UI-COUNTED-BEFORE",
+        "241": "UI-ACCOUNT-NAMES",
+        "242": "UI-ASK-AGAIN",
+        "243": "UI-MOVEMENT-REASONS",
+        "244": "UI-HOME-OF-A-DAY",
+        "245": "UI-MARKET-LOTS",
+        "246": "UI-EXPENSE-MOVED"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4458,6 +4474,21 @@
             "from": "UI-STOCK-TRANSFERS",
             "to": "UI-CASH-DIFFERENCE",
             "reason": "K-206 (5): the basis of POST_DIFFERENCE, with the amount from the count; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-CASH-DIFFERENCE",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "231 (Center K-194 (5)(6)) lets the approval of such a delivery be asked for: one condition in the branch of RecordReceiptEvidence. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-COUNTED-DELIVERY",
+            "to": "UI-WORK-ORDERS",
+            "reason": "H-21.39 (PB2): goods made from other goods, asked for, agreed to and taken back on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-WORK-ORDERS",
+            "to": "UI-EXPENSE-MOVED",
+            "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4470,6 +4501,11 @@
             "from": "B04-K138-DIRECT-PURCHASE",
             "to": "B04-E7-LOTS-FEFO",
             "reason": "Center K-153 (ruled 2026-12-25): a receipt makes the lot it brings in. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "231 (Center K-194 (5)(6)) asks for an approval of exactly this delivery when its goods were counted already, and takes the count difference back by the same quantity. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api._reversible_stock_sources": {
@@ -4522,6 +4558,26 @@
             "from": "UI-STOCK-TRANSFERS",
             "to": "UI-CASH-DIFFERENCE",
             "reason": "K-206 (5): names one running of a drawer; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-CASH-DIFFERENCE",
+            "to": "UI-WORK-ORDERS",
+            "reason": "H-21.39 (PB2): goods made from other goods, asked for, agreed to and taken back on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-WORK-ORDERS",
+            "to": "UI-LOTS",
+            "reason": "C-319, K-171: goods kept by lot, received, counted, thrown away and corrected on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-LOTS",
+            "to": "UI-ACCOUNT-NAMES",
+            "reason": "K-191 (7): the names of the account beside its number, and what each new account is for; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-ACCOUNT-NAMES",
+            "to": "UI-EXPENSE-MOVED",
+            "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4539,6 +4595,11 @@
             "from": "B04-E7-LOTS-FEFO",
             "to": "B04-ENG-LOT-DATE",
             "reason": "Center K-171 (1) (2) (ruled 2026-12-25): a further delivery is compared with the date in force of the lot. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "231 (Center K-194 (5)(6)) adds one member to the paper of a delivery, and only when a settled count already saw its goods. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api._post_stock_movement": [
@@ -4561,6 +4622,11 @@
             "from": "B04-ENG-BEFORE-COUNT",
             "to": "B04-ENG-TRANSFER",
             "reason": "Center H-21.39 (1), K-202, card W-03: nothing arrives with a day before a settled count, as nothing leaves with one. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-TRANSFER",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "231 (Center K-194 (5)(6)) widens the block of 219: what comes in with a date up to a settled count is refused as well, and a movement older than such a count is not taken back; the counted line of a delivery goes in and out as a pair. Everything 224 decided stays"
           }
         ],
         "api.approve_count_adjustment": {
@@ -4669,6 +4735,16 @@
             "from": "UI-STOCK-TRANSFERS",
             "to": "UI-CASH-DIFFERENCE",
             "reason": "K-206 (5): the posting of a drawer difference needs the right at the shop and at the root; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-CASH-DIFFERENCE",
+            "to": "UI-WORK-ORDERS",
+            "reason": "H-21.39 (PB2): goods made from other goods, asked for, agreed to and taken back on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-WORK-ORDERS",
+            "to": "UI-EXPENSE-MOVED",
+            "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4681,6 +4757,21 @@
             "from": "UI-W4-EXPENSE",
             "to": "UI-OPTION-REVIEW",
             "reason": "K-156 (3), K-162 (1): continues the read of 170 in number order and adds what an option is and what counts today to a request to change it; every earlier field is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-OPTION-REVIEW",
+            "to": "UI-COUNTED-BEFORE",
+            "reason": "K-194 (5)(6): a delivery that a settled count already saw; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-COUNTED-BEFORE",
+            "to": "UI-ACCOUNT-NAMES",
+            "reason": "K-191 (7): the names of the account beside its number, and what each new account is for; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-ACCOUNT-NAMES",
+            "to": "UI-ASK-AGAIN",
+            "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_supplier_report": [
@@ -4853,11 +4944,23 @@
           "to": "B04-ENG-LOT-DATE",
           "reason": "Center K-171 (1) (2) (ruled 2026-12-25): the date in force of a lot, and waste of an item set aside. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.ui_operating_expenses": {
-          "from": "B04-W4-EXPENSE-BACK",
-          "to": "UI-W4-EXPENSE-BACK",
-          "reason": "K-167 (8): continues the read of 172 in number order and adds whether an expense can be taken back and the open requests for it; every earlier field is unchanged, and the prior body is checked by its hash first"
-        },
+        "api.ui_operating_expenses": [
+          {
+            "from": "B04-W4-EXPENSE-BACK",
+            "to": "UI-W4-EXPENSE-BACK",
+            "reason": "K-167 (8): continues the read of 172 in number order and adds whether an expense can be taken back and the open requests for it; every earlier field is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-ACCOUNT-NAMES",
+            "reason": "K-191 (7): the names of the account beside its number, and what each new account is for; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-ACCOUNT-NAMES",
+            "to": "UI-EXPENSE-MOVED",
+            "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
         "api.manage_cash_shift": {
           "from": "B04-W4-CASH-COMMANDS",
           "to": "B04-W4-OPTIONS",
@@ -4885,11 +4988,18 @@
           "to": "UI-W4-CASH-HANDOVER",
           "reason": "K-155 (1), (2): continues the command of 152 in number order; the side that is no person has to be a safe, and cash that leaves a person's drawer is recorded by that person; stricter only, and the prior body is checked by its hash first"
         },
-        "api.ui_b04_treasury": {
-          "from": "H2112-OWNER-READS",
-          "to": "UI-PLACES-AND-PARTS",
-          "reason": "H-21.38 (1): continues the read of 114 in number order; the row of an approval says what was asked; every earlier field is unchanged, and the prior body is checked by its hash first"
-        },
+        "api.ui_b04_treasury": [
+          {
+            "from": "H2112-OWNER-READS",
+            "to": "UI-PLACES-AND-PARTS",
+            "reason": "H-21.38 (1): continues the read of 114 in number order; the row of an approval says what was asked; every earlier field is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PLACES-AND-PARTS",
+            "to": "UI-ASK-AGAIN",
+            "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
         "api.ui_business_hierarchy": {
           "from": "H2112-OWNER-READS",
           "to": "UI-PLACES-AND-PARTS",
@@ -4983,12 +5093,118 @@
             "from": "UI-STOCK-TRANSFERS",
             "to": "UI-CASH-DIFFERENCE",
             "reason": "K-206 (5): the difference of a drawer names its keeper, who counted and who registered the sheet as people involved; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-CASH-DIFFERENCE",
+            "to": "UI-WORK-ORDERS",
+            "reason": "H-21.39 (PB2): goods made from other goods, asked for, agreed to and taken back on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-WORK-ORDERS",
+            "to": "UI-EXPENSE-MOVED",
+            "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_cash_drawers": {
           "from": "UI-W4-CASH-HANDOVER",
           "to": "UI-CASH-DIFFERENCE",
           "reason": "K-206 (5): the differences of each drawer and their requests; every field it had is unchanged; the prior body is checked by its hash first"
+        },
+        "api._direct_purchase_plan": [
+          {
+            "from": "B04-ENG-SLIP-WITHDRAW",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "231 (Center K-194 (5)(6)) adds the same member to the paper of a purchase without an order. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-COUNTED-DELIVERY",
+            "to": "B04-ENG-DIRECT-LOTS",
+            "reason": "233 (Center K-138, K-171): the body of 231; the questions of a lot are asked before the approval, and the lot is part of what is approved."
+          }
+        ],
+        "api.record_direct_purchase": {
+          "from": "B04-ENG-COUNTED-DELIVERY",
+          "to": "B04-ENG-DIRECT-LOTS",
+          "reason": "233 (Center K-138, K-171): the body of 231; the lot and its date go to C-025 with the goods."
+        },
+        "api.ui_stock_places": [
+          {
+            "from": "UI-STOCK-TRANSFERS",
+            "to": "UI-WORK-ORDERS",
+            "reason": "H-21.39 (PB2): goods made from other goods, asked for, agreed to and taken back on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-WORK-ORDERS",
+            "to": "UI-LOTS",
+            "reason": "C-319, K-171: goods kept by lot, received, counted, thrown away and corrected on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
+        "api.ui_purchase_orders": {
+          "from": "UI-K138-DIRECT-PURCHASE",
+          "to": "UI-LOTS",
+          "reason": "C-319, K-171: goods kept by lot, received, counted, thrown away and corrected on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_stock_documents": [
+          {
+            "from": "UI-E5E6-STOCK-SHEET",
+            "to": "UI-COUNTED-BEFORE",
+            "reason": "K-194 (5)(6): a delivery that a settled count already saw; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-COUNTED-BEFORE",
+            "to": "UI-ASK-AGAIN",
+            "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-ASK-AGAIN",
+            "to": "UI-MOVEMENT-REASONS",
+            "reason": "H-21.39: why goods moved; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
+        "api.ui_ledger_report": {
+          "from": "UI-LEDGER-AVERAGE",
+          "to": "UI-ACCOUNT-NAMES",
+          "reason": "K-191 (7): the names of the account beside its number, and what each new account is for; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api._ui_open_requests": {
+          "from": "UI-OWNER-READS-REQUESTS",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_account_roles": {
+          "from": "UI-ACCOUNT-NAMES",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_b04_books": {
+          "from": "H2112-OWNER-READS",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_bank_accounts": {
+          "from": "UI-ACCOUNT-NAMES",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_method_definitions": {
+          "from": "UI-METHOD-OF-ACTION",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_opening_plan": {
+          "from": "UI-ACCOUNT-NAMES",
+          "to": "UI-ASK-AGAIN",
+          "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api._ui_business_steps": {
+          "from": "UI-ASK-AGAIN",
+          "to": "UI-HOME-OF-A-DAY",
+          "reason": "H-21.39: the home shows the way through a whole day, to somebody who can open and finish it; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_direct_purchases": {
+          "from": "UI-SLIP-WITHDRAWN",
+          "to": "UI-MARKET-LOTS",
+          "reason": "K-171: goods kept by lot bought at the market from the page; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -5595,6 +5811,87 @@
           "api._ui_names",
           "api.ui_b04_effect_basis",
           "api.ui_cash_drawers"
+        ],
+        "B04-ENG-COUNTED-DELIVERY": [
+          "api._direct_purchase_plan",
+          "api._goods_receipt_plan",
+          "api._post_stock_movement",
+          "api.record_direct_purchase",
+          "api.record_receipt_evidence",
+          "api.ui_b04_effect_basis"
+        ],
+        "B04-ENG-DIRECT-LOTS": [
+          "api._direct_purchase_plan",
+          "api._direct_purchase_request",
+          "api.record_direct_purchase"
+        ],
+        "UI-WORK-ORDERS": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_places"
+        ],
+        "UI-METHOD-OF-ACTION": [
+          "api.ui_method_definitions"
+        ],
+        "UI-LEDGER-AVERAGE": [
+          "api.ui_ledger_report"
+        ],
+        "UI-LOTS": [
+          "api._ui_names",
+          "api.ui_purchase_orders",
+          "api.ui_stock_counts",
+          "api.ui_stock_places"
+        ],
+        "UI-COUNTED-BEFORE": [
+          "api.ui_review_subject",
+          "api.ui_stock_documents"
+        ],
+        "UI-ACCOUNT-NAMES": [
+          "api._ui_names",
+          "api.ui_account_roles",
+          "api.ui_bank_accounts",
+          "api.ui_ledger_report",
+          "api.ui_opening_plan",
+          "api.ui_operating_expenses",
+          "api.ui_review_subject"
+        ],
+        "UI-ASK-AGAIN": [
+          "api._ui_business_steps",
+          "api._ui_open_requests",
+          "api.chart_definitions",
+          "api.ui_account_roles",
+          "api.ui_b04_books",
+          "api.ui_b04_treasury",
+          "api.ui_bank_accounts",
+          "api.ui_business_options",
+          "api.ui_lots",
+          "api.ui_method_definitions",
+          "api.ui_my_requests",
+          "api.ui_opening_plan",
+          "api.ui_recipes",
+          "api.ui_review_subject",
+          "api.ui_stock_documents",
+          "api.ui_work_orders"
+        ],
+        "UI-MOVEMENT-REASONS": [
+          "api.ui_stock_documents"
+        ],
+        "UI-HOME-OF-A-DAY": [
+          "api._ui_business_steps",
+          "api.ui_business_home"
+        ],
+        "UI-MARKET-LOTS": [
+          "api.ui_direct_purchases"
+        ],
+        "UI-EXPENSE-MOVED": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api._ui_take_back",
+          "api.ui_b04_effect_basis",
+          "api.ui_operating_expenses"
         ]
       },
       "lane_number_map": {
