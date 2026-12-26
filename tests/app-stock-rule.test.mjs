@@ -225,14 +225,15 @@ def journey(browser,info,server):
     says(only,'ap.method.openingAfter')
     look(only,'inforce')
 
-    # Where recipes are kept, their rule goes the same way (K-209 (4)). The page opens at it, now that the first one is in force, and each keeps its own papers.
-    if info['recipes']:
-        lead=lambda page:expect(page.locator('#which')).to_have_value('recipe')
+    # Where recipes are kept, their rule goes the same way (K-209 (4)), and after it the rule of goods that become other goods (C-038). The page opens at the first rule that is not in
+    # force, and each keeps its own papers.
+    for rule in info['more']:
+        lead=lambda page:expect(page.locator('#which')).to_have_value(rule)
         page=person('clerk')
         lead(page)
-        says(page,'ap.method.recipeLead')
+        says(page,'ap.method.'+rule+'Lead')
         at(page,'paper',[])
-        look(page,'recipe-paper')
+        look(page,rule+'-paper')
         tap(page,'ap.method.paperNow')
         at(page,'proof',['paper'])
         page.locator('.ap-desk input[type=checkbox]').check()
@@ -241,7 +242,7 @@ def journey(browser,info,server):
         for page in (checker,registrar):                             # their pages were open at the first rule and stay there until they choose
             tap(page,'ap.again')
             says(page,'ap.method.inForce')
-            page.locator('#which').select_option('recipe')
+            page.locator('#which').select_option(rule)
             at(page,'check',['paper','proof'])
         checker.locator('#reason').fill('Synthetic: compared, right')
         tap(checker,'ap.method.yes')
@@ -258,16 +259,17 @@ def journey(browser,info,server):
         tap(last,'ap.again')
         tap(last,'ap.method.startNow')
         says(last,'ap.method.future')
-        tell('wait recipe')
+        tell('wait '+rule)
         tap(last,'ap.again')
         says(last,'ap.method.inForce')
-        says(last,'ap.method.recipeAfter')
-        look(last,'recipe-inforce')
-        # The other rule is one choice away, and both stand.
+        says(last,'ap.method.'+rule+'After')
+        look(last,rule+'-inforce')
+    if info['more']:
+        # Every rule is one choice away, and all of them stand.
         last.locator('#which').select_option('stock')
         says(last,'ap.method.lead')
         says(last,'ap.method.inForce')
-        assert tell('count rules')==[1,1]
+        assert tell('count rules')==[1]*(1+len(info['more']))
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-rule-') as tmp:
@@ -312,7 +314,7 @@ async function serve(socketDir,database) {
     await platformGrant(admin,root,{principal:P.registrar,capability:'RegisterCapability'});
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
-    const RECIPES={action_key:'PublishRecipeBOM'};
+    const MORE={recipe:['recipes',{action_key:'PublishRecipeBOM'}],change:['transformations',{action_key:'TransformLot'}]};
     const rows=async(input={})=>(await call('clerk','method_definitions',input)).body.rows, started=async input=>(await rows(input)).filter(x=>x.kind==='DEFINITION' && x.state==='IN_FORCE').length;
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
@@ -320,8 +322,10 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of members) users[who]={token:await H.token(who),subject:H.S(who)};
+    const more=[];
+    for (const [rule,[op,input]] of Object.entries(MORE)) if (CONSOLE_OPS[op]!==undefined && (await call('clerk','method_definitions',input)).status===200) more.push(rule);
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,users,
-      recipes:CONSOLE_OPS.recipes!==undefined && (await call('clerk','method_definitions',RECIPES)).status===200}));
+      more}));
     const commands={
       'count papers':async()=>(await rows()).filter(x=>x.kind==='PAPER').length,
       release:async()=>{
@@ -344,11 +348,11 @@ async function serve(socketDir,database) {
         while (!await started()) await new Promise(resolve=>setTimeout(resolve,500));
         return 'in force';
       },
-      'wait recipe':async()=>{
-        while (!await started(RECIPES)) await new Promise(resolve=>setTimeout(resolve,500));
+      ...Object.fromEntries(more.map(rule=>['wait '+rule,async()=>{
+        while (!await started(MORE[rule][1])) await new Promise(resolve=>setTimeout(resolve,500));
         return 'in force';
-      },
-      'count rules':async()=>[await started(),await started(RECIPES)]
+      }])),
+      'count rules':async()=>Promise.all([undefined,...more.map(rule=>MORE[rule][1])].map(started))
     };
     for await (const message of createInterface({input:process.stdin})) console.log(JSON.stringify(await commands[message]()));
   } finally {

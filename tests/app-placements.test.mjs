@@ -41,6 +41,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   set_account_name:'SetAccountName',set_item_settings:'SetBusinessItemProfile',set_item_aside:'SetBusinessItemProfile',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
   release_work_order:'ReleaseWorkOrder',consume_inputs:'ConsumeInputs',return_inputs:'ReturnInputs',request_yield_approval:'RecordYield',record_yield:'RecordYield',
   request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
+  request_transform_approval:'TransformLot',transform_lot:'TransformLot',
   request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
   request_recipe:'PublishRecipeBOM',publish_recipe:'PublishRecipeBOM',withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};

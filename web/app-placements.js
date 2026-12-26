@@ -172,6 +172,10 @@ export const APP_PLACEMENTS = Object.freeze([
     cancel_work_order: 'ap.read.cancel_work_order ap.make.no ap.make.cancel ws.field.reason ap.make.cancelSaved',
     request_yield_reversal_approval: 'ap.read.request_yield_reversal_approval ap.make.cameOut ap.make.undoLead ap.desk.sheetNo ws.field.reason ws.field.valid_until ap.desk.ask',
     reverse_yield: 'ap.read.reverse_yield ap.make.cameOut ap.make.undo ap.desk.sheetNo ws.field.reason ap.make.undoSaved'}),
+  ...at('task', 'app-buying.js', 'app-change-goods', 'PB3', {
+    transformations: 'ap.read.transformations ap.change.lead ap.change.none ap.change.past ap.change.in ap.change.out',
+    request_transform_approval: 'ap.read.request_transform_approval ap.change.writeLead ap.change.in ap.change.out ap.change.lost ap.make.lot ap.make.expiry ap.make.toPlace ap.change.when ap.desk.sheetNo ap.method.change ws.field.item_id ws.field.qty ws.field.valid_until ap.desk.ask',
+    transform_lot: 'ap.read.transform_lot ap.change.new ap.change.in ap.change.out ap.change.lost ap.make.lot ap.make.expiry ap.make.toPlace ap.change.when ap.desk.sheetNo ap.method.change ws.field.item_id ws.field.qty ap.change.save'}),
   ...at('task', 'app-buying.js', 'app-cost-put-right', 'B41 S13', {
     open_bank_return_advice: 'ap.read.open_bank_return_advice ap.cost.keepReturn ap.cost.returnTo ap.desk.bankRef ap.cost.cameBack ap.cost.cameAt',
     register_bank_return_advice: 'ap.read.register_bank_return_advice ap.cost.keepReturn ap.cost.returnTo ap.desk.bankRef ap.cost.cameBack ap.cost.cameAt',
@@ -271,6 +275,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   return_inputs: Object.freeze({work_order_id: 'ap.make.no', issue_ref: 'ap.make.which', lines: 'ap.make.backNow', actual_at: 'ap.make.backAt', sheet_id: 'ap.desk.sheetNo'}),
   ...Object.fromEntries(['request_yield_approval', 'record_yield'].map(op => [op, Object.freeze({work_order_id: 'ap.make.no', output_lines: 'ap.make.goodQty ap.make.toPlace', waste_lines: 'ap.make.badQty',
     actual_at: 'ap.make.madeAt', sheet_id: 'ap.desk.sheetNo'})])),
+  ...Object.fromEntries(['request_transform_approval', 'transform_lot'].map(op => [op, Object.freeze({method_version_id: 'ap.method.change', input_lines: 'ap.change.in ws.field.item_id ws.field.qty',
+    output_lines: 'ap.change.out ws.field.item_id ws.field.qty ap.make.toPlace ap.make.lot ap.make.expiry', loss_lines: 'ap.change.lost ws.field.qty', actual_at: 'ap.change.when', sheet_id: 'ap.desk.sheetNo'})])),
   ...Object.fromEntries(['request_work_order_cancellation', 'cancel_work_order'].map(op => [op, Object.freeze({work_order_id: 'ap.make.no', review_id: 'ap.make.cancel'})])),
   ...Object.fromEntries(['request_yield_reversal_approval', 'reverse_yield'].map(op => [op, Object.freeze({yield_id: 'ap.make.cameOut', sheet_id: 'ap.desk.sheetNo'})])),
   request_account_role_change: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account',
@@ -366,6 +372,7 @@ export const APP_SCREENS = Object.freeze({
   item_settings: group('B03', 'item_settings', 'SetBusinessItemProfile', {set_item_settings: ['item_settings'], set_item_aside: ['item_settings']}),
   production: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
     {release_work_order: ['work_orders'], consume_inputs: ['work_orders'], return_inputs: ['work_orders'], request_yield_approval: ['work_orders'], record_yield: ['work_orders'], request_work_order_cancellation: ['work_orders'], cancel_work_order: ['work_orders'], request_yield_reversal_approval: ['work_orders'], reverse_yield: ['work_orders']}),
+  transformations: group('B04', 'transformations', 'TransformLot', {request_transform_approval: ['transformations'], transform_lot: ['transformations']}),
   charts: group('B04', 'charts', 'RegisterRuleDefinition RegisterRuleDefinitionEvidence PublishChartOfAccounts', {request_chart_definition: ['charts'], register_chart_definition: ['charts']}),
   lots: group('B04', 'lots', 'CorrectLotExpiry', {request_lot_expiry: ['lots'], correct_lot_expiry: ['lots']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),

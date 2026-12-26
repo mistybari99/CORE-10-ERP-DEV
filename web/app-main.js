@@ -144,7 +144,7 @@ export const MENU = [
   ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
   ['PB1', 'Production', 'recipes', 'T01 T02 T05'],
   ['PB2', 'Production', 'work_orders release_work_order', 'T01 T02 T05'],
-  ['PB3', 'Production', '', 'T01 T02 T05'],
+  ['PB3', 'Production', 'transformations transform_lot', 'T01 T02 T05'],
   ['PB4', 'Stock', '', 'T01 T02 T05'],
   ['PB5', 'Stock', '', 'T01 T02 T05'],
   ['PB6', 'Sales', '', 'T01 T02 T05'],
@@ -396,7 +396,7 @@ const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.te
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 // Why goods moved. Some sources go both ways, and each way has a word of its own; a source this app does not know yet says so instead of nothing.
 export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK'].includes(source) ? source
-  : ['TRANSFER','MAKING','MADE'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
+  : ['TRANSFER','MAKING','MADE','CHANGED'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
 export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
       !Array.isArray(body?.rows) ||
