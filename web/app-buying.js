@@ -877,7 +877,8 @@ export function deskPage(ctx) {
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
     transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
-  const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
+  // A work of another page is looked for in the group of that page.
+  const on=(op,of=group)=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!of?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
   const accountText=x=>accountWords(x.account_code,x.account_names,ctx);
@@ -1849,7 +1850,7 @@ export function deskPage(ctx) {
       const held=state.book.advances, spare=[...new Set(held.map(a=>a.currency))].map(c=>[c,decimalSum(held.filter(a=>a.currency===c).map(a=>a.open))]).filter(([,open])=>whole(open));
       const fits=held.some(a=>owed.some(b=>b.site_id===a.site_id && b.currency===a.currency && !a.not_for?.includes(b.open_item_id)));
       const head=[el('h3',{className:'ap-h',text:desk.supplier()}),!spare.length ? null : el('p',{className:'ap-note'},t('ap.desk.hasAhead',{amount:spare.map(([c,open])=>money(open,c)).join(' + ')})+' ',
-        fits && deskReady(catalog,'b04_allocate_open_item') && on('b04_allocate_open_item') ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'b04_allocate_open_item',record:undefined},t('ap.read.b04_allocate_open_item')) : null)];
+        fits && deskReady(catalog,'b04_allocate_open_item') && on('b04_allocate_open_item',catalog.screens?.b04_open_items) ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'b04_allocate_open_item',record:undefined},t('ap.read.b04_allocate_open_item')) : null)];
       if (!banks.length) return wrap(head,t('ap.desk.noBank'),ctx.open({...r,hub:'MONEY',screen:'B41',op:'bank_accounts',record:undefined},t('ap.read.bank_accounts')),desk.back());
       // What the bank's document says. It is registered once; a payment names it and repeats its facts.
       const paper=documents.find(x=>x.evidence_id===draft.doc);

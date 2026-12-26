@@ -387,7 +387,11 @@ def journey(browser,info,server):
             tap(page,'ap.desk.payNow')
         assert saved.value.status==200,saved.value.text()
         says(page,w('ap.desk.paid'))
-        page.goto(origin+'/#/b/'+business+'/buying/B21/f/b04_allocate_open_item')
+        # The next payment to the same supplier says first what is held already, and leads to its use.
+        page.goto(origin+'/#/b/'+business+'/buying'); page.goto(origin+'/#/b/'+business+'/money/B41/f/b04_record_manual_bank_tender')
+        page.get_by_role('button',name='Synthetic mill').click()
+        ahead=page.locator('.ap-desk .ap-note',has_text=w('ap.desk.hasAhead').split('{amount}')[0].strip()); expect(ahead).to_have_count(1)
+        ahead.get_by_role('link',name=w('ap.read.b04_allocate_open_item'),exact=True).click()
         page.get_by_role('button',name='Synthetic mill').click()
         expect(page.locator('#from')).to_contain_text('TXN-২')
         page.locator('#from').select_option(index=1)
