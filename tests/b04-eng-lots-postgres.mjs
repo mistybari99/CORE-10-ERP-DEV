@@ -360,7 +360,8 @@ await test('EL-12',async(o,ok)=>{
   const r1=await take('LA',I.syrup,10,[[4,'S-1',day(6)]]),r2=await take('LA',I.syrup,10,[[4,'S-2',day(16)]]);const v=await use([L(I.syrup,6)]);o.first=await parts(v);ok(o.first==='S-1:4 S-2:2','six kilos out of two lots');
   const ms=(await proj(v)).movement_ids;await reverse(ms[1]);o.one=await held(I.syrup);ok(o.one==='S-2:4','one of its movements taken back: into the same lot');await reverse(ms[0]);o.both=await held(I.syrup);ok(o.both==='S-1:4 S-2:4','the other: into its own');
   o.lots=(await admin`SELECT count(*)::int n FROM inv.stock_lot WHERE item_id=${I.syrup}`)[0].n;ok(o.lots===2,'no new lot');
-  await sleep(80);const v2=await use([L(I.syrup,1)]);   // use() dates an issue 20 ms back: it must be after the goods came backo.again=await parts(v2);ok(o.again==='S-1:1','goods that came back keep their turn');
+  // use() dates an issue 20 ms back: it must be after the goods came back
+  await sleep(80);const v2=await use([L(I.syrup,1)]);o.again=await parts(v2);ok(o.again==='S-1:1','goods that came back keep their turn');
   const x=await nw(async()=>reverse((await proj(r1)).movement_ids[0]));o.used=[x.out,!x.changed['inv.movement']];ok(x.out.startsWith('55000:HELD: STOCK_REVERSAL_REVALUE_HELD')&&o.used[1],'a delivery whose lot has partly left cannot be taken back, though the item has enough');
   await reverse((await proj(r2)).movement_ids[0]);o.receipt=await held(I.syrup);ok(o.receipt==='S-1:3','a delivery taken back leaves its own lot');
   const w1=await throwAway(await lotOf(I.syrup,'S-1'),1);await reverse((await proj(w1)).movement_ids[0]);o.waste=await held(I.syrup);ok(o.waste==='S-1:3','waste taken back: into its lot');
