@@ -1823,7 +1823,8 @@
    "201_b04_eng_account_names.sql",
    "202_b04_eng_approver_current.sql",
    "203_b04_eng_before_count.sql",
-   "204_b04_eng_chart_paper.sql"
+   "204_b04_eng_chart_paper.sql",
+   "205_b04_eng_item_profile_open.sql"
   ],
   "violations": [],
   "changed": {
@@ -2379,7 +2380,8 @@
    ],
    "204_b04_eng_chart_paper.sql": [
     "pol.typed_definition_admission(p_family text)"
-   ]
+   ],
+   "205_b04_eng_item_profile_open.sql": []
   }
  },
  "genesis_coordinator_postgres": {

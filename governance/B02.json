@@ -4042,7 +4042,8 @@
         "201": "B04-ENG-ACCOUNT-NAME",
         "202": "B04-ENG-APPROVER-CURRENT",
         "203": "B04-ENG-BEFORE-COUNT",
-        "204": "B04-ENG-CHART-PAPER"
+        "204": "B04-ENG-CHART-PAPER",
+        "205": "B04-ENG-PROFILE-OPEN"
       },
       "handover": {
         "pol.require_native_request": [
