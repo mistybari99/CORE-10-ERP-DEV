@@ -325,7 +325,7 @@ export function actionSheet(ctx) {
       const told = ['entity_id','period_id','budget_envelope_id','party_id','purpose_key'].filter(name => bound[name]).map(name => {
         const [read,kind] = sourceFor(name,op) ?? [];
         const row = data[read]?.find(x => (!kind || x.kind===kind) && x.id===bound[name]), word = named.purpose_key.find(([key]) => key===bound[name])?.[1];
-        return [name,row ? rowTitle(row,0).split(' · ').slice(1).join(' · ') : name==='purpose_key' ? (word ? t(word) : bound[name].replace(/[._]/g,' ')) : t('ap.needed')];
+        return [name,row ? rowTitle(row,0,true) || t('ap.needed') : name==='purpose_key' ? (word ? t(word) : bound[name].replace(/[._]/g,' ')) : t('ap.needed')];
       });
       if (told.length) comparison.append(el('dl',{className:'ap-desk-facts'},told.flatMap(([name,text]) => [el('dt',{text:label('ws.field.'+name,t('ap.task'))}),el('dd',{text})])));
     }
