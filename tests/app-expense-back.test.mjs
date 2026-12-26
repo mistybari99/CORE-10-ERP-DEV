@@ -125,6 +125,8 @@ async function exercise(socketDir,database) {
       const [{artifact_id}]=await H.as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${A.T}::uuid,${tx.json({scope_id:one.scope,kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:intent_id,quarantined_object_ref:A.T+'/'+randomUUID(),
         expected_content_hash:sha(sheet),captured_at:now(ago-200),source_description:'SYNTHETIC cash count sheet',content_base64:Buffer.from(sheet).toString('base64')})}::jsonb,${key('ca')})`);
       await H.as(who,tx=>tx`SELECT * FROM api.manage_cash_shift(${S(who)},${A.T}::uuid,${tx.json({...count,evidence_id:artifact_id})},${key('cs')})`);};
+    // A drawer cannot be opened before its shop, and a shop cannot be opened in the past: let the shop be older than the first drawer's date, also on a fast machine.
+    await wait(600);
     await drawer('till','OPEN','500',-300);await drawer('till2','OPEN','300',-200);
 
     // ---- four costs, one per source
