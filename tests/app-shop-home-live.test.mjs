@@ -48,7 +48,9 @@ def journey(browser,info,sql):
     def home(page):
         page.goto(origin+'/#/o/business')
         page.locator('.ap-card',has=page.locator('.ap-card-name')).first.click()
-        expect(page.locator('.ap-path li')).to_have_count(7)
+        page.locator('.ap-path li').first.wait_for()
+        # Seven steps to the books; a server that knows the whole day (215) goes on to the drawer, with or without a second shop.
+        assert page.locator('.ap-path li').count() in (7,12,13),page.locator('.ap-path li').count()
 
     # The Businesses tab is the list; the bakery is one press away.
     page=person('owner')

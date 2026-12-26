@@ -13976,6 +13976,17 @@
   "ap.chart.takeNow": {"type": "label", "terms": [], "EN": "Take it into the books", "BN": "বইয়ে নিন", "ENG_BNG": "Books-এ নিন"},
   "ap.chart.nameNext": {"type": "label", "terms": [], "EN": "Now give the new accounts names, so that people know them.", "BN": "এবার নতুন হিসাবগুলোর নাম দিন, যাতে সবাই চিনতে পারেন।", "ENG_BNG": "এবার নতুন account-গুলোর নাম দিন, যাতে সবাই চিনতে পারেন।"},
   "ap.no.chartOther": {"type": "label", "terms": [], "EN": "The books have an account with one of these numbers that is something else. Use another number.", "BN": "এই নম্বরগুলোর একটা কোম্পানির বইয়ে অন্য রকম হিসাব হিসেবে আছে। অন্য নম্বর দিন।", "ENG_BNG": "এই number-গুলোর একটা কোম্পানির books-এ অন্য রকম account হিসেবে আছে। অন্য number দিন।"},
-  "ap.chart.waits": {"type": "label", "terms": [], "EN": "Waiting for approval", "BN": "অনুমোদনের অপেক্ষায়", "ENG_BNG": "Approval-এর অপেক্ষায়"}
+  "ap.chart.waits": {"type": "label", "terms": [], "EN": "Waiting for approval", "BN": "অনুমোদনের অপেক্ষায়", "ENG_BNG": "Approval-এর অপেক্ষায়"},
+  "ap.home.optional": {"type": "label", "terms": [], "EN": "Only if you need it", "BN": "দরকার হলে", "ENG_BNG": "দরকার হলে"},
+  "ap.home.role": {"type": "label", "params": {"role": "text"}, "terms": [], "EN": "choose the account for: {role}", "BN": "কোন হিসাবে যাবে তা ঠিক করা: {role}", "ENG_BNG": "কোন Account-এ যাবে তা ঠিক করা: {role}"},
+  "ap.home.switch.set_business_option": {"type": "label", "terms": [], "EN": "switch on making goods", "BN": "পণ্য বানানো চালু করা", "ENG_BNG": "পণ্য বানানো চালু করা"},
+  "ap.home.switch.set_item_settings": {"type": "label", "terms": [], "EN": "say which goods are made here", "BN": "কোন পণ্য এখানে বানানো হয় তা ঠিক করা", "ENG_BNG": "কোন Item এখানে বানানো হয় তা ঠিক করা"},
+  "ap.home.switch.set_sales_settings": {"type": "label", "terms": [], "EN": "set the rules for selling", "BN": "বিক্রির নিয়ম ঠিক করা", "ENG_BNG": "Sales-এর নিয়ম ঠিক করা"},
+  "ap.home.task.VOUCHER": {"type": "label", "terms": [], "EN": "write down the cost with its voucher", "BN": "খরচ আর তার ভাউচার লেখা", "ENG_BNG": "খরচ আর তার Voucher লেখা"},
+  "ap.home.task.SELL": {"type": "label", "terms": [], "EN": "sell to a customer", "BN": "ক্রেতার কাছে বিক্রি করা", "ENG_BNG": "Customer-এর কাছে বিক্রি করা"},
+  "ap.home.task.TAKE_CASH": {"type": "label", "terms": [], "EN": "take the customer’s money", "BN": "ক্রেতার টাকা নেওয়া", "ENG_BNG": "Customer-এর টাকা নেওয়া"},
+  "ap.home.why.REVIEW_ROUTE_MISSING": {"type": "label", "terms": [], "EN": "It is not settled yet who approves this.", "BN": "এটা কে অনুমোদন দেবেন তা এখনো ঠিক হয়নি।", "ENG_BNG": "এটা কে Approve করবেন তা এখনো ঠিক হয়নি।"},
+  "ap.home.why.SALE_POLICY_HELD": {"type": "label", "terms": [], "EN": "Selling is not switched on for this business yet.", "BN": "এই ব্যবসায় বিক্রি এখনো চালু হয়নি।", "ENG_BNG": "এই business-এ বিক্রি এখনো চালু হয়নি।"},
+  "ap.home.why.BUSINESS_TIMEZONE_HELD": {"type": "label", "terms": [], "EN": "The time zone of the business is not set yet.", "BN": "ব্যবসার সময়-অঞ্চল এখনো ঠিক করা হয়নি।", "ENG_BNG": "Business-এর time zone এখনো ঠিক করা হয়নি।"}
  }
 }

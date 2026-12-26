@@ -2352,6 +2352,8 @@ export function mountApp(root, options = {}) {
     // The rest of the way through a day (H-21.39). The last word is the page of the shop, where the server names one.
     expense:['B41','operating_expenses','S13'],making:['PB2','work_orders'],transfer:['B23','stock_transfers','S08'],sale:['B31','commit_order','S12'],sale_back:['B31'],day_end:['B40',undefined,'S13']};
   const STEP_STATES=['DONE','YOURS','WAITING','LATER','HELD'];
+  // A step a business need not take (it makes nothing, nobody brought goods back) keeps nobody waiting.
+  const stepOver=x=>x.state==='DONE' || x.optional===true;
   function stepRoute(b,catalog,step) {
     const site=b.sites.find(x=>x.id===step.site_id)?.id;
     const page=(id,op,shop)=>{
@@ -2397,14 +2399,17 @@ export function mountApp(root, options = {}) {
         opState(catalog,'sales')==='LIVE' ? tile('sales','',[t('ap.home.salesOpen')],page('B31')) : tile('sales','',[t('ap.empty')]));
     }
     function path(home) {
-      const next=home.steps.find(x=>x.state==='YOURS');
+      const next=home.steps.find(x=>x.state==='YOURS' && x.optional!==true);
       const name=key=>t('ap.home.step.'+key);
       const list=el('ol',{className:'ap-path'},home.steps.map((step,i)=>{
         const who=(Array.isArray(step.waits_on)?step.waits_on:[]).map(x=>label('ap.home.who.'+x,'')).filter(Boolean).join(', ');
         const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
           : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
         const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
-        const job=step.task && ['YOURS','WAITING'].includes(step.state) ? label('ap.home.task.'+step.task,'') : '';
+        const role=step.task==='SWITCH_ON' && step.role_key ? label('ap.role.'+step.role_key,'') : '';
+        const job=!step.task || !['YOURS','WAITING'].includes(step.state) ? '' : role ? t('ap.home.role',{role})
+          : (step.task==='SWITCH_ON' && label('ap.home.switch.'+step.op,'')) || label('ap.home.task.'+step.task,'');
+        const free=step.optional===true && step.state!=='DONE' ? t('ap.home.optional') : '';
         const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
         // Rights nobody holds yet are given one at a time; the home is read again after each.
         const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
@@ -2412,13 +2417,13 @@ export function mountApp(root, options = {}) {
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
-            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,job,why,starts].filter(Boolean).join(' · ')}))),
+            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
             rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
           grant ? el('button',{type:'button',className:main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
-      const all=home.steps.every(x=>x.state==='DONE');
+      const all=home.steps.every(stepOver);
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
     }
     function render() {
@@ -2427,7 +2432,7 @@ export function mountApp(root, options = {}) {
       if (home.failed!==undefined) { box.replaceChildren(failNote(home,true,'business_home')); return; }
       const parts=[home.steps.length ? path(home) : null,home.figures ? figures(home) : null].filter(Boolean);
       // With nothing left to do the money comes first; so it does above the long way of a whole day, where nobody would scroll down to it.
-      if (home.steps.length>7 || home.steps.every(x=>x.state==='DONE')) parts.reverse();
+      if (home.steps.length>7 || home.steps.every(stepOver)) parts.reverse();
       box.replaceChildren(...parts);
     }
     if (!homes.has(b.id)) {
