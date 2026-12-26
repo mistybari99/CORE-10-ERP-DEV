@@ -4031,7 +4031,8 @@
         "190": "B05-CUSTOMER-ADVANCE",
         "191": "B05-ADVANCE-GIVEN-BACK",
         "192": "UI-R4-ADVANCE",
-        "193": "B05-RETURN-SLIP-NUMBER"
+        "193": "B05-RETURN-SLIP-NUMBER",
+        "194": "B05-DEMO-SALE-ACCOUNTS"
       },
       "handover": {
         "pol.require_native_request": [
