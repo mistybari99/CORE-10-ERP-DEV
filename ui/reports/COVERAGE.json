@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "8bab1e2381e2c846b391c98f82c957d1de6975f9758874d68e0ff7ec5d18a8c0",
- "inputs": 316,
- "app_places_sha256": "f6546e75985b35f5eab45124b5059c43e44cc3dc28b05efdc1c9ac183031980c",
+ "source_sha256": "ff7542b64d0fe9c4f39ac08e692b965954143de1cecaf7a1b5ea89b03bf68384",
+ "inputs": 318,
+ "app_places_sha256": "31ed47a95bfaef3f3cc13be059e050e7c44ae6bc68a5c922730bfe391981adab",
  "viewports": [
   320,
   360,
@@ -21,7 +21,7 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 310,
+  "ops": 315,
   "covered": 305,
   "held": 82,
   "gap_functions": 120
@@ -13337,6 +13337,112 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "supplier_cash",
+   "route": "POST /api/v1/workspace/supplier_cash",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_supplier_cash",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "open_supplier_voucher",
+   "route": "POST /api/v1/workspace/open_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_supplier_voucher"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_supplier_voucher",
+   "route": "POST /api/v1/workspace/register_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterExpenseEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_supplier_voucher"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_supplier_cash_approval",
+   "route": "POST /api/v1/workspace/request_supplier_cash_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_supplier_cash_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "pay_supplier_in_cash",
+   "route": "POST /api/v1/workspace/pay_supplier_in_cash",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.pay_supplier_in_cash",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.pay_supplier_in_cash"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "operating_expenses",
