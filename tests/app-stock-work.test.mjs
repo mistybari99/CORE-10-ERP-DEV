@@ -82,7 +82,7 @@ SCRIPT=r"""async(before)=>{
       if (input.location_id) return {location_id:input.location_id,site_id:S,next_after:input.after_account_id?null:acc[SUGAR],rows:input.location_id===ROOM?[]:input.after_account_id?shelf(root).slice(2):shelf(root).slice(0,2)};
       const mine=x=>root||x.site_id===site(scope);
       return {rows:[],next_after:null,more_sheets:!!world.many,sheets:world.sheets.filter(mine),requests:root?requests('waste'):[],
-        places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.oneShelf?[]:[place(ROOM,'ROOM-2',S,'North WH-1')]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine)};
+        places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.oneShelf?[]:[place(ROOM,'ROOM-2',S,'North WH-1')]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine)};
     },
     stock_counts:(input,scope)=>{
       const root=scope===T;

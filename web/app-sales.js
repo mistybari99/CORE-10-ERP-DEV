@@ -18,6 +18,7 @@ const REFUSALS={
   other:'cash_tender_not_your_drawer cash_refund_not_your_drawer cash_shift_not_your_drawer CASH_TENDER_OTHER_SITE_HELD CASH_REFUND_OTHER_SITE_HELD',
   till:'cash_refund_not_enough_cash cash_shift_not_enough_cash',
   hand:'cash_handover_party_not_here cash_handover_party_unknown cash_handover_not_a_party CASH_HANDOVER_WITHOUT_SHIFT_HELD CASH_HANDOVER_BETWEEN_SITES_HELD CASH_HANDOVER_SEVERAL_SHIFTS_HELD cash_shift_currency_mismatch',
+  giver:'cash_handover_giver_records',
   more:'CUSTOMER_ADVANCE_HELD CUSTOMER_ADVANCE_OFF cash_tender_nothing_owed',
   owes:'cash_tender_bills_owed',
   named:'cash_tender_advance_without_name cash_tender_not_a_customer',
@@ -107,6 +108,10 @@ export function salesPage(ctx) {
         ref:reply && ['HTTP '+reply.status,reply.body?.code,reply.body?.reason].filter(Boolean).join(' · ')};
       else state.error={word:[401,403].includes(failure?.failed) ? 'ap.denied' : failure?.reason ? salesRefusal(failure.reason,has) : 'ws.err.unavailable',
         ref:failure && ['HTTP '+failure.failed,failure.code,failure.reason].filter(Boolean).join(' · '),read:true};
+      if (error?.hand) {
+        if (reply.body?.reason==='cash_shift_state') state.error.word='ap.sale.no.hand';   // one of the two drawers, and the page now shows which
+        try { await PAGES[page].load(); } catch { state.error.read=true; }
+      }
     }
     state.loading=false;
     if (active()) draw();
@@ -125,7 +130,11 @@ export function salesPage(ctx) {
     draft.pending={op,input,scope};
     const attempt={}, reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id:scope},input,attempts);
     if (attempt.result!=='ap.saved') {
-      if (reply && reply.status<500) delete draft.pending;
+      if (reply && reply.status<500) {
+        delete draft.pending;
+        // Refused, maybe after an answer that was lost: nothing says that the cash is not written yet. The drawer is read anew before anybody records it again.
+        if (handOps.includes(op)) { delete draft.hand; state.book=null; throw {sent:true,reply,hand:true}; }
+      }
       throw {sent:true,reply};
     }
     delete draft.pending;

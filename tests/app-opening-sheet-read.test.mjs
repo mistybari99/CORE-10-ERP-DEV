@@ -32,7 +32,7 @@ async function exercise(host) {
     const refused=async(r,status,code)=>{const x=await r;assert.equal(x.status,status,JSON.stringify(x.body));if(code)assert.equal(x.body.code,code);};
     const [{entity,leaf,business}]=await admin`SELECT e.id entity,s.id leaf,b.id business FROM org.legal_entity e JOIN iam.scope_registry s ON s.entity_id=e.id AND s.scope_kind='ENTITY'
       JOIN org.business b ON b.tenant_id=e.tenant_id AND b.setup_key=e.setup_key WHERE e.tenant_id=${T} AND e.setup_key='demo-seed/bakery'`;
-    const sites=Object.fromEntries((await admin`SELECT s.site_code code,s.id,c.id scope,l.id place,l.location_code store,s.name FROM org.site s JOIN iam.scope_registry c ON c.site_id=s.id AND c.scope_kind='SITE'
+    const sites=Object.fromEntries((await admin`SELECT s.site_code code,s.id,c.id scope,l.id place,l.kind,l.location_code store,s.name FROM org.site s JOIN iam.scope_registry c ON c.site_id=s.id AND c.scope_kind='SITE'
       JOIN org.location l ON l.site_id=s.id WHERE s.tenant_id=${T}`).map(r=>[r.code,r])),one=sites['DEMO-1'],two=sites['DEMO-2'];
     const items=Object.fromEntries((await admin`SELECT i.name,i.id,i.item_code code,i.base_uom_id uom,u.unit_code unit FROM mdm.item i JOIN mdm.unit u ON u.id=i.base_uom_id WHERE i.tenant_id=${T}`).map(r=>[r.name,r]));
     const [{supplier}]=await admin`SELECT id supplier FROM mdm.party WHERE tenant_id=${T}`;
@@ -103,6 +103,8 @@ async function exercise(host) {
     for(const [a,b,c] of [[false,false,eggs.c],[eggs.a,eggs.b,'SUSPENDED']])await closed(egg_(a,b,c),egg_(eggs.a,eggs.b,eggs.c),s=>assert.equal(good(s,'ডেমো ডিম'),undefined));
     await closed(tx=>tx`UPDATE mdm.business_item_profile SET tracking_mode='LOT' WHERE business_id=${business} AND item_id=${egg.id}`,tx=>tx`UPDATE mdm.business_item_profile SET tracking_mode='BULK' WHERE business_id=${business} AND item_id=${egg.id}`,
       s=>assert.deepEqual([good(s,'ডেমো ডিম').by_lot,good(s,'ডেমো ময়দা').by_lot],[true,false]));
+    // a safe is no place for goods (206), so nobody is asked to open stock in it
+    await closed(tx=>tx`UPDATE org.location SET kind='SAFE' WHERE id=${two.place}`,tx=>tx`UPDATE org.location SET kind=${two.kind} WHERE id=${two.place}`,s=>assert.deepEqual(s.places.map(p=>p.location_id),[one.place]));
     const pause=uuid();
     await closed(tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
         VALUES (${pause},${T},${two.id},1,'PAUSE',now(),'synthetic pause',${uuid()},${owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`,

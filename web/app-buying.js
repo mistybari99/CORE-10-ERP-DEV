@@ -493,6 +493,8 @@ export const decimalLess=(from,part)=>whole(from)<whole(part) ? null : plainNumb
 export const validMoney=value=>/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value ?? '') && /[1-9]/.test(value);
 // Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
 // left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
+// A safe is a place of a shop too, but no goods go into it.
+const forGoods=body=>{ if (Array.isArray(body.places)) body.places=body.places.filter(x=>x.location_kind!=='SAFE'); return body; };
 export function billAllocations(row,receipts,qty) {
   const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id}));
   const full=lines.reduce((a,b)=>b.left*a.got>a.left*b.got ? b : a,lines[0]);
@@ -1104,6 +1106,7 @@ export function deskPage(ctx) {
     async pick(po) {
       const body=await ask('purchase_orders',{po_id:po},state.scope);
       if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
+      forGoods(body);
       if (draft.po!==po) Object.assign(draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
         note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined,actualSet:false});
       state.order=body;
@@ -1258,7 +1261,7 @@ export function deskPage(ctx) {
     },
     pick:()=>ctx.entity ? null : ctx.entities.length ? field('entity',t('ap.desk.entity'),select('entity',ctx.entities.map(x=>[x.id,displayName(x.label)]),state.entity,
       id=>{ state.draft={entity:id}; state.asked=null; void work(()=>PAGES[page].load()); })) : t('ap.empty')};
-  const lists=(body,...names)=>{ if (!names.every(x=>Array.isArray(body?.[x]))) throw Error(); return body; };
+  const lists=(body,...names)=>{ if (!names.every(x=>Array.isArray(body?.[x]))) throw Error(); return forGoods(body); };
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
   const again=()=>button('ap.again',()=>void work(()=>PAGES[page].load()));
   const fresh=word=>button(word,()=>{ cache.delete(key); draw(); });
@@ -1634,6 +1637,7 @@ export function deskPage(ctx) {
       if (!state.book) return;
       state.book.withdrawn ??= [];
       if (!['slips','places','requests','withdrawn'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
+      forGoods(state.book);
       const stores=new Set(state.book.places.map(x=>x.site_id));
       if (!state.site && stores.size===1) [state.site]=stores;
       if (!state.buyer && !Array.isArray(state.book.suppliers)) throw Error();

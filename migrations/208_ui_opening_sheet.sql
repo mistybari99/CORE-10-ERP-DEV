@@ -72,7 +72,7 @@ BEGIN
     SELECT jsonb_build_object('as_of', at, 'business_id', shop.id, 'business_label', shop.name, 'entity_label', ent.legal_name, 'currency', ent.base_currency, 'scope_id', leaf, 'can', to_jsonb(can), 'held', why,
         'accounts', (SELECT jsonb_build_object('stock', a.account_code, 'offset', b.account_code) FROM fin.account a, fin.account b WHERE a.tenant_id=p_tenant AND a.id=stock AND b.tenant_id=p_tenant AND b.id=offset_),
         'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'site_id', s.id, 'site_code', s.site_code, 'site_label', s.name) ORDER BY s.name, s.id, l.location_code), '[]'::jsonb)
-                     FROM shops s JOIN org.location l ON l.tenant_id=p_tenant AND l.site_id=s.id WHERE l.state='ACTIVE' AND l.effective_from<=at),
+                     FROM shops s JOIN org.location l ON l.tenant_id=p_tenant AND l.site_id=s.id WHERE l.state='ACTIVE' AND l.kind<>'SAFE' AND l.effective_from<=at),   -- a safe is no place for goods (206)
         'goods', (SELECT coalesce(jsonb_agg(jsonb_build_object('item_id', g.id, 'item_code', g.item_code, 'item_label', g.name, 'units', y.list, 'by_lot', g.by_lot,
                       'opened', (SELECT coalesce(jsonb_agg(s.id ORDER BY s.name, s.id), '[]'::jsonb) FROM shops s WHERE EXISTS (SELECT FROM came c WHERE c.item_id=g.id AND (c.site_id=s.id OR NOT g.per_site)))) ORDER BY g.name, g.id), '[]'::jsonb)
                     FROM (SELECT * FROM goods ORDER BY name, id LIMIT 1000) g JOIN units y ON y.item_id=g.id),

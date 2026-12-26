@@ -100,6 +100,9 @@ async function exercise(socketDir,database) {
     const acc={};for(const [k,kind] of [['CASH','ASSET'],['INVENTORY','ASSET'],['CUSTOMER_RECEIVABLE','ASSET'],['EQUITY','EQUITY'],['SALES_REVENUE','INCOME'],['SALES_DISCOUNT','EXPENSE'],['COST_OF_GOODS','EXPENSE']])acc[k]=await F.account(A,E,'10'+Object.keys(acc).length,kind);
     const pcs=await F.unit(A,'PCS','COUNT',0),cake=await F.item('boss',A,'Synthetic cake',pcs),bun=await F.item('boss',A,'Synthetic bun',pcs);for(const i of [cake,bun])await F.profile('boss',A,shop,i,pcs);await sleep(400);
     const method=await F.method(A);for(const [i,q,v] of [[cake,100,400],[bun,100,100]])await F.stockIn(A,{E,B:shop,loc:L1,inv:acc.INVENTORY,eq:acc.EQUITY,uom:pcs,policy,method,item:i,qty:q,value:v});
+    // a safe stands beside the one store: no goods get into it, and nobody has to say where the shop sells from (K-155, H-21.39 (2))
+    const safe=await F.location(A,'owner',S1);await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.location SET kind='SAFE' WHERE id=${safe}`;});
+    await assert.rejects(F.stockIn(A,{E,B:shop,loc:safe,inv:acc.INVENTORY,eq:acc.EQUITY,uom:pcs,policy,method,item:cake,qty:1,value:4}),{message:'stock_location_is_a_safe'});
     const walkIn=await F.party('boss',A),rahim=await F.party('boss',A,[{role_key:'customer'}],'Synthetic Rahim');
 
     // ---- the accounts of the sale, then the options
@@ -108,6 +111,8 @@ async function exercise(socketDir,database) {
     const setup=(who='boss',scope=shop.scope,more={})=>read(who,'sales_setup',{business_id:shop.id,...more},scope);
     let s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.lists.length,s.shown,s.items.length],[0,null,0,null,2]);
     await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,walk_in_customer_id:walkIn},shop.scope);
+    {const [x]=(await setup()).settings.sites;assert.deepEqual([x.location_id,x.chosen,x.locations.map(l=>l.location_id)],[L1,false,[L1]]);
+      assert.equal((await read('kash','sales_counter',{business_id:shop.id,site_id:S1.id},S1.scope)).sells_from.id,L1);}
     await refused(send('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,max_discount_percent:'5'},shop.scope),422,'sales_settings_revision_conflict');
     await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:1,price_needs_second_person:true,max_discount_percent:'10',customer_credit_allowed:true,sell_from:[{site_id:S1.id,location_id:L1}]},shop.scope);
     s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.settings.price_needs_second_person,s.settings.max_discount_percent,s.settings.sites[0].chosen],[2,walkIn,true,'10',true]);
