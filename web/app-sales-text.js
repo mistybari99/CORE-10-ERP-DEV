@@ -489,6 +489,7 @@ export default {
 "ap.sale.owedBack":["টাকা ফেরত দেওয়া বাকি: {n}টি রসিদ","টাকা ফেরত বাকি: {n}টি voucher","Cash to give back: {n}",{"params":{"n":"text"}}],
 "ap.sale.no.approver":["যিনি ফেরতের অনুমোদন দিয়েছেন তিনি টাকা ফেরত দিতে পারেন না, তাঁর ড্রয়ার থেকেও নয়।","যিনি ফেরত approve করেছেন তিনি টাকা দিতে পারেন না, তাঁর drawer থেকেও নয়।","Whoever approved this return cannot give the cash back or hold the drawer."],
 "ap.sale.no.taken":["এটা আগেই হয়ে গেছে। পাতাটি আবার দেখুন।","এটা আগেই হয়ে গেছে। Page-টা আবার দেখুন।","This is already done. Read the page again."],
+"ap.sale.no.giver":["যাঁর ড্রয়ার থেকে টাকা যাচ্ছে, তিনি নিজের ফোনে এটা লিখবেন।","যাঁর drawer থেকে টাকা যাচ্ছে, তিনি নিজের phone-এ এটা লিখবেন।","Whoever gives cash from a drawer records it on their own phone."],
 "ap.sale.no.till":["ড্রয়ারে এত টাকা নেই।","Drawer-এ এত টাকা নেই।","There is not enough cash in the drawer."],
 "ap.sale.no.hand":["যাঁকে বা যেখানে দিচ্ছেন সেটা এখন এখানে খোলা নেই। আবার দেখে বাছুন।","অন্য দিকটা এখন এখানে খোলা নেই। আবার দেখে বাছুন।","The other side is not open here now. Look again and choose anew."],
 "ap.read.request_part_return_approval":["কিছু মাল ফেরতের অনুমোদন চান","কিছু মাল ফেরতের approval চান","Ask to take back some goods"],

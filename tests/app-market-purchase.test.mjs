@@ -63,7 +63,7 @@ SCRIPT=r"""async(before)=>{
       const site={[SS]:S,[SS2]:S2}[scope], root=scope===T, mine=x=>root||x.site_id===site;
       if (!root && !site) return no(403,'forbidden');
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
-        places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
+        places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
         more_slips:!!world.many,suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
