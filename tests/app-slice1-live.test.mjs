@@ -70,6 +70,11 @@ def journey(browser,info,server):
     tap(page,'ap.again')
     tap(page,'ap.desk.postOpening')
     says(page,w('ap.desk.openingPosted').split(':')[0])
+    # The list of openings says what this one is worth and that it is in the books.
+    page.goto(origin+'/#/b/'+business+'/opening/B12/f/openings')
+    says(page,'৫,০০০')
+    expect(page.locator('.ap-chip',has_text=w('ap.desk.billReleased'))).to_have_count(1)
+    shot(page,'openings')
     page.close()
 
     # O23: the account of goods that came without a bill is still missing; it gets one now.
@@ -401,6 +406,21 @@ def journey(browser,info,server):
         tap(page,'ap.desk.newSlip')
         page.locator('#supplier').select_option(info['supplier'])
         page.locator('#slipNo').fill('M-17')
+        page.locator('#slipTotal').fill('১০৫২.৫')
+        tap(page,'ap.desk.saveSlip')
+        # The total was typed wrongly. The slip is taken out with a reason, and the right one takes the same number.
+        tap(page,'ap.back')
+        page.locator('.ap-cards').get_by_role('button',name=w('ap.slip.out')+' · ').click()
+        page.locator('#reason').fill('Synthetic: two digits changed places')
+        with page.expect_response(origin+'/api/v1/workspace/withdraw_purchase_slip') as saved: tap(page,'ap.slip.do')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.slip.done'))
+        page.locator('.ap-more summary').click()
+        for text in ('M-১৭','Synthetic: two digits changed places','১,০৫২.৫'): expect(page.locator('.ap-more')).to_contain_text(text)
+        shot(page,'slip-out')
+        tap(page,'ap.desk.newSlip')
+        page.locator('#supplier').select_option(info['supplier'])
+        page.locator('#slipNo').fill('M-17')
         page.locator('#slipTotal').fill('১০২৫.৫')
         tap(page,'ap.desk.saveSlip')
         page.locator('#line-0-item').select_option(info['item'])
@@ -532,6 +552,47 @@ def journey(browser,info,server):
         page.goto(origin+'/#/b/'+business+'/stock/B22')
         expect(rows(page).filter(has_text='Oil_৫L')).to_contain_text(bn(str(before-13)))
         page.close()
+    # B58: a rule of this business. Stricter is done at once; looser is asked for, approved by two others and finished here.
+    if info['rules']:
+        page=person('accountant')
+        page.goto(origin+'/#/b/'+business+'/settings/B58/f/business_options')
+        def rule():
+            expect(rows(page)).to_have_count(5)
+            rows(page).filter(has_text=w('ap.option.pay.cash_opening_difference_limit')).get_by_role('button').click()
+        def fill(value,reason):
+            page.locator('#value').fill(value)
+            page.locator('#reason').fill(reason)
+            with page.expect_response(origin+'/api/v1/workspace/set_business_option') as sent: tap(page,'ap.desk.save')
+            return sent.value.status
+        rule()
+        shot(page,'rule')
+        assert fill('25','Synthetic: small change')==409
+        says(page,w('ap.no.optionLoose'))
+        tap(page,'ap.desk.ask')
+        says(page,w('ap.desk.waitingWhy'))
+        desk=person('rev1')
+        desk.goto(origin+'/#/o/approvals/O06')
+        desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+        paper=desk.locator('.ap-subject')
+        for text in (w('ap.option.pay.cash_opening_difference_limit'),w('ap.opt.fromStart'),'২৫','Synthetic: small change'): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        shot(desk,'rule-subject')
+        desk.close()
+        assert tell('approve SetBusinessOption')=='approved'
+        tap(page,'ap.desk.checkApproval')
+        with page.expect_response(origin+'/api/v1/workspace/set_business_option') as saved: tap(page,'ap.desk.changeNow')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.opt.saved'))
+        tap(page,'ap.screen.B58')
+        rule()
+        says(page,w('ap.opt.fromBusiness'))
+        page.locator('#mode').select_option('VALUE')          # with a value of its own there is also the way back to the company's
+        assert fill('10.50','Synthetic: stricter again')==200
+        says(page,w('ap.opt.saved'))
+        tap(page,'ap.screen.B58')
+        expect(rows(page).filter(has_text=w('ap.option.pay.cash_opening_difference_limit'))).to_contain_text(w('ap.opt.fromBusiness'))
+        shot(page,'rules')
+        page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-slice1-') as tmp:
@@ -568,9 +629,9 @@ async function serve(socketDir,database) {
   try {
     const {A}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
-    const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase,sheets=!!CONSOLE_OPS.b04_record_count,costs=!!CONSOLE_OPS.b04_record_operating_expense;
+    const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase,sheets=!!CONSOLE_OPS.b04_record_count,costs=!!CONSOLE_OPS.b04_record_operating_expense,rules=!!CONSOLE_OPS.set_business_option;
     await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[]),...(sheets?['IssueStock','RecordDisposition','ApproveCountAdjustment']:[]),...(costs?['RecordOperatingExpense','ReverseOperatingExpense']:[])]);
-    for (const action of ['ReverseStockMovement','SetAccountRole','RegisterBankAccount'])
+    for (const action of ['ReverseStockMovement','SetAccountRole','RegisterBankAccount',...(rules?['SetBusinessOption']:[])])
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
@@ -618,6 +679,7 @@ async function serve(socketDir,database) {
     await A.grant('head','ReverseStockMovement');
     if (market) {
       await A.grant('buyer','RecordDirectPurchase');
+      await grantAt('buyer','WithdrawPurchaseSlip',siteScope);
       for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','SwitchContext']) await grantAt('buyer',action,siteScope);
     }
     if (costs) {
@@ -630,6 +692,15 @@ async function serve(socketDir,database) {
       for (const action of ['RegisterStockSheetEvidence','IssueStock','RecordCount']) await grantAt('shop',action,siteScope);
       for (const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext']) await grantAt('head',action,siteScope);
       for (const action of ['RecordDisposition','ApproveCountAdjustment']) await A.grant('head',action);
+    }
+    if (rules) {
+      // The names of the rules to come (#465, #466), registered here as the migrations will do it; one that is there already stays as it is.
+      await A.grant('accountant','SetBusinessOption');      // asking is a request at the root
+      await grantAt('accountant','SetBusinessOption',leaf);
+      const [{n:made}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessOption'`;
+      for (const [key,kind,value,none,loosens,where] of [['pack.production','BOOL','false',false,'NEVER','BUSINESS'],['pay.bank_account_second_person','BOOL','true',false,'FALSE','ENTITY'],['pay.cash_closing_difference_limit','AMOUNT',null,true,'HIGHER','BOTH'],
+        ['pay.cash_opening_difference_limit','AMOUNT','0',false,'HIGHER','BOTH'],['pay.expense_of_paused_shop','BOOL','true',false,'TRUE','BOTH']])
+        await admin`INSERT INTO pol.option_definition (option_key,value_kind,default_value,none_allowed,loosens,place,handler_migration,purpose) VALUES (${key},${kind},${value},${none},${loosens},${where},${made},'a synthetic option of this test') ON CONFLICT DO NOTHING`;
     }
     await A.grant('accountant','SetAccountRole');      // asking for a change is a request at the root; the change itself is at the entity
     await grantAt('clerk','MatchSupplierInvoice',leaf);
@@ -671,7 +742,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       if (message==='grant cost') { await grantAt('head','RecordOperatingExpense',siteScope); console.log(JSON.stringify('granted')); continue; }

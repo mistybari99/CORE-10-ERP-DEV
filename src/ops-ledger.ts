@@ -51,6 +51,15 @@ export const LEDGER_OPS = {
     'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE',
     'SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
     reason:'text',valid_until:'instant'}),requiresReads:['account_roles']},
+  // The options of a business (C-321, K-162 (1), K-176): what may be chosen, what is in force and what waits. A value belongs to the legal entity or
+  // to one business of it. mode NONE is no limit, INHERIT goes back to the entity's value or the product's default. expected_revision is the
+  // row's. Without effective_from the change counts from the moment it is carried out. A change that loosens a control is asked for first, approved
+  // by another person, then carried out by the person who asked: the fields of `asked` in the read and its review_id.
+  business_options:R({entity_id:'uuid'}),
+  set_business_option:{...C('SetBusinessOption',{entity_id:'uuid',business_id:'uuid?',option_key:'key',mode:['VALUE','NONE','INHERIT'],value:'text?',reason:'text',expected_revision:'int',
+    effective_from:'instant?',review_id:'uuid?'}),requiresReads:['business_options']},
+  request_business_option:{...C('SetBusinessOption',{entity_id:'uuid',business_id:'uuid?',option_key:'key',mode:['VALUE','NONE','INHERIT'],value:'text?',reason:'text',expected_revision:'int',
+    effective_from:'instant?',valid_until:'instant'}),requiresReads:['business_options']},
   b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
   // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key

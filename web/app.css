@@ -489,3 +489,4 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 .ap-path small{display:block;color:var(--muted)}
 #app .ap-path .ap-button{width:100%;margin-top:var(--s1)}
 .ap-home-n{font-size:1.3rem;font-weight:700;overflow-wrap:anywhere}
+#app .ap-cards .ap-row+.ap-button{margin-top:.5rem}

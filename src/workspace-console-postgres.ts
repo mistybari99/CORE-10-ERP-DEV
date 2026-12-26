@@ -41,7 +41,7 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
   return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,{...b.request,...extra(i)} as never,k]));});
 // The S1 writers (067) take (subject, tenant, request jsonb, key). Their absence (canonical today) reads as undefined function -> HELD.
 const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
-  set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
+  set_account_role:'api.set_account_role(text,uuid,jsonb,text)',set_business_option:'api.set_business_option(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
@@ -51,7 +51,8 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
   allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
-  reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
+  reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)',
+  withdraw_purchase_slip:'api.withdraw_purchase_slip(text,uuid,jsonb,text)'};
 const said=(...names:string[])=>(i:In):Record<string,unknown>=>Object.fromEntries(names.filter(n=>i[n]!==undefined).map(n=>[n,i[n]]));
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
@@ -65,6 +66,8 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
 const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
 const boughtOf=(i:In)=>({supplier_id:i.supplier_id,evidence_id:i.slip_id,bought_at:i.bought_at,lines:i.lines});
 const roleOf=(i:In)=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,expected_revision:i.expected_revision,effective_from:i.effective_from});
+// a field nobody filled in is left out, so that the approved request and the change are one and the same
+const optionOf=(i:In)=>Object.fromEntries(['entity_id','business_id','option_key','mode','value','reason','expected_revision','effective_from'].filter(f=>i[f]!=null).map(f=>[f,i[f]]));
 const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
 // R3: a payment is money that left the bank (OUTFLOW); the bank's document (147) states the same facts, written once here.
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
@@ -152,7 +155,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   // 132 reader: the steps of the method definition path at the workspace root.
   method_definitions:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_method_definitions(${s},${t}::uuid,${sc}::uuid)`}),
-  openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_openings(${s},${t}::uuid,${sc}::uuid)`}),
   opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
@@ -182,6 +185,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
     ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
+  business_options:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_business_options(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
     ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
   direct_purchases:async({q,s,t,sc})=>one(await q<{r:unknown}[]>`SELECT api.ui_direct_purchases(${s},${t}::uuid,${sc}::uuid) AS r`).r,
@@ -409,6 +413,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // E4 (123, 124, 135 to 137): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
   set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
   request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
+  set_business_option:native('set_business_option',i=>({...optionOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
+  request_business_option:askRequest('SetBusinessOption','set_business_option',optionOf),
   request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
   b04_authorize_purchase:native('authorize_purchase',orderOf),
   open_delivery_note:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
@@ -426,6 +432,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
       ${json(q,{scope_id:sc.toLowerCase(),kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
         expected_content_hash:hash,captured_at:i.captured_at,source_description:'Purchase slip '+i.slip_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  withdraw_purchase_slip:native('withdraw_purchase_slip',i=>({evidence_id:i.slip_id,reason:i.reason})),
   request_direct_purchase_approval:askApproval('RecordDirectPurchase',boughtOf),
   b04_record_direct_purchase:native('record_direct_purchase',boughtOf),
   request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
@@ -512,7 +519,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],business_home:['api.ui_business_home'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_openings'],opening_plan:['api.ui_opening_plan'],business_home:['api.ui_business_home'],
   request_opening_approval:['api.request_effect_review','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],review_subject:['api.ui_review_subject'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
@@ -545,10 +552,12 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
-  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
+  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],
+  business_options:['api.ui_business_options'],set_business_option:['api.set_business_option'],request_business_option:['api.request_action','api.set_business_option'],purchase_orders:['api.ui_purchase_orders'],
   receipts:['api.ui_stock_documents'],stock_movements:['api.ui_stock_documents'],
   request_purchase_approval:['api.request_effect_review','api.authorize_purchase'],b04_authorize_purchase:['api.authorize_purchase'],
   direct_purchases:['api.ui_direct_purchases'],open_purchase_slip:['api.open_evidence_intent'],register_purchase_slip:['api.register_evidence_artifact'],
+  withdraw_purchase_slip:['api.withdraw_purchase_slip'],
   request_direct_purchase_approval:['api.request_effect_review','api.record_direct_purchase'],b04_record_direct_purchase:['api.record_direct_purchase'],
   open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
   request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],

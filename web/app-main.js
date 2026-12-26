@@ -124,7 +124,7 @@ export const MENU = [
   ['B55', 'Assets', 'b04_publish_asset_book_version', ''],
   ['B56', 'Assets', '', ''],
   ['B57', 'Agreements', '', ''],
-  ['B58', 'Settings', 'resolve_effective_configuration', ''],
+  ['B58', 'Settings', 'business_options resolve_effective_configuration', ''],
   ['B59', 'Guide', '', ''],
   ['S01', 'Home', 'hierarchy', ''],
   ['S02', 'Home', 'my_requests', ''],
@@ -2643,7 +2643,9 @@ export function mountApp(root, options = {}) {
       if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
       // Opening lists have no name of their own. The day they are for and their size tell them apart.
       if (r.op==='openings' && row.kind==='BATCH') return [t('ws.value.BATCH'),dayOf(row.as_of),
-        Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : ''].filter(Boolean).join(' · ');
+        Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : '',
+        // No total means that it is not for this person, or that a row has no proper value. It is never shown as zero.
+        row.total && row.currency ? amountText(row.total,row.currency,profile==='BN') : ''].filter(Boolean).join(' · ');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
       if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') : deviceName(row);
@@ -2928,6 +2930,7 @@ export function mountApp(root, options = {}) {
           name.append(el('small', { className: 'ap-barcode', text: digits }));
         }
         let summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        if (r.op==='openings' && row.posted_at) summary = t('ap.desk.billReleased');
         if (r.op === 'units' && row.kind === 'CONVERSION') {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));

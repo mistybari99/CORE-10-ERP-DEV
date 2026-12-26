@@ -100,6 +100,7 @@ export const APP_PLACEMENTS = Object.freeze([
     direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
     open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
     register_purchase_slip: 'ap.read.register_purchase_slip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    withdraw_purchase_slip: 'ap.read.withdraw_purchase_slip ap.slip.out ap.slip.do ap.slip.why ap.desk.slipNo ws.field.reason',
     request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
     b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
@@ -116,6 +117,10 @@ export const APP_PLACEMENTS = Object.freeze([
     stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',
     request_count_approval: 'ap.read.request_count_approval ap.desk.ask ap.desk.counted ap.desk.pickLine ws.field.reason ap.desk.worth ws.field.valid_until',
     b04_approve_count_adjustment: 'ap.read.b04_approve_count_adjustment ap.desk.saveAdjust ap.desk.counted ap.desk.pickLine ws.field.reason'}),
+  ...at('task', 'app-buying.js', 'app-business-rules', 'B58', {
+    business_options: 'ap.read.business_options ap.opt.lead ap.opt.today ap.opt.fromBusiness ap.opt.fromCompany ap.opt.fromStart',
+    set_business_option: 'ap.read.set_business_option ap.opt.rule ap.opt.today ap.desk.changeNow ap.desk.change ap.desk.save ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from',
+    request_business_option: 'ap.read.request_business_option ap.opt.rule ap.opt.today ap.desk.ask ap.no.optionLoose ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-running-cost', 'B41 S13', {
     operating_expenses: 'ap.read.operating_expenses ap.cost.lead ap.cost.recorded ap.cost.none',
     open_expense_voucher: 'ap.read.open_expense_voucher ap.read.register_expense_voucher ap.cost.new ap.site ap.cost.what ap.cost.account ap.cost.amount ap.cost.at ap.cost.from ap.cost.party ap.cost.whose ap.desk.bankFrom ap.desk.bankRef ap.desk.bankPaper ap.desk.due',
@@ -200,6 +205,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   request_method_definition: Object.freeze({action_key: 'ap.method.rule', version_key: 'ap.method.rule', schema_version: 'ap.method.rule', artifact_id: 'ap.method.paper',
     artifact_hash: 'ap.method.paper', intent_id: 'ap.method.paper'}),
   register_method_definition: Object.freeze({approval_id: 'ap.method.answer', effective_from: 'ap.method.start', effective_to: 'ap.method.start'}),
+  ...Object.fromEntries(['set_business_option', 'request_business_option'].map(op => [op, Object.freeze({option_key: 'ap.opt.rule', mode: 'ap.opt.asked', value: 'ap.opt.limit', reason: 'ws.field.reason', expected_revision: 'ap.opt.today', review_id: 'ap.desk.changeNow'})])),
+  withdraw_purchase_slip: Object.freeze({slip_id: 'ap.desk.slipNo'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   request_account_role_change: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account',
     valid_until: 'ws.field.effective_from'}),
@@ -263,11 +270,11 @@ export const APP_FIELD_WORDS = Object.freeze({
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase', {
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase WithdrawPurchaseSlip', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
     b04_resolve_invoice_match: ['supplier_invoices'],
-    open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
+    open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], withdraw_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
     b04_record_direct_purchase: [],
   }),
   b04_tenders: group('B04', null, 'RegisterBankAccount RecordOperatingExpense ReverseOperatingExpense', {request_bank_account: ['bank_accounts'], register_bank_account: ['bank_accounts'], open_bank_advice: ['supplier_payment_desk'],
@@ -277,6 +284,7 @@ export const APP_SCREENS = Object.freeze({
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
+  business_options: group('B04', 'business_options', 'SetBusinessOption', {set_business_option: ['business_options'], request_business_option: ['business_options']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
   b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts']}),

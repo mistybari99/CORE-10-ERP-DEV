@@ -21,7 +21,8 @@ test('Buying at the market is one task of the order page and of the site, and it
 test('A purchase at the market that is refused says why in its own words',()=>{
   for (const [reason,word] of [['DIRECT_PURCHASE_NEEDS_APPROVAL','approval'],['direct_purchase_total_differs_from_note','slipTotal'],['direct_purchase_note_already_used','done'],
     ['direct_purchase_note_no_already_recorded','slipTwice'],['direct_purchase_note_names_another_supplier','slipOther'],['direct_purchase_note_is_a_delivery_note','slipOther'],
-    ['direct_purchase_date_in_future','future'],['direct_purchase_site_without_entity','place']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
+    ['direct_purchase_date_in_future','future'],['direct_purchase_site_without_entity','place'],
+    ['purchase_slip_made_a_purchase','slipUsed'],['purchase_slip_already_withdrawn','slipGone'],['direct_purchase_note_withdrawn','slipGone']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
 test('A slip is saved at the site, the goods come to its total, another person approves, and exactly that purchase is recorded once',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -46,7 +47,7 @@ SCRIPT=r"""async(before)=>{
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const place=(location_id,location_code,site_id,site_label)=>({location_id,location_code,location_kind:'STORE',site_id,site_label});
   const reads=['hierarchy','status','my_authority','items','units','parties','purchase_orders','direct_purchases','grant_places','my_requests','receipts'];
-  const commands={open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',b04_record_direct_purchase:'RecordDirectPurchase'};
+  const commands={open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',b04_record_direct_purchase:'RecordDirectPurchase',withdraw_purchase_slip:'WithdrawPurchaseSlip'};
   const order=()=>({po_id:PO,order_code:'PO-000009',state:'RECEIVED',ordered_at:at,supplier_id:SUP,supplier_label:'Synthetic trader',entity_id:E,entity_label:'Synthetic company',direct:true,currency:'BDT',total:'1025.5',approved_limit:'1025.5'});
   const answers={
     hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
@@ -62,12 +63,22 @@ SCRIPT=r"""async(before)=>{
       if (scope===T && world.siteOnly) return no(403,'forbidden');
       const site={[SS]:S,[SS2]:S2}[scope], root=scope===T, mine=x=>root||x.site_id===site;
       if (!root && !site) return no(403,'forbidden');
-      return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
+      return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>({...x,...(root?{total,currency}:{}),can_withdraw:!!world.mayOut?.includes(x.site_id)})),
+        withdrawn:(world.gone??[]).filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
         more_slips:!!world.many,suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
+    withdraw_purchase_slip:({slip_id,reason},scope)=>{
+      const x=world.slips.find(s=>s.slip_id===slip_id);
+      if (world.refuse) return no(422,'invalid',world.refuse);
+      if (!x) return world.gone?.some(s=>s.slip_id===slip_id&&s.reason===reason)?ok():no(409,'held','purchase_slip_already_withdrawn');
+      if (!world.mayOut?.includes(x.site_id)||scope!==(x.site_id===S?SS:SS2)) return no(403,'forbidden');
+      world.slips=world.slips.filter(s=>s!==x); if (world.ask?.purchase.slip_id===slip_id) world.ask=null;
+      world.gone=[{...x,withdrawn_at:at,reason},...(world.gone??[])];
+      return ok();
+    },
     register_purchase_slip:({intent_id,captured_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):!same(said,world.intent)?no(422,'invalid','evidence_intent_digest_mismatch'):(
       world.slips.some(x=>x.slip_id===SLIP)||world.slips.unshift({slip_id:SLIP,site_id:scope===SS?S:S2,site_label:scope===SS?'North WH-1':'South WH-2',supplier_label:'Synthetic trader',registered_at:at,currency:'BDT',...said}),ok({artifact_id:SLIP})),
     request_direct_purchase_approval:({valid_until,...purchase},scope)=>scope!==T?no(403,'forbidden'):world.refuse?no(409,'conflict',world.refuse):(world.ask={request_id:REQ,mine:true,asked_at:at,valid_until,can_finish:false,
@@ -79,7 +90,7 @@ SCRIPT=r"""async(before)=>{
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
-    if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
+    if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).filter(([x])=>x!==world.closed).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
       screens:{b04_purchase:{ops:Object.keys(commands),authority:Object.values(commands)}},explore:{ops:{}}}};
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
@@ -326,13 +337,93 @@ with sync_playwright() as p:
     says('ap.desk.marketWho')
     expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_be_visible()
     page.evaluate('Object.assign(world,{noList:false,noStoreRight:false})')
-    # On the page of one shop a buyer sees the slips of that shop only.
+    # A slip typed wrongly is taken out with a reason by whoever may at that shop. Nobody else is offered it, and nothing is sent without a reason.
+    slip=lambda no,site,i:f"{{slip_id:ids.{i},site_id:ids.{site},site_label:'Synthetic {site}',supplier_label:'Synthetic trader',supplier_id:ids.SUP,slip_no:'{no}',total:'90',currency:'BDT',registered_at:'2026-12-24T09:00:00Z'}}"
+    page.evaluate("Object.assign(world,{mayOut:[ids.S],gone:[],bought:false,state:'SUBMITTED',slips:["+slip('M-30','S','SLIP')+','+slip('M-31','S2','OLD')+"]})")
+    page.goto(root+'/buying/B17')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
+    out=page.get_by_role('button',name=w('ap.slip.out')+' · ')
+    # A server that cannot take a slip out gets no button for it.
+    page.evaluate("world.closed='withdraw_purchase_slip'")
+    fresh()
+    expect(page.get_by_role('button',name=w('ap.desk.newSlip'),exact=True)).to_be_visible()
+    expect(out).to_have_count(0)
+    page.evaluate('world.closed=null')
+    fresh()
+    expect(out).to_have_count(1)
+    assert out.evaluate('b=>b.getBoundingClientRect().top-b.previousElementSibling.getBoundingClientRect().bottom')>=8      # the button stands apart from the card
+    expect(out).to_have_attribute('aria-label',w('ap.slip.out')+' · Synthetic trader · M-৩০')
+    assert w('ap.slip.gone') not in page.inner_text('#app')
+    look('slips')
+    out.click()
+    expect(page.locator('.ap-desk .ap-lead')).to_have_text(w('ap.slip.why'))
+    tap('ap.slip.do')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.desk.reasonRule'))
+    assert not sent('withdraw_purchase_slip')
+    page.locator('#reason').fill('Synthetic: typed twice ')
+    assert w('ap.slip.asked') not in page.inner_text('#app')
+    look('slipout')
+    page.evaluate("world.refuse='purchase_slip_made_a_purchase'")
+    tap('ap.slip.do')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.no.slipUsed'))
+    page.evaluate("Object.assign(world,{refuse:null,drop:'withdraw_purchase_slip'})")
+    tap('ap.slip.do')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.desk.unknown'))
+    last=sent('withdraw_purchase_slip')[-1]
+    assert (last['scope_id'],last['input'])==(ids['SS'],dict(slip_id=ids['SLIP'],reason='Synthetic: typed twice')),last
+    # After the lost answer the slip is gone, and the list says so with its reason and its sum struck out.
+    page.goto(root+'/buying/B17')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
+    expect(page.locator('.ap-cards')).not_to_contain_text('M-৩০')
+    page.locator('.ap-more summary').click()
+    for text in ('M-৩০','Synthetic: typed twice','৳৯০'): expect(page.locator('.ap-more')).to_contain_text(text)
+    expect(page.locator('.ap-more s')).to_have_count(1)
+    look('slipsgone')
+    # One that is asked for already can still be taken out, and it is not opened twice.
+    page.evaluate("Object.assign(world,{mayOut:[ids.S2],ask:{request_id:ids.REQ,mine:true,asked_at:'2026-12-24T09:30:00Z',valid_until:'2036-01-01T00:00:00Z',site_id:ids.S2,site_label:'Synthetic S2',supplier_label:'Synthetic trader',slip_no:'M-31',total:'90',currency:'BDT',purchase:{supplier_id:ids.SUP,slip_id:ids.OLD,bought_at:'2026-12-24T09:00:00Z',lines:[]}}})")
+    tap('ap.again')
+    expect(page.locator('.ap-order')).to_have_count(1)
+    # Another slip of that shop, for which nothing was asked, says nothing of a request.
+    page.evaluate("world.slips.push({...world.slips.find(x=>x.slip_id===ids.OLD),slip_id:ids.REQ,slip_no:'M-33'})")
+    tap('ap.again')
+    expect(out).to_have_count(2)
+    page.get_by_role('button',name='M-৩৩').last.click()
+    expect(page.locator('#reason')).to_be_visible()
+    assert w('ap.slip.asked') not in page.inner_text('#app')
+    page.evaluate("world.slips.pop()")
+    tap('ap.back')
+    tap('ap.again')
+    out.click()
+    says('ap.slip.asked')
+    page.locator('#reason').fill('Synthetic: wrong shop')
+    look('slipasked')
+    tap('ap.slip.do')
+    says('ap.slip.done')
+    expect(page.locator('.ap-order')).to_have_count(0)
+    # Who only takes slips out at one shop sees no sum there.
+    page.evaluate("Object.assign(world,{siteOnly:true,mayOut:[ids.S],slips:["+slip('M-32','S','SLIP')+"]})")
+    page.goto(root+'/s/'+ids['S']+'/stock/S07')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
+    expect(out).to_have_count(1)
+    page.locator('.ap-more summary').click()
+    assert '৳' not in page.inner_text('.ap-desk')
+    page.evaluate("Object.assign(world,{siteOnly:false,mayOut:[],gone:[],ask:null})")
+    page.goto(root+'/buying/B17')
+    reopen()
+    # On the page of one shop a buyer sees the slips of that shop only, and those taken out there only.
+    page.evaluate("world.gone=[['M-18',ids.S],['M-19',ids.S2]].map(([slip_no,site_id])=>({slip_id:site_id,site_id,site_label:'Synthetic',supplier_label:'Synthetic trader',slip_no,total:'90',currency:'BDT',withdrawn_at:'2026-12-24T09:30:00Z',reason:'Synthetic'}))")
     page.evaluate("world.slips=[['M-20',ids.S],['M-21',ids.S2]].map(([slip_no,site_id],i)=>({slip_id:i?ids.SLIP:ids.REQ,site_id,site_label:'Synthetic',supplier_label:'Synthetic trader',supplier_id:ids.SUP,slip_no,total:'90',currency:'BDT',registered_at:'2026-12-24T09:00:00Z'}))")
     page.goto(root+'/s/'+ids['S']+'/stock/S07')
     reopen()
     page.locator('#app a[href*="direct_purchases"]').first.click()
     expect(page.locator('.ap-cards')).to_contain_text(d('M-20') if 'd' in globals() else 'M-')
     expect(page.locator('.ap-desk .ap-cards li')).to_have_count(1)
+    page.locator('.ap-more summary').click()
+    expect(page.locator('.ap-more li')).to_have_count(1)
+    expect(page.locator('.ap-more li')).to_contain_text('M-১৮')
     assert w('ap.desk.newestOnly') not in page.inner_text('#app')
     # The server lists the newest slips only: the page says that there are more.
     page.evaluate('world.many=true')

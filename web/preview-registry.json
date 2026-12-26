@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"4242f11e86ca2a44b376cd7604d999099f1434ac5bb8f2fee893b800012d0cde","operations":"eaa80972ff35be39707daf9c5c7c8ea39eb9b4e54bef41fe7984517da5dd0b4c"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"20d33bb8d52018a3ebc35bd38a5f5953dfa7ba7f12d929d1181a886342af3cf3","operations":"a6c9403856e4648b802d16ffec8427569ee20882f08310c6630ea516f6285ba2"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},
@@ -405,6 +405,8 @@
   "b04_publish_chart_of_accounts": {"action":"PublishChartOfAccounts","fields":[["entity_id","uuid",0],["revision","int",0],["account_definition_ref","uuid",0],["effective_from","date",0],["review_id","uuid",0]]},
   "set_account_role": {"action":"SetAccountRole","fields":[["entity_id","uuid",0],["business_id","uuid",0],["role_key","choice",0],["account_id","uuid_or_null",0],["expected_revision","int",0],["effective_from","instant",0],["review_id","uuid",0]]},
   "request_account_role_change": {"action":"SetAccountRole","fields":[["entity_id","uuid",0],["business_id","uuid",0],["role_key","choice",0],["account_id","uuid_or_null",0],["expected_revision","int",0],["effective_from","instant",0],["reason","text",0],["valid_until","instant",0]]},
+  "set_business_option": {"action":"SetBusinessOption","fields":[["entity_id","uuid",0],["business_id","uuid",0],["option_key","key",0],["mode","choice",0],["value","text",0],["reason","text",0],["expected_revision","int",0],["effective_from","instant",0],["review_id","uuid",0]]},
+  "request_business_option": {"action":"SetBusinessOption","fields":[["entity_id","uuid",0],["business_id","uuid",0],["option_key","key",0],["mode","choice",0],["value","text",0],["reason","text",0],["expected_revision","int",0],["effective_from","instant",0],["valid_until","instant",0]]},
   "b04_register_chart_definition": {"action":"PublishChartOfAccounts","fields":[]},
   "b04_publish_fx_rate": {"action":"PublishFXRate","fields":[]},
   "b04_close_period": {"action":"ClosePeriod","fields":[]},
@@ -450,6 +452,7 @@
   "b04_record_receipt_evidence": {"action":"RecordReceiptEvidence","fields":[["po_id","uuid",0],["note_id","uuid",0],["actual_at","instant",0],["receipt_lines","receipt_lines",0]]},
   "open_purchase_slip": {"action":"OpenEvidenceIntent","fields":[["supplier_id","uuid",0],["slip_no","key",0],["total","decimal",0],["expires_at","instant",0]]},
   "register_purchase_slip": {"action":"RegisterGoodsReceiptEvidence","fields":[["intent_id","uuid",0],["supplier_id","uuid",0],["slip_no","key",0],["total","decimal",0],["captured_at","instant",0]]},
+  "withdraw_purchase_slip": {"action":"WithdrawPurchaseSlip","fields":[["slip_id","uuid",0],["reason","text",0]]},
   "request_direct_purchase_approval": {"action":"RecordDirectPurchase","fields":[["supplier_id","uuid",0],["slip_id","uuid",0],["bought_at","instant",0],["lines","bought_lines",0],["valid_until","instant",0]]},
   "b04_record_direct_purchase": {"action":"RecordDirectPurchase","fields":[["supplier_id","uuid",0],["slip_id","uuid",0],["bought_at","instant",0],["lines","bought_lines",0]]},
   "b04_record_supplier_quote": {"action":"RecordSupplierQuote","fields":[]},

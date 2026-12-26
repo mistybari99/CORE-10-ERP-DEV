@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "4242f11e86ca2a44b376cd7604d999099f1434ac5bb8f2fee893b800012d0cde",
- "inputs": 264,
- "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
+ "source_sha256": "20d33bb8d52018a3ebc35bd38a5f5953dfa7ba7f12d929d1181a886342af3cf3",
+ "inputs": 270,
+ "app_places_sha256": "d92c1ba41d64aa43a082dc4ea7482e427d65f5e1f2c18268b72f8387f8824215",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 264,
-  "covered": 264,
+  "ops": 268,
+  "covered": 268,
   "held": 86,
-  "gap_functions": 124
+  "gap_functions": 122
  },
  "ops": [
   {
@@ -3620,7 +3620,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.ui_opening_status",
+   "database_function": "api.ui_openings",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -6838,6 +6838,196 @@
    "covered": true
   },
   {
+   "op": "business_options",
+   "route": "POST /api/v1/workspace/business_options",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_business_options",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.business_options",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromBusiness",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromCompany",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromStart",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "set_business_option",
+   "route": "POST /api/v1/workspace/set_business_option",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessOption",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.set_business_option",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.set_business_option",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.changeNow",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.save",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.roleFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.asked",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.limit",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_business_option",
+   "route": "POST /api/v1/workspace/request_business_option",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessOption",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_business_option",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.no.optionLoose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.roleFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.asked",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.limit",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_register_chart_definition",
    "route": "POST /api/v1/workspace/b04_register_chart_definition",
    "kind": "command",
@@ -8963,6 +9153,60 @@
     },
     {
      "message": "ap.desk.slipTotal",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-market-purchase.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "withdraw_purchase_slip",
+   "route": "POST /api/v1/workspace/withdraw_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "WithdrawPurchaseSlip",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.withdraw_purchase_slip",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.withdraw_purchase_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.slip.out",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.slip.do",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.slip.why",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
      "all_profiles": true
     }
    ],
@@ -13349,10 +13593,6 @@
    "migration": "162_b04_demo_members.sql"
   },
   {
-   "function": "api.set_business_option",
-   "migration": "165_b04_eng_business_option.sql"
-  },
-  {
    "function": "api.sales_settings",
    "migration": "175_b05_com_sales_settings.sql"
   },
@@ -13371,10 +13611,6 @@
   {
    "function": "api.lot_expiry_dates",
    "migration": "194_b04_eng_lot_date.sql"
-  },
-  {
-   "function": "api.withdraw_purchase_slip",
-   "migration": "195_b04_eng_slip_withdraw.sql"
   },
   {
    "function": "api.purchase_slip_withdrawal",

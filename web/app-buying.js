@@ -455,7 +455,12 @@ const REFUSALS={
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
-  changed:'expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  changed:'option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  slipUsed:'purchase_slip_made_a_purchase',
+  slipGone:'purchase_slip_already_withdrawn direct_purchase_note_withdrawn',
+  optionValue:'option_value_invalid option_needs_a_value',
+  optionSame:'option_nothing_to_change',
+  optionLoose:'OPTION_CHANGE_NEEDS_REVIEW',
   time:'effective_time_not_live effective_time_not_after_previous_revision',
   nothing:'account_role_nothing_to_clear account_role_default_needs_account',
   source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
@@ -533,6 +538,18 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   expense_voucher_id:'ap.cost.what'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged'};
+// ---------------------------------------------------------------- the rules a business sets for itself (K-161 (5), K-162 (1), K-176)
+// Every option of the server's store has a name here. One without a name is shown, and not changed: nobody decides about what they cannot read.
+export const optionName=(key,has)=>/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(key ?? '') && has('ap.option.'+key) ? 'ap.option.'+key : null;
+// What an option says, in words. No value means that there is no limit.
+export function optionText({t,money,code},kind,value,currency) {
+  if (value===null || value===undefined) return t('ap.opt.none');
+  if (kind==='BOOL') return ['true','false'].includes(value) ? t(value==='true' ? 'ws.yes' : 'ws.no') : '';
+  return kind==='AMOUNT' ? money(value,currency) : code(decimalText(value))+(kind==='PERCENT' ? '%' : '');
+}
+// The forms of a number that the server keeps (165). Whether the change is allowed is the server's answer.
+export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\d{0,8})$/,AMOUNT:/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/,PERCENT:/^(100(\.0{1,4})?|[1-9]?\d(\.\d{1,4})?)$/})[kind]?.test(value ?? '') ?? false;
+const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
@@ -615,15 +632,19 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('small',{className:'ap-card-note',text:[from?.ordered===undefined ? '' : t('ap.desk.ordered')+' '+code(decimalText(from.ordered))+' '+unitName(from.unit),amount].filter(Boolean).join(' · ')}),
       facts(x,['item_id','po_line_id','qty','qty_received'])),total ? el('strong',{text:money(total,currency)}) : null);
   };
+  // A rule of the business: which one, for whom, what counts today and what is asked instead.
+  const rule=doc?.option_key!==undefined && body.option, ruleName=rule && optionName(doc.option_key,has), ruleSays=value=>optionText({t,money,code},rule.value_kind,value,body.option.currency ?? currency);
+  const ruleFacts=ruleName ? [['ap.opt.rule',t(ruleName)],['ap.desk.roleFor',doc.business_id ? null : t('ap.desk.roleAll')],['ap.opt.today',[ruleSays(rule.value),t(OPTION_FROM[rule.source] ?? 'ap.opt.fromStart')].join(' · ')],
+    ['ap.opt.asked',doc.mode==='INHERIT' ? t(doc.business_id ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : ruleSays(doc.mode==='NONE' ? null : doc.value)]] : [];
   const asked=body.amount && money(body.amount,currency);
   const head=[['ap.desk.askedSum',asked],['ap.desk.askedAt',stamp(body.asked_at)+' · '+t('ap.dhaka')],
-    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null]].filter(([,v])=>v)
+    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null],...ruleFacts].filter(([,v])=>v)
     .flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]);
   const parts=[];
   if (doc && typeof doc==='object') {
     const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
-    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids'],head));
+    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : [])],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
     // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
     const kept=names.get(doc.refund_id);
@@ -678,7 +699,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    method:catalog.screens?.method_definitions}[page];
+    method:catalog.screens?.method_definitions,options:catalog.screens?.business_options}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -1600,7 +1621,8 @@ export function deskPage(ctx) {
       await companyOrSite('direct_purchases');
       state.buyer=state.wide;
       if (!state.book) return;
-      if (!['slips','places','requests'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
+      state.book.withdrawn ??= [];
+      if (!['slips','places','requests','withdrawn'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
       const stores=new Set(state.book.places.map(x=>x.site_id));
       if (!state.site && stores.size===1) [state.site]=stores;
       if (!state.buyer && !Array.isArray(state.book.suppliers)) throw Error();
@@ -1640,6 +1662,23 @@ export function deskPage(ctx) {
           Object.assign(state,{request:null,error:null});
           draw();
         }),back,el('small',{text:t('ap.desk.sameOrder')}));
+
+      // A slip typed wrongly, before it bought anything. Nothing moves, so nobody else is asked; the reason stays readable and the number is free again.
+      const wrong=draft.out ? state.book.slips.find(x=>x.slip_id===draft.out && x.can_withdraw===true) : null;
+      if (wrong && on('withdraw_purchase_slip')) return wrap(el('div',{className:'ap-card'},facts(slipFacts(wrong))),el('p',{className:'ap-lead',text:t('ap.slip.why')}),
+        openRequests(state.book.requests,'purchase').some(x=>x.purchase.slip_id===wrong.slip_id) ? el('p',{className:'ap-note',text:t('ap.slip.asked')}) : null,
+        field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,autocomplete:'off',value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+        submit('ap.slip.do',()=>{
+          const reason=draft.reason?.trim();
+          if (!reason) return say('ap.desk.reasonRule');
+          void work(async()=>{
+            const scope=await scopeOf('SITE',wrong.site_id);
+            if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
+            await send('withdraw_purchase_slip',{slip_id:wrong.slip_id,reason},scope);
+            state.draft={left:true,site:draft.site};
+            await market.load();
+          });
+        }),back);
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
@@ -1713,11 +1752,14 @@ export function deskPage(ctx) {
       }
 
       const asked=openRequests(state.book.requests,'purchase').filter(here), taken=new Set(asked.map(x=>x.purchase.slip_id));
-      const waitingSlips=slips.filter(x=>!taken.has(x.slip_id)), buys=state.buyer && on('b04_record_direct_purchase');
+      const out=x=>x.can_withdraw===true && on('withdraw_purchase_slip');
+      // One that is asked for already stands above. It stays here only for who may take it out.
+      const waitingSlips=slips.filter(x=>!taken.has(x.slip_id) || out(x)), gone=state.book.withdrawn.filter(here), buys=state.buyer && on('b04_record_direct_purchase');
       const card=x=>[el('span',{className:'ap-row-name'},el('strong',{text:publicName(x.supplier_label)}),' · ',code(x.slip_no),
         el('small',{className:'ap-card-note',text:[publicName(x.site_label),stamp(x.registered_at)].filter(Boolean).join(' · ')})),x.total===undefined ? null : el('span',{text:money(x.total,x.currency)})];
       return wrap(state.buyer ? null : siteField(ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')])),
         draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.slipSaved')}) : null,
+        draft.left ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.slip.done')}) : null,
         el('p',{className:'ap-lead',text:t('ap.desk.marketLead')}),
         askedCards('ap.desk.askedMarket',asked,x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(x.total,x.currency),
           el('small',{className:'ap-card-note',text:[code(x.slip_no),publicName(x.site_label),stamp(x.asked_at)].filter(Boolean).join(' · ')})],x=>{
@@ -1726,10 +1768,14 @@ export function deskPage(ctx) {
             draw();
           }),
         el('h3',{className:'ap-h',text:t('ap.desk.slips')}),
-        waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys
-          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x))))) : el('p',{text:t('ap.desk.noSlip')}),
+        waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys && !taken.has(x.slip_id)
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x)),
+          out(x) ? button('ap.slip.out',()=>{ state.draft={out:x.slip_id,site:draft.site}; state.error=null; draw(); },{'aria-label':t('ap.slip.out')+' · '+[publicName(x.supplier_label),code(x.slip_no)].filter(Boolean).join(' · ')}) : null))) : el('p',{text:t('ap.desk.noSlip')}),
         state.book.more_slips===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
-        on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,again);
+        on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,
+        gone.length ? el('details',{className:'ap-more'},el('summary',{text:t('ap.slip.gone')}),el('ul',{className:'ap-rows'},gone.map(x=>el('li',{className:'ap-report-row'},el('div',{},
+          el('strong',{text:[publicName(x.supplier_label),code(x.slip_no)].filter(Boolean).join(' · ')}),el('small',{className:'ap-card-note',text:[publicName(x.site_label),stamp(x.withdrawn_at),x.reason].filter(Boolean).join(' · ')})),
+          x.total===undefined ? null : el('s',{text:money(x.total,x.currency)}))))) : null,again);
     }};
   // ------------------------------------------------------------------ S10, B27, S11, B24: goods used, waste, a count and its differences (K-152)
   // Each piece of work stands on one paper sheet. The page keeps its number, and the server lets one sheet serve once.
@@ -2356,7 +2402,90 @@ export function deskPage(ctx) {
           })].flat(),back);
     }};
 
-  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost};
+  // ------------------------------------------------------------------ B58: the rules this business sets for itself
+  // The server knows which change loosens a control. A change is sent as it is; when others have to agree, the same form asks them.
+  const optionsPage={
+    async load() {
+      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      state.ready=true;
+      state.entity=entity;
+      if (!entity) return;
+      state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
+      state.book=await ask('business_options',{entity_id:entity},state.scope);
+      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      lists(state.book,'options','rows','requests');
+    },
+    view() {
+      const reload=()=>void work(()=>optionsPage.load());
+      const pick=ctx.entity ? null : field('entity',t('ap.desk.entity'),select('entity',ctx.entities.map(x=>[x.id,displayName(x.label)]),state.entity,id=>{ state.draft={entity:id}; void work(()=>optionsPage.load()); }));
+      if (!state.entity) return wrap(ctx.entities.length ? pick : t('ap.empty'));
+      const {options:all,rows,requests,currency}=state.book, says=(def,value)=>optionText({t,money,code},def.value_kind,value,currency);
+      const rowOf=(key,business)=>rows.find(x=>x.option_key===key && (x.business_id ?? null)===(business ?? null));
+      // The rule as it counts here: this business's own value, or the company's where only the company has one.
+      const here=def=>rowOf(def.option_key,def.place==='ENTITY' ? null : r.business);
+      const today=(def,row)=>[says(def,row.value),t(OPTION_FROM[row.source] ?? 'ap.opt.fromStart')].filter(Boolean).join(' · ');
+      const wish=(def,x,own)=>x.mode==='INHERIT' ? t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : says(def,x.mode==='NONE' ? null : x.value);
+      // What was asked fits only while nobody changed the rule in between and its start is still to come.
+      const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && openRequest(x));
+      const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>Date.now()+state.skew);
+      const head=[pick,asOfRow(new Date(state.book.as_of),reload)], def=all.find(x=>x.option_key===draft.option);
+      const list=()=>{ state.draft={entity:draft.entity}; Object.assign(state,{error:null,once:{},done:null}); void work(()=>optionsPage.load()); };
+      if (state.done) return done('ap.opt.saved',state.done,button('ap.screen.B58',list));
+      if (!def) return wrap(...head,el('p',{className:'ap-lead',text:t('ap.opt.lead')}),all.length ? el('ul',{className:'ap-rows'},all.map(x=>{
+        const row=here(x), name=optionName(x.option_key,has);
+        if (!row) return null;
+        return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t(name ?? 'ap.opt.unnamed')}),name ? null : info([x.option_key,x.purpose].join(' · ')),
+          el('small',{className:'ap-card-note',text:[today(x,row),askedFor(row) ? t('ap.desk.changeAsked') : '',
+            ...(row.waiting ?? []).map(n=>t('ap.desk.roleNext',{time:stamp(n.effective_from),name:wish(x,n,row.business_id)}))].filter(Boolean).join(' · ')})),
+          name && on('set_business_option') ? button('ap.desk.change',()=>{ Object.assign(draft,{option:x.option_key,whole:!row.business_id,mode:'',value:'',reason:'',from:''}); Object.assign(state,{ask:false,error:null}); draw(); },
+            {'aria-label':t('ap.desk.change')+' · '+t(name)}) : null);
+      })) : el('p',{className:'ap-note',text:t('ap.empty')}));
+      const row=rowOf(def.option_key,draft.whole ? null : r.business), name=optionName(def.option_key,has), own=!draft.whole, asked=askedFor(row);
+      const title=[el('h3',{className:'ap-h',text:t(name)}),has('ap.optionWhy.'+def.option_key) ? el('p',{className:'ap-lead',text:t('ap.optionWhy.'+def.option_key)}) : null];
+      const who=def.place==='BOTH' ? field('whole',t('ap.desk.roleFor'),el('select',{id:'whole',onchange:e=>{ draft.whole=e.target.value==='all'; Object.assign(draft,{mode:'',value:''}); state.ask=false; draw(); }},
+        el('option',{value:'own',text:publicName(rowOf(def.option_key,r.business)?.business_label) || t('ap.opt.thisBusiness'),selected:own}),el('option',{value:'all',text:t('ap.desk.roleAll'),selected:!own})))
+        : own ? null : facts([['ap.desk.roleFor',t('ap.desk.roleAll')]]);
+      const now=facts([['ap.opt.today',today(def,row)]]);
+      if (asked && fits(asked,row)) return wrap(...head,...title,who,now,
+        facts([['ap.opt.asked',wish(def,asked.asked,own)],['ws.field.effective_from',asked.asked.effective_from ? stamp(asked.asked.effective_from)+' · '+t('ap.dhaka') : ''],['ws.field.reason',asked.asked.reason]]),
+        waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.state==='APPROVED' && asked.review_id ? asked.mine ? [submit('ap.desk.changeNow',()=>void work(async()=>{
+          state.done=await send('set_business_option',{...asked.asked,review_id:asked.review_id},state.scope);
+        }))] : [] : [])]),asked.state==='APPROVED' && !asked.mine ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : null,button('ap.back',list));
+      // What can be chosen: yes or no, a number, no limit where that is allowed, and the way back to what the company or the product says.
+      const set=row.source===(own ? 'BUSINESS' : 'ENTITY'), back=set ? [['INHERIT',t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart')]] : [];
+      const choices=def.value_kind==='BOOL' ? [['true',t('ws.yes')],['false',t('ws.no')],...back] : [['VALUE',t('ap.opt.limit')],...(def.none_allowed ? [['NONE',t('ap.opt.none')]] : []),...back];
+      if (choices.length===1) draft.mode='VALUE';
+      const number=def.value_kind!=='BOOL' && draft.mode==='VALUE';
+      return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t('ap.no.changed')}) : null,
+        choices.length>1 ? field('mode',t('ap.opt.asked'),select('mode',choices,draft.mode,x=>{ draft.mode=x; state.ask=false; draw(); })) : null,
+        number ? field('value',t(def.value_kind==='AMOUNT' ? 'ap.cost.amount' : 'ap.opt.limit')+(def.value_kind==='AMOUNT' ? ' · '+currency : def.value_kind==='PERCENT' ? ' · %' : ''),numeric('value',draft.value,x=>{ draft.value=x; })) : null,
+        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',oninput:e=>{ draft.from=e.target.value; }}),t('ap.opt.fromHint')),
+        field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+        state.ask ? el('p',{className:'ap-note',role:'note',text:t('ap.no.optionLoose')}) : null,
+        submit(state.ask ? 'ap.desk.ask' : 'ap.desk.save',()=>{
+          const mode=def.value_kind==='BOOL' && draft.mode!=='INHERIT' ? 'VALUE' : draft.mode, value=def.value_kind==='BOOL' ? draft.mode : draft.value?.trim(), reason=draft.reason?.trim();
+          if (!draft.mode) return say('ap.choose');
+          if (mode==='VALUE' && !validOption(def.value_kind,value)) return say('ap.no.optionValue');
+          if (draft.from && !later('from')) return say('ap.desk.fromRule');
+          if (!reason) return say('ap.desk.changeReason');
+          const input={entity_id:state.entity,...(own ? {business_id:r.business} : {}),option_key:def.option_key,mode,...(mode==='VALUE' ? {value} : {}),reason,
+            expected_revision:Number(row.revision),...(draft.from ? {effective_from:later('from')} : {})};
+          void work(async()=>{
+            if (state.ask) {
+              // Carried out before it starts, so the approval ends then; a week at most.
+              await send('request_business_option',once(JSON.stringify(input),()=>({...input,valid_until:new Date(Math.min(input.effective_from ? Date.parse(input.effective_from) : Infinity,Date.now()+604800000)).toISOString()})));
+              Object.assign(state,{once:{},ask:false});
+              return optionsPage.load();
+            }
+            try { state.done=await send('set_business_option',input,state.scope); }
+            catch (error) {
+              if (error?.reply?.body?.reason!=='OPTION_CHANGE_NEEDS_REVIEW' || !on('request_business_option')) throw error;
+              state.ask=true;
+            }
+          });
+        }),button('ap.back',list));
+    }};
+  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));
