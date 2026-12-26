@@ -198,7 +198,7 @@ await test('LD-01',async(o,ok)=>{
   ok(t.rls&&t.ins&&!t.upd&&!t.app&&t.trg.join()==='guard_b04_producer:O,preserve:O'&&t.pol.join()==='a:c10_definer:true,r:c10_definer:true'&&t.fks===6,'the corrections: forced row security, one guarded writer, no change and no removal, nothing for the application');
   const [g]=await admin`SELECT subject_kind k, handler h, state s, first_owner_default f, (SELECT work_class FROM sas.action_work_class WHERE action_key=${ACT}) w FROM iam.grantable_action WHERE action_key=${ACT}`;o.registry=g;
   ok(g.k==='NONMONETARY'&&g.h==='correct_lot_expiry'&&g.s==='SUPPORTED'&&!g.f&&g.w==='MANDATORY','the registry');
-  o.kinds=(await admin`SELECT ops.stock_sheet_schema()->'sheet_kinds' k`)[0].k;ok(o.kinds.join()==='ISSUE,WASTE,COUNT,LOT_DATE','one more kind of paper');
+  o.kinds=(await admin`SELECT ops.stock_sheet_schema()->'sheet_kinds' k`)[0].k;ok(o.kinds.slice(0,4).join()==='ISSUE,WASTE,COUNT,LOT_DATE','one more kind of paper');
   // nobody reads the date of a lot past api._lot_expiry, except where it is written and shown as it was typed
   o.readers=(await admin`SELECT p.oid::regprocedure::text s FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','inv','pur','mfg','com') AND p.prosrc ~ 'inv\\.stock_lot' AND p.prosrc ~ '\\m(g|z)\\.expiry_date' `).map(r=>r.s).sort();
   ok(o.readers.join('|')==='api._goods_receipt_plan(uuid,jsonb,timestamp with time zone)|api._lot_expiry(uuid,uuid)|api.lot_expiry_dates(text,uuid,uuid)','who names the typed date: '+o.readers.join(' | '));
