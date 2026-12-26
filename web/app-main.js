@@ -2367,9 +2367,12 @@ export function mountApp(root, options = {}) {
     const op=step.state==='YOURS' && !step.give && typeof wanted==='string' && opState(catalog,wanted)==='LIVE' ? wanted : null;
     if (!op) return page(...STEP_PAGES[step.key]);
     if (['reviews','review_approve'].includes(op)) return page('O06');
+    // Money for a sale, or back to the customer, opens at that very sale.
+    const sale=UUID.test(step.order_id ?? '') ? step.order_id : undefined;
+    if (sale && deskOps[op]==='voucher' && opState(catalog,'sale')==='LIVE') return {...page('B31','sale'),record:sale};
     const own=deskMenu[deskOps[op]] ?? [], id=(site && own.find(x=>x[0]==='S')) ?? own.find(x=>x[0]==='B' || x[0]==='P') ??
       ['B','O'].map(level=>MENU.find(row=>row.id[0]===level && taskOps(catalog,row).includes(op))?.id).find(Boolean);
-    return id ? page(id,op) : page(...STEP_PAGES[step.key]);
+    return id ? {...page(id,op),record:deskOps[op]==='money' ? sale : undefined} : page(...STEP_PAGES[step.key]);
   }
   const homeShape=(body,b)=>body?.business_id===b.id && publicationInstant(body.as_of)!==null && Array.isArray(body.steps) &&
     body.steps.every(x=>Object.hasOwn(STEP_PAGES,x?.key) && STEP_STATES.includes(x.state)) &&
@@ -3917,9 +3920,7 @@ export function mountApp(root, options = {}) {
         addWords(module.words);
         // The accounts of a list are read on their own. Whoever may not read them is told what is known without them.
         const lists=['RegisterRuleDefinition','PublishChartOfAccounts'].includes(body?.action_key) && opState(data.catalogs.get(ws.tenant_id),'charts')==='LIVE';
-        const unlessBarred=e=>{ if (failureOf(e).failed===403) return null; throw e; };
-        const books=opState(data.catalogs.get(ws.tenant_id),'b04_books')==='LIVE' ? ()=>read(ws,'b04_books',{},undefined,signal).catch(unlessBarred) : null;
-        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body,books).catch(unlessBarred) : null;
+        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body).catch(e=>{ if (failureOf(e).failed===403) return null; throw e; }) : null;
         cache.set(key,body?.request_id===id ? {body,chart,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;

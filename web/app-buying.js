@@ -729,7 +729,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
   } else parts.push(el('dl',{className:'ap-desk-facts'},head),chart ? null : el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
   // Nobody agrees to a list of accounts without having read it.
-  if (chart?.accounts && chart.known?.length && chart.accounts.some(x=>!chart.known.some(y=>y.account_code===x.account_code))) parts.push(el('p',{className:'ap-note',text:t('ap.chart.newWhy',{n:code(String(chart.before))})}));
+  if (chart?.accounts && chart.known?.length && chart.accounts.some(x=>!chart.known.some(y=>y.account_code===x.account_code))) parts.push(el('p',{className:'ap-note',text:chart.before ? t('ap.chart.newWhy',{n:code(String(chart.before))}) : t('ap.chart.newBooks')}));
   if (chart) parts.push(chart.accounts ? chartRows({el,t,has,code,publicName,profile},chart.accounts,chart.known) : el('p',{className:'ap-note',role:'alert',text:t('ap.chart.unread')}));
   // Said before the vote. Afterwards only a new request helps.
   if (body.involved===true && body.mine!==true) parts.unshift(el('p',{className:'ap-note',role:'note',text:t('ap.desk.voteLost')}));
@@ -793,7 +793,7 @@ export function nextNumber(kind,accounts) {
 export const purposeText=accounts=>accounts.filter(x=>x.purpose).reduce((text,x)=>{ const more=(text && text+'\n')+x.account_code+': '+x.purpose; return more.length>4000 ? text : more; },'');
 const purposes=(row,accounts)=>accounts?.map(x=>{
   const line=row.source_description?.split?.('\n').find(y=>y.startsWith(x.account_code+': '));
-  return line ? {...x,purpose:line.slice(x.account_code.length+2)} : x;
+  return {...x,purpose:line?.slice(x.account_code.length+2)};
 });
 // The accounts of a list. What the version before does not have stands first, and says so.
 function chartRows(say,accounts,known) {
@@ -805,16 +805,16 @@ function chartRows(say,accounts,known) {
     fresh(x) ? el('span',{className:'ap-chip',text:t('ap.chart.new')}) : null)));
 }
 // The list that a request is about, for whoever decides on it. Null when it is about something else.
-export async function chartAsked(ask,{request_id,action_key,document:doc},books) {
+export async function chartAsked(ask,{request_id,action_key,document:doc,new_accounts:added}) {
   const rows=(await ask({})).rows, of=async x=>purposes(x,(await ask({artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts);
   const taking=action_key==='PublishChartOfAccounts', row=taking ? rows.find(x=>x.kind==='CHART' && x.id===doc?.account_definition_ref) : rows.find(x=>x.kind==='REQUEST' && x.id===request_id);
   if (!row) return null;
-  const {last}=chartNow(rows,0,row.chart_key), older=()=>rows.filter(x=>x.kind==='CHART' && x.chart_key===row.chart_key && versionNo(x)<versionNo(row)).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
-  // A company takes a list in the place of the one in its books. Who may not read the books compares with the version before.
-  const book=taking && books ? await books() : null, plan=book?.rows.filter(x=>x?.kind==='PLAN' && x.entity_id===doc.entity_id).toSorted((a,b)=>Number(b.revision)-Number(a.revision))[0];
-  const base=!taking ? last?.chart_key===row.chart_key ? last : null : book ? rows.find(x=>x.kind==='CHART' && x.id===plan?.definition_id && x.id!==row.id) : older();
-  const accounts=await of(row), known=base ? await of(base) : undefined;
-  return {accounts,known,version:versionNo(row),before:known && versionNo(base)};
+  const base=rows.filter(x=>x.kind==='CHART' && x.chart_key===row.chart_key && versionNo(x)<versionNo(row)).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
+  const accounts=await of(row), version=versionNo(row);
+  if (!accounts || !Array.isArray(added)) return {accounts,known:base && accounts ? await of(base) : undefined,version,before:base && versionNo(base)};
+  // The server says what is new, for a company beside its own books, and each time in the words of the paper that brought it.
+  const fresh=new Map(added.map(x=>[x.account_code,purposes({source_description:x.purpose},[x])[0].purpose])), known=accounts.filter(x=>!fresh.has(x.account_code));
+  return {accounts:accounts.map(x=>fresh.get(x.account_code) ? {...x,purpose:fresh.get(x.account_code)} : x),known:known.length ? known : undefined,version,before:taking ? undefined : base && versionNo(base)};
 }
 
 // The paper of an opening list: its columns, their kinds and what each says to the server (119).

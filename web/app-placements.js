@@ -115,7 +115,7 @@ export const APP_PLACEMENTS = Object.freeze([
     open_stock_sheet: 'ap.read.open_stock_sheet ap.desk.sheetNo ap.desk.saveSheet',
     register_stock_sheet: 'ap.read.register_stock_sheet ap.desk.sheetNo ap.desk.saveSheet'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'B27 S10', {
-    request_waste_approval: 'ap.read.request_waste_approval ap.desk.ask ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.desk.worth ws.field.valid_until',
+    request_waste_approval: 'ap.read.request_waste_approval ap.desk.ask ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.desk.worth ws.field.valid_until ap.make.lot',
     b04_record_disposition: 'ap.read.b04_record_disposition ap.desk.saveWaste ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'S11 B24', {
     b04_record_count: 'ap.read.b04_record_count ap.desk.saveCount ap.desk.store ap.desk.countedAt ap.desk.counted ap.desk.sheetNo',
@@ -330,7 +330,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   ...Object.fromEntries(['open_stock_sheet', 'register_stock_sheet'].map(op => [op, Object.freeze({sheet_kind: 'ap.desk.saveSheet', sheet_no: 'ap.desk.sheetNo',
     intent_id: 'ap.desk.saveSheet', expires_at: 'ap.desk.saveSheet', captured_at: 'ap.desk.saveSheet'})])),
   b04_issue_stock: Object.freeze({location_id: 'ap.desk.store', purpose_ref: 'ap.site', lines: 'ws.field.item_id ws.field.qty', actual_at: 'ap.desk.usedAt', sheet_id: 'ap.desk.sheetNo'}),
-  ...Object.fromEntries(['request_waste_approval', 'b04_record_disposition'].map(op => [op, Object.freeze({item_id: 'ws.field.item_id', uom_id: 'ws.field.qty', location_id: 'ap.desk.store',
+  ...Object.fromEntries(['request_waste_approval', 'b04_record_disposition'].map(op => [op, Object.freeze({item_id: 'ws.field.item_id', lot_id: 'ap.make.lot', uom_id: 'ws.field.qty', location_id: 'ap.desk.store',
     disposition_kind: 'ap.desk.conditionTitle', sheet_id: 'ap.desk.sheetNo', approved_limit: 'ap.desk.worth'})])),
   request_chart_definition: Object.freeze({chart_key: 'ap.chart.list', version_key: 'ap.chart.version', artifact_id: 'ap.chart.paper', artifact_hash: 'ap.chart.paper', intent_id: 'ap.chart.paper'}),
   register_chart_definition: Object.freeze({approval_id: 'ap.chart.asked', effective_from: 'ws.field.effective_from'}),

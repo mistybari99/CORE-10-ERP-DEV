@@ -1053,5 +1053,6 @@ export default {
 "ap.chart.purposeRule":["প্রতিটা নতুন হিসাবে কী লেখা হবে, তা বলুন।","প্রতিটা নতুন account-এ কী লেখা হবে, তা বলুন।","Say for each new account what it is for."],
 "ap.chart.purposeLong":["একবারে এত হিসাব নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","একবারে এত account নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","That is too much for one time. Ask for fewer new accounts now and the rest later."],
 "ap.chart.unsaid":["কীসের হিসাব, তা লেখা নেই। রাজি হওয়ার আগে জেনে নিন।","কীসের account, তা লেখা নেই। Approve করার আগে জেনে নিন।","Nobody wrote what it is for. Ask before you agree."],
-"ap.chart.newWhy":["“নতুন” লেখা হিসাবগুলো সংস্করণ {n}-এ নেই।","“New” লেখা account-গুলো version {n}-এ নেই।","Accounts marked “New” are not in version {n}.",{"params":{"n":"text"}}]
+"ap.chart.newWhy":["“নতুন” লেখা হিসাবগুলো সংস্করণ {n}-এ নেই।","“New” লেখা account-গুলো version {n}-এ নেই।","Accounts marked “New” are not in version {n}.",{"params":{"n":"text"}}],
+"ap.chart.newBooks":["“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।","“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।","Accounts marked “New” are not in the books of the company yet."]
 };

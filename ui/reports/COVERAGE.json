@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "abcfcc3cd86fa1a878b3a8d7d07e3f28fc92ad7e5c340c165d2f965945ad0847",
  "inputs": 288,
- "app_places_sha256": "00b92f7ea7cdc7b13a4bebe2168d8301bbe16e06707c1f31a5b3d84c7bcd3f52",
+ "app_places_sha256": "295cad764481e7f2164f9ee6891cf555e614821ac554ad68ee26d0a6a1e21cab",
  "viewports": [
   320,
   360,
@@ -7810,6 +7810,10 @@
     },
     {
      "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
      "all_profiles": true
     }
    ],

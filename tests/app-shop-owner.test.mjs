@@ -36,13 +36,13 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,S,P,D,Q]=[1,2,3,4,5,6,7].map(u);
   Object.assign(window,{ids:{T,E,B,S,P,D,Q},sent:[],asked:[],world:{devices:[],home:null,closed:[],drop:false,refuse:null}});
   if (before) Object.assign(world,before);
-  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','configuration','reviews',
+  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','sale','configuration','reviews',
     'operating_expenses','work_orders','stock_transfers','sales_counter','cash_drawers'];
   const commands={enroll_device:'EnrollDevice',revoke_device:'RevokeDevice',create_site:'CreateSite',configure_location:'ConfigureLocation',define_attribute:'DefineAttribute',
     provision_legal_entity:'ProvisionLegalEntity',register_role_key:'RegisterRoleKey',add_member:'AddMember',grant_support:'GrantSupport',
     grant_authority:'GrantAuthority',grant_authority_below_root:'GrantAuthority',b04_authorize_purchase:'AuthorizePurchase',request_purchase_approval:'AuthorizePurchase',
     b04_dispatch_stock:'DispatchStock',b04_manage_cash_shift:'ManageCashShift',record_yield:'RecordYield',set_business_option:'SetBusinessOption',set_account_role:'SetAccountRole',open_expense_voucher:'OpenEvidenceIntent',commit_order:'CommitOrder',
-    set_item_settings:'SetBusinessItemProfile',set_sales_settings:'SetSalesSettings',b04_record_cash_tender:'RecordCashTender'};
+    set_item_settings:'SetBusinessItemProfile',set_sales_settings:'SetSalesSettings',b04_record_cash_tender:'RecordCashTender',b04_record_verified_refund:'RecordVerifiedRefund'};
   const answers={
     hierarchy:()=>[{kind:'ENTITY',id:E,label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Demo bakery',state:'ACTIVE',subkind:'T01'},
       {kind:'SITE',id:S,parent_id:B,label:'North shop',code:'SHOP-1',subkind:'SHOP',state:'ACTIVE'},{kind:'LOCATION',id:Q,parent_id:S,label:'STORE-1',subkind:'STORE',state:'ACTIVE'}],
@@ -353,6 +353,13 @@ with sync_playwright() as p:
     show(dict(home,steps=other))
     for i,key in enumerate(('switch.set_item_settings','switch.set_sales_settings','task.TAKE_CASH','why.REVIEW_ROUTE_MISSING','why.BUSINESS_TIMEZONE_HELD','task.SWITCH_ON')): expect(path.nth(i)).to_contain_text(said('ap.home.'+key))
     expect(path.nth(0)).to_have_attribute('aria-current','step')
+    # Money for a sale and money back open at that very sale: the counter of the shop, and the voucher.
+    order='7'*8+'-7777-4777-8777-'+'7'*12
+    show(dict(home,steps=[dict(day[3],task='TAKE_CASH',op='b04_record_cash_tender',order_id=order),dict(day[3],key='sale_back',task='GIVE_CASH',op='b04_record_verified_refund',order_id=order),
+      dict(day[3],task='TAKE_CASH',op='b04_record_cash_tender',order_id='made up')]))
+    expect(path.nth(1)).to_contain_text(said('ap.home.task.GIVE_CASH'))
+    to=[path.nth(i).locator('a').first.get_attribute('href').split('/',3)[3] for i in range(3)]
+    assert to==[shop+'sales/S12/f/b04_record_cash_tender/'+order,'sales/B31/f/sale/'+order,shop+'sales/S12/f/b04_record_cash_tender'],to
     # Only what one need not do is left: the way is done, and no step is pressed on anybody.
     show(dict(home,steps=[dict(day[0],state='DONE',optional=True),day[1],day[4]]))
     expect(app.locator('.ap-home')).to_contain_text(said('ap.home.allDone'))

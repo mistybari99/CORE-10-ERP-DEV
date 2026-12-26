@@ -66,8 +66,8 @@ test('A new account gets the next free number of its kind',()=>{
 test('Whoever decides gets the accounts of the very list that was asked, and what is new in it',async()=>{
   const rows=[chart('bakery/1'),next('bakery/2'),paper('bakery/2'),request('bakery/2','SUBMITTED')], one={account_code:'1000'}, two={account_code:'5000'};
   const asked=[], ask=async input=>{ asked.push(input); return {rows:rows.map(x=>({...x,accounts:input.artifact_id===x.artifact_id && x.artifact_id ? x.kind==='CHART' ? [one] : [one,two] : null}))}; };
-  assert.deepEqual(await chartAsked(ask,{request_id:'rbakery/2',action_key:'RegisterRuleDefinition',document:null}),{accounts:[one,two],known:[one],version:2,before:1});
-  assert.deepEqual(await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{account_definition_ref:'cbakery/1'}}),{accounts:[one],known:undefined,version:1,before:undefined});
+  assert.deepEqual(await chartAsked(ask,{request_id:'rbakery/2',action_key:'RegisterRuleDefinition',document:null}),{accounts:[one,two].map(x=>({...x,purpose:undefined})),known:[{...one,purpose:undefined}],version:2,before:1});
+  assert.deepEqual(await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{account_definition_ref:'cbakery/1'}}),{accounts:[{...one,purpose:undefined}],known:undefined,version:1,before:undefined});
   asked.length=0;
   assert.equal(await chartAsked(ask,{request_id:'a rule for stock',action_key:'RegisterRuleDefinition',document:null}),null);
   assert.deepEqual(asked,[{}]);
@@ -81,17 +81,17 @@ test('What an account is for goes in with the list and comes out beside its numb
   assert.ok(many.join('\n').length<=4000 && many.length===59 && many[0].startsWith('5000: ') && many.every(x=>x.length===66));
   const row={...paper('bakery/1'),source_description:purposeText(lines)}, rows=[row,request('bakery/1','SUBMITTED',{source_description:row.source_description})];
   const got=await chartAsked(async()=>({rows:rows.map(x=>({...x,accounts:lines.map(({account_code})=>({account_code}))}))}),{request_id:'rbakery/1',action_key:'RegisterRuleDefinition'});
-  assert.deepEqual(got.accounts,[{account_code:'5110',purpose:'দোকান ভাড়া: মাসে একবার'},{account_code:'511',purpose:'Gas'},{account_code:'1000'}]);
+  assert.deepEqual(got.accounts,[{account_code:'5110',purpose:'দোকান ভাড়া: মাসে একবার'},{account_code:'511',purpose:'Gas'},{account_code:'1000',purpose:undefined}]);
 });
-test('A list that goes into the books is compared with the one the company has in them',async()=>{
-  const charts=[1,2,3].map(n=>({...chart('bakery/'+n),accounts:Array.from({length:n},(_,i)=>({account_code:String(i+1)}))})), ask=async()=>({rows:charts});
-  const plan=(entity_id,revision,n)=>({kind:'PLAN',entity_id,revision,definition_id:'cbakery/'+n}), of=async books=>{
-    const {known,before}=await chartAsked(ask,{request_id:'x',action_key:'PublishChartOfAccounts',document:{entity_id:'e',account_definition_ref:'cbakery/3'}},books); return [known?.length,before]; };
-  assert.deepEqual(await of(async()=>({rows:[plan('e','9',2),plan('e','10',1),plan('other','11',2)]})),[1,1]);     // its newest plan, ten after nine; two versions at once
-  assert.deepEqual(await of(async()=>({rows:[plan('other',1,2)]})),[undefined,undefined]);                          // its first list: nothing to compare with
-  assert.deepEqual(await of(async()=>({rows:[plan('e',1,3)]})),[undefined,undefined]);                              // it has this one already
-  assert.deepEqual(await of(async()=>null),[2,2]);                                                                 // who may not read the books: the version before
-  assert.deepEqual(await of(),[2,2]);
+test('What is new is what the server says is new, for a company beside its own books',async()=>{
+  const charts=[1,2,3].map(n=>({...chart('bakery/'+n),accounts:Array.from({length:n},(_,i)=>({account_code:String(i+1)}))})), ask=async()=>({rows:[...charts,{...chart('other/2'),accounts:[]}]});
+  const of=async (new_accounts,action_key='PublishChartOfAccounts')=>{ const x=await chartAsked(ask,{request_id:'x',action_key,new_accounts,document:{entity_id:'e',account_definition_ref:'cbakery/3'}});
+    return [x.known?.map(y=>y.account_code).join(''),x.before,x.accounts.map(y=>y.purpose ?? '-').join('|')]; };
+  // Two versions at once: each account has the words of its own paper. A text that names no account says nothing about one.
+  assert.deepEqual(await of([{account_code:'2',purpose:'1: Cash\n2: Rent'},{account_code:'3',purpose:'A list of accounts'}]),['1',undefined,'-|Rent|-']);
+  assert.deepEqual(await of([{account_code:'1',purpose:null},{account_code:'2',purpose:null},{account_code:'3',purpose:null}]),[undefined,undefined,'-|-|-']);     // the first list of a company: nothing to compare
+  assert.deepEqual(await of([]),['123',undefined,'-|-|-']);
+  for (const older of [undefined,null]) assert.deepEqual(await of(older),['12',2,'-|-|-']);          // a server that does not say: the version before
 });
 test('Accounts are added, read by another person and started on the page, and nobody meets a code of the system',()=>{
   execFileSync('python3',['-c',String.raw`
