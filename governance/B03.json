@@ -20503,6 +20503,16 @@
         "required_by": "migrations/202_b05_mfg_transform.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-152, K-153, K-174, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; a work order, its materials, its goods and a transformation name their tenant, places, goods, units, lots, papers, movements and approvals, so the pin moves 0/1607 -> 0/1684, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-076",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1dbbb6fb223dc762f7d0f803f5bd962f0e4270c279e180f9a1d252fa4aee56b7",
+        "sha256_after": "88d82454664ca96738015f1057280cabeb62c2eb8b4db61360a26d5c12517cd2",
+        "required_by": "migrations/203_b05_mfg_undo.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-174 (5), K-183, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a yield taken back and an order cancelled name their tenant, order, yield, paper, approval and receipt, and a second yield names the reversal it follows, so the pin moves 0/1684 -> 0/1696, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

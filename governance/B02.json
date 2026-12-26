@@ -4040,7 +4040,8 @@
         "199": "B04-W4-OPTIONS",
         "200": "B05-2-ORDER",
         "201": "B05-2-YIELD",
-        "202": "B05-2-TRANSFORM"
+        "202": "B05-2-TRANSFORM",
+        "203": "B05-2-UNDO"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4767,6 +4768,16 @@
           "from": "B04-ENG-LOT-DATE",
           "to": "B05-2-ORDER",
           "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._work_order_state": {
+          "from": "B05-2-YIELD",
+          "to": "B05-2-UNDO",
+          "reason": "Center K-174 (5): an order whose yield was taken back is open again, and a cancelled order is closed. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "pol.default_route_serves": {
+          "from": "B04-ENG-DEFAULT-REQUEST",
+          "to": "B05-2-UNDO",
+          "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -5280,6 +5291,12 @@
         ],
         "B05-2-YIELD": [
           "api._work_order_state"
+        ],
+        "B05-2-UNDO": [
+          "api._require_open_order",
+          "api._work_order_open_from",
+          "api._work_order_state",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {
