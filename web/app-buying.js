@@ -928,7 +928,7 @@ export function deskPage(ctx) {
           const main=row(role), own=rows.filter(x=>x.role_key===role && x.business_id && x.account_id);
           return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.role.'+role)}),
             el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
-              (state.book.requests ?? []).some(x=>x.role_key===role && openRequest(x)) ? t('ap.desk.changeAsked') : '',
+              (state.book.requests ?? []).some(x=>x.role_key===role && openRequest(x)) ? t('ap.desk.changeAsked') : (state.book.requests ?? []).some(x=>x.role_key===role && lapsed(x)) ? t('ap.desk.asked.ASK_AGAIN') : '',
               main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
               ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
             on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
@@ -957,7 +957,7 @@ export function deskPage(ctx) {
       const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[accountText(a),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
       if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
-        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : 'ap.desk.changeWhy')}) : null,
+        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : lapsed(asked) ? 'ap.desk.askAgain' : 'ap.desk.changeWhy')}) : null,
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
           : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 86400000)),
@@ -3117,7 +3117,7 @@ export function deskPage(ctx) {
       const today=(def,row)=>[says(def,row.value),t(OPTION_FROM[row.source] ?? 'ap.opt.fromStart')].filter(Boolean).join(' · ');
       const wish=(def,x,own)=>x.mode==='INHERIT' ? t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : says(def,x.mode==='NONE' ? null : x.value);
       // What was asked fits only while nobody changed the rule in between and its start is still to come.
-      const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && openRequest(x));
+      const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && (openRequest(x) || lapsed(x)));
       const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>clock());
       const head=[pick,asOfRow(new Date(state.book.as_of),reload)], def=all.find(x=>x.option_key===draft.option);
       const list=()=>{ state.draft={entity:draft.entity}; Object.assign(state,{error:null,once:{},done:null}); void work(()=>optionsPage.load()); };
@@ -3126,7 +3126,7 @@ export function deskPage(ctx) {
         const row=here(x), name=optionName(x.option_key,has);
         if (!row) return null;
         return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t(name ?? 'ap.opt.unnamed')}),name ? null : info([x.option_key,x.purpose].join(' · ')),
-          el('small',{className:'ap-card-note',text:[today(x,row),askedFor(row) ? t('ap.desk.changeAsked') : '',
+          el('small',{className:'ap-card-note',text:[today(x,row),askedFor(row) ? t(lapsed(askedFor(row)) ? 'ap.desk.asked.ASK_AGAIN' : 'ap.desk.changeAsked') : '',
             ...(row.waiting ?? []).map(n=>t('ap.desk.roleNext',{time:stamp(n.effective_from),name:wish(x,n,row.business_id)}))].filter(Boolean).join(' · ')})),
           name && on('set_business_option') ? button('ap.desk.change',()=>{ Object.assign(draft,{option:x.option_key,whole:!row.business_id,mode:'',value:'',reason:'',from:''}); Object.assign(state,{ask:false,error:null}); draw(); },
             {'aria-label':t('ap.desk.change')+' · '+t(name)}) : null);
@@ -3137,7 +3137,7 @@ export function deskPage(ctx) {
         el('option',{value:'own',text:publicName(rowOf(def.option_key,r.business)?.business_label) || t('ap.opt.thisBusiness'),selected:own}),el('option',{value:'all',text:t('ap.desk.roleAll'),selected:!own})))
         : own ? null : facts([['ap.desk.roleFor',t('ap.desk.roleAll')]]);
       const now=facts([['ap.opt.today',today(def,row)]]);
-      if (asked && fits(asked,row)) return wrap(...head,...title,who,now,
+      if (openRequest(asked) && fits(asked,row)) return wrap(...head,...title,who,now,
         facts([['ap.opt.asked',wish(def,asked.asked,own)],['ws.field.effective_from',asked.asked.effective_from ? stamp(asked.asked.effective_from)+' · '+t('ap.dhaka') : ''],['ws.field.reason',asked.asked.reason]]),
         waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.state==='APPROVED' && asked.review_id ? asked.mine ? [submit('ap.desk.changeNow',()=>void work(async()=>{
           state.done=await send('set_business_option',{...asked.asked,review_id:asked.review_id},state.scope);
@@ -3147,7 +3147,7 @@ export function deskPage(ctx) {
       const choices=def.value_kind==='BOOL' ? [['true',t('ws.yes')],['false',t('ws.no')],...back] : [['VALUE',t('ap.opt.limit')],...(def.none_allowed ? [['NONE',t('ap.opt.none')]] : []),...back];
       if (choices.length===1) draft.mode='VALUE';
       const number=def.value_kind!=='BOOL' && draft.mode==='VALUE';
-      return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t('ap.no.changed')}) : null,
+      return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t(fits(asked,row) ? 'ap.desk.askAgain' : 'ap.no.changed')}) : null,
         choices.length>1 ? field('mode',t('ap.opt.asked'),select('mode',choices,draft.mode,x=>{ draft.mode=x; state.ask=false; draw(); })) : null,
         number ? field('value',t(def.value_kind==='AMOUNT' ? 'ap.cost.amount' : 'ap.opt.limit')+(def.value_kind==='AMOUNT' ? ' · '+currency : def.value_kind==='PERCENT' ? ' · %' : ''),numeric('value',draft.value,x=>{ draft.value=x; })) : null,
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',oninput:e=>{ draft.from=e.target.value; }}),t('ap.opt.fromHint')),
