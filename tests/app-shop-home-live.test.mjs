@@ -117,7 +117,7 @@ def journey(browser,info):
     job=page.locator('.ap-job')
     job.locator('#job-who').select_option(info['clerk'])
     barred=job.locator('#job-who option:disabled').all_inner_texts()
-    assert len(barred)==3 and all(w('ap.job.approves') in x for x in barred),barred
+    assert len(barred)==1 and all(w('ap.job.approves') in x for x in barred),barred
     job.locator('#job-kind').select_option('SELLER')
     rights=job.locator('[data-right]')
     expect(rights).to_have_count(15)

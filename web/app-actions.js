@@ -696,7 +696,7 @@ export function jobSheet(ctx) {
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
   // Who approves in the demo cannot also sell: the server then holds the next change of the demo's people.
-  const approves=x=>['APPROVER','REGISTRAR','CHECKER'].includes(x.part), members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
+  const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
   const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
   const key=x=>x.place_id+' '+x.action_key, has=x=>job.done?.has(key(x)) || job.held?.has(key(x)), left=rights.filter(x=>!has(x));
   // What this person holds there already is not given twice. A list that does not open leaves the question to the server.
