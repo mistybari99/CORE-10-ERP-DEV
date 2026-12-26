@@ -23,7 +23,7 @@ import {settingsArtifactBytes,createApprovalSettingsService} from '../../src/app
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../../src/restricted-runtime-postgres.ts';
 import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
-import {provisionIsolation} from '../../tests/lib-synthetic-root.mjs';
+import {platformGrant,provisionIsolation,syntheticRoot} from '../../tests/lib-synthetic-root.mjs';
 
 export const ROUTE_MEMBERS=['req','sign','publisher','adopter','rev1','rev2'];
 export const DAY=86_400_000;
@@ -198,7 +198,8 @@ export async function moneyPolicies(H,A,actions,currency) {
 // Every step goes through the console, each by its own signed-in person, with the values the read method_definitions shows that person.
 // Harness, not product: the platform root with its two grants, and the release row, which a deployment writes (049).
 export const VALUATION={action:'ApproveOpening',schema:'c10.stock-valuation-method.r1',method:'MOVING_AVERAGE'};
-export async function registerMethod(H,{T,R,who,registrar,checker,done,send,read,review}) {
+// `capability` false: another workspace of this database already had it registered; the platform has one of each (053).
+export async function registerMethod(H,{T,R,who,registrar,checker,done,send,read,review,capability=true}) {
   const {admin,P,key}=H,sha=b=>createHash('sha256').update(b).digest('hex'),until=()=>new Date(Date.now()+3600000).toISOString();
   // every value below is one the page shows to that person
   const row=async(k,kind)=>{const rows=(await read(k,'method_definitions')).rows.filter(r=>r.kind===kind);if(rows.length!==1)throw new Error(k+' '+kind+' '+JSON.stringify(rows));return rows[0];};
@@ -217,12 +218,15 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,read
   const document={family_key:'method_version_ref',...names,handler_key:h.handler_key};
   if(h.action_key!==VALUATION.action||h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
   const refused_method=await paper(h.version_key,{...document,method:'FIFO'}).then(()=>null,e=>{if(!e.refusal)throw e;return e.refusal;});
-  const doc=await paper(h.version_key,{...document,method:VALUATION.method}),release=await row(who,'RELEASE');
-  await done(who,'record_release_evidence',{release_id:release.id,environment:release.environment,artifact_id:doc.artifact_id,artifact_hash:doc.hash,test_key:'demo.slice1.release',result:'PASS'});
-  const proof=await row(checker,'PROOF');
-  await done(checker,'review_capability_registration',{registration_digest:proof.digest,decision:'APPROVE',reason:'synthetic capability review',valid_until:until()});
-  const reviewed=await row(registrar,'REVIEW');
-  await done(registrar,'register_capability',{action_key:h.action_key,handler_key:h.handler_key,schema_version:h.schema_version,proof_id:proof.id,review_id:reviewed.id});
+  const doc=await paper(h.version_key,{...document,method:VALUATION.method});
+  if(capability){
+    const release=await row(who,'RELEASE');
+    await done(who,'record_release_evidence',{release_id:release.id,environment:release.environment,artifact_id:doc.artifact_id,artifact_hash:doc.hash,test_key:'demo.slice1.release',result:'PASS'});
+    const proof=await row(checker,'PROOF');
+    await done(checker,'review_capability_registration',{registration_digest:proof.digest,decision:'APPROVE',reason:'synthetic capability review',valid_until:until()});
+    const reviewed=await row(registrar,'REVIEW');
+    await done(registrar,'register_capability',{action_key:h.action_key,handler_key:h.handler_key,schema_version:h.schema_version,proof_id:proof.id,review_id:reviewed.id});
+  }
   // 2. the method: its document, the request, the reviews by other people, the registration
   const {request_id}=await done(who,'request_method_definition',{...names,artifact_id:doc.artifact_id,artifact_hash:doc.hash,intent_id:doc.intent_id,valid_until:until()});
   await review(request_id);
@@ -230,4 +234,140 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,read
   const {definition_id}=await done(who,'register_method_definition',{approval_id:(await row(who,'REQUEST')).approval_id,effective_from:new Date(Date.now()+1500).toISOString()});
   await new Promise(r=>setTimeout(r,1700));
   return {definition_id,requester:P[who],reviewers:decisions.map(d=>d.reviewer_id),refused_method};
+}
+
+// ---- a new workspace from zero (C10-FLOW, H-21.39 (4) (5)): nothing of the demo seed or of the demo members option ----
+// What a deployment writes, and no command of a person (disclosed): the synthetic platform root and its grants, the catalogue row of a READY profile
+// (043 B-3), the sign-ins, and the reserved row of the workspace with its root scope. Then api.provision_independent_tenant makes the first owner, and
+// everything else is a command of a signed-in member. Where no public command serves yet, the step is named in `stops` and a synthetic publisher
+// bridges it, so that the rest of the path is still proved; when the command opens, the stop goes away by itself.
+export async function platformStaff(H,{operator,reviewer,registrar,checker}) {
+  const {admin,as,S,P,key,PLAN}=H,root=await syntheticRoot(admin),profile=uuid();
+  for(const [who,c] of [[operator,'ProvisionTenant'],[reviewer,'ReviewTenantProvisioning'],[operator,'TransitionActivationLane'],[reviewer,'ReviewActivationLane'],
+    [registrar,'RegisterCapability'],[checker,'ReviewCapabilityRegistration']])await platformGrant(admin,root,{principal:P[who],capability:c});
+  await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${profile},1,now(),now(),'synthetic-any-shop',${admin.json({family:'PROFILE',
+    schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2026-01-01T00:00:00Z',parameters:{profile_key:'synthetic-any-shop',required_methods:[],conditional_methods:[],
+    excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+  const reviewed=async(action,digest)=>(await as(reviewer,tx=>tx`SELECT review_id FROM api.review_platform_command(${S(reviewer)},${action},${digest},'APPROVE','synthetic review',${new Date(Date.now()+3600000)})`))[0].review_id;
+  const [{d:lane}]=await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOARDING','ACTIVE',0::bigint)::text d`,id=await reviewed('TransitionActivationLane',lane);
+  await as(operator,tx=>tx`SELECT * FROM api.transition_activation_lane(${S(operator)},'INDEPENDENT_ONBOARDING','ACTIVE',0::bigint,${id}::uuid,${key('lane')})`);
+  // the reserved workspace, and its first owner by the public command after another person's review
+  const provision=async(owner,name)=>{
+    const T=uuid(),R=uuid(),since=new Date(Date.now()-86400000);
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
+        VALUES (${T},1,${since},${since},${name},${PLAN},'RESERVED',${'new-'+T.slice(0,8)},${P[owner]},${createHash('sha256').update(T).digest('hex')})`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${R},${T},'TENANT',${since})`;
+      await tx`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${T}`;});
+    const consent=(await makeFixtures(admin,P[owner]).seedEvidence(T,R,new Date(Date.now()-3600000),{key:'consent',body:'{"consent":"synthetic"}'})).artifact;
+    const [{d}]=await admin`SELECT api._independent_provisioning_digest(${T}::uuid,${consent}::uuid)::text d`,ok=await reviewed('ProvisionTenant',d);
+    await as(operator,tx=>tx`SELECT * FROM api.provision_independent_tenant(${S(operator)},${T}::uuid,${ok}::uuid,${consent}::uuid,${key('prov')})`);
+    // the release record that a method is proved against (049: a deployment writes it)
+    await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
+      VALUES (${uuid()},${T},1,now(),now(),'new-workspace',${'1'.repeat(64)},${'2'.repeat(40)},${'3'.repeat(64)},'SYNTHETIC-LOCAL')`;
+    return {T,R};};
+  return {provision,profile};
+}
+
+// One workspace of any trade, from its reserved row to a shelf that can take goods. `spec` says everything the engine must not assume:
+//   {key,name,entity:{name,currency,country,timezone,locale,year:[first,last]},businesses:[{key,name,sites:[{code,name,kind,store}]}],
+//    units:[[code,dimension,digits]],accounts:[[code,kind,role?]],conversions:[[from,to,n,d]],parties:[[key,name,role]],
+//    items:[{key,name,unit,kind?,use:{<business key>:{...profile}}}],staff:[...names of clerks]}
+// People: <key>_owner (first owner), <key>_partner, <key>_approver, the clerks, and the platform's registrar and checker as members without a right.
+export async function newWorkspace(H,platform,route,spec,{registrar,checker}) {
+  const {admin,bearer,key,P,S,as}=H,who=n=>spec.key+'_'+n,owner=who('owner'),partner=who('partner'),approver=who('approver'),clerks=(spec.staff??[]).map(who),stops={};
+  const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000).replace(/\.\d+Z$/,'Z'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const {T,R}=await platform.provision(owner,spec.name),fail=(w,op,r)=>Object.assign(new Error(spec.key+': '+w+' '+op+' '+r.status+' '+JSON.stringify(r.body)),{reason:r.body.reason});
+  const call=async(w,op,input={},scope=R,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(w),body:{tenant_id:T,scope_id:scope,input,...extra}});
+  const send=(w,op,input,scope,k=key(op))=>call(w,op,input,scope,{idempotency_key:k});
+  const done=async(w,op,input,scope,k)=>{const r=await send(w,op,input,scope,k);if(r.status!==200)throw fail(w,op,r);return r.body.receipt;};
+  const read=async(w,op,input,scope)=>{const r=await call(w,op,input,scope);if(r.status!==200)throw fail(w,op,r);return r.body;};
+  const review=async id=>{const r=(await read(approver,'reviews')).rows.find(x=>x.id===id||x.request_id===id);if(!r)throw new Error(spec.key+': the approver does not see '+id);
+    await done(approver,'review_approve',{request_id:id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+      route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});};
+  // nobody gives oneself a right (051): the Owner gives the partner's, the partner gives the Owner's
+  const give=async(from,to,actions,place)=>{for(const action_key of actions)await done(from,place?'grant_authority_below_root':'grant_authority',{subject_id:P[to],action_key,...(place?{place_id:place}:{}),
+    valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});};
+  const scopeOf=async(kind,column,id)=>(await admin.unsafe(`SELECT id FROM iam.scope_registry WHERE tenant_id=$1 AND scope_kind=$2 AND ${column}=$3`,[T,kind,id]))[0].id;
+
+  // the people
+  for(const w of [partner,approver,...clerks,registrar,checker])await done(owner,'add_member',{principal_id:P[w]});
+  await give(owner,partner,['GrantAuthority']);await give(owner,approver,['ReviewAction','TransitionRequest']);
+  await give(partner,owner,['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ConfigureLocation','RegisterParty','RegisterItem','PublishConversion',
+    'OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence','ApproveOpening','PublishChartOfAccounts','DefineFiscalPeriod','SetAccountRole',
+    'AuthorizePurchase','RegisterBankAccount','RecordManualBankTender']);
+  // the legal entity, its businesses, their sites and stores
+  const e=spec.entity,from=now(-50),{entity_id:entity}=await done(owner,'provision_legal_entity',{legal_name:e.name,base_currency:e.currency,jurisdiction_key:e.country,effective_from:from});
+  const leaf=await scopeOf('ENTITY','entity_id',entity),businesses={},sites={},units={},items={},parties={},accounts={};await wait(100);
+  for(const b of spec.businesses){
+    const {business_id:id}=await done(owner,'provision_business',{entity_id:entity,business_name:b.name,profile_version_id:platform.profile,locale:e.locale,base_currency:e.currency,timezone:e.timezone,effective_from:now(-50)});
+    businesses[b.key]={id,scope:await scopeOf('BUSINESS','business_id',id)};await wait(100);
+    for(const s of b.sites){
+      const {site_id}=await done(owner,'create_site',{business_id:id,site_name:s.name,site_kind:s.kind,site_code:s.code,effective_from:now(-50)});await wait(100);
+      const {location_id}=await done(owner,'configure_location',{site_id,location_code:s.store,location_kind:'STORE',effective_from:now(-50)});
+      sites[s.code]={id:site_id,scope:await scopeOf('SITE','site_id',site_id),place:location_id,code:s.code,store:s.store,name:s.name,business:b.key};
+    }
+  }
+  // units: no public writer yet
+  for(const [code,dimension,digits] of spec.units){
+    const r=await send(owner,'publish_unit',{});if(r.status===200)throw new Error('PublishUnit is open now: call it here');stops.units=r.body.reason;
+    units[code]=(await admin`SELECT api._publish_synthetic_unit(${T}::uuid,${code},${dimension},${digits}::integer) id`)[0].id;
+  }
+  // the fiscal year, asked for by the Owner and approved by another person
+  await give(partner,owner,['DefineFiscalPeriod','PublishChartOfAccounts','SetAccountRole'],leaf);
+  const [starts_on,ends_on]=e.year,asked=await send(owner,'b04_request_period_approval',{entity_id:entity,starts_on,ends_on,reason:'কাল্পনিক অর্থবছর',valid_until:until()});
+  if(asked.status===200){await review(asked.body.receipt.request_id);
+    const [{id:review_id}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${asked.body.receipt.request_id} ORDER BY reviewed_at DESC LIMIT 1`;
+    await done(owner,'b04_define_fiscal_period',{entity_id:entity,starts_on,ends_on,review_id},leaf);}
+  else{stops.fiscal_year=asked.body.reason??asked.body.code;await admin`SELECT api._publish_synthetic_fiscal_period(${T}::uuid,${entity}::uuid,${starts_on}::date,${ends_on}::date)`;}
+  Object.assign(stops,await chartOfAccounts());
+  for(const a of await admin`SELECT id,account_code FROM fin.account WHERE tenant_id=${T}`)accounts[a.account_code]=a.id;
+  for(const [code,,role_key] of spec.accounts)if(role_key)await done(owner,'set_account_role',{entity_id:entity,role_key,account_id:accounts[code],expected_revision:0,effective_from:now(-1000)},leaf);
+
+  // what the workspace deals in, and what each of its businesses does with it
+  for(const [k,party_name,role_key] of spec.parties)parties[k]=(await done(owner,'register_party',{party_name,role_key})).party_id;
+  for(const [a,b,numerator,denominator] of spec.conversions??[])await done(owner,'publish_conversion',{from_uom_id:units[a],to_uom_id:units[b],numerator,denominator,rounding:'HALF_EVEN',effective_from:now(-1000)});
+  for(const i of spec.items){
+    const id=(await done(owner,'register_item',{item_name:i.name,item_kind:i.kind??'GOODS',base_uom_id:units[i.unit]})).item_id;
+    items[i.key]={id,name:i.name,uom:units[i.unit],unit:i.unit,code:(await admin`SELECT item_code c FROM mdm.item WHERE id=${id}`)[0].c};
+  }
+  // C-311 SetBusinessItemProfile is HELD in the registry until K-200; the command itself is the public one, called by the Owner
+  const [held]=await admin`SELECT handler_migration h FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
+  if(held){stops.item_profile='ACTION_HELD';await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${held.h},'999')`;}
+  else if(platform.itemProfileBridged)stops.item_profile='ACTION_HELD';
+  if(held)platform.itemProfileBridged=true;                                    // the registry is one for the whole database
+  const profile=async(b,item,use)=>{const q={business_id:businesses[b].id,item_id:items[item].id,expected_revision:0,roles:['SELLABLE'],can_buy:true,can_sell:true,can_stock:true,can_manufacture:false,can_rent:false,
+      can_maintain:false,accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:items[item].uom,
+      purchase_uom_id:items[item].uom,sales_uom_id:items[item].uom,effective_from:now(150),...use};
+    for(const k of ['purchase_uom_id','sales_uom_id'])q[k]=units[q[k]]??q[k];
+    return as(owner,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(owner)},${T}::uuid,${tx.json(q)},${key('profile')})`);};
+  for(const k of Object.keys(businesses))await give(partner,owner,['SetBusinessItemProfile'],businesses[k].scope);
+  for(const i of spec.items)for(const [b,use] of Object.entries(i.use))await profile(b,i.key,use);
+  await wait(200);
+  const accountOf=Object.fromEntries(spec.accounts.filter(a=>a[2]).map(([code,,role])=>[role,code]));
+  return {T,R,key:spec.key,accountOf,currency:e.currency,timezone:e.timezone,owner,partner,approver,clerks,entity,leaf,businesses,sites,units,items,parties,accounts,stops,call,send,done,read,review,give,profile,now,until};
+
+  // the chart of accounts: its paper through the console, the request and the registration by the public commands of 053 (no console page yet)
+  async function chartOfAccounts() {
+    const version='shop/1',schema='b04.chart_of_accounts.r1',family='account_definition_ref',bytes=Buffer.from(JSON.stringify({schema_version:schema,chart_key:'shop',scope_id:R,
+      accounts:spec.accounts.map(([account_code,account_kind])=>({account_code,account_kind,currency:null,parent_code:null}))})),hash=createHash('sha256').update(bytes).digest('hex');
+    const opened=await send(owner,'open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('chart'),target_key:family,version_key:version,target_digest:hash,expires_at:until()});
+    const paper=opened.status===200?await send(owner,'register_rule_definition_evidence',{intent_id:opened.body.receipt.intent_id,quarantine_id:uuid(),expected_content_hash:hash,
+      captured_at:now(-1000).replace(/\.\d+Z$/,'Z'),source_description:'কাল্পনিক হিসাবের খাতা',content_base64:bytes.toString('base64')}):opened;
+    const bridge=async stop=>{for(const [code,kind] of spec.accounts)await admin`SELECT api._publish_synthetic_account(${T}::uuid,${entity}::uuid,${code},${kind},NULL::text)`;return stop;};
+    if(paper.status!==200)return bridge({chart_paper:paper.body.reason??paper.body.code});
+    let request;
+    try{request=await as(owner,tx=>tx`SELECT * FROM api.request_method_definition(${S(owner)}::text,${T}::uuid,${R}::uuid,${family}::text,'shop',${version}::text,${schema}::text,
+      ${paper.body.receipt.artifact_id}::uuid,${hash}::text,${opened.body.receipt.intent_id}::uuid,${until()}::timestamptz,${key('ask')}::text)`.then(r=>r[0]));}
+    catch(x){return bridge({chart_request:x.message.split(':').slice(0,2).join(':')});}
+    await review(request.request_id);
+    const [{id:approval}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${request.request_id} ORDER BY reviewed_at DESC LIMIT 1`;
+    const {definition_id}=await as(owner,tx=>tx`SELECT * FROM api.register_method_definition(${S(owner)}::text,${T}::uuid,${R}::uuid,${family}::text,${approval}::uuid,${new Date(Date.now()+300)}::timestamptz,
+      NULL::timestamptz,${key('reg')}::text)`.then(r=>r[0]));await wait(500);
+    const plan={entity_id:entity,revision:0,account_definition_ref:definition_id,effective_from:starts_on},ask=await send(owner,'b04_request_chart_approval',{...plan,reason:'কাল্পনিক হিসাবের খাতা',valid_until:until()});
+    if(ask.status!==200)return bridge({chart_publish:ask.body.reason??ask.body.code});
+    await review(ask.body.receipt.request_id);
+    const [{id:review_id}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${ask.body.receipt.request_id} ORDER BY reviewed_at DESC LIMIT 1`;
+    await done(owner,'b04_publish_chart_of_accounts',{...plan,review_id},leaf);return {};
+  }
 }

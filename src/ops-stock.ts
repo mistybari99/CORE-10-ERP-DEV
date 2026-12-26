@@ -18,7 +18,18 @@ export function validCountLines(value:unknown,uuid:(v:unknown)=>boolean):boolean
     new Set(lines.map(l=>String(l.account_id).toLowerCase())).size===lines.length;
 }
 
-const SHEET=['ISSUE','WASTE','COUNT'] as const;
+// Goods sent to another place: what and how much. What arrived, came back or is lost: which part of the shipment and how much of it, each part once.
+const lineRows=(value:unknown,keys:string,uuid:(v:unknown)=>boolean)=>rows(value,keys)&&(value as Record<string,unknown>[]).every(l=>uuid(l.item_id)&&uuid(l.uom_id)&&
+  typeof l.qty==='string'&&QTY.test(l.qty)&&/[1-9]/.test(l.qty));
+export const validTransferLines=(value:unknown,uuid:(v:unknown)=>boolean):boolean=>lineRows(value,'item_id,qty,uom_id',uuid);
+export function validArrivalLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  if(!lineRows(value,'item_id,qty,source_line_id,uom_id',uuid))return false;
+  const lines=value as Record<string,unknown>[];
+  return lines.every(l=>uuid(l.source_line_id))&&new Set(lines.map(l=>String(l.source_line_id).toLowerCase())).size===lines.length;
+}
+
+const SHEET=['ISSUE','WASTE','COUNT','TRANSFER_OUT','TRANSFER_IN','TRANSFER_SETTLE'] as const;
+const rest={transfer_id:'uuid',settlement_kind:['RECEIVED_LATER','RETURNED','LOST'],lines:'arrival_lines',reason:'text',actual_at:'instant',sheet_id:'uuid'} as const;
 const waste={item_id:'uuid',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
 const difference={count_id:'uuid',discrepancy_ids:'uuid_list',reason:'text'} as const;
 
@@ -41,8 +52,13 @@ export const STOCK_OPS = {
   stock_counts:R({count_id:'uuid?',after_count_id:'uuid?'}),
   request_count_approval:{...C('ApproveCountAdjustment',{...difference,approved_limit:'decimal',valid_until:'instant'}),requiresReads:['stock_counts']},
   b04_approve_count_adjustment:{...C('ApproveCountAdjustment',difference),requiresReads:['stock_counts']},
-  b04_confirm_receipt:H('ConfirmReceipt','STOCK_SOURCE_NOT_ADMITTED'),
-  b04_dispatch_stock:H('DispatchStock','STOCK_SOURCE_NOT_ADMITTED'),
+  // W-03 (224, 225): goods go from one place of a business to another. Who sends names the places and the goods, who receives says what arrived, and the rest is settled
+  // by two people. The number of the shipment and of its lines is made here, and the amount of the approval is worked out from the books: nobody types them.
+  stock_transfers:R({after_transfer_id:'uuid?',show:'key?'}),
+  b04_dispatch_stock:{...C('DispatchStock',{from_location_id:'uuid',to_location_id:'uuid',lines:'transfer_lines',dispatched_at:'instant',sheet_id:'uuid'}),requiresReads:['stock_transfers','stock_places']},
+  b04_confirm_receipt:{...C('ConfirmReceipt',{transfer_id:'uuid',lines:'arrival_lines',received_at:'instant',sheet_id:'uuid'}),requiresReads:['stock_transfers']},
+  request_transfer_settlement_approval:{...C('SettleTransfer',{...rest,valid_until:'instant'}),requiresReads:['stock_transfers']},
+  b04_settle_transfer:{...C('SettleTransfer',rest),requiresReads:['stock_transfers']},
   // Goods used up at the site they leave: purpose_ref is that site (K-152 (1)); any other purpose is held by the writer.
   b04_issue_stock:{...C('IssueStock',{location_id:'uuid',purpose_ref:'uuid',lines:'issue_lines',actual_at:'instant',sheet_id:'uuid'}),requiresReads:['stock_places']},
   b04_move_stock_within_site:H('MoveStockWithinSite','STOCK_SOURCE_NOT_ADMITTED'),
