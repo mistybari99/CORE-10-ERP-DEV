@@ -153,6 +153,11 @@ def journey(browser,info,server):
     tap(page,'ap.desk.giveOrder')
     says(page,w('ap.desk.orderGiven'))
     shot(page,'order')
+    # The order is one step of a longer way. One press leads to the home, and the home knows already that the goods are next.
+    with page.expect_response(origin+'/api/v1/workspace/business_home') as home: page.get_by_role('link',name=w('ap.open.home'),exact=True).click()
+    expect(page).to_have_url(origin+'/#/b/'+business)
+    assert {x['key']:x['state'] for x in home.value.json()['steps']}['order']=='DONE',home.value.text()
+    expect(page.locator('.ap-path li').nth(2)).to_contain_text(w('ap.home.state.DONE'))
     page.close()
 
     # S07: who receives goods works at one site, sees no price, and needs an approval for more than was ordered.
@@ -171,6 +176,7 @@ def journey(browser,info,server):
     tap(page,'ap.desk.reviewReceipt')
     tap(page,'ap.desk.saveReceipt')
     says(page,w('ap.desk.receiptSaved'))
+    expect(page.get_by_role('link',name=w('ap.open.home'),exact=True)).to_have_attribute('href','#/b/'+business)      # from the page of a shop too
     page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07')
     expect(page.locator('#app')).to_contain_text('DN-৭')
     shot(page,'receipts')

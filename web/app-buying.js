@@ -956,8 +956,10 @@ export function deskPage(ctx) {
   const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>clock() ? at : null; };
   const submit=(text,run)=>el('button',{type:'button',className:'ap-button ap-buy-send',text:t(text),disabled:offline(),onclick:run});
   const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
+  // What is done here is one step of a longer way: the home of the business says what comes next and who does it.
+  const turn=()=>ctx.home ? ctx.open(ctx.home,t('ap.open.home')) : null;
   const done=(word,receipt,...rest)=>(state.told=true,wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
-    receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest));
+    receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest,turn()));
   // Who decides next. The request and its two reviewers live in the approvals list.
   // An approval has an end. After it the server still says APPROVED but refuses the work, so the page looks at the end itself.
   const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=clock();
@@ -3378,7 +3380,7 @@ export function deskPage(ctx) {
         el('p',{className:'ap-lead',text:t(kind.lead)}),several ? null : facts([['ap.method.rule',t(kind.name)]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
         el('p',{text:t(kind.after)}),kind.op && ctx.business && deskReady(catalog,kind.op) ? ctx.open({level:'b',business:ctx.business,hub:kind.next[0],screen:kind.next[1],op:kind.op},t('ap.read.'+kind.op))
-          : r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
+          : r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),turn(),again);
       const list=el('ol',{className:'ap-rows'},RULE_STEPS.map((name,i)=>el('li',{className:'ap-report-row','aria-current':name===step?'step':null},
         el('strong',{text:num(i+1)+' · '+t('ap.method.'+name)}),el('span',{text:t('ap.method.'+(did[name]?'done':name===step?'now':'later'))}))));
       if (step==='drift') return wrap(...head,el('p',{className:'ap-note',role:'alert',text:t('ap.method.drift')}),again);
@@ -3427,7 +3429,7 @@ export function deskPage(ctx) {
           submit('ap.method.startNow',act(()=>send('register_method_definition',once('start',()=>({approval_id:request.approval_id,effective_from:server(20000)})))))]
           : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}))
       };
-      return wrap(...head,list,state.may || step==='start' && !state.mine ? steps[step]() : card(mayNot),again);
+      return wrap(...head,list,state.may || step==='start' && !state.mine ? steps[step]() : card(mayNot),turn(),again);
     }};
 
   // ------------------------------------------------------------------ O23: which accounts the books have, and how a new one comes in (K-189 (2), K-196)
@@ -4051,7 +4053,7 @@ export function deskPage(ctx) {
     },
     view() {
       // Who writes the list may not be allowed to read its plan. The home of the business says whose turn it is.
-      if (state.done) return done('ap.open.saved',state.done,el('p',{text:t('ap.open.next')}),ctx.open({level:'b',business:r.business},t('ap.open.home')));
+      if (state.done) return done('ap.open.saved',state.done,el('p',{text:t('ap.open.next')}));
       const {book}=state, places=book.places, back=button('ap.again',()=>void work(()=>sheet.load()));
       const lots=book.goods.filter(x=>x.by_lot===true);
       const lead=[el('p',{className:'ap-lead',text:t('ap.open.lead')}),facts([['ap.desk.entity',publicName(book.entity_label)]]),

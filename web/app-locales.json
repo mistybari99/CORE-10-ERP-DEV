@@ -14162,6 +14162,7 @@
   "ap.off.stays": {"type": "label", "terms": [], "EN": "No money moves. The bill is owed again, and this money waits for another bill of the same site.", "BN": "কোনো টাকা নড়বে না। বিলটি আবার বাকি হবে, আর এই টাকা একই শাখার অন্য বিলের অপেক্ষায় থাকবে।", "ENG_BNG": "কোনো টাকা নড়বে না। Bill-টি আবার বাকি হবে, আর এই টাকা একই site-এর অন্য bill-এর অপেক্ষায় থাকবে।"},
   "ap.no.offChanged": {"type": "label", "terms": [], "EN": "The account for money paid in advance was changed after this was asked. Ask again.", "BN": "অনুমোদন চাওয়ার পরে অগ্রিমের হিসাব বদলেছে। আবার অনুমোদন চান।", "ENG_BNG": "Approval চাওয়ার পরে advance-এর account বদলেছে। আবার approval চান।"},
   "ap.no.offHeld": {"type": "label", "terms": [], "EN": "This payment cannot be taken off its bill here.", "BN": "এই পেমেন্ট এখান থেকে বিলের বাইরে তোলা যায় না।", "ENG_BNG": "এই payment এখান থেকে bill-এর বাইরে তোলা যায় না।"},
-  "ap.off.all": {"type": "label", "terms": [], "EN": "All suppliers", "BN": "সব সরবরাহকারী", "ENG_BNG": "সব supplier"}
+  "ap.off.all": {"type": "label", "terms": [], "EN": "All suppliers", "BN": "সব সরবরাহকারী", "ENG_BNG": "সব supplier"},
+  "ap.home.startsSelf": {"type": "label", "terms": [], "EN": "Starts by itself, nobody has to do anything", "BN": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না", "ENG_BNG": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না"}
  }
 }

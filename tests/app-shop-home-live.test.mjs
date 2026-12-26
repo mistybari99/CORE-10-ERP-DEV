@@ -109,6 +109,8 @@ def journey(browser,info,sql):
     rule.locator('.ap-buy-send').click()
     page.wait_for_function("location.hash.includes('/opening/B12')")
     expect(page.locator('#app')).to_contain_text(w('ap.method.proof'))
+    expect(page.locator('.ap-title')).to_have_text(w('ap.read.method_definitions'))      # a step of the rule is named after its page, not 'a task'
+    expect(page.get_by_role('link',name=w('ap.open.home'),exact=True)).to_have_attribute('href','#/b/'+business)
     shot(page,'home-clerk-rule')
     page.close()
 

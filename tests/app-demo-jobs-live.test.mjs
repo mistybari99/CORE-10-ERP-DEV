@@ -83,6 +83,7 @@ def journey(browser,info,again):
     shot(owner,'home-job')
     step.get_by_role('button',name=w('ap.home.giveJob',job=w('ap.job.SELLER')),exact=True).click()
     sheet=owner.locator('.ap-job')
+    expect(owner.locator('.ap-title')).to_have_text(w('ap.job.title'))
     expect(sheet.locator('#job-who')).to_have_value(info['people']['CLERK'])
     expect(sheet.locator('#job-kind')).to_have_value('SELLER')
     if sheet.locator('#job-site').count(): expect(sheet.locator('#job-site')).to_have_value(site)
