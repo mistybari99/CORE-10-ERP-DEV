@@ -372,7 +372,7 @@ export const APP_SCREENS = Object.freeze({
     request_operating_expense_approval: ['operating_expenses'], b04_record_operating_expense: [],
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
-  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
+  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   recipes: group('B04', 'recipes', 'PublishRecipeBOM', {request_recipe: ['recipes'], publish_recipe: ['recipes']}),
