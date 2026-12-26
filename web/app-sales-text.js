@@ -795,5 +795,6 @@ export default {
 "ap.move.sentAlready":["এই কাগজে মাল আগেই পাঠানো হয়েছে। আবার পাঠানোর আগে তালিকাটা দেখুন।","এই কাগজে মাল আগেই পাঠানো হয়েছে। আবার পাঠানোর আগে list-টা দেখুন।","Goods were sent with this paper already. Look at the list before you send again."],
 "ap.desk.askAgain":["যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চান।","যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চান।","Who approved this may no longer approve, so it does not count. Ask again."],
 "ap.desk.asked.ASK_AGAIN":["আবার চান",0,"Ask again"],
-"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."]
+"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."],
+"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"]
 };

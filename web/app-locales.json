@@ -13678,6 +13678,7 @@
   "ap.no.worthNow": {"type": "label", "terms": [], "EN": "The goods are worth more now than what was approved. Ask again.", "BN": "মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।", "ENG_BNG": "মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।"},
   "ap.job.untilDay": {"type": "label", "terms": [], "params": {"time": "text"}, "EN": "Until {time}", "BN": "{time} পর্যন্ত", "ENG_BNG": "{time} পর্যন্ত"},
   "ap.job.barred": {"type": "label", "terms": [], "EN": "Barred", "BN": "বারণ আছে", "ENG_BNG": "বারণ আছে"},
-  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"}
+  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"},
+  "ap.option.production.yield_tolerance_percent": {"type": "label", "terms": [], "EN": "How far the materials may differ from the recipe without approval", "BN": "রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না", "ENG_BNG": "Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না"}
  }
 }
