@@ -1,11 +1,11 @@
-// B04 engine, account roles (migration 124 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
+// B04 engine, account roles (migrations 124, 174 and 189 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
 // chart a legal entity, or one business of it, uses for each role an engine command posts to. Center H-20.3, H-21.2(a), H-21.5, D-03. Real
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ar).
 //   AR-01  structure: the command (definer-owned, pinned search_path, EXECUTE for the application writer only), the private resolver, K-1
 //          SUPPORTED NONMONETARY, K-5 MANDATORY; the table: forced row security, append-only, INSERT for the definer only, both policies on the
 //          live marker, every foreign key led by an index; nothing replaced.
 //   AR-02  no live marker: malformed 23514; a granted, valid call is HELD; nothing written.
-//   AR-03  the worked example: the entity's default for all nine roles; every business resolves it; one row, receipt and audit row per call.
+//   AR-03  the worked example: the entity's default for all twelve roles (174 adds the three of a sale); every business resolves it; one row, receipt and audit row per call.
 //   AR-04  a business's own account goes first, only for that business and only for that role; cleared, it is the entity's default again; set
 //          again it counts again.
 //   AR-05  never a guess: a role without an account, before its start, for another entity or with an account that is no longer active: HELD by
@@ -34,7 +34,7 @@ const one=r=>r[0],empty=c=>Object.keys(c).length===0,sleep=ms=>new Promise(r=>se
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const until=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await sleep(50);}return false;};
 const ROLES={INVENTORY:'ASSET',SUPPLIER_ADVANCE:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',SUPPLIER_PAYABLE:'LIABILITY',OPENING_EQUITY:'EQUITY',COST_OF_GOODS:'EXPENSE',
-  STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',CASH_OVER_SHORT:'EXPENSE'};
+  STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',CASH_OVER_SHORT:'EXPENSE',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'INCOME',CUSTOMER_RECEIVABLE:'ASSET'};
 const INVALID='23514:account_role_request_invalid',unassigned=r=>'55000:HELD: ACCOUNT_ROLE_UNASSIGNED: '+r+' has no account at that date; re-entry SetAccountRole for the legal entity or the business';
 const effect=c=>['fin.account_role_assignment','ops.command_receipt','ops.occurrence','aud.audit_record'].filter(t=>c[t]).map(t=>t+':'+c[t]).join();
 const NONE='',ONE='fin.account_role_assignment:1,ops.command_receipt:1,ops.occurrence:1,aud.audit_record:1';
@@ -120,8 +120,8 @@ await test('AR-03',async(o,ok)=>{
   o.calls=[];
   for(const [r,k] of Object.entries(ROLES)){ACC[r]=await account(k);let v;const x=await nw(async()=>{v=await set('acct',A,rq(r,ACC[r]));});o.calls.push(x.out+' '+effect(x.changed));
     if(r==='INVENTORY')ACC.first=v;}
-  ok(o.calls.length===9&&o.calls.every(x=>x==='OK '+ONE),'nine roles: each call writes one revision, one receipt, one occurrence and one audit row');
-  const got=[];for(const b of [null,BA.id,BA2.id])for(const r of Object.keys(ROLES))got.push(await at(r,b)===ACC[r]);ok(got.length===27&&got.every(Boolean),'the entity and both businesses resolve every role to the entity\'s account');
+  ok(o.calls.length===12&&o.calls.every(x=>x==='OK '+ONE),'twelve roles: each call writes one revision, one receipt, one occurrence and one audit row');
+  const got=[];for(const b of [null,BA.id,BA2.id])for(const r of Object.keys(ROLES))got.push(await at(r,b)===ACC[r]);ok(got.length===36&&got.every(Boolean),'the entity and both businesses resolve every role to the entity\'s account');
   const v=ACC.first,[row]=await admin`SELECT entity_id=${EA.E} e, business_id b, role_key r, account_id a, revision::text rev, predecessor_id p, command_receipt_id c, synthetic_marker_id=foundation.live_synthetic_marker() m FROM fin.account_role_assignment WHERE id=${v.assignment_id}`;
   ok(v.revision==='1'&&v.replayed===false&&row.e&&row.b===null&&row.r==='INVENTORY'&&row.a===ACC.INVENTORY&&row.rev==='1'&&row.p===null&&row.c===v.command_receipt_id&&row.m,'the stored revision is the one asked for');
   const [rc]=await admin`SELECT c.action_key ak, c.state, c.scope_id=${EA.L} sc, c.actor_id a, c.effect_refs e, x.origin_namespace ns, x.origin_id oi FROM ops.command_receipt c JOIN ops.occurrence x ON x.id=c.occurrence_id WHERE c.id=${v.command_receipt_id}`;
@@ -204,9 +204,10 @@ await test('AR-07',async(o,ok)=>{
 await test('AR-08',async(o,ok)=>{
   const kinds={};for(const k of ['ASSET','LIABILITY','EQUITY','INCOME','EXPENSE'])kinds[k]=await account(k);
   const E3={};for(const k of Object.keys(kinds))E3[k]=await account(k,{E:EA2.E});
-  o.kinds={};for(const [r,k] of Object.entries(ROLES))for(const t of Object.keys(kinds)){if(t===k||(r==='CASH_OVER_SHORT'&&t==='INCOME'))continue;const x=await nw(()=>set('acct',A,rq(r,kinds[t],1)));o.kinds[r+'/'+t]=x.out+effect(x.changed);}
-  ok(Object.keys(o.kinds).length===35&&Object.values(o.kinds).every(x=>x==='23514:account_role_account_kind'),'every role with every wrong kind of account: 35 refusals, nothing written');
+  o.kinds={};for(const [r,k] of Object.entries(ROLES))for(const t of Object.keys(kinds)){if(t===k||(r==='CASH_OVER_SHORT'&&t==='INCOME')||(r==='SALES_DISCOUNT'&&t==='EXPENSE'))continue;const x=await nw(()=>set('acct',A,rq(r,kinds[t],1)));o.kinds[r+'/'+t]=x.out+effect(x.changed);}
+  ok(Object.keys(o.kinds).length===46&&Object.values(o.kinds).every(x=>x==='23514:account_role_account_kind'),'every role with every wrong kind of account: 46 refusals, nothing written');
   const inc=await change(rq('CASH_OVER_SHORT',kinds.INCOME,1));ok(inc.revision==='2','cash over and short also takes an income account');
+  const dsc=await change(rq('SALES_DISCOUNT',kinds.EXPENSE,1));ok(dsc.revision==='2','the sales discount also takes an expense account');
   const dead=await account('ASSET');await shut(dead);const cur=await account('ASSET',{cur:'USD'}),base=await account('ASSET',{cur:'XTS'});
   for(const [k,q,want] of [['unknown',rq('INVENTORY',uuid(),1),'23503:account_unknown'],['other_entity',rq('INVENTORY',E3.ASSET,1),'23503:account_unknown'],['inactive',rq('INVENTORY',dead,1),'23514:account_role_account_not_active'],
     ['foreign_currency',rq('INVENTORY',cur,1),'23514:account_role_account_currency'],['business_of_other_entity',rq('INVENTORY',kinds.ASSET,0,{business_id:BX.id}),'23514:account_role_business_not_of_entity'],
@@ -232,6 +233,9 @@ await test('AR-09',async(o,ok)=>{
   await refuse('former_payable_as_received',rq('GOODS_RECEIVED_NOT_INVOICED',ACC.SUPPLIER_PAYABLE,1));
   const same=await nw(()=>change(rq('GOODS_RECEIVED_NOT_INVOICED',ACC.GOODS_RECEIVED_NOT_INVOICED,0,{business_id:BA.id})));o.same_role=same.out;ok(same.out==='OK','the same role of a business may name the entity\'s account');
   const w1=await nw(()=>change(rq('STOCK_WASTE',ACC.COST_OF_GOODS,1)));o.expense_shared=w1.out;ok(w1.out==='OK','two expense roles may share an account');
+  await refuse('receivable_as_inventory',rq('INVENTORY',ACC.CUSTOMER_RECEIVABLE,2));
+  await refuse('advance_as_receivable',rq('CUSTOMER_RECEIVABLE',ACC.SUPPLIER_ADVANCE,1));
+  const w2=await nw(()=>change(rq('SALES_DISCOUNT',ACC.SALES_REVENUE,0,{business_id:BA.id})));o.discount_in_revenue=w2.out;ok(w2.out==='OK','the discount may go to the revenue account itself');
   // two changes at once that would give one account two roles: one of them is refused
   const z=await account('ASSET');const q1=await approved(rq('INVENTORY',z,0,{business_id:BA2.id,effective_from:now(DUE)})),q2=await approved(rq('SUPPLIER_ADVANCE',z,0,{business_id:BA2.id,effective_from:now(DUE)}),{who:'acct2'});
   const r=await Promise.all([refusal(()=>set('acct',A,q1)),refusal(()=>set('acct2',A,q2))]);

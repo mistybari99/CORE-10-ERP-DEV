@@ -1,4 +1,4 @@
-// The demo members option (migrations/NNN_b04_demo_members.sql; Center E-131, E-133, E-135, E-136, H-21.33 (8) A, H-21.34, K-158 (3), K-166 (7), K-178) in the protected batch, on
+// The demo members option (migrations/NNN_b04_demo_members.sql and NNN_b04_demo_costs.sql; Center E-131, E-133, E-135, E-136, H-21.33 (8) A, H-21.34, K-158 (3), K-166 (7), K-178) in the protected batch, on
 // the hosted shape of ui/tests/lib-ui-money.mjs. SYNTHETIC data only, throwaway local databases. Checked here:
 //   * no marker, no demo workspace, a sign-in that is not there: no grant, only the two registry rows (and the seed's rows, where it runs);
 //   * ON by the batch: exactly the listed grants for the Owner, the approver and the store clerk at the root, the entity, the business and both
@@ -10,7 +10,9 @@
 //   * registrar and checker are members without any right while the option is ON; OFF ends exactly the memberships the option made;
 //   * nobody else can switch it, and no other workspace can have it, also with the same people and the same right;
 //   * a site made later gets its grants from the next ON; the r1 bootstrap still verifies;
-//   * every refusal, each with nothing written.
+//   * every refusal, each with nothing written;
+//   * the four later rights of the Owner and the four accounts for costs (K-187, K-189): given once, OFF where a person switched it OFF, and what a shop
+//     may then name on a voucher.
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -22,13 +24,16 @@ const FILE=readdirSync(new URL('../migrations/',import.meta.url)).find(f=>/^\d{3
 const SQL=readFileSync(new URL('../migrations/'+FILE,import.meta.url),'utf8'),
   // the first ON once more, outside the ledger, with the grant that the batch gives for its unit only
   FIRST_ON=`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${SQL.slice(SQL.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`;
+const LATER=readFileSync(new URL('../migrations/'+readdirSync(new URL('../migrations/',import.meta.url)).find(f=>/^\d{3}_b04_demo_costs\.sql$/.test(f)),import.meta.url),'utf8'),
+  COSTS=`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${LATER.slice(LATER.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`;
 const APPROVER='demo-reviewer-a@core10-demo.test',CLERK='demo-staff@core10-demo.test',REGISTRAR='demo-supervisor@core10-demo.test',CHECKER='demo-reviewer-b@core10-demo.test',ROOT='demo-members.synthetic.r1';
 const ACTIONS={
   owner:['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1','ApproveOpening','SetBusinessItemProfile','SetAccountRole','DefineFiscalPeriod',
     'PublishChartOfAccounts','RecordPurchaseRequestSynthetic','AuthorizePurchase','RegisterGoodsReceiptEvidence','RecordReceiptEvidence','ReverseStockMovement',
-    'MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation'],
+    'MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation',
+    'RegisterBankAccount','RegisterBankPaymentEvidence','RegisterExpenseEvidence','RecordOperatingExpense'],
   approver:['ReviewAction','TransitionRequest'],clerk:['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1']};
-const PEOPLE=Object.keys(ACTIONS),SCOPES=5,EACH=22;      // the root, the entity, the business and two sites; 17 + 2 + 3 actions
+const PEOPLE=Object.keys(ACTIONS),SCOPES=5,EACH=26,NEW=4;      // the root, the entity, the business and two sites; 21 + 2 + 3 actions, four of them later
 
 if (process.argv.length===2) {
   test('Demo members: ON gives three people exactly their own actions, OFF revokes them, only in the demo workspace',()=>{
@@ -77,7 +82,8 @@ async function exercise(host) {
 
     // ------------------------------------------------------------------ ON by the batch: the seed and this file together, as a release sends them
     const notices=await D.apply(D.batch());
-    assert.ok(notices.includes(`demo members: ON, ${EACH*SCOPES} grants written, platform access ON`),notices.join(' | '));
+    assert.ok(notices.includes(`demo members: ON, ${(EACH-NEW)*SCOPES} grants written, platform access ON`),notices.join(' | '));
+    for(const said of [`demo rights: ON, ${NEW*SCOPES} grants written`,'demo accounts: four accounts and 2 roles written'])assert.ok(notices.includes(said),notices.join(' | '));
     const member=Object.fromEntries((await admin`SELECT principal_id,id FROM iam.membership WHERE tenant_id=${T}`).map(r=>[r.principal_id,r.id]));
     const live=async()=>(await admin`SELECT p.id,g.action_key,s.scope_kind,count(*)::int n,bool_and(g.effect='ALLOW' AND g.amount_cap IS NULL AND g.parent_grant_id IS NULL AND g.valid_to IS NULL) plain
       FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id JOIN iam.principal p ON p.id=m.principal_id JOIN iam.scope_registry s ON s.id=g.scope_id
@@ -152,6 +158,33 @@ async function exercise(host) {
     // again: nothing; the r1 bootstrap still verifies and writes nothing
     const batchAgain=async(said,label)=>{const c=await D.census(),n=await D.apply(FIRST_ON);assert.ok(n.includes(said),label+': '+n.join(' | '));assert.deepEqual(D.delta(c,await D.census()),{},label);};
     await batchAgain('demo members: ON, 0 grants written, platform access ON','second run');
+    const costsAgain=async(rights,label)=>{const c=await D.census(),n=await D.apply(COSTS);for(const said of ['demo rights: '+rights,'demo accounts: already there; nothing written'])assert.ok(n.includes(said),label+': '+n.join(' | '));
+      assert.deepEqual(D.delta(c,await D.census()),{},label);};
+    await costsAgain('ON, 0 grants written','costs, second run');
+    // what a shop may name on a voucher now: the three cost accounts, never one of the engines' or the one for the Owner's pocket
+    const [{e:bakery}]=await admin`SELECT id e FROM org.legal_entity WHERE tenant_id=${T}`,chart=(await admin`SELECT account_code c,account_kind k,state s FROM fin.account WHERE entity_id=${bakery} AND account_code IN ('2300','5500','5600','5700') ORDER BY 1`).map(a=>[a.c,a.k,a.s]);
+    assert.deepEqual(chart,[['2300','LIABILITY','ACTIVE'],['5500','EXPENSE','ACTIVE'],['5600','EXPENSE','ACTIVE'],['5700','EXPENSE','ACTIVE']]);
+    for(const s of scopes.filter(x=>x.scope_kind==='SITE')){const [{x}]=await H.as('owner',tx=>tx`SELECT to_jsonb(r) x FROM api.ui_operating_expenses(${S('owner')},${T}::uuid,${s.id}::uuid,NULL) r`);
+      const text=JSON.stringify(x);assert.deepEqual(x.missing_roles??[],[],'no role is missing');assert.deepEqual([...text.matchAll(/"account_code":\s*"(\d+)"/g)].map(m=>m[1]).filter(c=>c>'5000'),['5500','5600','5700'],text.slice(0,400));}
+    const papers=await admin`SELECT c.action_key a,c.result_projection->>'review' review,p.auth_subject who FROM ops.command_receipt c JOIN iam.principal p ON p.id=c.actor_id WHERE c.tenant_id=${T} AND c.contract_version='demo-accounts.synthetic.r1' ORDER BY 1`;
+    assert.deepEqual(papers.map(p=>[p.a,p.review,p.who]),['PublishChartOfAccounts','SetAccountRole','SetAccountRole'].map(a=>[a,'NOT_REVIEWED_DEMO','synthetic-seed/demo-bakery']));
+    // cash and the Owner's pocket have an account; the engines' own nine are as 153 left them
+    assert.deepEqual((await admin`SELECT r.role_key k,a.account_code c,r.revision::int n FROM fin.account_role_assignment r JOIN fin.account a ON a.id=r.account_id WHERE r.tenant_id=${T} AND r.role_key IN ('CASH_ON_HAND','OWNER_SUSPENSE') ORDER BY 1`)
+      .map(x=>[x.k,x.c,x.n]),[['CASH_ON_HAND','1100',1],['OWNER_SUSPENSE','2300',1]]);
+    assert.equal((await admin`SELECT count(*)::int n FROM fin.account_role_assignment WHERE tenant_id=${T}`)[0].n,11);
+    // a role that a person set stays theirs, and an account with another role is not taken: on the accounts taken out again, everything rolled back
+    const without=async(change,want)=>{const tag='demo-accounts.synthetic.r1',took=["DELETE FROM fin.account_role_assignment WHERE command_receipt_id IN (SELECT id FROM ops.command_receipt WHERE contract_version='"+tag+"')",
+        "DELETE FROM fin.account WHERE entity_id='"+bakery+"' AND account_code IN ('2300','5500','5600','5700')","DELETE FROM ops.command_receipt WHERE contract_version='"+tag+"'"].join(';');
+      const got=await admin.begin(async tx=>{await tx.unsafe('SET LOCAL session_replication_role=replica;'+took+';'+change+';SET LOCAL session_replication_role=origin');
+        try{await tx.savepoint(s=>s.unsafe(LATER.slice(LATER.indexOf('CREATE FUNCTION api._demo_cost_accounts'))));}catch(e){throw Object.assign(new Error('back'),{x:e.message});}
+        throw Object.assign(new Error('back'),{x:(await tx`SELECT r.role_key k,a.account_code c FROM fin.account_role_assignment r JOIN fin.account a ON a.id=r.account_id WHERE r.tenant_id=${T} AND r.role_key IN ('CASH_ON_HAND','OWNER_SUSPENSE') ORDER BY 1,2`).map(x=>x.k+'='+x.c)});
+      }).catch(e=>{if(e.message!=='back')throw e;return e.x;});
+      if(typeof want==='string')assert.ok(String(got).startsWith(want),String(got));else assert.deepEqual(got,want);};
+    const role=(key,code)=>"INSERT INTO fin.account_role_assignment SELECT (jsonb_populate_record(r,jsonb_build_object('id',gen_random_uuid(),'command_receipt_id',gen_random_uuid(),'role_key','"+key+"','account_id',(SELECT id FROM fin.account WHERE entity_id='"+bakery+"' AND account_code='"+code+"')))).* FROM fin.account_role_assignment r WHERE r.tenant_id='"+T+"' LIMIT 1";
+    assert.equal((await admin`SELECT to_regprocedure('api._demo_cost_accounts(uuid,uuid,uuid)') f`)[0].f,null,'nothing callable remains');
+    await without('SELECT 1',['CASH_ON_HAND=1100','OWNER_SUSPENSE=2300']);
+    await without(role('CASH_ON_HAND','1200'),['CASH_ON_HAND=1200','OWNER_SUSPENSE=2300']);
+    await without("UPDATE fin.account_role_assignment SET account_id=(SELECT id FROM fin.account WHERE entity_id='"+bakery+"' AND account_code='1100') WHERE tenant_id='"+T+"' AND role_key='SUPPLIER_ADVANCE'",'HELD: DEMO_ACCOUNT_ROLE_TAKEN: account 1100');
     const c1=await D.census();assert.ok((await D.bootstrap()).some(n=>n.includes('already bootstrapped and verified')));assert.deepEqual(D.delta(c1,await D.census()),{},'r1 again');
 
     // ------------------------------------------------------------------ the Owner's switch
@@ -176,7 +209,7 @@ async function exercise(host) {
     const [{id:parent}]=await admin`SELECT id FROM iam.authority_grant WHERE tenant_id=${T} AND membership_id=${member[OWNER]} AND action_key='AuthorizePurchase' AND scope_id=${shop}`;
     const child=await give(T,helper,'AuthorizePurchase',shop,parent),own2=await give(T,helper,'RegisterItem',R);
     const before=await H.census(),k=key('off'),off=await call('owner',OFF,{k});
-    assert.deepEqual({...off,command_receipt_id:null,audit_seq:null},{state:'OFF',revision:'2',changed:true,grants:EACH*SCOPES+1,platform_access:'OFF',command_receipt_id:null,audit_seq:null,replayed:false});
+    assert.deepEqual({...off,command_receipt_id:null,audit_seq:null},{state:'OFF',revision:'3',changed:true,grants:EACH*SCOPES+1,platform_access:'OFF',command_receipt_id:null,audit_seq:null,replayed:false});
     const wrote=H.delta(before,await H.census());
     assert.deepEqual(wrote,{'aud.audit_record':1,'iam.authority_revision':EACH*SCOPES+1,'iam.scope_decision':1,'ops.command_receipt':1,'ops.occurrence':EACH*SCOPES+1},'revoked, not deleted');
     assert.deepEqual(await live(),own);await judge(false,'off');assert.deepEqual(await platform(),SET('REVOKED'));await reach(false);
@@ -187,10 +220,10 @@ async function exercise(host) {
     // the same request again, another request under the same key, OFF twice, the batch
     const c2=await H.census();assert.deepEqual({...await call('owner',OFF,{k})},{...off,replayed:true});assert.deepEqual(H.delta(c2,await H.census()),{'iam.scope_decision':1},'replay');
     await refuse('key reused','23505','idempotency_key_reused_with_different_payload',()=>call('owner',ON,{k}));
-    const twice=await call('owner',OFF);assert.deepEqual([twice.state,twice.revision,twice.changed,twice.grants],['OFF','3',false,0]);
-    await batchAgain('demo members: a person switched the option OFF; left OFF','batch after OFF');
+    const twice=await call('owner',OFF);assert.deepEqual([twice.state,twice.revision,twice.changed,twice.grants],['OFF','4',false,0]);
+    await batchAgain('demo members: a person switched the option OFF; left OFF','batch after OFF');await costsAgain('a person switched the option OFF; left OFF','costs after OFF');
     // ON again
-    const on=await call('owner',ON);assert.deepEqual([on.state,on.revision,on.changed,on.grants,on.platform_access],['ON','4',true,EACH*SCOPES,'OFF']);
+    const on=await call('owner',ON);assert.deepEqual([on.state,on.revision,on.changed,on.grants,on.platform_access],['ON','5',true,EACH*SCOPES,'OFF']);
     assert.deepEqual(await platform(),SET('REVOKED'),'a switch on screen makes no platform grant');await reach(false);
     assert.deepEqual(await live(),all);await judge(true,'on again');
     assert.deepEqual(await seated(),BOTH);assert.equal((await seats()).length,4);assert.ok((await seats()).filter(m=>m.open).every(m=>!first.some(f=>f.id===m.id)),'new memberships');await rightless('on again');
@@ -199,7 +232,7 @@ async function exercise(host) {
     assert.deepEqual(D.delta(c4,await D.census()),{'aud.audit_record':1,'ops.command_receipt':1,'ops.occurrence':1,'sas.platform_authority_grant':2,'sas.trust_isolation_class':2});
     assert.deepEqual(await platform(),[...SET('ACTIVE'),...SET('REVOKED')].sort());await reach(true);await batchAgain('demo members: ON, 0 grants written, platform access ON','batch after ON');
     assert.deepEqual((await admin`SELECT c.result_projection->>'state' s,(c.result_projection->>'by_batch')::boolean b,c.actor_id=${OWNER} o,jsonb_array_length(c.result_projection->'grant_ids') n FROM ops.command_receipt c
-      WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['OFF',false,true,111],['OFF',false,true,0],['ON',false,true,110],['ON',true,false,0]]);
+      WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['ON',true,false,20],['OFF',false,true,131],['OFF',false,true,0],['ON',false,true,130],['ON',true,false,0]]);
 
     // the Owner may give the clerk the three rights of the valuation method on screen (K-160 (3)): the switch still works, and leaves them alone
     const METHOD=['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'],given=[];

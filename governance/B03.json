@@ -20423,6 +20423,76 @@
         "required_by": "migrations/166_b04_eng_lots_fefo.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-153 (1) (an item may be kept by lot; ruled 2026-12-25), synthetic-only",
         "reason": "IP-04 required LOT and a required expiry date to be on hold; 166 admits both, so the case now requires that SERIAL stays on hold, that an expiry date needs a lot, and that a lot needs stock. No case id changes."
+      },
+      {
+        "id": "SA-068",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "32fafd3d15ee3ca071b4583d7e4afea3efe3ada2a27928070928659300e77c2e",
+        "sha256_after": "539f6f5a4fd0a43ceafbea2498a15a1145218bbfe9fa22544bc52f29de8a830a",
+        "required_by": "migrations/172_b04_pay_expense_taken_back.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-139, K-162, K-164, K-167, K-185, cards #179 and #180, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 167 adds sixteen (fin.expense_voucher, the expense account of a tender, the voucher intent), 172 adds eight (fin.expense_reversal, and the reversal a tender belongs to), 168 to 171 none: 0/1482 -> 0/1506, every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-069",
+        "path": "tests/b03-s2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8acdff8fd88d46d0ceb3d8ec505512aaf6912bbb0d67316d70a6473d140f4990",
+        "sha256_after": "73886afd536b585d374663655eff84e792401565be8155af98127c2085398f5c",
+        "required_by": "migrations/175_b05_com_sales_settings.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-163, K-175, H-21.34, K-3 slices B05-SALES-SETTINGS, B05-5-PRICE-LIST, B05-3-COUNTER-SALE, B05-7-SALE-TAKEN-BACK and B05-8-PART-RETURNED, synthetic-only",
+        "reason": "P-01 and P-08 require that no schema com exists; the first B05 cards create it. The cases now require that com holds exactly the tables of the built B05 cards and that com.consent_record is still absent. No case id changes."
+      },
+      {
+        "id": "SA-070",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8e6c93d5860bfd17a3f00d48988d34e3cc226a4bc91657f39a99463cd27a5e61",
+        "sha256_after": "d90d7bbbfaccde2b2cc714bb6a03baae3c12641f9cf524167c488dc5efb6627c",
+        "required_by": "migrations/181_b05_pay_cash_back_to_customer.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-163, K-170, K-3 slices B05-CASH-TENDER and B05-CASH-REFUND, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 178 promotes RecordCashTender and 181 promotes RecordVerifiedRefund. No case id changes."
+      },
+      {
+        "id": "SA-071",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "539f6f5a4fd0a43ceafbea2498a15a1145218bbfe9fa22544bc52f29de8a830a",
+        "sha256_after": "32b9e68ca079068373c7bb4802b7620f4fa14bb229e2a6ceb958fa92b1742316",
+        "required_by": "migrations/190_b05_pay_customer_advance.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-163, K-170, K-175, K-181, lane L2-sale (H-21.4), synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. The sale adds seventy-eight (nine at 175, nineteen at 176, twenty-one at 177, ten at 180, one at 181, fifteen at 184, one at 185, one at 187, one at 190), so the pin moves 0/1506 -> 0/1584, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-072",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "32b9e68ca079068373c7bb4802b7620f4fa14bb229e2a6ceb958fa92b1742316",
+        "sha256_after": "f968d1ff9a31312fef707df76c9daaab9e5c442989cd5fd354bfe926dadc2dd0",
+        "required_by": "migrations/194_b04_eng_lot_date.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-171 (1), K-179, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; the corrections of a lot's date add six FKs (tenant, lot, paper, reviewed request, predecessor and receipt of inv.lot_expiry_correction), so the pin moves 0/1584 -> 0/1590, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-073",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "f968d1ff9a31312fef707df76c9daaab9e5c442989cd5fd354bfe926dadc2dd0",
+        "sha256_after": "792ae9738e74c94bed48f8c507431500ad4e42181fc09053203f6cc9add0307b",
+        "required_by": "migrations/195_b04_eng_slip_withdraw.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-172 (2), synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; the withdrawal of a slip adds three FKs (tenant, slip and receipt of pur.direct_note_withdrawal), so the pin moves 0/1590 -> 0/1593, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-074",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "792ae9738e74c94bed48f8c507431500ad4e42181fc09053203f6cc9add0307b",
+        "sha256_after": "bed37b3024f7b41e5324dabea28c96c3221870bcc9cc9a8797fc16f433de1cc8",
+        "required_by": "migrations/196_b05_mfg_recipe_bom.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-176, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a recipe, its list and its materials name their tenant, business, goods, units, revision, receipt and marker, so the pin moves 0/1593 -> 0/1607, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

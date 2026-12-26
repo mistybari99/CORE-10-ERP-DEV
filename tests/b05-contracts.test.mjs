@@ -1,4 +1,4 @@
-// B5-0 (issue #185, lane L5): fail-first contracts for the B05 cards B5-1..B5-4 (Center H-21.4; Done means H-21.5).
+// B5-0 (issue #185, lane L5): fail-first contracts for the B05 cards B5-1..B5-8 (Center H-21.4; Done means H-21.5).
 // Static, no database, synthetic only. It reads b05/design/contracts.json and the locked Master extract embedded in
 // tools/package_gate.py (MASTER_EXTRACT) at test time, never a hand copy. It is green while every card is DESIGN and no
 // migration builds B05 early; it turns red when a card lands silently (DESIGN guard) or is flipped to BUILT without meeting
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACTS = 'b05/design/contracts.json';
 const RUNNER = 'tests/postgres.py';
-const CARD_IDS = ['B5-1', 'B5-2', 'B5-3', 'B5-4'];
+const CARD_IDS = ['B5-1', 'B5-2', 'B5-5', 'B5-3', 'B5-7', 'B5-8', 'B5-6', 'B5-4'];   // in the order they build on each other; B5-5 and B5-6 were split from B5-3 (K-163), B5-7 from B5-6 (K-170); B5-8 is the rest of the refund clause (K-175)
 // Center H-21.5 "Done means": the engine-card integrity suite and the read checks, in this order (item I-NN).
 const H21_5 = [
   'balanced journal of two lines or more', 'idempotent replay', 'one writer per effect with direct INSERT refused',
@@ -412,7 +412,7 @@ const cards = () => C().cards;
 const ownerOf = kind => { const m = new Map(); for (const c of cards()) for (const x of kind === 'actions' ? c.actions : Object.keys(c.tables)) m.set(x, [...(m.get(x) ?? []), c.card]); return m; };
 const packageOfTable = t => Object.entries(master.packages).find(([, p]) => p.tables.includes(t))?.[0] ?? null;
 
-test('B5-0-01 the contract file parses; cards are exactly B5-1..B5-4, each DESIGN or BUILT, synthetic', () => {
+test('B5-0-01 the contract file parses; cards are exactly B5-1..B5-8, each DESIGN or BUILT, synthetic', () => {
   const c = C();
   assert.equal(c.package, 'B05');
   assert.equal(c.synthetic, true);
@@ -519,7 +519,7 @@ test('B5-0-10 dependencies: earlier cards only, named actions exist in that earl
     }
     for (const n of card.needs_control) assert.ok(/^[A-Z_]+$/.test(n.code) && n.text.length >= 20, `${card.card}: needs_control entry`);
   }
-  const b54 = cards()[3];
+  const b54 = cards().find(c => c.card === 'B5-4');
   if (!b54.actions.some(a => /tender|shift|close/i.test(a)))
     assert.ok(b54.needs_control.some(n => n.code === 'MASTER_CONTRACT_GAP'), 'B5-4 owns no B05 tender/day-close action: record needs-control MASTER_CONTRACT_GAP');
 });
