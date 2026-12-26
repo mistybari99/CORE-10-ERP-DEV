@@ -1828,7 +1828,8 @@
    "206_b04_eng_before_count.sql",
    "207_b04_eng_chart_paper.sql",
    "208_b04_eng_chart_default.sql",
-   "209_b04_eng_transfer.sql"
+   "209_b04_eng_transfer.sql",
+   "210_ui_stock_transfers.sql"
   ],
   "violations": [],
   "changed": {
@@ -2411,6 +2412,13 @@
     "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "ops.stock_sheet_schema()",
     "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "210_ui_stock_transfers.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_places(p_subject text, p_tenant uuid, p_scope uuid, p_location uuid, p_after uuid)"
    ]
   }
  },
@@ -4644,7 +4652,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 178,
+   "ops": 183,
    "screens": 41,
    "status_read": "held",
    "visibility": "BUILT"

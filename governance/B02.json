@@ -4047,7 +4047,8 @@
         "206": "B04-ENG-BEFORE-COUNT",
         "207": "B04-ENG-CHART-PAPER",
         "208": "B04-ENG-CHART-DEFAULT",
-        "209": "B04-ENG-TRANSFER"
+        "209": "B04-ENG-TRANSFER",
+        "210": "UI-STOCK-TRANSFERS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4417,6 +4418,11 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the read of 191 in number order and adds the approval basis of an expense taken back; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "210 (Center H-21.39 (1), W-03): the amount of the approval of a settlement is what the goods are worth in the books; everything else is unchanged."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4471,6 +4477,11 @@
             "from": "B05-RETURN-SLIP-NUMBER",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 193 in number order and names an expense by its words and the drawer of a request that names the expense; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "210 (Center H-21.39 (1), W-03): a shipment and its parts by their names for whoever approves; everything else is unchanged."
           }
         ],
         "api.request_action": {
@@ -4608,6 +4619,11 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 191 in number order and adds that an expense is taken back at its shop; every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "210 (Center H-21.39 (1), W-03): a settlement of a shipment needs the right at the shop and at the root; everything else is unchanged."
           }
         ],
         "api.ui_review_subject": {
@@ -4830,6 +4846,11 @@
           "from": "B04-K158-DEFAULT-APPROVAL",
           "to": "B04-ENG-APPROVER-CURRENT",
           "reason": "205 (Center K-185 (8)) adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything 132 decided stays"
+        },
+        "api._ui_involved": {
+          "from": "UI-W4-EXPENSE-BACK",
+          "to": "UI-STOCK-TRANSFERS",
+          "reason": "210 (Center H-21.39 (1), W-03): who sent or received a shipment does not count as the second person of its settlement; everything else is unchanged."
         }
       },
       "may_replace": {
@@ -5371,6 +5392,13 @@
           "api.set_account_role",
           "ops.stock_sheet_schema",
           "ops.stock_sheet_violation"
+        ],
+        "UI-STOCK-TRANSFERS": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_places"
         ]
       },
       "lane_number_map": {
