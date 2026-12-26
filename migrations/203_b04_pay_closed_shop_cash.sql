@@ -1,6 +1,6 @@
--- 198 (PLACEHOLDER file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): what a drawer of a shop paid that has closed since comes back into a
+-- 203 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): what a drawer of a shop paid that has closed since comes back into a
 -- drawer of another shop of the same business.
--- Sources: Center K-193 (4), ruled 2026-12-26 by control; K-185 (7); 172 (C-324 ReverseOperatingExpense), 195 (an expense of a closed shop), 197 (its bodies).
+-- Sources: Center K-193 (4), ruled 2026-12-26 by control; K-185 (7); 172 (C-324 ReverseOperatingExpense), 195 (an expense of a closed shop), 202 (its bodies).
 --
 -- C-324 for an expense that a drawer paid, when the shop has closed: the request may name another shop (drawer_site_id) beside the cashier (custodian_id). The money goes into the drawer that
 --   this cashier has running there. The shop works and is of the same business (otherwise 23514 expense_reversal_drawer_shop, one word for every reason), and its drawer stands on the same
@@ -14,17 +14,17 @@
 --   journal between the two shops would move it, and no ruling gives one (put to control).
 -- Whose right counts, the second person, whose vote does not count, the open period, the stored answer: unchanged.
 -- Not here: that journal; a drawer of another business or on another cash account; a part; the money of a closed shop that somebody still holds outside any drawer.
--- K-3: replaces api._expense_reversal_request, api._expense_reversal_plan and fin.check_expense_reversal (197), each checked by hash first; signature, owner and ACL unchanged, the changed
---   lines are marked 198. No table, no key, no right.
+-- K-3: replaces api._expense_reversal_request, api._expense_reversal_plan and fin.check_expense_reversal (202), each checked by hash first; signature, owner and ACL unchanged, the changed
+--   lines are marked 203. No table, no key, no right.
 -- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-cash-postgres.mjs (receipt key b04_pcc_postgres).
 
 DO $check$ BEGIN
     IF EXISTS (SELECT FROM (VALUES
-            ('api._expense_reversal_request(jsonb)','3a6af0ef1239591c0f7978ff8d88866992939106793be4f411c324d0c76447a8'),
-            ('api._expense_reversal_plan(uuid,jsonb)','3abca52c267417b4a14cac36a6ea428586a411aeb5a0212f339f48eab0f8d217'),
-            ('fin.check_expense_reversal()','9f3a6148b1c786815b175a0a3a277c540afacca8edea6a1fd8821f6794933d82')) v(f, h)
+            ('api._expense_reversal_request(jsonb)','c21ec7a78530b12739873b8ab92919e745d501cf4d0d377665a4162d1c192887'),
+            ('api._expense_reversal_plan(uuid,jsonb)','679882d3d250db2c2d1358cc3360431b48842462e384f0dad32108fdf9b8673e'),
+            ('fin.check_expense_reversal()','4d3c5de62b9b9c0c2b165b95f64583fbd6b6e65ab9740388cbccea417f7085e0')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '198 requires 197: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '203 requires 202: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the request (pure: it reads no table)
@@ -35,8 +35,8 @@ BEGIN
     IF q IS NULL OR jsonb_typeof(q) <> 'object' THEN bad := 'request';
     ELSE
         IF q->'custodian_id' = 'null'::jsonb THEN q := q - 'custodian_id'; END IF;
-        IF q->'bank_evidence_id' = 'null'::jsonb THEN q := q - 'bank_evidence_id'; END IF;   -- 197
-        IF q->'drawer_site_id' = 'null'::jsonb THEN q := q - 'drawer_site_id'; END IF;   -- 198
+        IF q->'bank_evidence_id' = 'null'::jsonb THEN q := q - 'bank_evidence_id'; END IF;   -- 202
+        IF q->'drawer_site_id' = 'null'::jsonb THEN q := q - 'drawer_site_id'; END IF;   -- 203
         SELECT k INTO bad FROM jsonb_object_keys(q) k WHERE k <> ALL (ARRAY['expense_voucher_id','reason','custodian_id','bank_evidence_id','drawer_site_id']) ORDER BY k COLLATE "C" LIMIT 1;
         IF bad IS NOT NULL THEN bad := bad || ': not of this request';
         ELSE bad := coalesce(api._w4_field_fault(q, 'expense_voucher_id', 'uuid'), api._w4_field_fault(q, 'reason', 'text'), CASE WHEN q ? 'custodian_id' THEN api._w4_field_fault(q, 'custodian_id', 'uuid') END, CASE WHEN q ? 'bank_evidence_id' THEN api._w4_field_fault(q, 'bank_evidence_id', 'uuid') END,
@@ -48,8 +48,8 @@ BEGIN
     IF bad IS NOT NULL THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
     RETURN jsonb_build_object('expense_voucher_id', lower(q->>'expense_voucher_id'), 'reason', q->>'reason')
         || CASE WHEN q ? 'custodian_id' THEN jsonb_build_object('custodian_id', lower(q->>'custodian_id')) ELSE '{}'::jsonb END
-        || CASE WHEN q ? 'bank_evidence_id' THEN jsonb_build_object('bank_evidence_id', lower(q->>'bank_evidence_id')) ELSE '{}'::jsonb END   -- 197
-        || CASE WHEN q ? 'drawer_site_id' THEN jsonb_build_object('drawer_site_id', lower(q->>'drawer_site_id')) ELSE '{}'::jsonb END;   -- 198
+        || CASE WHEN q ? 'bank_evidence_id' THEN jsonb_build_object('bank_evidence_id', lower(q->>'bank_evidence_id')) ELSE '{}'::jsonb END   -- 202
+        || CASE WHEN q ? 'drawer_site_id' THEN jsonb_build_object('drawer_site_id', lower(q->>'drawer_site_id')) ELSE '{}'::jsonb END;   -- 203
 END $$;
 
 -- ---------------------------------------------------------------- 2. what is written, checked below the command
@@ -59,23 +59,23 @@ DECLARE v record;
 BEGIN
     SELECT * INTO v FROM fin.expense_voucher x WHERE x.tenant_id = NEW.tenant_id AND x.id = NEW.expense_voucher_id;
     IF NOT FOUND THEN RETURN NEW; END IF;                                            -- the foreign key refuses it
-    IF v.amount <> NEW.amount OR v.currency <> NEW.currency OR NEW.actual_at < v.actual_at OR (v.paid_from IN ('CASH','BANK')) <> (NEW.tender_id IS NOT NULL)   -- 197
+    IF v.amount <> NEW.amount OR v.currency <> NEW.currency OR NEW.actual_at < v.actual_at OR (v.paid_from IN ('CASH','BANK')) <> (NEW.tender_id IS NOT NULL)   -- 202
        OR NEW.approver_id = v.actor_id THEN RAISE EXCEPTION 'expense_reversal_voucher_mismatch' USING ERRCODE='23514'; END IF;
     IF NOT EXISTS (SELECT FROM fin.journal j WHERE j.tenant_id = NEW.tenant_id AND j.id = NEW.journal_id AND j.occurrence_id = NEW.occurrence_id AND j.original_journal_id = v.journal_id
                       AND j.posted_at = NEW.actual_at AND j.effect_slot = 'fin.expense_reversal') THEN RAISE EXCEPTION 'expense_reversal_journal_mismatch' USING ERRCODE='23514'; END IF;
-    -- 197: what a bank account paid comes back into that account
+    -- 202: what a bank account paid comes back into that account
     IF v.paid_from = 'BANK' AND NOT EXISTS (SELECT FROM pay.tender t JOIN pay.tender p ON p.tenant_id = t.tenant_id AND p.id = v.tender_id AND p.bank_account_id = t.bank_account_id
                      WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.occurrence_id = NEW.occurrence_id AND t.expense_reversal_id = NEW.id AND t.direction = 'INFLOW' AND t.amount = NEW.amount
                        AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND t.bank_ledger_account_id = v.credit_account_id
                        AND EXISTS (SELECT FROM ops.artifact_provenance d WHERE d.tenant_id = t.tenant_id AND d.artifact_id = t.evidence_id AND d.kind = 'BANK_RETURN_ADVICE')) THEN
         RAISE EXCEPTION 'expense_reversal_tender_mismatch' USING ERRCODE='23514'; END IF;
-    -- 197: dated by the bank, it may not stand before a move of the expense to another account: the two accounts would be wrong in between
+    -- 202: dated by the bank, it may not stand before a move of the expense to another account: the two accounts would be wrong in between
     IF v.paid_from = 'BANK' AND EXISTS (SELECT FROM fin.expense_reclassification c WHERE c.tenant_id = NEW.tenant_id AND c.expense_voucher_id = v.id AND c.actual_at > NEW.actual_at) THEN
         RAISE EXCEPTION 'expense_reversal_before_move' USING ERRCODE='23514'; END IF;
     IF v.paid_from = 'CASH' AND NOT EXISTS (SELECT FROM pay.tender t JOIN pay.cash_shift s ON s.tenant_id = t.tenant_id AND s.id = t.cash_shift_id
                      WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.occurrence_id = NEW.occurrence_id AND t.expense_reversal_id = NEW.id AND t.direction = 'INFLOW' AND t.amount = NEW.amount
                        AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND s.cash_ledger_account_id = v.credit_account_id
-                       -- 198: a drawer of the shop itself; of a shop that has closed, a drawer of another shop of the same business that works
+                       -- 203: a drawer of the shop itself; of a shop that has closed, a drawer of another shop of the same business that works
                        AND (s.site_id = v.site_id OR (org.site_state(v.tenant_id, v.site_id, clock_timestamp()) = 'CLOSED'
                             AND EXISTS (SELECT FROM org.site o JOIN org.business b ON b.tenant_id = o.tenant_id AND b.id = o.business_id AND b.state = 'ACTIVE'
                                          WHERE o.tenant_id = v.tenant_id AND o.id = s.site_id AND o.business_id = v.business_id AND org.site_state(o.tenant_id, o.id, clock_timestamp()) = 'ACTIVE')))) THEN
@@ -91,7 +91,7 @@ END $$;
 -- ---------------------------------------------------------------- 3. the plan
 CREATE OR REPLACE FUNCTION api._expense_reversal_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; v record; ent uuid; sid uuid; paid uuid; bank_by uuid; doc jsonb; ba uuid; k text; back_at timestamptz := clock_timestamp(); pos jsonb; bill jsonb; was record; plan jsonb; /* 198 */ shop uuid;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; v record; ent uuid; sid uuid; paid uuid; bank_by uuid; doc jsonb; ba uuid; k text; back_at timestamptz := clock_timestamp(); pos jsonb; bill jsonb; was record; plan jsonb; /* 203 */ shop uuid;
 BEGIN
     PERFORM api._aud_context(p_tenant);
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.expense_reversal:'||p_tenant::text||':'||(q->>'expense_voucher_id'), 0));
@@ -99,16 +99,16 @@ BEGIN
       FROM fin.expense_voucher x WHERE x.tenant_id = p_tenant AND x.id = (q->>'expense_voucher_id')::uuid;
     IF NOT FOUND THEN RAISE EXCEPTION 'expense_reversal_unknown' USING ERRCODE='23503'; END IF;
     IF (v.paid_from = 'CASH') <> (q ? 'custodian_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='custodian_id'; END IF;
-    IF (v.paid_from = 'BANK') <> (q ? 'bank_evidence_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='bank_evidence_id'; END IF;   -- 197
-    -- 198: another shop is named only for the cash of a shop that has closed; while it is open its money goes back into a drawer of its own
+    IF (v.paid_from = 'BANK') <> (q ? 'bank_evidence_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='bank_evidence_id'; END IF;   -- 202
+    -- 203: another shop is named only for the cash of a shop that has closed; while it is open its money goes back into a drawer of its own
     IF q ? 'drawer_site_id' AND (v.paid_from <> 'CASH' OR org.site_state(p_tenant, v.site_id, clock_timestamp()) <> 'CLOSED' OR (q->>'drawer_site_id')::uuid = v.site_id) THEN
         RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='drawer_site_id'; END IF;
     IF EXISTS (SELECT FROM fin.expense_reversal r WHERE r.tenant_id = p_tenant AND r.expense_voucher_id = v.id) THEN RAISE EXCEPTION 'expense_reversal_already' USING ERRCODE='23505'; END IF;
-    IF v.paid_from = 'BANK' AND fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN   -- 197: a move back would come after the bank's date
+    IF v.paid_from = 'BANK' AND fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN   -- 202: a move back would come after the bank's date
         RAISE EXCEPTION 'HELD: EXPENSE_BANK_REVERSAL_MOVED: this expense stands on another expense account than the one the bank paid it from; not built' USING ERRCODE='55000'; END IF;
-    IF fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN RAISE EXCEPTION 'expense_reversal_moved' USING ERRCODE='23514'; END IF;   -- 175: put it back on its first account first
+    IF fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN RAISE EXCEPTION 'expense_reversal_moved' USING ERRCODE='23514'; END IF;   -- 201: put it back on its first account first
     SELECT j.entity_id INTO ent FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.id = v.journal_id;
-    -- 197: what a bank account paid: the bank's own document of money that came back, registered at that legal entity, and nothing of it is typed again
+    -- 202: what a bank account paid: the bank's own document of money that came back, registered at that legal entity, and nothing of it is typed again
     IF v.paid_from = 'BANK' THEN
         SELECT t.bank_account_id INTO ba FROM pay.tender t WHERE t.tenant_id = p_tenant AND t.id = v.tender_id;
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.bank_account:'||p_tenant::text||':'||ba::text, 0));
@@ -137,7 +137,7 @@ BEGIN
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||c.id, 0)) FROM (SELECT DISTINCT x AS id FROM unnest(ARRAY[paid::text, q->>'custodian_id']) x ORDER BY x) c;
         IF NOT api._w4_current_member(p_tenant, (q->>'custodian_id')::uuid) THEN RAISE EXCEPTION 'expense_reversal_custodian_unknown' USING ERRCODE='23503'; END IF;
         shop := v.site_id;
-        IF q ? 'drawer_site_id' THEN                                                 -- 198: a shop that works, of the same business
+        IF q ? 'drawer_site_id' THEN                                                 -- 203: a shop that works, of the same business
             SELECT o.id INTO shop FROM org.site o JOIN org.business b ON b.tenant_id = o.tenant_id AND b.id = o.business_id AND b.state = 'ACTIVE'
              WHERE o.tenant_id = p_tenant AND o.id = (q->>'drawer_site_id')::uuid AND o.business_id = v.business_id AND org.site_state(p_tenant, o.id, clock_timestamp()) = 'ACTIVE';
             IF NOT FOUND THEN RAISE EXCEPTION 'expense_reversal_drawer_shop' USING ERRCODE='23514'; END IF;
@@ -157,9 +157,9 @@ BEGIN
             RAISE EXCEPTION 'expense_reversal_is_paid' USING ERRCODE='23514', DETAIL=trim_scale((bill->>'allocated')::numeric - (bill->>'reversed')::numeric)::text; END IF;
     END IF;
     plan := jsonb_build_object('entity_id', ent, 'business_id', v.business_id, 'site_id', v.site_id, 'paid_from', v.paid_from, 'original_journal_id', v.journal_id, 'cash_shift_id', sid)
-         || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_account_id', ba, 'bank_ledger_account_id', v.credit_account_id, 'external_ref', doc->'external_ref', 'came_back_at', doc->'actual_at') ELSE '{}'::jsonb END;   -- 197
+         || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_account_id', ba, 'bank_ledger_account_id', v.credit_account_id, 'external_ref', doc->'external_ref', 'came_back_at', doc->'actual_at') ELSE '{}'::jsonb END;   -- 202
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN plan || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_document_by', bank_by) ELSE '{}'::jsonb END   -- 197
+    RETURN plan || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_document_by', bank_by) ELSE '{}'::jsonb END   -- 202
         || jsonb_build_object('recorded_by', v.actor_id, 'voucher_by', v.registrar, 'paid_by', paid, 'amount', trim_scale(v.amount)::text, 'currency', v.currency,
              'effect_digest', api._payload_hash(jsonb_build_object('action', 'ReverseOperatingExpense', 'contract', 'k167.reverse-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan,
                                                                    'amount', trim_scale(v.amount)::text, 'currency', v.currency)));

@@ -1,4 +1,4 @@
-// Card K-193 (4) (lane L2, C10-PURCHASE), migration 198: what a drawer of a shop paid that has closed since comes back into a drawer of another shop of the same business.
+// Card K-193 (4) (lane L2, C10-PURCHASE), migration 203: what a drawer of a shop paid that has closed since comes back into a drawer of another shop of the same business.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The closed shop itself is in tests/b04-pay-closed-shop-postgres.mjs.
 //   PCC-01 structure   PCC-02 the request   PCC-03 the shop is still open   PCC-04 the money comes back   PCC-05 which shop, which drawer   PCC-06 whose right, whose vote
 //   PCC-07 asked again   PCC-08 at the same time   PCC-09 below the command   PCC-10 the books at the end   PCC-11 NOT_RUN
