@@ -20503,6 +20503,26 @@
         "required_by": "migrations/202_b04_tenant_links.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-081, K-115, K-122, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; the three tenant links of N-195 add three FKs (the conversion of an invoice allocation and of a supplier return line, the source line of a period allocation schedule), so the pin moves 0/1607 -> 0/1610, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-076",
+        "path": "tests/b03-s3a-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "26f1b5bc1628443c32312e2333f213409d9134f657ed584919d98034f05ae5d7",
+        "sha256_after": "7a80ad381e391c350c64c70646fd27fab2ba48cdba4c9c14d0a5efb437a6e1da",
+        "required_by": "migrations/211_b05_marker_once_policies.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-143 (b), K-203, K-206, K-3 slice B05-MARKER-ONCE, synthetic-only",
+        "reason": "U-01 pins the two policies of mdm.unit by their exact text. The select policy now asks for the live marker once per statement and not once per row; the case requires exactly the new text. The rows admitted, the insert policy and every case id are unchanged."
+      },
+      {
+        "id": "SA-077",
+        "path": "tests/b03-s4-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "a8336c8acba98ba0a68e5882b1cf2dbb0ef7f829d095ff889a83e553926a35c6",
+        "sha256_after": "7dace450e044a9e78b6b92d9fe51ad53c356fa0fb3ae264f0b9816230ef7bf9d",
+        "required_by": "migrations/211_b05_marker_once_policies.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-143 (b), K-203, K-206, K-3 slice B05-MARKER-ONCE, synthetic-only",
+        "reason": "O-09 pins the policies of ops.paper_form_version by their exact text. The select policy now asks for the live marker once per statement and not once per row; the case requires exactly the new text. The rows admitted, the insert policy and every case id are unchanged."
       }
     ]
   },

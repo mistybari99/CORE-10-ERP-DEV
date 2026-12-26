@@ -4048,7 +4048,9 @@
         "207": "UI-PLACES-AND-PARTS",
         "208": "UI-OPENING-SHEET",
         "209": "UI-S13-SHOP-DAY",
-        "210": "UI-CASH-DIFFERENCE"
+        "210": "UI-CASH-DIFFERENCE",
+        "211": "B05-MARKER-ONCE",
+        "212": "B05-NEXT-SALE-QUICK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5360,6 +5362,9 @@
           "api._ui_names",
           "api.ui_b04_effect_basis",
           "api.ui_cash_drawers"
+        ],
+        "B05-NEXT-SALE-QUICK": [
+          "api.commit_order"
         ]
       },
       "lane_number_map": {

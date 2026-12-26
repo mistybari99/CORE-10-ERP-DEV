@@ -4646,7 +4646,7 @@ B05_CASES = {"sales_settings": {"SS-01": "PASS", "SS-02": "PASS", "SS-03": "PASS
              "customer_advance": {"CA-01": "PASS", "CA-02": "PASS", "CA-03": "PASS", "CA-04": "PASS", "CA-05": "PASS", "CA-06": "PASS", "CA-07": "PASS", "CA-08": "PASS", "CA-09": "PASS", "CA-10": "PASS", "CA-11": "PASS", "CA-12": "PASS", "CA-13": "PASS"},
              "customer_advance_reads": {"CR-01": "PASS", "CR-02": "PASS", "CR-03": "PASS", "CR-04": "PASS", "CR-05": "PASS", "CR-06": "PASS", "CR-07": "PASS", "CR-08": "PASS", "CR-09": "PASS", "CR-10": "PASS"},
              "recipe": {"B5-1-INT-02": "PASS", "B5-1-INT-03": "PASS", "B5-1-INT-07": "PASS", "B5-1-INT-10": "PASS", "B5-1-INT-11": "PASS", "B5-1-INT-12": "PASS", "B5-1-INT-13": "PASS", "B5-1-INT-15": "PASS", "B5-1-INT-16": "PASS", "B5-1-INT-17": "PASS", "B5-1-RB-01": "PASS", "B5-1-RB-02": "PASS", "B5-1-RB-03": "PASS", "B5-1-RB-04": "PASS", "B5-1-RB-05": "PASS", "B5-1-RB-06": "PASS", "B5-1-RB-07": "PASS", "B5-1-RB-08": "PASS", "B5-1-RB-09": "PASS", "B5-1-RB-10": "PASS", "B5-1-RB-10b": "PASS", "B5-1-RB-11": "PASS", "B5-1-RB-12": "PASS", "B5-1-RB-13": "PASS"},
-             "shop_day": {"SD-01": "PASS", "SD-02": "PASS", "SD-03": "PASS", "SD-04": "PASS", "SD-05": "PASS", "SD-06": "PASS", "SD-07": "PASS", "SD-08": "PASS", "SD-09": "PASS", "SD-10": "PASS"}}
+             "shop_day": {"SD-01": "PASS", "SD-02": "PASS", "SD-03": "PASS", "SD-04": "PASS", "SD-05": "PASS", "SD-06": "PASS", "SD-07": "PASS", "SD-08": "PASS", "SD-09": "PASS", "SD-10": "PASS", "SD-11": "PASS", "SD-12": "PASS"}}
 
 
 def _b05_slices(entry, gate):
