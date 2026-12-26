@@ -1824,7 +1824,8 @@
    "202_b05_mfg_transform.sql",
    "203_b05_mfg_undo.sql",
    "204_b04_eng_account_names.sql",
-   "205_b04_eng_approver_current.sql"
+   "205_b04_eng_approver_current.sql",
+   "206_b04_eng_before_count.sql"
   ],
   "violations": [],
   "changed": {
@@ -2388,6 +2389,9 @@
    "204_b04_eng_account_names.sql": [],
    "205_b04_eng_approver_current.sql": [
     "pol.effect_approval_valid(p_tenant uuid, p_scope uuid, p_action text, p_request uuid, p_effect_digest text, p_amount text, p_currency text, p_policy uuid, p_actor uuid, p_expiry_minutes integer, p_independent boolean, p_at timestamp with time zone)"
+   ],
+   "206_b04_eng_before_count.sql": [
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)"
    ]
   }
  },
@@ -11584,6 +11588,24 @@
    "AC-05": "PASS",
    "AC-06": "PASS",
    "AC-07": "PASS"
+  },
+  "b04_bc_postgres": "pass",
+  "b04_bc_not_run": {
+   "BC-10": [
+    "a ruling in K_Corrections"
+   ]
+  },
+  "b04_bc_cases": {
+   "BC-01": "PASS",
+   "BC-02": "PASS",
+   "BC-03": "PASS",
+   "BC-04": "PASS",
+   "BC-05": "PASS",
+   "BC-06": "PASS",
+   "BC-07": "PASS",
+   "BC-08": "PASS",
+   "BC-09": "PASS",
+   "BC-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
