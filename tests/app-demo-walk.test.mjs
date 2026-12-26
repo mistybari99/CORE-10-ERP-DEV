@@ -7,13 +7,23 @@
 // tests/app-demo-slice1.test.mjs and tests/app-demo-sale.test.mjs walk the same path through the public route. They could not see that a page opened the wrong
 // shop, or that a seller whose rights are complete for the route finds no place at the counter (#112, 8084754074 and 8084811526). This one does.
 // The workspace is the demo bakery as Protected DEV has it, with its five people and nobody else. The Owner gives the clerk
-// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Production has no page yet.
-// FIXTURE, not product: the synthetic sign-ins. UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
+// both jobs of a seller on the page; nothing is written past the pages. The goods sold are opening stock, not produced. Goods
+// made here have the second walk of this file.
+//
+// The second walk. Goods made on the demo bakery, walked by hand on the pages from flour and sugar to the counter of the showroom (Center H-21.39 (1), (3)): at 390 px, in Bangla,
+// by the demo's own five people. No cake is in the opening stock, so every cake that is sent and sold here was made here.
+//   the shop makes goods -> the cake is made here -> the rule of recipes -> a recipe, agreed to by another person -> an order -> its materials -> ten cakes ->
+//   ten sent to the other shop, eight taken in by the clerk, two settled as lost -> three sold there -> the books.
+// Until a workspace without an approval setting can agree its first recipe (K-209 (3)), the way ends at the recipe: the home says so and sends nobody to ask.
+// The test follows the migrations it finds: with that one the whole way is walked, without it the stop is.
+// The home of the business leads to every step of making and sending, and it alone names the rights the clerk needs to take the goods in.
+//
+// A script walks here, not a person. FIXTURE, not product: the synthetic sign-ins. UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {readdirSync,readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
-import test from 'node:test';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
@@ -21,10 +31,9 @@ import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','sent','arrived','settled','showroom','books','next_release'];
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
 // One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
-const WALK=String.raw`
+const HANDS=String.raw`
 import json, os, re, sys, time
 from playwright.sync_api import sync_playwright, expect
 info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=time.time(); taken=[0]
@@ -78,6 +87,9 @@ with sync_playwright() as pw:
         if page: shot(page,step)
         print(json.dumps({'done':step}),flush=True)
 
+`;
+// The first steps of every walk: seven of them, four people.
+const STOCK_RULE=String.raw`
     # ------------------------------------------------------------------ how stock is valued: seven steps, four people
     for n in range(3):
         page=open_(OWNER,B); press(page,t('ap.home.giveOpen')); press(page,t('ap.check'))
@@ -93,6 +105,59 @@ with sync_playwright() as pw:
         page.wait_for_timeout(8000)                                               # it starts within a minute
     done('method')
 
+`;
+
+// `steps`: Python, indented by four, with the names of HANDS. `after`: what the database is asked when the walk is over. Returns {step: 'DONE'}.
+async function walkDemo(host,steps,after) {
+  const H=await uiHarness('flow',PEOPLE.slice(1),{socketDir:host,database:'flow'}),{admin,w,verify,S}=H,result={};
+  const D=await demoWorkspace(host,'flow',S('owner'));let app,child;
+  try {
+    // ======================================================================== the workspace and its people, as in tests/app-demo-slice1.test.mjs
+    await H.setup({});await D.arm();await D.signIn();await D.bootstrap();
+    await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
+      (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
+    await D.apply(D.batch());
+    const [{t:T,business,site,other}]=await admin`SELECT t.id t,b.id business,a.id site,z.id other FROM sas.tenant t JOIN org.business b ON b.tenant_id=t.id AND b.setup_key='demo-seed/bakery'
+      JOIN org.site a ON a.tenant_id=t.id AND a.site_code='DEMO-1' JOIN org.site z ON z.tenant_id=t.id AND z.site_code='DEMO-2' WHERE t.setup_key=${DEMO_KEY}`;
+
+    // ======================================================================== the real app with locally signed sessions
+    const tokens=new Map(),sessions=async()=>{const all=[];for(const who of PEOPLE){const token=await H.token(who);tokens.set(token,who);all.push({who,subject:S(who),token});}return all;};
+    const auth={getUser:async jwt=>{const who=tokens.get(jwt);return {data:{user:who?{id:S(who),is_anonymous:false}:null},error:null};}};
+    const queries={...createRestrictedRootQueries(w),registered:async id=>{const token=[...tokens].findLast(([,who])=>S(who)===id)?.[0];
+      return !!token&&w.begin(async tx=>{await tx`SELECT api.bind_subject(${token})`;return (await tx`SELECT api.session_registered(${id}) AS ok`)[0].ok;});}};
+    const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
+    app=createApp({sql:w,trust:H.trust,auth,queries,browserAuth:{url:'/auth/v1'}},{workspaces:a=>lifecycle.workspaces(a),workspaceConsole:createWorkspaceConsole(w,verify)});
+    await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
+
+    // ======================================================================== the walk; a session is renewed before it runs out
+    child=spawn('python3',['-c',HANDS+steps+'\n    browser.close()\n'],{stdio:['pipe','pipe','inherit']});
+    const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('the walk stopped: '+c))));gone.catch(()=>{});
+    const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
+    put({origin:'http://127.0.0.1:'+app.address().port,words,T,business,site,other,sessions:await sessions()});
+    for await(const line of createInterface({input:child.stdout})){const said=JSON.parse(line);if(said.renew)put(await sessions());else result[said.done]='DONE';}
+    await gone;
+
+    const books=Object.fromEntries((await admin`SELECT a.account_code c,trim_scale(sum(l.debit_base-l.credit_base))::text v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id
+      WHERE l.tenant_id=${T} GROUP BY 1 HAVING sum(l.debit_base-l.credit_base)<>0`).map(r=>[r.c,r.v]));
+    const stock=await admin`SELECT i.name,s.site_code site,trim_scale(sum(CASE WHEN m.to_account_id=k.id THEN m.qty ELSE -m.qty END))::text qty FROM inv.stock_account k
+      JOIN inv.movement m ON k.id IN (m.to_account_id,m.from_account_id) JOIN mdm.item i ON i.id=k.item_id JOIN org.location l ON l.id=k.location_id JOIN org.site s ON s.id=l.site_id
+      WHERE k.tenant_id=${T} GROUP BY 1,2`;
+    const left=(name,at='DEMO-1')=>stock.find(x=>x.name===name.normalize('NFC')&&x.site===at)?.qty;
+    // the next release puts the demo's option ON again, with the newest file that does it; what the Owner gave the clerk does not stop it
+    const nextRelease=async()=>{
+      const read=f=>readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8');
+      const sql=readdirSync(new URL('../migrations/',import.meta.url)).filter(f=>/^\d{3}_b04_demo_\w*rights\.sql$/.test(f)).sort().map(read).filter(x=>x.includes('DO $on$')).at(-1);
+      const said=await D.apply(`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${sql.slice(sql.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`);
+      assert.ok(said.some(n=>/ rights: ON, \d+ grants written$/.test(n)),said.join(' | '));
+    };
+    await after({books,left,nextRelease,result});
+  } finally {child?.kill();await new Promise(r=>app?app.close(r):r());await D.end();await w.end();await admin.end();}
+  process.stdout.write(JSON.stringify(result));
+}
+
+// ============================================================================ the first walk
+const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','sent','arrived','settled','showroom','books','next_release'];
+const WALK=STOCK_RULE+String.raw`
     # ------------------------------------------------------------------ the first stock, by name: goods made elsewhere, not produced here
     page=turn(CLERK)
     for n,(shop,item,qty,price) in enumerate([('১','ময়দা','১০০','৬০'),('১','চিনি','৪০','১১০'),('২','ময়দা','৩০','৬২'),('১','কেক','২০','৩০'),('১','পাউরুটি','৬০','১৫'),('১','বিস্কুট','১০','১৮০')]):
@@ -201,57 +266,114 @@ with sync_playwright() as pw:
     page=open_(CLERK,SHOP2+'/sales/S12/f/commit_order')
     for _ in range(3): press(page,'ডেমো কেক',exact=False)
     says(page,'৳১৫০'); press(page,t('ap.sale.cash')); page.locator('#given').fill('২০০'); press(page,t('ap.sale.take')); says(page,'৳৫০'); done('showroom',page)
-    browser.close()
 `;
 
-if (process.argv.length===2) test('The demo path on a phone, pressed and written by its own five people from the opening stock to the end of the day',()=>{
-  assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',[]),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
-});
-else await exercise(process.argv[2]);
+// ============================================================================ the second walk: goods made here
+const ROUTE=readdirSync(new URL('../migrations/',import.meta.url)).some(f=>/^\d{3}_b04_eng_recipe_default\.sql$/.test(f));
+const MAKING_STEPS=['method','opening','makes','made_here','recipe_rule',...ROUTE?['recipe','order','taken','made','sent','arrived','settled','sold']:['stopped'],'books','next_release'];
+const MAKES=STOCK_RULE+String.raw`
+    import datetime
+    SHOP2=B+'/s/'+info['other']; MAKE,MOVE=t('ap.home.step.making'),t('ap.home.step.transfer')
+    def row(who,name): return open_(who,B).locator('#app li[data-state]').filter(has=pages[who].locator('.ap-row-name',has_text=name)).first
+    def step(who,name):
+        link=row(who,name).locator('a.ap-button'); expect(link).to_have_count(1); link.click(); calm(pages[who]); return pages[who]
+    def first(page,words=''): page.locator('#app .ap-order').filter(has_text=words).first.click(); calm(page)
+    def over(name): expect(row(OWNER,name)).to_contain_text(t('ap.home.state.DONE'))
+    def until(who,name,words):
+        for n in range(15):
+            if words in row(who,name).inner_text(): return
+            pages[who].wait_for_timeout(8000)
+        raise AssertionError((name,words,row(who,name).inner_text()))
 
-async function exercise(host) {
-  const H=await uiHarness('flow',PEOPLE.slice(1),{socketDir:host,database:'flow'}),{admin,w,verify,S}=H,result={};
-  const D=await demoWorkspace(host,'flow',S('owner'));let app,child;
-  try {
-    // ======================================================================== the workspace and its people, as in tests/app-demo-slice1.test.mjs
-    await H.setup({});await D.arm();await D.signIn();await D.bootstrap();
-    await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
-      (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
-    await D.apply(D.batch());
-    const [{t:T,business,site,other}]=await admin`SELECT t.id t,b.id business,a.id site,z.id other FROM sas.tenant t JOIN org.business b ON b.tenant_id=t.id AND b.setup_key='demo-seed/bakery'
-      JOIN org.site a ON a.tenant_id=t.id AND a.site_code='DEMO-1' JOIN org.site z ON z.tenant_id=t.id AND z.site_code='DEMO-2' WHERE t.setup_key=${DEMO_KEY}`;
+    # ------------------------------------------------------------------ the first stock: flour, sugar, bread and biscuits, and no cake
+    page=turn(CLERK)
+    for n,(shop,item,qty,price) in enumerate([('১','ময়দা','১০০','৬০'),('১','চিনি','৪০','১১০'),('২','ময়দা','৩০','৬২'),('১','পাউরুটি','৬০','১৫'),('১','বিস্কুট','১০','১৮০')]):
+        if n: press(page,t('ap.addItem'))
+        choose(page,f'#open-{n}-place','শাখা '+shop); choose(page,f'#open-{n}-item',item); page.locator(f'#open-{n}-qty').fill(qty); page.locator(f'#open-{n}-price').fill(price)
+    press(page,t('ap.desk.reviewReceipt')); says(page,'১৪,৯৬০'); press(page,t('ap.open.save'))
+    page=turn(OWNER); press(page,t('ap.desk.ask')); approve(); page=turn(OWNER); press(page,t('ap.desk.postOpening')); done('opening',page)
 
-    // ======================================================================== the real app with locally signed sessions
-    const tokens=new Map(),sessions=async()=>{const all=[];for(const who of PEOPLE){const token=await H.token(who);tokens.set(token,who);all.push({who,subject:S(who),token});}return all;};
-    const auth={getUser:async jwt=>{const who=tokens.get(jwt);return {data:{user:who?{id:S(who),is_anonymous:false}:null},error:null};}};
-    const queries={...createRestrictedRootQueries(w),registered:async id=>{const token=[...tokens].findLast(([,who])=>S(who)===id)?.[0];
-      return !!token&&w.begin(async tx=>{await tx`SELECT api.bind_subject(${token})`;return (await tx`SELECT api.session_registered(${id}) AS ok`)[0].ok;});}};
-    const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
-    app=createApp({sql:w,trust:H.trust,auth,queries,browserAuth:{url:'/auth/v1'}},{workspaces:a=>lifecycle.workspaces(a),workspaceConsole:createWorkspaceConsole(w,verify)});
-    await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
+    # ------------------------------------------------------------------ this shop makes goods, and the cake is one of them
+    page=step(OWNER,MAKE); press(page,t('ap.desk.change'),exact=False); page.locator('#mode').select_option('true'); calm(page); page.locator('#reason').fill('কাল্পনিক: এই দোকান নিজে বানায়'); press(page,t('ap.desk.save')); done('makes',page)
+    page=step(OWNER,MAKE); page.locator('#app li').filter(has_text='ডেমো কেক').get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save')); done('made_here',page)
+    page.wait_for_timeout(2500)                                                                                          # it is in force a moment later
 
-    // ======================================================================== the walk; a session is renewed before it runs out
-    child=spawn('python3',['-c',WALK],{stdio:['pipe','pipe','inherit']});
-    const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('the walk stopped: '+c))));gone.catch(()=>{});
-    const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
-    put({origin:'http://127.0.0.1:'+app.address().port,words,T,business,site,other,sessions:await sessions()});
-    for await(const line of createInterface({input:child.stdout})){const said=JSON.parse(line);if(said.renew)put(await sessions());else result[said.done]='DONE';}
-    await gone;
+    # ------------------------------------------------------------------ how a recipe is worked out: a rule of its own, by the people of the first rule
+    def rule(who):
+        page=open_(who,METHOD); page.locator('#app select:not(#ap-form-language)').first.select_option(label='রেসিপির হিসাব'); calm(page); return page
+    page=rule(CLERK); press(page,t('ap.method.paperNow')); page.locator('#app input[type=checkbox]').check(); press(page,t('ap.method.proofNow'))
+    page=rule(CHECKER); page.locator('#reason').fill(WHY); press(page,t('ap.method.yes')); page=rule(REGISTRAR); press(page,t('ap.method.listNow'))
+    page=step(CLERK,MAKE); press(page,t('ap.desk.ask'),exact=False); approve(); page=step(CLERK,MAKE); press(page,t('ap.method.startNow')); done('recipe_rule',page)
+`;
+const STOPPED=String.raw`
+    until(OWNER,MAKE,t('ap.home.state.HELD')); expect(row(OWNER,MAKE)).to_contain_text(t('ap.home.why.REVIEW_ROUTE_MISSING')); expect(row(OWNER,MAKE).locator('a.ap-button, button')).to_have_count(0); done('stopped',pages[OWNER])
+`;
+const MADE=String.raw`
+    until(OWNER,MAKE,t('ap.home.task.RECIPE'))
 
-    // ======================================================================== what the books say of it
-    const books=Object.fromEntries((await admin`SELECT a.account_code c,trim_scale(sum(l.debit_base-l.credit_base))::text v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id
-      WHERE l.tenant_id=${T} GROUP BY 1 HAVING sum(l.debit_base-l.credit_base)<>0`).map(r=>[r.c,r.v]));
-    assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
-    const stock=await admin`SELECT i.name,s.site_code site,trim_scale(sum(CASE WHEN m.to_account_id=k.id THEN m.qty ELSE -m.qty END))::text qty FROM inv.stock_account k
-      JOIN inv.movement m ON k.id IN (m.to_account_id,m.from_account_id) JOIN mdm.item i ON i.id=k.item_id JOIN org.location l ON l.id=k.location_id JOIN org.site s ON s.id=l.site_id
-      WHERE k.tenant_id=${T} GROUP BY 1,2`;
-    const left=(name,at='DEMO-1')=>stock.find(x=>x.name===name.normalize('NFC')&&x.site===at)?.qty;
-    assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
-    result.books='DONE';
-    // ======================================================================== the next release puts the demo's option ON again; what the Owner gave the clerk does not stop it
-    const file=readdirSync(new URL('../migrations/',import.meta.url)).find(f=>/^\d{3}_b04_demo_rights\.sql$/.test(f)),sql=readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8');
-    const said=await D.apply(`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${sql.slice(sql.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`);
-    assert.ok(said.some(n=>/^demo rights: ON, \d+ grants written$/.test(n)),said.join(' | '));result.next_release='DONE';
-  } finally {child?.kill();await new Promise(r=>app?app.close(r):r());await D.end();await w.end();await admin.end();}
-  process.stdout.write(JSON.stringify(result));
+    # ------------------------------------------------------------------ ten cakes from two kilos of flour and one of sugar: 230, so 23 for a cake
+    page=step(OWNER,MAKE); press(page,t('ap.recipe.new'),exact=False); choose(page,'#good','কেক'); page.locator('#yields').fill('১০'); choose(page,'#line-0-item','ময়দা'); page.locator('#line-0-qty').fill('২')
+    press(page,t('ap.addItem')); choose(page,'#line-1-item','চিনি'); page.locator('#line-1-qty').fill('১')
+    starts=datetime.datetime.now(datetime.timezone.utc).replace(second=0,microsecond=0)+datetime.timedelta(minutes=2)
+    page.locator('#from').fill((starts+datetime.timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M')); page.locator('#reason').fill('কাল্পনিক রেসিপি: এক দফায় ১০টা কেক'); press(page,t('ap.desk.ask')); approve()
+    page=step(OWNER,MAKE); first(page,'কেক'); press(page,t('ap.recipe.publish')); says(page,t('ap.recipe.saved')); done('recipe',page)
+    until(OWNER,MAKE,t('ap.home.task.RELEASE'))
+
+    # ------------------------------------------------------------------ the order, its materials, and what came of them
+    def making():
+        page=step(OWNER,MAKE); page.locator('#site').select_option(label='ডেমো শাখা ১'); calm(page); return page
+    page=making(); choose(page,'#recipe','কেক'); page.locator('#plan').fill('১০'); press(page,t('ap.make.open')); says(page,t('ap.make.opened')); done('order',page)
+    page=making(); first(page); press(page,t('ap.make.take')); page.locator('#sheetNo').fill('ISS-DEMO-1'); press(page,t('ap.make.fill')); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.make.saveTake')); says(page,t('ap.make.takeSaved')); done('taken',page)
+    page=making(); first(page); press(page,t('ap.make.finish')); page.locator('#good').fill('১০'); page.locator('#sheetNo').fill('MADE-DEMO-1'); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.make.saveMade')); says(page,t('ap.make.madeSaved')); done('made',page)
+    over(MAKE)
+
+    # ------------------------------------------------------------------ all ten to the showroom; the home names what the clerk still needs, the Owner gives it, eight arrive
+    page=step(OWNER,MOVE); choose(page,'#to','শাখা ২'); page.locator('#sheetNo').fill('SEND-DEMO-1'); choose(page,'#send-0-item','কেক'); page.locator('#send-0-qty').fill('১০'); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.move.saveSend')); done('sent',page)
+    given=0
+    while True:
+        give=row(OWNER,MOVE).get_by_role('button',name=t('ap.home.giveOpen'),exact=True)
+        if not give.count(): break
+        given+=1; assert given<8,'the home asks for one right after another without end'
+        give.click(); calm(pages[OWNER]); press(pages[OWNER],t('ap.check'))
+    assert given,'the clerk held every right before the home named one'
+    page=step(CLERK,MOVE); first(page); press(page,t('ap.move.take')); page.locator('#sheetNo').fill('GOT-DEMO-1'); page.locator('#part-0-qty').fill('৮'); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.move.saveTake')); says(page,t('ap.move.takePart')); done('arrived',page)
+    page=step(OWNER,MOVE); first(page); press(page,t('ap.move.settle')); page.locator('#kind').select_option(label=t('ap.move.kind.LOST')); calm(page)
+    page.locator('#part-0-qty').fill('২'); page.locator('#reason').fill('কাল্পনিক: পথে নষ্ট'); page.locator('#sheetNo').fill('LOST-DEMO-1'); press(page,t('ap.desk.ask')); approve()
+    page=step(OWNER,MOVE); first(page,'অনুমোদন হয়েছে'); press(page,t('ap.move.saveSettle')); says(page,t('ap.move.settleSaved')); done('settled',page); over(MOVE)
+
+    # ------------------------------------------------------------------ three of the made cakes over the counter of the showroom, 200 in the hand, 50 back
+    for kind in ['SELLER','PRICES']:
+        page=open_(OWNER,SHOP2+'/people/S05/f/grant_authority_below_root'); press(page,t('ap.job.open')); choose(page,'#job-who','যিনি এন্ট্রি করেন'); page.locator('#job-kind').select_option(kind); calm(page)
+        page.locator('.ap-job .ap-buy-send').click(); expect(page.locator('.ap-job')).to_contain_text(t('ap.job.finished'),timeout=60000)
+    page=open_(CLERK,B+'/parties/B10/f/register_party'); page.locator('#ap-input-party_name').fill('খুচরা খদ্দের (কাল্পনিক)'); page.locator('#ap-input-role_key').select_option('customer'); press(page,t('ap.check'))
+    page=open_(CLERK,B+'/sales/B32/f/set_sales_settings'); choose(page,'#walkIn','খুচরা খদ্দের'); choose(page,'#customer_credit_allowed',t('ap.sc.yes')); press(page,t('ap.desk.save'))
+    page=open_(CLERK,B+'/sales/B32/f/prepare_price_list'); press(page,t('ap.sale.firstList'))
+    for name,price in [('কেক','৫০'),('পাউরুটি','৪০'),('বিস্কুট','৩০০')]: page.get_by_label(re.compile(name)).first.fill(price)
+    press(page,t('ap.sale.saveList')); press(page,t('ap.sale.publish'))
+    page=open_(CLERK,SHOP2+'/money/S13/f/b04_manage_cash_shift'); page.locator('#count').fill('০'); press(page,t('ap.sale.do.OPEN')); press(page,t('ap.sale.do.OPEN'))
+    page=open_(CLERK,SHOP2+'/sales/S12/f/commit_order')
+    for _ in range(3): press(page,'ডেমো কেক',exact=False)
+    says(page,'৳১৫০'); press(page,t('ap.sale.cash')); page.locator('#given').fill('২০০'); press(page,t('ap.sale.take')); says(page,'৳৫০'); done('sold',page)
+`;
+
+if (process.argv.length===2) {
+  test('The demo path on a phone, pressed and written by its own five people from the opening stock to the end of the day',()=>{
+    assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',['bought']),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
+  });
+  test('Goods made on the demo bakery, on a phone by its own five people: '+(ROUTE?'cakes from flour and sugar, sent to the showroom and sold there':'the way ends where nobody can agree the first recipe, and the home says so'),()=>{
+    assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',['made']),Object.fromEntries(MAKING_STEPS.map(k=>[k,'DONE'])));
+  });
 }
+else if (process.argv[3]==='bought') await walkDemo(process.argv[2],WALK,async({books,left,nextRelease,result})=>{
+  assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
+  assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
+  result.books='DONE';
+  await nextRelease();result.next_release='DONE';
+});
+else await walkDemo(process.argv[2],MAKES+(ROUTE?MADE:STOPPED),async({books,left,nextRelease,result})=>{
+  // 14,960 at first, 230 of it became ten cakes; 46 was lost on the way and 69 was sold. Goods in making (1600) and goods on the way (1700) are back at nothing
+  assert.deepEqual(books,!ROUTE?{1300:'14960',3100:'-14960'}:{1100:'150',1300:'14845',3100:'-14960',4100:'-150',5100:'69',5200:'46'});
+  if(ROUTE)assert.deepEqual([left('ডেমো কেক'),left('ডেমো কেক','DEMO-2'),left('ডেমো ময়দা'),left('ডেমো চিনি')],['0','5','98','39']);
+  result.books='DONE';
+  await nextRelease();result.next_release='DONE';
+});

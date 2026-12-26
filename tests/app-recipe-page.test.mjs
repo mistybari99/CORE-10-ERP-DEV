@@ -299,6 +299,8 @@ with sync_playwright() as p:
     paper=page.locator('.ap-subject')
     for text in ('Synthetic dough','Bakery','১৪.৫ কেজি','Synthetic flour',w('ap.recipe.takes')+' ১০ কেজি','৬০০ গ্রাম'): expect(paper).to_contain_text(text)
     expect(paper).not_to_contain_text(w('ap.desk.unnamed'))
+    # It is a recipe, not goods that became other goods without one.
+    for key in ('ap.change.in','ap.change.askedWhy'): expect(paper).not_to_contain_text(w(key))
     look('subject')
     # An answer about another business is not shown as this one.
     page.evaluate("()=>{ world.elsewhere=true; location.hash='/o'; }")

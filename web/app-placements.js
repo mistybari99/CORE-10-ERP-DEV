@@ -103,6 +103,9 @@ export const APP_PLACEMENTS = Object.freeze([
     request_supplier_payment_approval: 'ap.read.request_supplier_payment_approval ap.desk.ask ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt ap.desk.supplier ap.desk.payBills ap.desk.aheadFor ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B21', {
     request_advance_use_approval: 'ap.read.request_advance_use_approval ap.desk.ask ap.desk.bill ap.desk.kind.ADVANCE ap.desk.useAmount ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-off-bill', 'B41 B21', {
+    paid_bills: 'ap.read.paid_bills ap.off.lead ap.off.which ap.off.past',
+    request_payment_off_bill_approval: 'ap.read.request_payment_off_bill_approval ap.off.stays ap.desk.bill ap.off.amount ap.desk.papers ws.field.reason ws.field.valid_until ap.desk.ask'}),
   ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
     direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
     open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
@@ -176,6 +179,10 @@ export const APP_PLACEMENTS = Object.freeze([
     cancel_work_order: 'ap.read.cancel_work_order ap.make.no ap.make.cancel ws.field.reason ap.make.cancelSaved',
     request_yield_reversal_approval: 'ap.read.request_yield_reversal_approval ap.make.cameOut ap.make.undoLead ap.desk.sheetNo ws.field.reason ws.field.valid_until ap.desk.ask',
     reverse_yield: 'ap.read.reverse_yield ap.make.cameOut ap.make.undo ap.desk.sheetNo ws.field.reason ap.make.undoSaved'}),
+  ...at('task', 'app-buying.js', 'app-change-goods', 'PB3', {
+    transformations: 'ap.read.transformations ap.change.lead ap.change.none ap.change.past ap.change.in ap.change.out',
+    request_transform_approval: 'ap.read.request_transform_approval ap.change.writeLead ap.change.in ap.change.out ap.change.lost ap.make.lot ap.make.expiry ap.make.toPlace ap.change.when ap.desk.sheetNo ap.method.change ws.field.item_id ws.field.qty ws.field.valid_until ap.desk.ask',
+    transform_lot: 'ap.read.transform_lot ap.change.new ap.change.in ap.change.out ap.change.lost ap.make.lot ap.make.expiry ap.make.toPlace ap.change.when ap.desk.sheetNo ap.method.change ws.field.item_id ws.field.qty ap.change.save'}),
   ...at('task', 'app-buying.js', 'app-cost-put-right', 'B41 S13', {
     open_bank_return_advice: 'ap.read.open_bank_return_advice ap.cost.keepReturn ap.cost.returnTo ap.desk.bankRef ap.cost.cameBack ap.cost.cameAt',
     register_bank_return_advice: 'ap.read.register_bank_return_advice ap.cost.keepReturn ap.cost.returnTo ap.desk.bankRef ap.cost.cameBack ap.cost.cameAt',
@@ -275,6 +282,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   return_inputs: Object.freeze({work_order_id: 'ap.make.no', issue_ref: 'ap.make.which', lines: 'ap.make.backNow', actual_at: 'ap.make.backAt', sheet_id: 'ap.desk.sheetNo'}),
   ...Object.fromEntries(['request_yield_approval', 'record_yield'].map(op => [op, Object.freeze({work_order_id: 'ap.make.no', output_lines: 'ap.make.goodQty ap.make.toPlace', waste_lines: 'ap.make.badQty',
     actual_at: 'ap.make.madeAt', sheet_id: 'ap.desk.sheetNo'})])),
+  ...Object.fromEntries(['request_transform_approval', 'transform_lot'].map(op => [op, Object.freeze({method_version_id: 'ap.method.change', input_lines: 'ap.change.in ws.field.item_id ws.field.qty',
+    output_lines: 'ap.change.out ws.field.item_id ws.field.qty ap.make.toPlace ap.make.lot ap.make.expiry', loss_lines: 'ap.change.lost ws.field.qty', actual_at: 'ap.change.when', sheet_id: 'ap.desk.sheetNo'})])),
   ...Object.fromEntries(['request_work_order_cancellation', 'cancel_work_order'].map(op => [op, Object.freeze({work_order_id: 'ap.make.no', review_id: 'ap.make.cancel'})])),
   ...Object.fromEntries(['request_yield_reversal_approval', 'reverse_yield'].map(op => [op, Object.freeze({yield_id: 'ap.make.cameOut', sheet_id: 'ap.desk.sheetNo'})])),
   request_account_role_change: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account',
@@ -328,6 +337,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   ...Object.fromEntries(['open_bank_return_advice', 'register_bank_return_advice'].map(op => [op, Object.freeze({bank_account_id: 'ap.cost.returnTo', external_ref: 'ap.desk.bankRef', amount: 'ap.cost.cameBack', currency: 'ap.cost.cameBack',
     actual_at: 'ap.cost.cameAt', expires_at: 'ap.cost.keepReturn', intent_id: 'ap.cost.keepReturn', captured_at: 'ap.cost.keepReturn'})])),
   ...Object.fromEntries(['request_expense_move_approval', 'b04_reclassify_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', expense_account_id: 'ap.cost.moveTo', reason: 'ws.field.reason'})])),
+  request_payment_off_bill_approval: Object.freeze({allocation_id: 'ap.desk.bill', reversal_amount: 'ap.off.amount', currency: 'ap.off.amount', evidence_id: 'ap.desk.papers', reason: 'ws.field.reason'}),
   request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
   ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
     intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
@@ -362,7 +372,7 @@ export const APP_SCREENS = Object.freeze({
     request_operating_expense_approval: ['operating_expenses'], b04_record_operating_expense: [],
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
-  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
+  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   recipes: group('B04', 'recipes', 'PublishRecipeBOM', {request_recipe: ['recipes'], publish_recipe: ['recipes']}),
@@ -372,6 +382,7 @@ export const APP_SCREENS = Object.freeze({
   item_settings: group('B03', 'item_settings', 'SetBusinessItemProfile', {set_item_settings: ['item_settings'], set_item_aside: ['item_settings']}),
   production: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
     {release_work_order: ['work_orders'], consume_inputs: ['work_orders'], return_inputs: ['work_orders'], request_yield_approval: ['work_orders'], record_yield: ['work_orders'], request_work_order_cancellation: ['work_orders'], cancel_work_order: ['work_orders'], request_yield_reversal_approval: ['work_orders'], reverse_yield: ['work_orders']}),
+  transformations: group('B04', 'transformations', 'TransformLot', {request_transform_approval: ['transformations'], transform_lot: ['transformations']}),
   charts: group('B04', 'charts', 'RegisterRuleDefinition RegisterRuleDefinitionEvidence PublishChartOfAccounts', {request_chart_definition: ['charts'], register_chart_definition: ['charts']}),
   lots: group('B04', 'lots', 'CorrectLotExpiry', {request_lot_expiry: ['lots'], correct_lot_expiry: ['lots']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
