@@ -74,7 +74,7 @@ SCRIPT=r"""async()=>{
       if (root ? world.clerk : !site) return no(403,'forbidden');
       if (input.after_expense_id) return input.after_expense_id===OLD?{rows:[{...world.old,expense_id:ADV,description:'Synthetic oldest'}],vouchers:[],requests:[],next_after:null}:no(422,'invalid','expense_unknown');
       const here=x=>root||x.site_id===site, all=!world.clerk;
-      return {rows:all?world.rows.filter(here):[],next_after:all&&world.old?OLD:null,more_vouchers:!!world.many,take_backs:all?(world.backs??[]).filter(here):[],
+      return {rows:all||world.sees?world.rows.filter(here):[],next_after:all&&world.old?OLD:null,more_vouchers:!!world.many,take_backs:all?(world.backs??[]).filter(here):[],
         vouchers:world.vouchers.filter(x=>here(x.expense)&&(all||x.mine)),
         requests:all&&world.ask&&['SUBMITTED','APPROVED'].includes(world.state)&&here(world.ask.expense)?[{...world.ask,state:world.state,vote_not_counted:world.lost,can_finish:world.state==='APPROVED'&&!world.lost&&!world.cannot}]:[],
         choices:root?null:{site_id:site,currency:'BDT',missing_roles:world.roles,accounts:world.noAccount?[]:[{expense_account_id:CAR,account_code:'5100'},{expense_account_id:POWER,account_code:'5200'}],
@@ -401,6 +401,15 @@ with sync_playwright() as p:
     for key in ('ap.desk.state.CLEARED','ap.cost.from.PAYABLE'): expect(first).not_to_contain_text(w(key))
     expect(first.locator('s')).to_have_text('৳১,০০০')
     look('takenback')
+
+    # Who reads the costs of one shop only is offered no taking back: that is asked for the whole company.
+    page.evaluate("Object.assign(world,{clerk:true,sees:true}); Object.assign(world.rows[0],{taken_back:null,take_back:{why_not:null,drawers:[]}})")
+    fresh(place=root+'/s/'+ids['S']+'/money/S13')
+    expect(page.locator('.ap-report-row').first).to_contain_text('৳')
+    expect(button('ap.desk.undo')).to_have_count(0)
+    page.evaluate("Object.assign(world,{clerk:false,sees:false})")
+    fresh(place=root+'/s/'+ids['S']+'/money/S13')
+    expect(button('ap.desk.undo').first).to_be_visible()      # the same cost, for who may ask
 
     # Who only hands in vouchers at one shop sees the own ones, and is told who goes on.
     page.evaluate("Object.assign(world,{clerk:true,drawers:1,old:null,rows:[],vouchers:[],ask:null})")

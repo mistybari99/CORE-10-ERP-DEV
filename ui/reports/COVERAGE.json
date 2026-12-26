@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "3e9a519805d39ea7a268acd4179c3c4e337d61ddf77c4de1d6cc87f9f0e2b430",
  "inputs": 239,
- "app_places_sha256": "b3bd6591325ee38abb291f99cf5e67db9ecb23e5d512a54cd4ed7d81ea22b28a",
+ "app_places_sha256": "bbfc8e4ef43ba2f4aa245659ad2a42d0d37c267d53c2e1680aeb62bca825a1a8",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 243,
-  "covered": 240,
+  "covered": 243,
   "held": 89,
   "gap_functions": 117
  },
@@ -6795,15 +6795,47 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_business_options",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.business_options",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromBusiness",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromCompany",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.fromStart",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "set_business_option",
@@ -6813,19 +6845,67 @@
    "action": "SetBusinessOption",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.set_business_option",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.set_business_option"
+     "message": "ap.read.set_business_option",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.changeNow",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.save",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.roleFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.asked",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.limit",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_business_option",
@@ -6835,19 +6915,67 @@
    "action": "SetBusinessOption",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B58",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_business_option"
+     "message": "ap.read.request_business_option",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.today",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.no.optionLoose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.roleFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.asked",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.opt.limit",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-business-rules.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_register_chart_definition",

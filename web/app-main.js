@@ -123,7 +123,7 @@ export const MENU = [
   ['B55', 'Assets', 'b04_publish_asset_book_version', ''],
   ['B56', 'Assets', '', ''],
   ['B57', 'Agreements', '', ''],
-  ['B58', 'Settings', 'resolve_effective_configuration', ''],
+  ['B58', 'Settings', 'business_options resolve_effective_configuration', ''],
   ['B59', 'Guide', '', ''],
   ['S01', 'Home', 'hierarchy', ''],
   ['S02', 'Home', 'my_requests', ''],
@@ -850,6 +850,11 @@ export function mountApp(root, options = {}) {
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
     return bundles;
+  }
+  // Words that come with a page loaded later. A text the app already has stays.
+  function addWords(messages) {
+    bundles={...bundles,messages:{...unpackBundle({messages}).messages,...bundles.messages}};
+    lang=createLanguage(bundles,profile);
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
@@ -2428,7 +2433,9 @@ export function mountApp(root, options = {}) {
       if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
       // Opening lists have no name of their own. The day they are for and their size tell them apart.
       if (r.op==='openings' && row.kind==='BATCH') return [t('ws.value.BATCH'),dayOf(row.as_of),
-        Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : ''].filter(Boolean).join(' · ');
+        Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : '',
+        // No total means that it is not for this person, or that a row has no proper value. It is never shown as zero.
+        row.total && row.currency ? amountText(row.total,row.currency,profile==='BN') : ''].filter(Boolean).join(' · ');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
       if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
@@ -2714,6 +2721,7 @@ export function mountApp(root, options = {}) {
           name.append(el('small', { className: 'ap-barcode', text: digits }));
         }
         let summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        if (r.op==='openings' && row.posted_at) summary = t('ap.desk.billReleased');
         if (r.op === 'units' && row.kind === 'CONVERSION') {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
@@ -3613,6 +3621,7 @@ export function mountApp(root, options = {}) {
     if (!editors.has(key)) editors.set(key,fetchModule());
     editors.get(key).then(module=>{
       editors.set(key,module);
+      if (module.words) addWords(module.words);
       if (active() && host.isConnected) draw();
     },()=>{
       if (!active()) return;
@@ -3643,6 +3652,7 @@ export function mountApp(root, options = {}) {
         if (!editors.has('buying')) editors.set('buying',import('./app-buying.js'));
         const [module,body]=await Promise.all([editors.get('buying'),read(ws,'review_subject',{request_id:id},undefined,signal)]);
         editors.set('buying',module);
+        addWords(module.words);
         cache.set(key,body?.request_id===id ? {body,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;

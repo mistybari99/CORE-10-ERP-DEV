@@ -112,7 +112,7 @@ SCRIPT=r'''async()=>{
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     method_definitions:()=>({rows:[{kind:'SCHEMA',action_key:'ApproveOpening',handler_key:'c21.approve-opening',schema_version:'c10.stock-valuation-method.r1',version_key:'ApproveOpening/1',state:world.noRule ?? 'NONE'}]}),
-    openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1}]}),
+    openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1,total:null,currency:null,posted_at:null,...world.listed}]}),
     opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:!!world.mine,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:world.noRule?{state:'NOT_READY',reason:'OPENING_METHOD_NOT_REGISTERED',rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
       rows:[{row_key:'1',business_label:'Bakery',site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
     account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'},{account_id:PLACE,account_code:'1310',account_kind:'ASSET'}],requests:world.change?[world.change]:[],businesses:[{business_id:B,business_label:'Bakery'}],
@@ -466,6 +466,13 @@ with sync_playwright() as p:
     # Every opening list has the same name. Its day and its size tell it from the others.
     page.goto(root+'/opening/B12/f/openings')
     expect(app).to_contain_text(w('ap.desk.rows').replace('{n}','১'))
+    # Without a total nothing stands there, and never a zero; without a day it is not in the books.
+    assert '৳' not in page.inner_text('#app') and w('ap.desk.billReleased') not in page.inner_text('#app')
+    page.evaluate("world.listed={total:'1250.5',currency:'BDT',posted_at:'2026-12-24T10:00:00Z'}")
+    tap('ap.again')
+    expect(app).to_contain_text('৳১,২৫০.৫')
+    expect(app.locator('.ap-chip')).to_have_text(w('ap.desk.billReleased'))
+    page.evaluate('delete world.listed')
     page.goto(root+'/opening/B12')
     page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
     expect(app).to_contain_text('৳১,২৫০.৫')
