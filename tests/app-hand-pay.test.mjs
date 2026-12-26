@@ -87,6 +87,26 @@ def journey(browser,info,server):
     says(w('ap.cost.vouchers')); card('৪০০').click()
     says('Synthetic water'); answer('request_supplier_cash_approval','ap.desk.ask')
     says(w('ap.desk.waitingWhy')); expect(page.get_by_role('button',name=w('ap.desk.payNow'),exact=True)).not_to_have_class(re.compile('ap-buy-send'))
+    # Whoever is asked reads what the voucher says, before the answer. The one who keeps the drawer is told that their answer will not count.
+    def read(who,lost):
+        user=info['readers'][who]
+        other=browser.new_context(viewport=dict(width=390,height=844),device_scale_factor=2 if os.getenv('APP_SHOTS') else 1).new_page()
+        other.set_default_timeout(15000)
+        other.on('pageerror',lambda e:errors.append(who+': '+str(e)))
+        own=json.dumps(dict(json.loads(session),access_token=user['token'],user=dict(json.loads(session)['user'],id=user['subject'])))
+        other.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(own)+");localStorage.setItem('core10.language','BN')")
+        other.goto(origin+'/#/o/approvals/O06')
+        other.locator('.ap-review a[href*="/review_subject/"]').first.click()
+        subject=other.locator('.ap-subject')
+        for text in ('Synthetic landlord','Synthetic rent','Synthetic water','৪০০','৩৫০','৫০','Synthetic shop',w('ap.cost.drawerIs'),w('ap.hand.at')): expect(subject).to_contain_text(text)
+        expect(subject).not_to_contain_text(w('ap.desk.arrived')); expect(subject).not_to_contain_text(w('ap.desk.unnamed'))
+        expect(subject.get_by_text(w('ap.desk.voteLost'))).to_have_count(1 if lost else 0)
+        text=other.inner_text('#app'); assert not re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-|UTC|undefined|NaN',text),text
+        if os.getenv('APP_SHOTS'):
+            for width in (390,1280):
+                other.set_viewport_size(dict(width=width,height=844)); other.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'live-hand-read-{who}-{width}.png'))
+        other.context.close()
+    read('till',True); read('rev1',False)
     # The approval of the one who keeps the drawer does not count: said here, and another person is asked.
     tell('approve till','approved'); tap('ap.desk.checkApproval')
     says(w('ap.cost.lost')); expect(page.get_by_role('button',name=w('ap.desk.payNow'),exact=True)).to_have_count(0)
@@ -212,7 +232,7 @@ async function serve(socketDir,database) {
     const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,business,site:site_id,currency,token:await H.token('boss'),subject:S('boss')}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,business,site:site_id,currency,readers:{till:{token:await H.token('till'),subject:S('till')},rev1:{token:await H.token('rev1'),subject:S('rev1')}},token:await H.token('boss'),subject:S('boss')}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message.startsWith('approve ')) { await approve(message.slice(8)); console.log(JSON.stringify('approved')); continue; }
       assert.equal(message,'books');
