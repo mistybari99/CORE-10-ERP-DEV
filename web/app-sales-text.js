@@ -793,6 +793,7 @@ export default {
 "ap.desk.countedWhy":["বিল মেলানোর জন্য মাল আসাটা খাতায় উঠবে। মজুতের পরিমাণ যা গোনা হয়েছে তাই থাকবে, তাই একই মাল দুবার ধরা হবে না।","Bill মেলানোর জন্য মাল আসাটা খাতায় উঠবে। Stock-এর পরিমাণ যা গোনা হয়েছে তাই থাকবে, তাই একই মাল দুবার ধরা হবে না।","The delivery is written down so that the bill can be matched. The quantity in the stock stays as it was counted, so nothing is counted twice."],
 "ap.move.noWaste":["আগে নষ্ট আর হারানো মালের হিসাব ঠিক করুন। তারপর হারানো মাল খাতা থেকে বাদ যাবে।","আগে নষ্ট আর হারানো মালের account ঠিক করুন। তারপর হারানো মাল খাতা থেকে বাদ যাবে।","First choose the account for spoiled and lost goods. Then lost goods can be written off."],
 "ap.move.sentAlready":["এই কাগজে মাল আগেই পাঠানো হয়েছে। আবার পাঠানোর আগে তালিকাটা দেখুন।","এই কাগজে মাল আগেই পাঠানো হয়েছে। আবার পাঠানোর আগে list-টা দেখুন।","Goods were sent with this paper already. Look at the list before you send again."],
-"ap.desk.askAgain":["যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চাইুন।","যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চাইুন।","Who approved this may no longer approve, so it does not count. Ask again."],
-"ap.desk.asked.ASK_AGAIN":["আবার চাইুন",0,"Ask again"]
+"ap.desk.askAgain":["যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চান।","যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চান।","Who approved this may no longer approve, so it does not count. Ask again."],
+"ap.desk.asked.ASK_AGAIN":["আবার চান",0,"Ask again"],
+"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."]
 };

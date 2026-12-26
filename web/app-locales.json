@@ -13672,8 +13672,9 @@
   "ap.job.giveRest": {"type": "label", "terms": [], "EN": "Give the other {n}", "BN": "বাকি {n}টা দিন", "ENG_BNG": "বাকি {n}টা দিন", "params": {"n": "text"}},
   "ap.startNowAgain": {"type": "label", "terms": [], "EN": "The page waited too long. Press send again: it starts at once.", "BN": "পাতাটা বেশিক্ষণ খোলা ছিল। আবার জমা দিন, সাথে সাথেই শুরু হবে।", "ENG_BNG": "Page-টা বেশিক্ষণ খোলা ছিল। আবার submit করুন, সাথে সাথেই শুরু হবে।"},
   "ap.job.approves": {"type": "label", "terms": [], "EN": "only approves", "BN": "শুধু অনুমোদন করেন", "ENG_BNG": "শুধু approve করেন"},
-  "ap.desk.askAgain": {"type": "label", "terms": [], "EN": "Who approved this may no longer approve, so it does not count. Ask again.", "BN": "যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চাইুন।", "ENG_BNG": "যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চাইুন।"},
-  "ap.desk.asked.ASK_AGAIN": {"type": "label", "terms": [], "EN": "Ask again", "BN": "আবার চাইুন", "ENG_BNG": "আবার চাইুন"},
-  "ws.value.ASK_AGAIN": {"type": "label", "terms": [], "EN": "Ask again", "BN": "আবার চাইুন", "ENG_BNG": "আবার চাইুন"}
+  "ap.desk.askAgain": {"type": "label", "terms": [], "EN": "Who approved this may no longer approve, so it does not count. Ask again.", "BN": "যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চান।", "ENG_BNG": "যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চান।"},
+  "ap.desk.asked.ASK_AGAIN": {"type": "label", "terms": [], "EN": "Ask again", "BN": "আবার চান", "ENG_BNG": "আবার চান"},
+  "ws.value.ASK_AGAIN": {"type": "label", "terms": [], "EN": "Ask again", "BN": "আবার চান", "ENG_BNG": "আবার চান"},
+  "ap.no.worthNow": {"type": "label", "terms": [], "EN": "The goods are worth more now than what was approved. Ask again.", "BN": "মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।", "ENG_BNG": "মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।"}
  }
 }
