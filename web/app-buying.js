@@ -436,7 +436,9 @@ const REFUSALS={
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
   done:'transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
-  short:'stock_negative_not_allowed',
+  short:'stock_negative_not_allowed NEGATIVE_STOCK_HELD',
+  expiredLeft:'stock_only_expired_left stock_lot_expired',
+  costPaused:'expense_shop_paused',
   // A person said the amount of the first two. For the others the server took it from the books.
   worth:'DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
   worthNow:'TRANSFER_ABOVE_APPROVAL_HELD',
