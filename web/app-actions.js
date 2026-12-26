@@ -698,20 +698,28 @@ export function jobSheet(ctx) {
   // Who approves in the demo cannot also sell: the server then holds the next change of the demo's people.
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
   const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
-  const key=x=>x.place_id+' '+x.action_key, has=x=>job.done?.has(key(x)) || job.held?.has(key(x)), left=rights.filter(x=>!has(x));
-  // What this person holds there already is not given twice. A list that does not open leaves the question to the server.
+  job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
+  // What this person holds there already is not given twice, unless it ends before the day that is chosen: then it is given for longer. The last day may differ by hours.
+  // A right that is barred stays barred whatever is given (051), so it is said and not given. A list that does not open leaves the question to the server.
+  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(x.kind+' '+x.action_key);
+  const has=x=>!barred(x) && ends(x)>=(+(ctx.dhakaInstant(job.until) ?? 0))-864e5, toGive=()=>rights.filter(x=>!has(x) && !barred(x)), left=toGive(), stopped=rights.filter(barred);
   async function look() {
     const mine=job.serial=(job.serial ?? 0)+1;
-    Object.assign(job,{held:null,done:new Set(),error:null});
+    Object.assign(job,{held:null,barred:null,error:null});
     if (!rightsNow().length) return redraw();
     job.loading=true; redraw();
-    const held=new Set();
-    await Promise.all([...new Set(rightsNow().map(x=>x.place_id))].map(async place=>{
-      const rows=place===ws.scope_id ? data.staff : await readAt(place).catch(()=>[]);
-      for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.effect==='ALLOW' && x.state==='CURRENT') held.add(place+' '+x.action_key);
+    const held=new Map(), bars=new Set(), here=sites.find(x=>x.scope_id===job.site), place=(kind,id)=>data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+    // A bar higher up counts below it too: the shop stands under its business, its company and the whole workspace.
+    const chain=[['SITE',here.scope_id],['BUSINESS',place('BUSINESS','business_id')],['ENTITY',place('ENTITY','entity_id')],['TENANT',ws.scope_id]].filter(x=>x[1]);
+    await Promise.all(chain.map(async([kind,id],depth)=>{
+      const rows=kind==='TENANT' ? data.staff : await readAt(id).catch(()=>[]);
+      for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.state==='CURRENT') {
+        if (x.effect==='ALLOW') held.set(id+' '+x.action_key,Math.max(held.get(id+' '+x.action_key) ?? 0,x.valid_to ? Date.parse(x.valid_to) : Infinity));
+        else for (const [below] of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
+      }
     }));
     if (job.serial!==mine || state.job!==job) return;
-    Object.assign(job,{held,loading:false}); if (active()) redraw();
+    Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
   const rightsNow=()=>job.who && job.kind && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
   async function give() {
@@ -723,31 +731,35 @@ export function jobSheet(ctx) {
       const attempt={}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
         effect:'ALLOW',valid_to:until.toISOString(),delegable:false},attempts,serverNow);
       if (!attempt.done) { job.error={right:x,reason:reply?.body?.reason ?? reply?.body?.code,status:reply?.status}; break; }
-      job.done.add(key(x));
+      (job.held ??= new Map()).set(key(x),+until);
+      job.gave=true;
       if (active()) redraw();
     }
     job.busy=false; changed(); if (active()) redraw();
   }
   const pick=(id,word,list,value,change)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:t(word)})),
     el('select',{id,required:true,disabled:!!job.busy,onchange:e=>{ change(e.target.value); void look(); }},el('option',{value:'',text:t('ap.choose')}),list.map(([v,text,disabled])=>el('option',{value:v,text,disabled:!!disabled,selected:v===value}))));
-  job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
-  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.length-left.length;
+  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
   return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
     pick('job-kind','ap.job.kind',Object.keys(JOBS).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
-      el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; }})),
+      el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
+        // Drawn again only when another day changes what there is to give, so a press on the button is not lost.
+        onchange:()=>{ if (toGive().length!==left.length) redraw(); }})),
     job.loading ? el('p',{role:'status',text:t('ap.loading')}) : null,
     rights.length && !job.loading && (job.busy || given && left.length) ? el('p',{role:'status',text:t('ap.job.progress',{n:num(given),all:num(rights.length)})}) : null,
     job.error ? el('div',{className:'ap-note',role:'alert'},el('p',{text:job.error.word ? t(job.error.word) : t('ap.job.stopped',{right:rightName(job.error.right.action_key)})}),
       job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
       job.error.reason ? info(String(job.error.reason)) : null) : null,
-    rights.length && !left.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
+    !job.loading && stopped.length ? el('p',{className:'ap-note',role:'status',text:t('ap.job.barredWhy',{n:num(stopped.length)})}) : null,
+    rights.length && given===rights.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
     left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
     rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
-      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')}) : null)))] : null,
-    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.done?.size ? ctx.reload : redraw)(); }}));
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
+        : ends(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.untilDay',{time:ctx.localTime(ends(x))})}) : null)))] : null,
+    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.gave ? ctx.reload : redraw)(); }}));
 }
 
 // Catalog checks stay available before the subjects editor is requested.

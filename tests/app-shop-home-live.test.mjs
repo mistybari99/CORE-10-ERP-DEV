@@ -14,6 +14,7 @@ import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 if (process.argv.length===2 && CONSOLE_OPS.business_home) {
   test('the home of the demo bakery leads the Owner from the missing right to the person whose turn it is, on the real server',()=>{
     execFileSync('python3',['-c',String.raw`
+from datetime import datetime,timedelta,timezone
 import json,os,re,shutil,subprocess,sys,tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -25,7 +26,7 @@ def w(key,**k):
     for a,b in k.items(): text=text.replace('{'+a+'}',b)
     return text
 
-def journey(browser,info):
+def journey(browser,info,sql):
     origin,business=info['origin'],info['business']
     errors=[]
     def person(role):
@@ -162,6 +163,44 @@ def journey(browser,info):
     job.locator('#job-kind').select_option('SELLER')
     expect(job).to_contain_text(w('ap.job.finished'))
     expect(job.locator('.ap-buy-send')).to_have_count(0)
+    def again():
+        page.reload()
+        page.get_by_role('button',name=w('ap.job.open'),exact=True).click()
+        job.locator('#job-who').select_option(info['clerk'])
+        job.locator('#job-kind').select_option('SELLER')
+        expect(rights.first).to_be_visible()
+        expect(job).not_to_contain_text(w('ap.loading'))
+    one=lambda action,kind:job.locator('[data-right="'+action+' '+kind+'"]')
+    mine="FROM iam.membership m WHERE m.id=g.membership_id AND m.principal_id='"+info['clerk']+"'"
+    # FIXTURE: one right ends tomorrow. The page says until when and gives that one for longer; the server takes it beside the one that ends.
+    sql("UPDATE iam.authority_grant g SET valid_to=now()+interval '20 hours' "+mine+" AND g.action_key='CommitOrder' AND g.effect='ALLOW'")
+    again()
+    expect(job).not_to_contain_text(w('ap.job.finished'))
+    expect(one('CommitOrder','SITE').locator('.ap-chip')).to_have_text(re.compile(w('ap.job.untilDay').split('{time}')[-1]+'$'))
+    expect(job.locator('.ap-buy-send')).to_have_text(w('ap.job.giveRest').replace('{n}','১'))
+    shot(page,'job-ends')
+    # For a shorter while it is enough, and nothing is left to give.
+    long=job.locator('#job-until').input_value()
+    job.locator('#job-until').fill((datetime.now(timezone.utc)+timedelta(hours=16)).strftime('%Y-%m-%dT%H:%M'))
+    job.locator('#job-until').blur()
+    expect(job).to_contain_text(w('ap.job.finished'))
+    job.locator('#job-until').fill(long)
+    job.locator('#job-until').blur()
+    del sent[:]
+    job.locator('.ap-buy-send').click()
+    expect(job).to_contain_text(w('ap.job.finished'))
+    assert [x['action_key'] for x in sent]==['CommitOrder'],sent
+    again()
+    expect(job).to_contain_text(w('ap.job.finished'))
+    # FIXTURE: a bar in the whole company. It counts in the shop too, so neither place is said to be held and nothing is given in vain.
+    sql("INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect) SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'AcceptReturn',m.scope_id,now()-interval '1 minute','DENY' FROM iam.membership m WHERE m.tenant_id='"+info['tenant']+"' AND m.principal_id='"+info['clerk']+"'")
+    again()
+    for kind in ('SITE','TENANT'): expect(one('AcceptReturn',kind)).to_contain_text(w('ap.job.barred'))
+    expect(job).to_contain_text(w('ap.job.barredWhy').replace('{n}','২'))
+    expect(job).not_to_contain_text(w('ap.job.finished'))
+    expect(job.locator('.ap-buy-send')).to_have_count(0)
+    expect(one('CancelOrder','SITE')).to_contain_text(w('ap.job.has'))
+    shot(page,'job-barred')
     page.close()
     page=person('clerk')
     page.goto(counter)
@@ -189,7 +228,7 @@ with tempfile.TemporaryDirectory(prefix='core10-home-') as tmp:
                 info=json.loads(server.stdout.readline())
                 with sync_playwright() as engine:
                     browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-                    journey(browser,info)
+                    journey(browser,info,lambda q:psql('SET session_replication_role=replica;'+q,db='app_home'))
                     browser.close()
             finally:
                 server.stdin.close()

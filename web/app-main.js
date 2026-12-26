@@ -3561,7 +3561,7 @@ export function mountApp(root, options = {}) {
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
     const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
-    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,
+    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
       reload:()=>{ cache.delete(key); draw(); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;

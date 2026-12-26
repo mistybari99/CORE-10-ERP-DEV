@@ -13869,6 +13869,9 @@
   "ap.method.recipeAfter": {"type": "label", "terms": [], "EN": "Recipes can start after this rule has started.", "BN": "এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।", "ENG_BNG": "এই method চালুর পরে recipe চালু করা যাবে।"},
   "ap.name.usedFor": {"type": "label", "terms": [], "params": {"what": "text"}, "EN": "Used for: {what}", "BN": "যে কাজে লাগে: {what}", "ENG_BNG": "যে কাজে লাগে: {what}"},
   "ap.name.unused": {"type": "label", "terms": [], "EN": "Not used for anything yet", "BN": "এখনো কোনো কাজে লাগানো হয়নি", "ENG_BNG": "এখনো কোনো কাজে লাগানো হয়নি"},
-  "ap.name.bank": {"type": "label", "terms": [], "params": {"name": "text"}, "EN": "bank account {name}", "BN": "ব্যাংক হিসাব {name}", "ENG_BNG": "bank account {name}"}
+  "ap.name.bank": {"type": "label", "terms": [], "params": {"name": "text"}, "EN": "bank account {name}", "BN": "ব্যাংক হিসাব {name}", "ENG_BNG": "bank account {name}"},
+  "ap.job.untilDay": {"type": "label", "terms": [], "params": {"time": "text"}, "EN": "Until {time}", "BN": "{time} পর্যন্ত", "ENG_BNG": "{time} পর্যন্ত"},
+  "ap.job.barred": {"type": "label", "terms": [], "EN": "Barred", "BN": "বারণ আছে", "ENG_BNG": "বারণ আছে"},
+  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"}
  }
 }
