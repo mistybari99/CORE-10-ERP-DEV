@@ -7,6 +7,7 @@
 --   * api._ui_request_state (new, private): that one question, for every read.
 --   * api._ui_open_requests: every list of the requests with an amount has it from here, for as long as the approval would have counted, and until somebody has asked again for the same.
 --   * the home of a business: an approval that no longer counts is no step that is done; the step is to ask, as before the request.
+--   * api.chart_definitions gets one column more, source_description: what was written when its paper was registered, for every row that has a paper (C10-SCREENS, 8092784665). Who may read it stays the same.
 --   * Replaced: api._ui_open_requests (154), api.ui_account_roles (238), api.ui_bank_accounts (238), api.ui_business_options (165), api.ui_stock_documents (237), api.ui_opening_plan (238), api.ui_method_definitions (231), api.ui_b04_books (114), api.ui_b04_treasury (207), api.ui_my_requests (078), api.ui_review_subject (238), api._ui_business_steps (197), api.chart_definitions (220), api.ui_lots (235), api.ui_recipes (233), api.ui_work_orders (230).
 -- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '239' in the messages and 218 in the comments. Tests: tests/app-ask-again.test.mjs.
 DO $check$ BEGIN
@@ -952,9 +953,10 @@ BEGIN
     RETURN result;
 END $$;
 
-CREATE OR REPLACE FUNCTION api.chart_definitions(p_subject text, p_tenant uuid, p_scope uuid, p_artifact uuid)
+DROP FUNCTION api.chart_definitions(text, uuid, uuid, uuid);
+CREATE FUNCTION api.chart_definitions(p_subject text, p_tenant uuid, p_scope uuid, p_artifact uuid)
 RETURNS TABLE (kind text, id uuid, chart_key text, version_key text, state text, artifact_id uuid, digest text, intent_id uuid, approval_id uuid, mine boolean,
-               valid_from timestamptz, valid_to timestamptz, created_at timestamptz, account_count integer, accounts jsonb)
+               valid_from timestamptz, valid_to timestamptz, created_at timestamptz, account_count integer, accounts jsonb, source_description text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); fam constant text := 'account_definition_ref'; ver constant text := '^(.+)/([1-9][0-9]{0,8})$';
@@ -1017,13 +1019,17 @@ BEGIN
           FROM def d)
       SELECT w.k, w.i, w.ck, w.vk, w.st, w.artifact, w.dg, w.intent, w.approval, w.own, w.vf, w.vt, w.made,
              CASE WHEN jsonb_typeof(b.doc->'accounts') = 'array' THEN jsonb_array_length(b.doc->'accounts') END,
-             CASE WHEN w.artifact = p_artifact THEN b.doc->'accounts' END
+             CASE WHEN w.artifact = p_artifact THEN b.doc->'accounts' END,
+             (SELECT v.source_payload->>'source_description' FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = w.artifact)
         FROM way w LEFT JOIN LATERAL (
           SELECT CASE WHEN encode(sha256(e.object_bytes), 'hex') = w.dg THEN api._ui_b04_json(e.object_bytes) END AS doc
             FROM ops.evidence_artifact e WHERE e.tenant_id = p_tenant AND e.id = w.artifact) b ON true
        ORDER BY w.k, w.made DESC NULLS LAST, w.vf DESC NULLS LAST, w.vk, w.i;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
+REVOKE ALL ON FUNCTION api.chart_definitions(text, uuid, uuid, uuid) FROM PUBLIC;
+ALTER FUNCTION api.chart_definitions(text, uuid, uuid, uuid) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api.chart_definitions(text, uuid, uuid, uuid) TO c10_app_writer;
 
 CREATE OR REPLACE FUNCTION api.ui_lots(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$

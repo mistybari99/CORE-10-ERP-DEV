@@ -69,12 +69,13 @@ async function exercise(socketDir,database) {
     const refused=async(who,op,input)=>{const before=await H.census(),r=await send(who,op,input);assert.notEqual(r.status,200,op);assert.deepEqual(H.delta(before,await H.census()),{},op+' wrote something');return r;};
     const at=ms=>new Date(Date.now()+ms).toISOString(),until=()=>at(3600000);
 
+    const said=new Map();
     const paper=async(version,accounts,purpose='SYNTHETIC chart of accounts (NOT OPERATIONAL)')=>{
       const bytes=Buffer.from(JSON.stringify({schema_version:'b04.chart_of_accounts.r1',chart_key:version.replace(/\/\d+$/,''),scope_id:A.R,accounts})),hash=sha(bytes);
       const {intent_id}=await done('keeper','open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('chart'),target_key:'account_definition_ref',version_key:version,target_digest:hash,expires_at:until()});
       await done('keeper','register_rule_definition_evidence',{intent_id,quarantine_id:randomUUID(),expected_content_hash:hash,captured_at:at(-1000),
         source_description:purpose,content_base64:bytes.toString('base64')});
-      const p=await row('keeper','PAPER',version);assert.deepEqual([p.state,p.digest,p.intent_id,p.mine],['READY',hash,intent_id,true]);return p;};
+      const p=await row('keeper','PAPER',version);said.set(p.artifact_id,purpose);assert.deepEqual([p.state,p.digest,p.intent_id,p.mine],['READY',hash,intent_id,true]);return p;};
     const asks=(p,valid_until=until())=>({chart_key:p.chart_key,version_key:p.version_key,artifact_id:p.artifact_id,artifact_hash:p.digest,intent_id:p.intent_id,valid_until});
     // what the approver reads before the vote: which accounts are new here, and what each is for
     const adds=async(id,who='reviewer')=>{const r=await call(who,'review_subject',{request_id:id});assert.equal(r.status,200,JSON.stringify(r.body));return r.body.new_accounts?.map(n=>[n.account_code,n.account_kind,n.purpose])??null;};
@@ -98,6 +99,8 @@ async function exercise(socketDir,database) {
       await refused('plain','register_chart_definition',put);await refused('reviewer','register_chart_definition',put);
       await done('keeper','register_chart_definition',put);await new Promise(r=>setTimeout(r,1400));
       const chart=await row('keeper','CHART',p.version_key,{artifact_id:p.artifact_id});assert.deepEqual([chart.state,chart.account_count],['CURRENT',codes.length]);
+      // the words of the paper stand beside it exactly as they were written, in every row that has one
+      assert.deepEqual([chart,pending,approved,p].map(r=>r.source_description),Array(4).fill(said.get(p.artifact_id)));
       assert.equal((await row('keeper','REQUEST',p.version_key)).approval_id,null,'its review is used');return chart;};
     const published=async(chart,codes,fresh)=>{
       const books=await read('keeper','b04_books'),e=books.find(r=>r.kind==='ENTITY'&&r.id===entity),offered=books.find(r=>r.kind==='CHART'&&r.id===chart.id);assert.ok(e&&offered,'the books offer the chart that was registered');
@@ -116,7 +119,7 @@ async function exercise(socketDir,database) {
     await published(first,['1000','4000'],[['1000','ASSET','কাল্পনিক: টাকা আর বিক্রি'],['4000','INCOME','কাল্পনিক: টাকা আর বিক্রি']]);
 
     // 2. the next version starts from what the read says: its number, and the accounts of the last one
-    const next=(await read('keeper')).find(r=>r.kind==='NEXT');assert.deepEqual([next.chart_key,next.version_key],['bakery','bakery/2']);
+    const next=(await read('keeper')).find(r=>r.kind==='NEXT');assert.deepEqual([next.chart_key,next.version_key,next.source_description],['bakery','bakery/2',null]);
     const second=await registered(await paper(next.version_key,[...first.accounts,a('5500','EXPENSE')],'  কাল্পনিক: দোকানের ভাড়া  '),['1000','4000','5500'],[['5500','EXPENSE','কাল্পনিক: দোকানের ভাড়া']]);
     await published(second,['1000','4000','5500'],[['5500','EXPENSE','কাল্পনিক: দোকানের ভাড়া']]);
 
