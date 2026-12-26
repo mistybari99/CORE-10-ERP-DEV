@@ -2516,7 +2516,7 @@ export function deskPage(ctx) {
         const q=asked.asked, good=item(q.output_item_id), dead=RECIPE_WHY[asked.stale];
         const sheet=[el('h3',{className:'ap-h',text:displayName(asked.output_label)}),facts([['ap.recipe.yield',batch(q.planned_yield,good?.units?.[0]?.unit)],['ws.field.effective_from',stamp(q.effective_from)+' · '+t('ap.dhaka')],['ap.recipe.version',num(q.revision)]]),
           recipesPage.lines(q.input_lines,x=>item(x.item_id)?.item_label,x=>item(x.item_id)?.units.find(u=>u.uom_id===x.uom_id)?.unit)];
-        if (dead) return wrap(...sheet,el('p',{className:'ap-note',text:t(dead)}),asked.mine && again(q) ? submit('ap.desk.askNew',()=>recipesPage.fill(q.output_item_id,q.input_lines,q.planned_yield)) : null,back);
+        if (dead) return wrap(...sheet,el('p',{className:'ap-note',text:t(dead)}),again(q) ? submit('ap.desk.askNew',()=>recipesPage.fill(q.output_item_id,q.input_lines,q.planned_yield)) : null,back);
         return wrap(...sheet,waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.can_finish===true && on('publish_recipe') ? [submit('ap.recipe.publish',()=>void work(async()=>{
           const scope=await scopeOf('BUSINESS',r.business);
           if (!scope) throw {sent:true,word:'ap.denied'};

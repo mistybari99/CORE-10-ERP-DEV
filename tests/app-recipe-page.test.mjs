@@ -52,7 +52,7 @@ SCRIPT=r"""async()=>{
     my_requests:()=>({rows:[]}),
     // As in 179: at the root with the business named, or in the business itself.
     recipes:({business_id,item_id},scope)=>scope===T?(!world.root||business_id!==B?no(403,'forbidden'):answers.page(item_id)):scope!==BS||business_id&&business_id!==B?no(403,'forbidden'):answers.page(item_id),
-    page:item=>({as_of:new Date().toISOString(),can_ask:world.ask,businesses:[{business_id:B,business_label:'Bakery',makes_goods:world.makes,can_publish:world.publish}],business:{business_id:B,item_id:item??null,method_ready:world.method,
+    page:item=>({as_of:new Date().toISOString(),can_ask:world.ask,businesses:[{business_id:B,business_label:'Bakery',makes_goods:world.makes,can_publish:world.publish}],business:{business_id:world.elsewhere?BS:B,item_id:item??null,method_ready:world.method,
       recipes:world.made.filter(x=>item?x.output_item_id===item:!x.over).sort((a,b)=>b.revision-a.revision),more_recipes:false,items:goods(),more_items:false,
       requests:world.asks.map(x=>({valid_until:'2036-01-01T00:00:00Z',asked_at:at,stale:null,...x,can_finish:x.can_finish??(x.state==='APPROVED'&&x.mine&&!x.stale)}))}}),
     request_recipe:({valid_until,reason,...asked},scope)=>scope!==T||!world.ask?no(403,'forbidden'):world.refuse?no(422,'invalid',world.refuse):(world.asks=[{request_id:REQ,state:'SUBMITTED',mine:true,valid_until,review_id:null,
@@ -238,6 +238,14 @@ with sync_playwright() as p:
     # A start before the last version of the same good is refused here, with its time.
     pick('good',ids['DOUGH'])
     expect(page.locator('#line-0-item')).to_have_value('')          # not made of itself
+    tap('ap.desk.ask')
+    warns('ap.choose')
+    # Bread is counted in whole pieces.
+    pick('good',ids['BREAD'])
+    page.locator('#yields').fill('20.5')
+    tap('ap.desk.ask')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.unitScale').replace('{n}','০'))
+    assert len(sent('request_recipe'))==2
     page.evaluate("world.made[0].effective_from='2036-01-01T04:00:00Z'")
     fresh()
     tap('ap.recipe.new')
@@ -259,6 +267,11 @@ with sync_playwright() as p:
         expect(button('ap.recipe.publish')).to_have_count(0)
         main('ap.desk.askNew')
     look('stale')
+    # Only who asked asks again.
+    set("world.asks[0].mine=false")
+    expect(page.locator('.ap-desk-asked .ap-order')).to_have_count(0)
+    set("world.asks[0].mine=true")
+    page.locator('.ap-desk-asked .ap-order').click()
     tap('ap.desk.askNew')
     assert page.locator('#line-1-qty').input_value()=='৬০০' and page.locator('#yields').input_value()=='১৪.৫'
     # Fields that nobody could have typed here break nothing.
@@ -287,6 +300,11 @@ with sync_playwright() as p:
     for text in ('Synthetic dough','Bakery','১৪.৫ কেজি','Synthetic flour',w('ap.recipe.takes')+' ১০ কেজি','৬০০ গ্রাম'): expect(paper).to_contain_text(text)
     expect(paper).not_to_contain_text(w('ap.desk.unnamed'))
     look('subject')
+    # An answer about another business is not shown as this one.
+    page.evaluate("()=>{ world.elsewhere=true; location.hash='/o'; }")
+    page.evaluate("h=>{ location.hash=h; }",'/b/'+ids['B']+'/packs/PB1/f/recipes')
+    says('ws.err.unavailable')
+    expect(row('Synthetic dough')).to_have_count(0)
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit',timeout:300000});
