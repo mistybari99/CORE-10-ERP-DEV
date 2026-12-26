@@ -32,7 +32,7 @@ DO $check$ DECLARE r record; BEGIN
         ('api._direct_purchase_plan(uuid,jsonb,timestamptz)', '1d5f8a6187a9c07df268c408caa9bd6df21fd5604fbf1a6a38258fde4f4b1dba'),
         ('api.record_receipt_evidence(text,uuid,jsonb,text)', '8db501640bff84ebd29557db0c87dbceed4bb729c739b2131abfb951dae879ef'),
         ('api.record_direct_purchase(text,uuid,jsonb,text)', '9fb18d50530c6a995e3681c8397e4a4fa449ada59944dda15004756895cd2c3f'),
-        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '15471613a377e1097e16883063073b741a0cc010612d561e0b9ae67d76548edd')) v(sig, h) LOOP
+        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', 'd75b0ec9778d0607097ce696dbbc2e2ef0268523bfcd7457b5802f3c15958def')) v(sig, h) LOOP
         IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(r.sig)) IS DISTINCT FROM r.h THEN
             RAISE EXCEPTION '225 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
     END LOOP;
@@ -781,7 +781,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','ReverseOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordOperatingExpense','ReverseOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -837,6 +837,14 @@ BEGIN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: an expense is taken back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
         plan := api._expense_reversal_plan(p_tenant, api._expense_reversal_request(q));
         d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'SettleTransfer' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: goods that did not arrive are settled only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        -- nobody types the amount: it is what these goods are worth in the books, worked out by the engine
+        plan := api._transfer_event_plan(p_tenant, api._transfer_request(q, 'SettleTransfer'), q->>'settlement_kind', clock_timestamp());
+        PERFORM api._transfer_sheet_once(p_tenant, (plan->>'site_id')::uuid, 'TRANSFER_SETTLE', (plan->>'evidence_id')::uuid, plan->>'sheet_no');
+        -- a worth may have eight places and an approval carries six: its amount is the highest value it covers, so it goes up
+        d := plan->>'effect_digest'; amt := trim_scale(ceil((plan->>'value')::numeric * 1000000) * 0.000001)::text; cur := plan->>'currency';
     ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
