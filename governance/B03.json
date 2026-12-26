@@ -20563,6 +20563,16 @@
         "required_by": "migrations/212_b04_eng_item_profile_open.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one path on which a command on hold is opened), K-133 (C-311 SetBusinessItemProfile), synthetic-only",
         "reason": "IP-15a required the registry row to be on hold and IP-15b promoted it itself; 212 promotes it, so IP-15a now requires exactly the one promotion of 212 in the history, puts the row back on hold for one transaction that is rolled back and requires the same refusal of the granted member there, and IP-15b requires that nobody promotes it a second time. No case id changes."
+      },
+      {
+        "id": "SA-082",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "05077be028cf670454610a1264d506a609fd082c29da3aa3a9efd746763615fd",
+        "sha256_after": "b3f505719bb6fdea923c4e23b9bd87f0a6e4be58a380feef451ff99af3e5b2d5",
+        "required_by": "migrations/212_b04_eng_item_profile_open.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one path on which a command on hold is opened), K-133 (C-311 SetBusinessItemProfile), synthetic-only",
+        "reason": "C-06 named the promotion of SetBusinessItemProfile by its number before the renumbering (211); it is 212. Only the number and the sentence that lists the promotions change. No case id changes."
       }
     ]
   },
