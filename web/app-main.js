@@ -3508,7 +3508,8 @@ export function mountApp(root, options = {}) {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name
-          || (row.kind==='MEMBER' && entry.attempt?.draft?.who?.id===row.principal_id ? entry.attempt.draft.who.name : null);
+          || (row.kind==='MEMBER' && entry.attempt?.draft?.who?.id===row.principal_id ? entry.attempt.draft.who.name : null)
+          || (row.kind==='MEMBER' && row.part ? label('ap.home.who.'+row.part,'') : null);
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
       const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;

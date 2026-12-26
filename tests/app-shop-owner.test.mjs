@@ -46,7 +46,7 @@ SCRIPT=r"""async(before)=>{
     status:()=>[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}],
     my_authority:input=>(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null})),
     devices:()=>[...world.devices,{kind:'SELF',id:null,principal_id:P}],
-    staff:()=>[{kind:'MEMBER',id:Q,principal_id:Q,state:'ACTIVE'},{kind:'ACTION',action_key:'AuthorizePurchase',state:'SUPPORTED'}],
+    staff:()=>[{kind:'MEMBER',id:Q,principal_id:Q,state:'ACTIVE'},{kind:'MEMBER',id:D,principal_id:D,state:'ACTIVE',part:'APPROVER'},{kind:'ACTION',action_key:'AuthorizePurchase',state:'SUPPORTED'}],
     grant_places:()=>[{kind:'PLACE',scope_id:S,scope_kind:'SITE',label:'North shop',entity_id:E,business_id:B,site_id:S}],
     configuration:()=>[{id:Q,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:3},{id:D,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:2}]};
   const app=window.front=mountApp(document.querySelector('#app'),{offline:()=>!!world.offline});
@@ -295,6 +295,8 @@ with sync_playwright() as p:
     expect(page.locator('#ap-input-action_key')).to_have_value('AuthorizePurchase')
     expect(page.locator('#ap-input-place_id')).to_have_value(ids['S'])
     expect(page.locator('#ap-input-effect')).to_have_value('ALLOW'); expect(page.locator('#ap-start-now')).to_be_checked()
+    # A person has no name yet, but the list says the part: that stands before the choice.
+    expect(page.locator('#ap-input-subject_id option').nth(2)).to_have_text('২ · '+said('ap.home.who.APPROVER')+' · '+said('ws.value.ACTIVE'))
     # Nobody in the team who could get the right: said in words, and no form that cannot be filled in.
     alone=[dict(x,op='add_member',give=dict(to=None,to_id=None,rights=x['give']['rights'])) if x.get('give') else x for x in steps]
     held=[dict(x,reason=why) if x['key']=='bill' else x for x,why in [(x,'NO_OPEN_SITE') for x in alone]]
