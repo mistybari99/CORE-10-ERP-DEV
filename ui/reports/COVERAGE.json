@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "1eb1b93851d1f9fb45c750391a07187d01303e9e559128cc254ba5b7d5b21460",
  "inputs": 244,
- "app_places_sha256": "f811a1ad8e4cda4a899bf33ec874461cddf0e2bac668eca6543be9683bdcc8b0",
+ "app_places_sha256": "0cd9cc0307e28817d838bf1c1c8ec732ce9605db3e01a5aa2105f033fbbcc98a",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 247,
-  "covered": 244,
+  "covered": 247,
   "held": 89,
   "gap_functions": 119
  },
@@ -11550,15 +11550,43 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB1",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_recipes",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.recipes",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.lines",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.yield",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.version",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-recipe-page.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_recipe",
@@ -11568,19 +11596,63 @@
    "action": "PublishRecipeBOM",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB1",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_recipe"
+     "message": "ap.read.request_recipe",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.new",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.good",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.yield",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.version",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.lines",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-recipe-page.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "publish_recipe",
@@ -11590,19 +11662,51 @@
    "action": "PublishRecipeBOM",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB1",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.publish_recipe_bom",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.publish_recipe"
+     "message": "ap.read.publish_recipe",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.publish",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.good",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.yield",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.version",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.recipe.lines",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-recipe-page.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_approve_funding_plan",

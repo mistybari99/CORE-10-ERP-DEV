@@ -455,13 +455,17 @@ const REFUSALS={
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
-  changed:'option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  changed:'recipe_revision_conflict recipe_review_unknown option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  recipeSelf:'recipe_made_of_itself recipe_too_deep',
+  recipeGoods:'recipe_output_unknown recipe_output_not_made_here recipe_output_not_stocked recipe_input_not_stocked recipe_names_goods_not_stock RECIPE_UNIT_CHANGED',
+  recipeOff:'PRODUCTION_CAPABILITY_HELD',
+  recipeMethod:'RECIPE_METHOD_NOT_REGISTERED RECIPE_METHOD_AMBIGUOUS',
   slipUsed:'purchase_slip_made_a_purchase',
   slipGone:'purchase_slip_already_withdrawn direct_purchase_note_withdrawn',
   optionValue:'option_value_invalid option_needs_a_value',
   optionSame:'option_nothing_to_change',
   optionLoose:'OPTION_CHANGE_NEEDS_REVIEW',
-  time:'effective_time_not_live effective_time_not_after_previous_revision',
+  time:'recipe_not_after_previous effective_time_not_live effective_time_not_after_previous_revision',
   nothing:'account_role_nothing_to_clear account_role_default_needs_account',
   source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
   practice:'SYNTHETIC_CONTEXT_REQUIRED SYNTHETIC_MARKER_REQUIRED OPENING_POSTING_HELD'};
@@ -533,9 +537,11 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
   disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf',site_id:'ap.site',
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
-  expense_voucher_id:'ap.cost.what'});
+  expense_voucher_id:'ap.cost.what',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged'};
+// Why a recipe that was asked for can never start any more (C-211).
+const RECIPE_WHY={START_PASSED:'ap.recipe.late',REVISION_TAKEN:'ap.recipe.taken'};
 // ---------------------------------------------------------------- the rules a business sets for itself (K-161 (5), K-162 (1), K-176)
 // Every option of the server's store has a name here. One without a name is shown, and not changed: nobody decides about what they cannot read.
 export const optionName=(key,has)=>/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(key ?? '') && has('ap.option.'+key) ? 'ap.option.'+key : null;
@@ -571,6 +577,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
+    if (key==='revision' && Number.isSafeInteger(value)) return code(String(value));
     if (value===null) return key==='account_id' ? t('ap.desk.roleDefault') : key==='business_id' ? t('ap.desk.roleAll') : null;
     if (Array.isArray(value)) { const all=value.map(x=>say(key,x)); return all.every(Boolean) ? all.join(' · ') : null; }
     if (typeof value!=='string') return null;
@@ -598,7 +605,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
         || object===doc && key==='amount' && value===body.amount || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
       // A quantity says its unit. Without the name of the unit it is not said at all.
-      const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
+      const made=key==='planned_yield' && names.get(object.output_item_id)?.unit;     // a yield is counted in the unit of the good itself
+      if (key==='planned_yield' && !made) { missed++; refs.push('planned_yield: '+value); continue; }
+      const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=made ? said+' '+unitName(made) : unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
       if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
       else { missed++; refs.push(key+': '+(typeof value==='string' ? value : JSON.stringify(value))); }
     }
@@ -618,7 +627,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
-    const amount=t(doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
+    const amount=t(doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
       el('small',{className:'ap-card-note',text:[from?.ordered===undefined ? '' : t('ap.desk.ordered')+' '+code(decimalText(from.ordered))+' '+unitName(from.unit),amount].filter(Boolean).join(' · ')}),
       facts(x,['item_id','po_line_id','qty','qty_received'])),total ? el('strong',{text:money(total,currency)}) : null);
@@ -687,7 +696,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    method:catalog.screens?.method_definitions,options:catalog.screens?.business_options}[page];
+    method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -907,7 +916,7 @@ export function deskPage(ctx) {
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
   // Approved, and still of no use: the server does not take this approval.
-  const useless=x=>x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? null;
+  const useless=x=>x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? RECIPE_WHY[x?.stale] ?? null;
   // Who asked may open it, and once it is approved also who the server says can finish it: somebody with the right who did not approve it.
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
@@ -2471,7 +2480,120 @@ export function deskPage(ctx) {
           });
         }),button('ap.back',list));
     }};
-  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage};
+  // ------------------------------------------------------------------ PB1: what one batch of a good is made of (C-211, K-150)
+  // Asked for the whole company, approved by others, and published in this business by the person who asked. A version is never changed: a new one follows it.
+  const recipesPage={
+    async load() {
+      state.ready=true;
+      try { state.book=await ask('recipes',{business_id:r.business}); }
+      catch (error) {
+        // Whoever has the right in this business only reads there, and does not ask.
+        const scope=error?.failure?.failed===403 && await scopeOf('BUSINESS',r.business);
+        if (!scope) throw error;
+        state.book=await ask('recipes',{},scope);
+      }
+      if (state.book.business?.business_id!==r.business) throw Error();
+      lists(state.book,'businesses');
+      lists(state.book.business,'recipes','items','requests');
+      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+    },
+    lines:(rows,name,unit)=>el('ul',{className:'ap-rows'},rows.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(name(x))}),
+      x.base_qty!==undefined && x.unit!==x.base_unit ? el('small',{className:'ap-card-note',text:'= '+digits(x.base_qty)+' '+unitName(x.base_unit)}) : null),el('strong',{text:digits(x.qty)+' '+unitName(unit(x))})))),
+    fill(good,lines,yields) { state.draft={form:true,good,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty})),yields}; Object.assign(state,{error:null,once:{}}); draw(); },
+    view() {
+      const here=state.book.business, me=state.book.businesses.find(x=>x.business_id===r.business), reload=()=>void work(()=>recipesPage.load());
+      const home=()=>{ state.draft={}; Object.assign(state,{error:null,once:{},done:null,past:null}); void work(()=>recipesPage.load()); };
+      const back=button('ap.back',home), head=asOfRow(new Date(state.book.as_of),reload), item=id=>here.items.find(x=>x.item_id===id);
+      const made=here.items.filter(x=>x.made_here), may=state.book.can_ask===true && me?.can_publish===true && me.makes_goods===true && here.method_ready===true && on('request_recipe') && on('publish_recipe');
+      const batch=(qty,unit)=>digits(qty)+' '+unitName(unit), again=x=>item(x.output_item_id)?.made_here && may;
+      if (state.done) return done('ap.recipe.saved',state.done,button('ap.read.recipes',home));
+
+      // ---- asked for: what exactly, whether it is approved, and the start of it
+      const asked=draft.request && here.requests.find(x=>x.request_id===draft.request);
+      if (draft.request) {
+        if (!asked) return wrap(el('p',{className:'ap-note',text:t('ap.desk.closed')}),back);
+        const q=asked.asked, good=item(q.output_item_id), dead=RECIPE_WHY[asked.stale];
+        const sheet=[el('h3',{className:'ap-h',text:displayName(asked.output_label)}),facts([['ap.recipe.yield',batch(q.planned_yield,good?.units?.[0]?.unit)],['ws.field.effective_from',stamp(q.effective_from)+' · '+t('ap.dhaka')],['ap.recipe.version',num(q.revision)]]),
+          recipesPage.lines(q.input_lines,x=>item(x.item_id)?.item_label,x=>item(x.item_id)?.units.find(u=>u.uom_id===x.uom_id)?.unit)];
+        if (dead) return wrap(...sheet,el('p',{className:'ap-note',text:t(dead)}),asked.mine && again(q) ? submit('ap.desk.askNew',()=>recipesPage.fill(q.output_item_id,q.input_lines,q.planned_yield)) : null,back);
+        return wrap(...sheet,waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.can_finish===true && on('publish_recipe') ? [submit('ap.recipe.publish',()=>void work(async()=>{
+          const scope=await scopeOf('BUSINESS',r.business);
+          if (!scope) throw {sent:true,word:'ap.denied'};
+          state.done=await send('publish_recipe',{...q,review_id:asked.review_id},scope);
+          state.draft={};
+        }))] : [])]),asked.state==='APPROVED' && !asked.can_finish ? el('p',{className:'ap-note',text:t(asked.mine ? 'ap.denied' : 'ap.desk.askerFinishes')}) : null,back);
+      }
+
+      // ---- one version, and the older ones of the same good
+      const shown=(state.past ?? here.recipes).find(x=>x.recipe_version_id===draft.version);
+      if (shown) return wrap(el('h3',{className:'ap-h',text:displayName(shown.output_label)}),
+        facts([['ap.recipe.yield',batch(shown.yield,shown.unit)],['ap.recipe.version',num(shown.revision)],['ws.field.effective_from',stamp(shown.effective_from)+' · '+t('ap.dhaka')],['ap.recipe.until',shown.effective_to ? stamp(shown.effective_to)+' · '+t('ap.dhaka') : '']]),
+        el('h3',{className:'ap-h',text:t('ap.recipe.lines')}),recipesPage.lines(shown.lines,x=>x.item_label,x=>x.unit),
+        again(shown) ? button('ap.recipe.next',()=>recipesPage.fill(shown.output_item_id,shown.lines,shown.yield)) : null,
+        shown.revision>1 && !state.past ? button('ap.recipe.older',()=>void work(async()=>{
+          const old=await ask('recipes',{business_id:r.business,item_id:shown.output_item_id},state.book.can_ask===true || state.book.businesses.length>1 ? ws.scope_id : await scopeOf('BUSINESS',r.business) ?? ws.scope_id);
+          state.past=lists(old.business,'recipes').recipes;
+          state.draft={of:shown.output_item_id};
+        })) : null,back);
+      const row=x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ draft.version=x.recipe_version_id; draw(); }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.output_label)}),
+        el('small',{className:'ap-card-note',text:[t('ap.recipe.version')+' '+num(x.revision),t('ap.recipe.makes',{qty:batch(x.yield,x.unit)}),t('ap.recipe.starts',{time:stamp(x.effective_from)})].join(' · ')})),
+        el('span',{className:'ap-chip',text:t(x.in_force ? 'ws.field.in_effect' : Date.parse(x.effective_from)>Date.now()+state.skew ? 'ap.recipe.ahead' : 'ap.recipe.over')})));
+      if (state.past) return wrap(el('h3',{className:'ap-h',text:t('ap.recipe.older')}),el('ul',{className:'ap-cards'},state.past.map(row)),back);
+
+      // ---- a new recipe, or the next version of one
+      if (draft.form && may) {
+        const good=made.find(x=>x.item_id===draft.good), lines=draft.lines ??= [{}], base=good?.units[0];
+        const goods=here.items.filter(x=>x.item_id!==draft.good).map(x=>[x.item_id,displayName(x.item_label)]);
+        return wrap(field('good',t('ap.recipe.good'),select('good',made.map(x=>[x.item_id,displayName(x.item_label)]),draft.good,id=>{ draft.good=id; for (const x of lines) if (x.item===id) { x.item=''; x.unit=''; } draw(); })),
+          good && good.next_revision>1 ? el('p',{className:'ap-lead',text:t('ap.recipe.nextWhy')}) : null,
+          field('yields',t('ap.recipe.yield')+(base ? ' · '+unitName(base.unit) : ''),numeric('yields',draft.yields,x=>{ draft.yields=x; }),t('ap.recipe.yieldHint')),
+          el('h3',{className:'ap-h',text:t('ap.recipe.lines')}),
+          ...lines.map((x,i)=>{
+            const g=item(x.item), id='line-'+i+'-';
+            return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+              field(id+'item',t('ws.field.item_id'),select(id+'item',goods,x.item,value=>{ x.item=value; x.unit=item(value)?.base_uom_id; draw(); })),
+              g?.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',g.units.map(u=>[u.uom_id,unitName(u.unit)]),x.unit,value=>{ x.unit=value; })) : null,
+              field(id+'qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.units[0].unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
+              lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+          }),lines.length<200 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null,
+          field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',3*86400000),t('ap.recipe.fromHint')),
+          field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+          submit('ap.desk.ask',()=>{
+            if (!good) return say('ap.choose');
+            const fits=(qty,unit)=>!validRequestQuantity(qty) ? say('ap.qtyRule') : !validRequestQuantity(qty,unit.precision) ? say('ap.unitScale',{n:unit.precision}) : true;
+            if (!fits(draft.yields,base)) return;
+            for (const x of lines) {
+              const unit=item(x.item)?.units.find(u=>u.uom_id===x.unit);
+              if (!unit) return say('ap.choose');
+              if (!fits(x.qty,unit)) return;
+            }
+            const from=later('from'), reason=draft.reason?.trim();
+            if (!from) return say('ap.desk.fromRule');
+            if (good.starts_after && Date.parse(from)<=Date.parse(good.starts_after)) return say('ap.recipe.afterLast',{time:stamp(good.starts_after)});
+            if (!reason) return say('ap.recipe.reason');
+            const body={business_id:r.business,output_item_id:good.item_id,revision:good.next_revision,input_lines:lines.map((x,i)=>({line_key:String(i+1),item_id:x.item,qty:x.qty,uom_id:x.unit})),planned_yield:draft.yields,effective_from:from,reason};
+            void work(async()=>{
+              // The approval is of use until the recipe starts; a week at most.
+              const receipt=await send('request_recipe',once(JSON.stringify(body),()=>({...body,valid_until:new Date(Math.min(Date.parse(from),Date.now()+604800000)).toISOString()})));
+              state.draft={request:receipt.request_id};
+              state.once={};
+              await recipesPage.load();
+            });
+          }),back);
+      }
+
+      const open=openRequests(here.requests,'asked').filter(x=>x.output_label && Array.isArray(x.asked.input_lines));
+      const settings=()=>deskReady(catalog,'business_options') ? ctx.open({...r,hub:'SETTINGS',screen:'B58',op:'business_options',record:undefined},t('ap.read.business_options')) : null;
+      return wrap(head,el('p',{className:'ap-lead',text:t('ap.recipe.lead')}),
+        me && !me.makes_goods ? [el('p',{className:'ap-note',text:t('ap.no.recipeOff')}),settings()] : null,
+        me?.makes_goods && !here.method_ready ? el('p',{className:'ap-note',text:t('ap.no.recipeMethod')}) : null,
+        may && !made.length ? el('p',{className:'ap-note',text:t('ap.recipe.noGoods')}) : null,
+        askedCards('ap.recipe.asked',open,x=>[el('strong',{text:displayName(x.output_label)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})],x=>{ state.draft={request:x.request_id}; draw(); }),
+        here.recipes.length ? el('ul',{className:'ap-cards'},here.recipes.map(row)) : el('p',{text:t('ap.recipe.none')}),
+        here.more_recipes===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
+        may && made.length ? button('ap.recipe.new',()=>{ state.draft={form:true}; draw(); }) : null);
+    }};
+  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

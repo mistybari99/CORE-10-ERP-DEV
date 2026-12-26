@@ -88,6 +88,10 @@ export const APP_PLACEMENTS = Object.freeze([
     stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',
     request_count_approval: 'ap.read.request_count_approval ap.desk.ask ap.desk.counted ap.desk.pickLine ws.field.reason ap.desk.worth ws.field.valid_until',
     b04_approve_count_adjustment: 'ap.read.b04_approve_count_adjustment ap.desk.saveAdjust ap.desk.counted ap.desk.pickLine ws.field.reason'}),
+  ...at('task', 'app-buying.js', 'app-recipe-page', 'PB1', {
+    recipes: 'ap.read.recipes ap.recipe.lead ap.recipe.lines ap.recipe.yield ap.recipe.version',
+    request_recipe: 'ap.read.request_recipe ap.recipe.new ap.desk.ask ap.recipe.good ap.recipe.yield ap.recipe.version ap.recipe.lines ws.field.effective_from ws.field.reason ws.field.valid_until',
+    publish_recipe: 'ap.read.publish_recipe ap.recipe.publish ap.recipe.good ap.recipe.yield ap.recipe.version ap.recipe.lines ws.field.effective_from'}),
   ...at('task', 'app-buying.js', 'app-business-rules', 'B58', {
     business_options: 'ap.read.business_options ap.opt.lead ap.opt.today ap.opt.fromBusiness ap.opt.fromCompany ap.opt.fromStart',
     set_business_option: 'ap.read.set_business_option ap.opt.rule ap.opt.today ap.desk.changeNow ap.desk.change ap.desk.save ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from',
@@ -177,6 +181,7 @@ export const APP_FIELD_WORDS = Object.freeze({
     artifact_hash: 'ap.method.paper', intent_id: 'ap.method.paper'}),
   register_method_definition: Object.freeze({approval_id: 'ap.method.answer', effective_from: 'ap.method.start', effective_to: 'ap.method.start'}),
   ...Object.fromEntries(['set_business_option', 'request_business_option'].map(op => [op, Object.freeze({option_key: 'ap.opt.rule', mode: 'ap.opt.asked', value: 'ap.opt.limit', reason: 'ws.field.reason', expected_revision: 'ap.opt.today', review_id: 'ap.desk.changeNow'})])),
+  ...Object.fromEntries(['request_recipe', 'publish_recipe'].map(op => [op, Object.freeze({output_item_id: 'ap.recipe.good', planned_yield: 'ap.recipe.yield', revision: 'ap.recipe.version', input_lines: 'ap.recipe.lines', review_id: 'ap.recipe.publish'})])),
   withdraw_purchase_slip: Object.freeze({slip_id: 'ap.desk.slipNo'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   request_account_role_change: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account',
@@ -233,6 +238,7 @@ export const APP_SCREENS = Object.freeze({
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
+  recipes: group('B04', 'recipes', 'PublishRecipeBOM', {request_recipe: ['recipes'], publish_recipe: ['recipes']}),
   business_options: group('B04', 'business_options', 'SetBusinessOption', {set_business_option: ['business_options'], request_business_option: ['business_options']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),

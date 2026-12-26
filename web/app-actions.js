@@ -695,15 +695,16 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
   request_method_definition:'method',register_method_definition:'method',
   operating_expenses:'cost',open_expense_voucher:'cost',register_expense_voucher:'cost',request_operating_expense_approval:'cost',b04_record_operating_expense:'cost',
   request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',
-  business_options:'options',set_business_option:'options',request_business_option:'options'});
+  business_options:'options',set_business_option:'options',request_business_option:'options',
+  recipes:'recipes',request_recipe:'recipes',publish_recipe:'recipes'});
 export const salesPages=Object.freeze([]);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
-  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],counts:['stock_counts'],method:['method_definitions'],cost:['operating_expenses'],options:['business_options']});
+  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],counts:['stock_counts'],method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],recipes:['recipes']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
-  advance:['B21'],market:['B17','S07'],use:['S10'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],method:['B12','O23'],cost:['B41','S13'],options:['B58']});
+  advance:['B21'],market:['B17','S07'],use:['S10'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],method:['B12','O23'],cost:['B41','S13'],options:['B58'],recipes:['PB1']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
@@ -712,10 +713,10 @@ export const stepOps=Object.freeze(['request_opening_approval','request_purchase
   'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment',
   'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
-  'request_expense_reversal_approval','b04_reverse_operating_expense','set_business_option','request_business_option']);
+  'request_expense_reversal_approval','b04_reverse_operating_expense','set_business_option','request_business_option','request_recipe','publish_recipe']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
-  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_record_operating_expense','b04_reverse_operating_expense','set_business_option']);
+  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_record_operating_expense','b04_reverse_operating_expense','set_business_option','publish_recipe']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
 export function placeScope(rows,kind,id) {
   const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];
