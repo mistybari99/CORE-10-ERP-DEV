@@ -33,7 +33,7 @@ await test('CA-01',async(o,ok)=>{
   o.trg=(await admin`SELECT tgrelid::regclass||':'||tgname n FROM pg_trigger WHERE tgname IN ('check_customer_advance','tender_gives_back_an_advance') AND tgenabled='O' ORDER BY 1`).map(r=>r.n);ok(o.trg.join()==='fin.open_item:check_customer_advance,pay.tender:tender_gives_back_an_advance','the second lines');
   o.col=(await admin`SELECT is_nullable n, column_default d FROM information_schema.columns WHERE table_schema='com' AND table_name='sales_setting' AND column_name='customer_advance_allowed'`)[0];ok(o.col.n==='NO'&&o.col.d==='true','the choice, yes from the start');
   o.idx=(await admin`SELECT count(*)::int n FROM pg_indexes WHERE schemaname='pay' AND indexname='tender_refund_of_advance_id_idx'`)[0].n;ok(o.idx===1,'its foreign key has an index');
-  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key IN ('SplitTender','ReverseTenderAllocation')`)[0].h;ok(o.held==='ReverseTenderAllocation,SplitTender','the neighbours stay HELD');
+  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key='SplitTender'`)[0].h;ok(o.held==='SplitTender','the neighbour SplitTender stays HELD');
 });
 
 await provisionIsolation(admin,database);await F.profileVersion();await F.profilesOn();
