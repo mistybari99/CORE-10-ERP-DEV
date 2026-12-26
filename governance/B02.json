@@ -4085,7 +4085,9 @@
         "244": "UI-HOME-OF-A-DAY",
         "245": "UI-MARKET-LOTS",
         "246": "UI-EXPENSE-MOVED",
-        "247": "B04-ENG-PUBLISH-UNIT"
+        "247": "B04-ENG-PUBLISH-UNIT",
+        "248": "B04-ENG-RECIPE-DEFAULT",
+        "249": "B04-ENG-REVERSAL-DEFAULT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5077,6 +5079,16 @@
             "from": "B05-2-UNDO",
             "to": "B04-ENG-CHART-DEFAULT",
             "reason": "Center K-196: a workspace that never adopted an approval setting has one independent reviewer for its chart of accounts. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-CHART-DEFAULT",
+            "to": "B04-ENG-RECIPE-DEFAULT",
+            "reason": "248 (Center K-209 (3)): the default route of one independent reviewer also serves the publication of a recipe while a workspace has no setting. Everything else is unchanged."
+          },
+          {
+            "from": "B04-ENG-RECIPE-DEFAULT",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "249 (Center K-210): the default route also serves the taking back of a stock entry while a workspace has no setting. Everything else is unchanged."
           }
         ],
         "pol.effect_approval_valid": {
@@ -5206,6 +5218,11 @@
           "from": "UI-SLIP-WITHDRAWN",
           "to": "UI-MARKET-LOTS",
           "reason": "K-171: goods kept by lot bought at the market from the page; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.reverse_stock_movement": {
+          "from": "B04-E8-REVERSAL",
+          "to": "B04-ENG-REVERSAL-DEFAULT",
+          "reason": "249 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
         }
       },
       "may_replace": {
@@ -5893,6 +5910,13 @@
           "api._ui_take_back",
           "api.ui_b04_effect_basis",
           "api.ui_operating_expenses"
+        ],
+        "B04-ENG-RECIPE-DEFAULT": [
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-REVERSAL-DEFAULT": [
+          "api.reverse_stock_movement",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {
