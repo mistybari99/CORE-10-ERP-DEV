@@ -4047,7 +4047,8 @@
         "206": "B04-ENG-BEFORE-COUNT",
         "207": "B04-ENG-CHART-PAPER",
         "208": "B04-ENG-CHART-DEFAULT",
-        "209": "B04-ENG-TRANSFER"
+        "209": "B04-ENG-TRANSFER",
+        "210": "B04-ENG-COUNTED-DELIVERY"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4417,6 +4418,11 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the read of 191 in number order and adds the approval basis of an expense taken back; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "210 (Center K-194 (5)(6)) lets the approval of such a delivery be asked for: one condition in the branch of RecordReceiptEvidence. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4429,6 +4435,11 @@
             "from": "B04-K138-DIRECT-PURCHASE",
             "to": "B04-E7-LOTS-FEFO",
             "reason": "Center K-153 (ruled 2026-12-25): a receipt makes the lot it brings in. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "210 (Center K-194 (5)(6)) asks for an approval of exactly this delivery when its goods were counted already, and takes the count difference back by the same quantity. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api._reversible_stock_sources": {
@@ -4488,6 +4499,11 @@
             "from": "B04-E7-LOTS-FEFO",
             "to": "B04-ENG-LOT-DATE",
             "reason": "Center K-171 (1) (2) (ruled 2026-12-25): a further delivery is compared with the date in force of the lot. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "210 (Center K-194 (5)(6)) adds one member to the paper of a delivery, and only when a settled count already saw its goods. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api._post_stock_movement": [
@@ -4510,6 +4526,11 @@
             "from": "B04-ENG-BEFORE-COUNT",
             "to": "B04-ENG-TRANSFER",
             "reason": "209 (Center H-21.39 (1)) adds one slot to two rules of the body of 206: goods that were on the way may still arrive or come back when their item was set aside, and never with a date before a settled count. Everything 206 decided stays"
+          },
+          {
+            "from": "B04-ENG-TRANSFER",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "210 (Center K-194 (5)(6)) widens the block of 206: what comes in with a date up to a settled count is refused as well, and a movement older than such a count is not taken back; the counted line of a delivery goes in and out as a pair. Everything 209 decided stays"
           }
         ],
         "api.approve_count_adjustment": {
@@ -4830,6 +4851,11 @@
           "from": "B04-K158-DEFAULT-APPROVAL",
           "to": "B04-ENG-APPROVER-CURRENT",
           "reason": "205 (Center K-185 (8)) adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything 132 decided stays"
+        },
+        "api._direct_purchase_plan": {
+          "from": "B04-ENG-SLIP-WITHDRAW",
+          "to": "B04-ENG-COUNTED-DELIVERY",
+          "reason": "210 (Center K-194 (5)(6)) adds the same member to the paper of a purchase without an order. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -5371,6 +5397,14 @@
           "api.set_account_role",
           "ops.stock_sheet_schema",
           "ops.stock_sheet_violation"
+        ],
+        "B04-ENG-COUNTED-DELIVERY": [
+          "api._direct_purchase_plan",
+          "api._goods_receipt_plan",
+          "api._post_stock_movement",
+          "api.record_direct_purchase",
+          "api.record_receipt_evidence",
+          "api.ui_b04_effect_basis"
         ]
       },
       "lane_number_map": {
