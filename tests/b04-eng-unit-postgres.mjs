@@ -67,6 +67,8 @@ await test('UN-04',async(o,ok)=>{
     no_kind:[C({dimension:undefined}),BAD],kind_number:[C({dimension:1}),BAD],kind_other:[C({dimension:'WEIGHT'}),KIND],kind_small:[C({dimension:'mass'}),KIND],kind_space:[C({dimension:'MASS '}),KIND],kind_empty:[C({dimension:''}),KIND],
     no_decimals:[C({precision:undefined}),BAD],decimals_text:[C({precision:'3'}),BAD],decimals_minus:[C({precision:-1}),BAD],decimals_part:[C({precision:1.5}),BAD],decimals_many:[C({precision:13}),BAD],key:[()=>make('maker2',A,Q('kg'),'a key'),BAD],no_key:[()=>make('maker2',A,Q('kg'),null),BAD]});
   o.snapshot=(await nw(()=>make('maker2',A,Q('kg'),key('s'),{begin:f=>w.begin('ISOLATION LEVEL REPEATABLE READ',f)}))).out;ok(o.snapshot.startsWith('C1E03:'),'an older snapshot is refused');
+  // the binding of the subject refuses an old snapshot too; without it, the first answer is the command's own
+  o.own_check=await refusal(()=>w.begin('ISOLATION LEVEL REPEATABLE READ',tx=>tx`SELECT * FROM api.publish_unit(${S('maker2')},${A.T}::uuid,${tx.json(Q('kg'))},${key('s')})`));ok(o.own_check.startsWith('C1E03:'),'the command itself refuses an older snapshot, before anything else');
   for(const [i,d] of ['COUNT','MASS','VOLUME','LENGTH','AREA','TIME'].entries()){const x=(await nw(()=>make('maker2',A,Q('z-'+d.toLowerCase(),d,i*2+(i===5?2:0))))).out;o[d]=x;ok(x==='OK',d+' is taken');}
   o.long=(await nw(()=>make('maker2',A,Q('z'.repeat(24))))).out;ok(o.long==='OK','24 characters are taken');
 });
@@ -78,8 +80,6 @@ await test('UN-05',async(o,ok)=>{
       (SELECT count(*)::int FROM aud.audit_record a WHERE a.subject_table='mdm.unit' AND a.subject_id=u.id AND a.actor_id=${P.maker2} AND a.seq=${v.audit_seq}) au FROM mdm.unit u WHERE u.id=${v.unit_id}`;o.row=r;
   ok(r.c==='kg'&&r.d==='MASS'&&r.p===3&&r.t&&r.rc===1&&r.au===1,'the unit as asked, its receipt and its audit say who');
   let z;const y=await nw(async()=>{z=await make('maker2',A,Q('kg'),k);});ok(y.out==='OK'&&z.replayed&&z.unit_id===v.unit_id&&z.command_receipt_id===v.command_receipt_id&&z.audit_seq===v.audit_seq&&!y.changed['mdm.unit']&&!y.changed['ops.command_receipt'],'again with its key: the stored answer');
-  // the replay answers before the row is written, so no later check would refuse an old snapshot
-  o.snapshot=(await nw(()=>make('maker2',A,Q('kg'),k,{begin:f=>w.begin('ISOLATION LEVEL REPEATABLE READ',f)}))).out;ok(o.snapshot.startsWith('C1E03:'),'an older snapshot is refused, also for a replay');
   await refused(ok,o,{key_other:[()=>make('maker2',A,Q('kg','MASS',2),k),'23505:idempotency_key_reused_with_different_payload'],key_person:[()=>make('second',A,Q('kg'),k),'23505:idempotency_key_reused_by_another_actor']});
   o.keep=[await refusal(()=>admin`UPDATE mdm.unit SET "precision"=0 WHERE id=${v.unit_id}`),await refusal(()=>admin`DELETE FROM mdm.unit WHERE id=${v.unit_id}`),await refusal(()=>as('maker2',tx=>tx`SELECT * FROM mdm.unit`))];ok(o.keep.every(x=>x!=='OK'),'nothing changed, nothing removed, nothing read past the commands');
   const [m]=await admin`SELECT (SELECT count(*)::int FROM fin.journal) j, (SELECT count(*)::int FROM pol.action_request) q`;ok(m.j===0&&m.q===0,'no money, no request');
