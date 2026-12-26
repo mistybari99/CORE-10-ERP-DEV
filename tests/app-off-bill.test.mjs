@@ -100,7 +100,7 @@ def journey(browser,info,server):
     other.locator('.ap-review a[href*="/review_approve/"]').first.click()
     other.locator('#ap-input-reason').fill('পড়ে দেখেছি, ঠিক আছে'); other.locator('.ap-sheet button[type=submit]').click()
     sheet=other.locator('.ap-sheet')
-    for text in (w('ws.value.APPROVED'),w('ap.desk.askerFinishes')): expect(sheet).to_contain_text(text)
+    for text in (w('ws.value.APPROVED'),w('ap.desk.askerMay')): expect(sheet).to_contain_text(text)
     expect(sheet.get_by_role('link',name=w('ap.open.home'),exact=True)).to_have_attribute('href',re.compile('^#/b/[0-9a-f-]{36}$'))
     shot('agreed',other)
     sheet.get_by_role('link',name=w('ap.screen.O06'),exact=True).click()

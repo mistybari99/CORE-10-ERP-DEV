@@ -14165,6 +14165,7 @@
   "ap.off.all": {"type": "label", "terms": [], "EN": "All suppliers", "BN": "সব সরবরাহকারী", "ENG_BNG": "সব supplier"},
   "ap.home.startsSelf": {"type": "label", "terms": [], "EN": "Starts by itself, nobody has to do anything", "BN": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না", "ENG_BNG": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না"},
   "ap.desk.hasAhead": {"type": "label", "terms": [], "EN": "This supplier already holds {amount} paid ahead.", "BN": "এই সরবরাহকারীর কাছে অগ্রিম {amount} জমা আছে।", "ENG_BNG": "এই supplier-এর কাছে advance {amount} জমা আছে।", "params": {"amount": "text"}},
-  "ap.desk.noRight": {"type": "label", "terms": [], "EN": "You do not have the right for this work now. The owner can give it.", "BN": "এই কাজের অধিকার এখন আপনার নেই। মালিক সেটা দিতে পারেন।", "ENG_BNG": "এই কাজের right এখন আপনার নেই। Owner সেটা দিতে পারেন।"}
+  "ap.desk.noRight": {"type": "label", "terms": [], "EN": "You do not have the right for this work now. The owner can give it.", "BN": "এই কাজের অধিকার এখন আপনার নেই। মালিক সেটা দিতে পারেন।", "ENG_BNG": "এই কাজের right এখন আপনার নেই। Owner সেটা দিতে পারেন।"},
+  "ap.desk.askerMay": {"type": "label", "terms": [], "EN": "The person who asked can finish the work now.", "BN": "যিনি চেয়েছেন, তিনি এখন কাজটি শেষ করতে পারবেন।", "ENG_BNG": "যিনি request করেছেন, তিনি এখন কাজটি শেষ করতে পারবেন।"}
  }
 }

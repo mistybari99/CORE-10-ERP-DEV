@@ -396,6 +396,9 @@ with sync_playwright() as p:
     before=page.evaluate("asked.filter(x=>x[0]==='business_home').length"); page.wait_for_timeout(6000)
     assert page.evaluate("asked.filter(x=>x[0]==='business_home').length")==before
     every('business-home-starts')
+    # Only what starts by itself is said to: another wait that names nobody stays a wait.
+    show(dict(home,steps=[dict(soon[0],task='REVIEW'),*soon[1:]]))
+    expect(path.first).to_contain_text(said('ap.home.waits')); expect(path.first).not_to_contain_text(said('ap.home.startsSelf'))
     # An answer that is not this shape, or none, is said to be unread. No zero is made of it.
     for bad in (dict(status=403,body=dict(code='forbidden')),dict(home,steps=[dict(key='other',state='DONE')]),dict(home,as_of=None)):
         show(bad); expect(app.locator('.ap-home [role=alert]')).to_be_visible(); expect(app.locator('.ap-home .ap-kpi')).to_have_count(0)

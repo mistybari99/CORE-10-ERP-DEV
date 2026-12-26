@@ -649,6 +649,7 @@ export default {
 "ap.desk.changeLate":["অনুমোদন শেষ হওয়ার আগেই শুরুর সময় পেরিয়ে গেছে। নতুন সময় দিয়ে আবার চান।","Approval শেষ হওয়ার আগেই start time পেরিয়ে গেছে। নতুন সময় দিয়ে আবার চান।","The start time passed before the change was made. Ask again with a new time."],
 "ap.desk.changeReason":["কেন বদলাচ্ছেন লিখুন।","কেন change করছেন লিখুন।","Write why you are changing it."],
 "ap.desk.changeAsked":["বদলের অনুরোধ আছে","Change request আছে","A change is asked for"],
+"ap.desk.askerFinishes":["যিনি চেয়েছেন, তিনিই কাজটি শেষ করবেন।","যিনি request করেছেন, তিনিই কাজটি শেষ করবেন।","The person who asked finishes the work."],
 "ap.desk.youFinish":["এই কাজটি আপনিও শেষ করতে পারেন।",0,"You can finish this one too."],
 "ap.desk.newestOnly":["শুধু সবচেয়ে নতুনগুলো দেখানো হচ্ছে। এগুলো শেষ করলে পুরোনোগুলো আসবে।",0,"Only the newest are listed. Finish these, and the older ones appear."],
 "ap.cost.lead":["ভাড়া, বিদ্যুৎ, গাড়িভাড়া, এমন খরচ। আগে ভাউচার লিখুন। অন্য একজন অনুমোদন দিলে খাতায় উঠবে।","ভাড়া, বিদ্যুৎ, গাড়িভাড়া, এমন খরচ। আগে voucher লিখুন। অন্য একজন approve করলে খাতায় উঠবে।","Rent, power, transport and other small costs of a shop. First the voucher. Another person approves it, then it goes into the books."],

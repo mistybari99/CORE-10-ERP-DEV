@@ -141,7 +141,7 @@ def exercise(info,browser,count):
         for key in ('APPROVE','COMMITTED','PENDING'):
             expect(done).to_contain_text(words['ws.value.'+key][lang])
         # One of two has agreed: nobody can finish the work yet, and the page does not say so.
-        expect(p.locator('.ap-sheet')).not_to_contain_text(words['ap.desk.askerFinishes'][lang])
+        expect(p.locator('.ap-sheet')).not_to_contain_text(words['ap.desk.askerMay'][lang])
         expect(p.locator('.ap-sheet .ap-review-actions > a[href="#/o/approvals/O06"]')).to_have_count(1)
         layout(p,lang,'decision')
     assert p.posts.count('review_approve')==1
