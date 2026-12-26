@@ -1,4 +1,4 @@
-// The three tenant links of NNN_b04_tenant_links.sql (N-195, card #140; K-081, K-115, K-122): another tenant's conversion or journal line is refused by
+// The three tenant links of 202_b04_tenant_links.sql (N-195, card #140; K-081, K-115, K-122): another tenant's conversion or journal line is refused by
 // the database itself, whoever writes. SYNTHETIC data only, a throwaway database; every row is rolled back.
 // Usage: node tests/b04-tenant-links-postgres.mjs local <unix-socket-dir> <database>
 import postgres from 'postgres';
@@ -52,5 +52,6 @@ await test('TNL-02',async(o,ok)=>{
   o.bare=bare.map(x=>x.n);ok(bare.length===0,'every key has a leading index: '+o.bare.join());
 });
 await sql.end();
-console.log(JSON.stringify({synthetic:true,tests:out}));
-process.exitCode=Object.values(out).some(t=>t.status==='FAIL')?1:0;
+const failed=Object.values(out).some(t=>t.status==='FAIL');
+console.log(JSON.stringify({b04_tnl_postgres:failed?'fail':'pass',synthetic:true,tests:out}));
+process.exitCode=failed?1:0;
