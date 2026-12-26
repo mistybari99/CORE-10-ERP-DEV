@@ -49,6 +49,9 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
   assert.deepEqual(['cash_difference_already_posted','cash_difference_other_count'].map(x=>salesRefusal(x)),['ap.sale.no.taken','ap.sale.no.again']);
   assert.deepEqual(['cash_tender_bills_owed','cash_tender_advance_without_name','customer_advance_used_up','CUSTOMER_ADVANCE_OTHER_SITE_HELD','CUSTOMER_ADVANCE_OFF'].map(x=>salesRefusal(x)),['ap.sale.no.owes','ap.sale.no.named','ap.sale.no.advance','ap.sale.no.far','ap.sale.no.more']);
+  // the same paper sent twice, a moment that does not fit, a shop that is paused, an approval of another return
+  for (const [word,keys] of [['taken','cash_tender_paper_used cash_refund_paper_used cash_sheet_used'],['again','cash_refund_in_future cash_refund_before_cancellation cash_shift_account_changed'],['site','cash_shift_site_state sale_site_not_active'],['back','cancel_order_review_mismatch']])
+    for (const key of keys.split(' ')) assert.equal(salesRefusal(key),'ap.sale.no.'+word,key);
   assert.equal(salesRefusal('something_new'),'ap.no.other');
 });
 test('Each task opens with the list it reads, a step inside it is not a task of its own, and a place of work is asked for',()=>{

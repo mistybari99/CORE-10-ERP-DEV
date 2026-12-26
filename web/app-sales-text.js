@@ -560,6 +560,7 @@ export default {
 "ap.sale.no.second":["এই কাজ অন্য একজনকে করতে হবে।",0,"Another person has to do this."],
 "ap.sale.no.start":["শুরুর সময় এখনকার আর আগের তালিকার পরে দিন।","শুরুর সময় এখনকার আর আগের list-এর পরে দিন।","The start must be after now and after the list before it."],
 "ap.sale.no.again":["ড্রয়ার বা রসিদ বদলেছে। আবার দেখে চেষ্টা করুন।","Drawer বা voucher বদলেছে। আবার দেখে চেষ্টা করুন।","The drawer or bill changed. Look again and retry."],
+"ap.sale.no.site":["শাখাটি এখন চালু নেই।","Site এখন active নেই।","The site is not active."],
 "ap.sale.no.setup":["এই কাজের একটা নিয়ম বা হিসাব ঠিক করা হয়নি।","এই কাজের একটা policy বা account ঠিক করা হয়নি।","A rule or account for this work is not set up."],
 "ap.sale.unpaidFirst":["এই ড্রয়ারের {n}টি বিক্রির টাকা এখনো নেওয়া হয়নি। গোনার আগে দেখে নিন।","এই drawer-এর {n}টি sale-এর টাকা এখনো নেওয়া হয়নি। গোনার আগে দেখে নিন।","{n} sales of this drawer are not paid yet. Check them before you count.",{"params":{"n":"text"}}],
 "ap.sale.moreItems":["আরও {n}টি পণ্য আছে, যা এই তালিকায় ধরেনি।","আরও {n}টি item আছে, যা এই list-এ ধরেনি।","{n} more products did not fit on this list.",{"params":{"n":"text"}}],
