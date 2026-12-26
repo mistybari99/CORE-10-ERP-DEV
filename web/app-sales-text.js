@@ -1176,5 +1176,6 @@ export default {
 "ap.change.newLot":["{item}, নতুন লটে","{item}, নতুন lot-এ","{item}, in a new lot",{"params":{"item":"text"}}],
 "ap.sale.addCustomer":["খদ্দের যোগ করুন","Customer যোগ করুন","Add a customer"],
 "ap.sale.askCustomer":["খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।","Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।","You may not add customers. Ask the owner to add one, then look again here."],
-"ap.sale.askReturn":["মাল ফেরত নেওয়ার অধিকার আপনার নেই। খদ্দের কিছু ফেরত আনলে মালিককে বলুন।","মাল ফেরত নেওয়ার right আপনার নেই। Customer কিছু ফেরত আনলে মালিককে বলুন।","You may not take goods back. Ask the owner when a customer brings something back."]
+"ap.sale.askReturn":["মাল ফেরত নেওয়ার অধিকার আপনার নেই। খদ্দের কিছু ফেরত আনলে মালিককে বলুন।","মাল ফেরত নেওয়ার right আপনার নেই। Customer কিছু ফেরত আনলে মালিককে বলুন।","You may not take goods back. Ask the owner when a customer brings something back."],
+"ap.sale.needName":["আগাম টাকা রাখতে খদ্দেরের নাম লাগে। তালিকায় এখনো নামওয়ালা কোনো খদ্দের নেই।","Advance রাখতে customer-এর নাম লাগে। List-এ এখনো নামওয়ালা কোনো customer নেই।","Money kept for later belongs to a customer with a name. Nobody is on the list yet."]
 };

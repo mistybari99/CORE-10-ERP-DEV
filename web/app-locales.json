@@ -14139,6 +14139,7 @@
   "ap.sale.addCustomer": {"type": "label", "terms": [], "EN": "Add a customer", "BN": "খদ্দের যোগ করুন", "ENG_BNG": "Customer যোগ করুন"},
   "ap.sale.askCustomer": {"type": "label", "terms": [], "EN": "You may not add customers. Ask the owner to add one, then look again here.", "BN": "খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।", "ENG_BNG": "Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।"},
   "ap.sale.askReturn": {"type": "label", "terms": [], "EN": "You may not take goods back. Ask the owner when a customer brings something back.", "BN": "মাল ফেরত নেওয়ার অধিকার আপনার নেই। খদ্দের কিছু ফেরত আনলে মালিককে বলুন।", "ENG_BNG": "মাল ফেরত নেওয়ার right আপনার নেই। Customer কিছু ফেরত আনলে মালিককে বলুন।"},
-  "ap.home.giveJob": {"type": "label", "terms": [], "params": {"job": "text"}, "EN": "Give the whole job: {job}", "BN": "পুরো কাজটাই দিন: {job}", "ENG_BNG": "পুরো job-টাই দিন: {job}"}
+  "ap.home.giveJob": {"type": "label", "terms": [], "params": {"job": "text"}, "EN": "Give the whole job: {job}", "BN": "পুরো কাজটাই দিন: {job}", "ENG_BNG": "পুরো job-টাই দিন: {job}"},
+  "ap.sale.needName": {"type": "label", "terms": [], "EN": "Money kept for later belongs to a customer with a name. Nobody is on the list yet.", "BN": "আগাম টাকা রাখতে খদ্দেরের নাম লাগে। তালিকায় এখনো নামওয়ালা কোনো খদ্দের নেই।", "ENG_BNG": "Advance রাখতে customer-এর নাম লাগে। List-এ এখনো নামওয়ালা কোনো customer নেই।"}
  }
 }

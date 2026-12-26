@@ -171,6 +171,12 @@ export function salesPage(ctx) {
     find=el('input',{id:'who',type:'search',value:draft.who ?? '',onkeydown:e=>{ if (e.key==='Enter') seek(); }});
     return [field('who',t('ap.sale.findCustomer'),find,more ? t('ap.sale.moreCustomers',{n:num(more)}) : null),button('ap.screen.O28',seek)];
   };
+  // A customer who is not there yet: whoever may add one is led to that form, anybody else is told whom to ask.
+  const askAdd=async()=>{ state.mayAdd=catalog.ops.my_authority?.outcome!=='SUPPORTED'
+    || (await ask('my_authority',{actions:['RegisterParty']})).rows.some(x=>x.action_key==='RegisterParty' && x.allowed===true); };
+  const addPerson=()=>state.mayAdd ? ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B10',op:'register_party'},t('ap.sale.addCustomer')) : el('p',{text:t('ap.sale.askCustomer')});
+  // The money of an advance has a name on it. The customer of the nameless sales has none.
+  const named=()=>state.book.customers.filter(x=>x.credit), nobodyNamed=()=>!named().length && !state.book.customers_more && !draft.who && !draft.leave?.who;
   async function shopRead(op) {
     Object.assign(state,{ready:true,site:oneSite(),scope:null,book:null});
     if (!state.site) return;
@@ -358,22 +364,23 @@ export function salesPage(ctx) {
         el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.customer_label,'ap.sale.customer')}),el('small',{className:'ap-card-note',text:stamp(x.taken_at)}),
           x.requests.length ? el('span',{className:'ap-chip',text:t('ap.desk.asked.'+x.requests[0].state)}) : null),el('strong',{text:money(x.left,x.currency)})))) : null,
       advances_count>advances.length ? el('p',{className:'ap-card-note',text:t('ap.sale.moreBills',{n:num(advances_count-advances.length)})}) : null,
-      !take ? null : advance_missing.length ? advance_missing.map(k=>el('p',{className:'ap-card-note',text:missingWord(k)})) : button('ap.sale.leave',()=>{ draft.leave={}; state.done=null; draw(); }));
+      !take ? null : advance_missing.length ? advance_missing.map(k=>el('p',{className:'ap-card-note',text:missingWord(k)})) : button('ap.sale.leave',()=>{ draft.leave={}; state.done=null; if (nobodyNamed()) void work(askAdd); else draw(); }));
   }
   // Money before any sale: whose it is, and how much. The customer's name is the paper.
   function leaveForm() {
-    const mine=draft.leave, people=state.book.customers.filter(x=>x.credit), all=mine.who && !people.some(x=>x.id===mine.who.id) ? [mine.who,...people] : people;
+    const mine=draft.leave, people=named(), all=mine.who && !people.some(x=>x.id===mine.who.id) ? [mine.who,...people] : people;
     const currency=state.book.drawers.find(d=>d.cash_shift_id===draft.till)?.currency ?? openTills(state.book)[0]?.currency;
+    const back=button('ap.back',()=>{ delete draft.leave; state.error=null; draw(); });
+    if (nobodyNamed()) return wrap(el('strong',{text:t('ap.sale.leave')}),el('p',{className:'ap-note',text:t('ap.sale.needName')}),addPerson(),again(),back);
     return wrap(el('strong',{text:t('ap.sale.leave')}),el('p',{text:t('ap.sale.keepWhy')}),
-      noTill() ?? [all.length ? null : el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),
-        field('customer',t('ap.sale.customer'),select('customer',all.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),mine.who?.id,id=>{ mine.who=all.find(x=>x.id===id); })),findPerson(state.book.customers_more),
+      noTill() ?? [field('customer',t('ap.sale.customer'),select('customer',all.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),mine.who?.id,id=>{ mine.who=all.find(x=>x.id===id); })),findPerson(state.book.customers_more),
         tillField(),field('amount',t('ap.sale.amount')+' · '+currency,numeric('amount',mine.amount,value=>{ mine.amount=value; })),
         submit(t('ap.sale.take'),()=>{
           if (!mine.who) return say('ap.sale.whoRule');
           if (!validMoney(mine.amount)) return say('ap.sale.amountRule');
           draft.bill={name:displayName(mine.who.label,'ap.sale.customer'),currency};
           go('b04_record_cash_tender',{cash_shift_id:draft.till,party_id:mine.who.id,amount:mine.amount,currency,advance_amount:mine.amount},state.scope);
-        })],button('ap.back',()=>{ delete draft.leave; state.error=null; draw(); }));
+        })],back);
   }
   // The rest goes back whole, after another person allowed exactly that. What was asked comes back with the advance.
   function advanceCard(x) {
@@ -485,8 +492,7 @@ export function salesPage(ctx) {
       await setupRead();
       // Without a customer there is nothing to choose. Whoever may add one is led to that form; anybody else is told who can.
       const s=state.setup.settings;
-      if (s && !s.customers.length && !draft.who) state.mayAdd=catalog.ops.my_authority?.outcome!=='SUPPORTED'
-        || (await ask('my_authority',{actions:['RegisterParty']})).rows.some(x=>x.action_key==='RegisterParty' && x.allowed===true);
+      if (s && !s.customers.length && !draft.who) await askAdd();
     },
     view() {
       const s=state.setup.settings;
@@ -497,7 +503,7 @@ export function salesPage(ctx) {
       if (limited) now.return_days_limit=s.return_days_limit===null ? '' : String(s.return_days_limit);
       const want=draft.want ??= {...now,places:{}};
       if (!s.customers.length && !draft.who) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),
-        state.mayAdd ? ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B10',op:'register_party'},t('ap.sale.addCustomer')) : el('p',{text:t('ap.sale.askCustomer')}),again());
+        addPerson(),again());
       // The one set now, or the one just chosen, stays on the list whatever the search shows.
       const kept=[draft.chosen,s.walk_in_customer_id && {id:s.walk_in_customer_id,label:s.walk_in_customer_label}].filter(x=>x && !s.customers.some(c=>c.id===x.id));
       const people=[...kept.filter((x,i)=>kept.findIndex(y=>y.id===x.id)===i),...s.customers];
