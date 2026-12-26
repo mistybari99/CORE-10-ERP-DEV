@@ -89,6 +89,24 @@ def journey(browser,info,again):
     # The next change of the demo's people goes through with everything that was given here.
     assert {x[0] for x in given}=={info['people'][k] for k in ('CLERK','REGISTRAR','CHECKER')},given
     again()
+    # Who sets the prices may not add a customer. The page of the sales rules says whom to ask; the Owner gets the form for it from the same page (C10-REVIEW-2, 8096615799).
+    rules=origin+'/#/b/'+business+'/sales/B32/f/set_sales_settings'
+    clerk=person('registrar')
+    clerk.goto(rules)
+    expect(clerk.locator('.ap-desk')).to_contain_text(w('ap.sale.askCustomer'))
+    expect(clerk.locator('.ap-desk a')).to_have_count(0)
+    shot(clerk,'rules-ask')
+    page.goto(rules)
+    expect(page.locator('.ap-desk')).to_contain_text(w('ap.sale.noCustomer'))
+    shot(page,'rules-add')
+    page.get_by_role('link',name=w('ap.sale.addCustomer'),exact=True).click()
+    page.locator('#ap-input-party_name').fill('খুচরা খদ্দের (কাল্পনিক)')
+    page.locator('#ap-input-role_key').select_option('customer')
+    page.get_by_role('button',name=w('ap.check'),exact=True).click()
+    expect(page.locator('#app')).to_contain_text(w('ap.home.state.DONE'))
+    clerk.get_by_role('button',name=w('ap.again'),exact=True).click()
+    expect(clerk.locator('#walkIn')).to_contain_text('খুচরা খদ্দের')
+    clerk.close()
     page.close()
     assert not errors,errors
 
@@ -162,7 +180,7 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for (const [name,who] of [['owner','owner']]) users[name]={token:await H.token(who),subject:S(who)};
+    for (const [name,who] of [['owner','owner'],['registrar','registrar']]) users[name]={token:await H.token(who),subject:S(who)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,business,site,people,jobs,may:Object.fromEntries(Object.keys(PARTS).map(p=>[p,jobs.filter(k=>mayHaveJob(p,k))])),on:ON,users}));
     for await (const message of createInterface({input:process.stdin})) void message;
   } finally {

@@ -1132,5 +1132,7 @@ export default {
 "ap.chart.newBooks":["“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।","“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।","Accounts marked “New” are not in the books of the company yet."],
 "ap.make.whichOrder":["কোন অর্ডার","কোন Order","Order"],
 "ap.make.whichMade":["যা লেখা হয়েছিল",0,"What was written down"],
-"ap.make.askedWhy":["যা তৈরি হয়েছে তা রেসিপি মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","যা তৈরি হয়েছে তা recipe মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","What came out does not follow the recipe, or something was spoiled. Compare what was taken with what was needed."]
+"ap.make.askedWhy":["যা তৈরি হয়েছে তা রেসিপি মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","যা তৈরি হয়েছে তা recipe মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","What came out does not follow the recipe, or something was spoiled. Compare what was taken with what was needed."],
+"ap.sale.addCustomer":["খদ্দের যোগ করুন","Customer যোগ করুন","Add a customer"],
+"ap.sale.askCustomer":["খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।","Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।","You may not add customers. Ask the owner to add one, then look again here."]
 };

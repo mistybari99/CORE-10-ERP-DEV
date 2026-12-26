@@ -293,6 +293,15 @@ async function start(words) {
     // Nothing is set up: the counter says what is missing and where to do it, and sells nothing.
     async()=>{ world.noRole=true; await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.lack.title'); await sees('ap.sale.lack.settings'); await sees('ap.sale.lack.price');
       await sees('ap.sale.lack.role',{name:w('ap.role.SALES_REVENUE')}); if (named('ap.sale.cash')) throw Error('it sells'); same(root.querySelector('.ap-desk a[href*="B32"]')?.getAttribute('href'),b+'/sales/B32'); world.noRole=false; return 'counter-empty'; },
+    // B32 in a business without a customer: whoever may add one gets the form for it, and nothing else; anybody else is told whom to ask, without a button that leads nowhere.
+    async()=>{ const now=answers.sales_setup, mine=answers.my_authority; answers.sales_setup=input=>{ const x=now(input); x.settings.customers=[]; return x; };
+      await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.noCustomer'); const links=()=>[...root.querySelectorAll('.ap-desk a')].map(x=>x.textContent+' '+x.getAttribute('href'));
+      same(links(),[w('ap.sale.addCustomer')+' '+b+'/parties/B10/f/register_party']); if (text().includes(w('ap.sale.askCustomer'))) throw Error('it sends to the owner'); window.none={now,mine}; return 'choices-nobody'; },
+    async()=>{ let asked; answers.my_authority=input=>{ asked=input.actions; return {rows:input.actions.map(action_key=>({action_key,allowed:action_key!=='RegisterParty',fact:'NO_CURRENT_GRANT',valid_to:null}))}; };
+      await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.askCustomer'); same(asked,['RegisterParty']);
+      if (root.querySelector('.ap-desk a')) throw Error('a way that is closed'); return 'choices-ask'; },
+    // The owner has added one meanwhile: looking again is enough.
+    async()=>{ answers.sales_setup=window.none.now; answers.my_authority=window.none.mine; await tap('ap.again'); await sees('ap.sale.maxDiscount'); await go(b+'/sales/B32'); },
     // B32, choices: only what was changed is sent, at the business's own place.
     async()=>{ await go(b+'/sales/B32/f/set_sales_settings'); await tap('ap.desk.save'); await sees('ap.sale.walkInRule'); same(count('set_sales_settings'),0);
       await fill('walkIn',WALK); await fill('discount','১০০.৫'); await tap('ap.desk.save'); await sees('ap.sale.percentRule'); await fill('discount','১০'); await fill('customer_credit_allowed','true');
