@@ -15,6 +15,7 @@
 //   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the first order takes no more goods. History is kept.
 //   ED-13  tenants.
 //   ED-14  what r1 leaves out (NOT_RUN).
+//   ED-15  goods kept by lot (214): the lot and its date are asked before the approval, are part of it, and come into the stock with the goods.
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, method definition) are direct synthetic rows, disclosed here
 // (the b04-eng-receipt shape). Usage: node tests/b04-eng-direct-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
@@ -98,6 +99,14 @@ const note=async(po,{who='shop',X=A,s=SA,...over}={})=>{const text=JSON.stringif
 const ddoc=(sup,total,over={})=>({schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC market slip (NOT OPERATIONAL)',note_no:'M-'+(++nn),supplier_id:sup,total:String(total),...over});
 const slip=async(sup,total,{who='shop',X=A,s=SA,...over}={})=>{const text=JSON.stringify(ddoc(sup,total,over)),i=await openIntent(who,X,s,sha(text));return (await register(who,X,s,i.intent_id,text)).artifact_id;};
 
+// ---------------------------------------------------------------- the time zone of the first business (a direct row, the b04-eng-lots shape); BX has none
+{const O=uuid(),d=await decideFor(admin,A,P)('owner','CreateSite');await admin.begin(async tx=>{
+  await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${O},${A.T},1,now(),now(),'org.locale_policy',${O},${'0'.repeat(64)},${P.owner},now(),now(),'RECORDED')`;
+  await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,
+      terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
+    SELECT ${uuid()},${A.T},${O},1,now(),'EFFECTIVE',${BA.scope},${BA.id},${BA.E},p.formatter,'UTC','XTS','XX',${FROM},NULL,p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,
+      'BOOTSTRAP',NULL,${P.owner},${d} FROM org.language_profile p ORDER BY p.profile_key LIMIT 1`;});}
+
 // ======================================================================== no live marker
 await test('ED-02',async(o,ok)=>{
   const q={supplier_id:uuid(),evidence_id:uuid(),bought_at:iso(-1000),lines:[{line_key:'a',item_id:uuid(),uom_id:uuid(),qty:'1',unit_price:'1',location_id:uuid()}]};
@@ -111,7 +120,7 @@ for(const a of ['RegisterItem','PublishConversion','RegisterParty'])await A.gran
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),bag:await unit(A.T,'bag50','MASS',2),third:await unit(A.T,'third','MASS',0),back:await unit(A.T,'back','MASS',0),late:await unit(A.T,'late','MASS',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside','late','bylot'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
+const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside','late','bylot','dated'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.bag,U.kg,'50','1',{item_id:I.flour});await conv(U.bag,U.kg,'40','1');await conv(U.g,U.kg,'1','1000');await conv(U.third,U.kg,'1','3');await conv(U.kg,U.back,'1','50');await conv(U.late,U.kg,'5','1',{effective_from:iso(30*DAY)});
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
@@ -120,7 +129,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const setProfile=(who,T,q)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json(q)}, ${key('p')})`);
 const profile=(b,item,over={},who='setter',T=A.T,uom=U.kg)=>setProfile(who,T,{business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over});
-for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside'])await profile(BA,I[k]);await profile(BA,I.bylot,{tracking_mode:'LOT'});await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
+for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside'])await profile(BA,I[k]);await profile(BA,I.bylot,{tracking_mode:'LOT'});for(const b of [BA,BX])await profile(b,I.dated,{tracking_mode:'LOT',expiry_required:true});await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
 await profile(BA2,I.flour);await profile(BA2,I.mixer,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});await profile(BA2,I.sold,{roles:['SELLABLE'],can_buy:false,can_sell:true});
 await sleep(600);await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300_000),state:'SUSPENDED'});await profile(BA2,I.paused);
 await sleep(600);await setProfile('setter',A.T,{business_id:BA2.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
@@ -237,7 +246,7 @@ await test('ED-05',async(o,ok)=>{
 await test('ED-06',async(o,ok)=>{
   const g=await R([D(I.sugar,'1.5',10)]),l=g.lines[0],ln=x=>({...g,lines:[{...l,...x}]});
   const bad={array:[],extra:{...g,entity_id:EA.E},currency:{...g,currency:'XTS'},no_seller:{...g,supplier_id:undefined},seller:{...g,supplier_id:'x'},no_note:{...g,evidence_id:null},note:{...g,evidence_id:'x'},date:{...g,bought_at:'2026-12-24'},date_zone:{...g,bought_at:'2026-12-24T10:00:00'},date_wrong:{...g,bought_at:'2026-13-24T10:00:00Z'},date_type:{...g,bought_at:5},
-    no_lines:{...g,lines:[]},lines_text:{...g,lines:'x'},many:{...g,lines:Array.from({length:1001},(_,i)=>({...l,line_key:'k'+i}))},line_text:{...g,lines:['x']},line_extra:ln({condition:'ACCEPTED'}),line_key:ln({line_key:'a b'}),line_key_twice:{...g,lines:[l,l]},line_item:ln({item_id:null}),line_unit:ln({uom_id:undefined}),line_place:ln({location_id:'x'}),
+    no_lines:{...g,lines:[]},lines_text:{...g,lines:'x'},many:{...g,lines:Array.from({length:1001},(_,i)=>({...l,line_key:'k'+i}))},line_text:{...g,lines:['x']},line_extra:ln({condition:'ACCEPTED'}),lot_text:ln({lot_code:'a b'}),lot_number:ln({lot_code:5}),date_alone:ln({expiry_date:'2027-01-01'}),date_form:ln({lot_code:'L',expiry_date:'01-01-2027'}),date_none:ln({lot_code:'L',expiry_date:'2027-02-30'}),line_key:ln({line_key:'a b'}),line_key_twice:{...g,lines:[l,l]},line_item:ln({item_id:null}),line_unit:ln({uom_id:undefined}),line_place:ln({location_id:'x'}),
     qty_number:ln({qty:1}),qty_zero:ln({qty:'0.00'}),qty_minus:ln({qty:'-1'}),qty_exp:ln({qty:'1e2'}),qty_fine:ln({qty:'0.1234567890123'}),price_number:ln({unit_price:5}),price_minus:ln({unit_price:'-5'}),price_fine:ln({unit_price:'1.123456789'}),key_bad:g};
   o.bad={};for(const [k,q] of Object.entries(bad)){const x=await nw(()=>buy('shop',A,q,k==='key_bad'?'bad key':undefined));if(x.out!==INVALID||!empty(x.changed))o.bad[k]=x.out;}ok(empty(o.bad),'every malformed request: 23514, nothing written');
   o.key_null=(await nw(()=>buy('shop',A,g,null))).out;ok(o.key_null===INVALID,'no key: 23514');
@@ -286,7 +295,7 @@ await test('ED-09',async(o,ok)=>{
   const ghost=uuid();await refusedPlan(ok,o,'seller_no_party','23503:purchase_supplier_unknown',await R([D(I.sugar,1,10)],{sup:ghost}));
   // found by C-025, after the approval: refused as a whole, the approval stays
   const n0=await spent();
-  for(const [k,want,l,opt] of [['other_shop','23503:receipt_location_unknown',D(I.sugar,1,10,{location_id:LA2}),{}],['third','23514:receipt_conversion_inexact',D(I.sugar,1,10,{uom_id:U.third}),{}],['by_lot','23514:receipt_lot_required',D(I.bylot,1,10),{}],['before_roles','55000:HELD: ACCOUNT_ROLE_UNASSIGNED: INVENTORY',D(I.sugar,1,10),{bought_at:iso(-300_000)}]]){
+  for(const [k,want,l,opt] of [['other_shop','23503:receipt_location_unknown',D(I.sugar,1,10,{location_id:LA2}),{}],['third','23514:receipt_conversion_inexact',D(I.sugar,1,10,{uom_id:U.third}),{}],['before_roles','55000:HELD: ACCOUNT_ROLE_UNASSIGNED: INVENTORY',D(I.sugar,1,10),{bought_at:iso(-300_000)}]]){
     const q=await ready([l],opt),x=await nw(()=>withDetail(()=>buy('shop',A,q)));o[k]=x.out;ok(x.out.startsWith(want)&&empty(x.changed),k+': '+want+', no order remains');}
   const eq=await R([D(I.mixer,1,10,{location_id:LB2})],{no:{who:'head',s:SB2}});await allow(eq,{requester:'head'});const x=await nw(()=>buy('head',A,eq));o.equipment=x.out;ok(x.out.startsWith('55000:HELD: RECEIPT_NOT_STOCK_HELD')&&empty(x.changed),'equipment is not stock: HELD');
   ok(await spent()===n0,'none of them used its approval');
@@ -341,6 +350,29 @@ await test('ED-13',async(o,ok)=>{
   o.foreign_seller=await refusal(async()=>dplan(await R([D(I.sugar,1,10)],{sup:SUPB})));ok(o.foreign_seller==='23503:purchase_supplier_unknown','a seller of another tenant is unknown');
 });
 
-notRun('ED-14','what r1 leaves out: the amount below which no second person is needed (ships empty, K-138), a general market seller per business as master data, the bill and the payment of the purchase (C-026, C-261, K-139), lots and serials (E7)',
+// ======================================================================== goods kept by lot (214)
+await test('ED-15',async(o,ok)=>{
+  const now=Date.now(),day=k=>new Date(now+k*DAY).toISOString().slice(0,10),M=(lot_code,expiry_date,qty=1,over={})=>D(I.dated,qty,10,{...(lot_code&&{lot_code}),...(expiry_date&&{expiry_date}),...over});
+  // asked before anybody approves, by the names of C-025; the number is the line's
+  for(const [k,want,ls] of [['no_lot','23514:receipt_lot_required [1]',[D(I.bylot,1,10)]],['not_by_lot','23514:receipt_lot_not_tracked [2]',[D(I.salt,1,10),D(I.sugar,1,10,{lot_code:'S-1'})]],['no_date','23514:receipt_expiry_required [1]',[M('A-1')]],
+    ['past','23514:receipt_lot_expired [1]',[M('A-1',day(-3))]],['two_dates','23514:receipt_lot_other_expiry [2]',[M('A-1',day(9)),M('A-1',day(8))]]])await refusedPlan(ok,o,k,want,await R(ls));
+  await refusedPlan(ok,o,'no_zone','55000:HELD: BUSINESS_TIMEZONE_HELD',await R([M('X-1',day(9),1,{location_id:LX})],{no:{who:'head',s:SX}}));
+  // the lot is part of what is approved
+  const q=await ready([M('A-1',day(9),3),M('A-2',day(20),2),D(I.bylot,4,5,{lot_code:'B/7'}),D(I.salt,1,7)]),k=key('lots');
+  for(const [n,l] of [['other_lot',{lot_code:'A-9'}],['other_date',{expiry_date:day(10)}]]){const x=await nw(()=>buy('shop',A,{...q,lines:q.lines.map((z,i)=>i?z:{...z,...l})}));o[n]=x.out;ok(x.out.startsWith(NEEDS)&&empty(x.changed),n+': that is another purchase, it needs its own approval');}
+  let v;const x=await nw(async()=>{v=await buy('shop',A,q,k);});o.out=x.out;ok(x.out==='OK'&&x.changed['inv.stock_lot']===3&&x.changed['inv.movement']===4&&x.changed['fin.journal']===4,'bought: three lots, four movements with their journals');
+  o.stock=(await admin`SELECT coalesce(g.lot_code,'-') lot, to_char(g.expiry_date,'YYYY-MM-DD') exp, trim_scale(m.qty)::text q, trim_scale(c.base_value)::text val, (rl.lot_code IS NOT DISTINCT FROM g.lot_code AND rl.expiry_date IS NOT DISTINCT FROM g.expiry_date) same FROM pur.receipt_evidence e JOIN pur.receipt_line rl ON rl.parent_id=e.id
+      JOIN inv.movement m ON m.occurrence_id=e.occurrence_id AND m.movement_slot='pur.receipt_line:'||rl.line_no JOIN inv.stock_account a ON a.id=m.to_account_id JOIN fin.cost_layer c ON c.movement_id=m.id LEFT JOIN inv.stock_lot g ON g.id=a.lot_id
+    WHERE e.id=${v.receipt_id} ORDER BY rl.line_no`).map(r=>[r.lot,r.exp??'-',r.q,r.val,r.same].join());
+  ok(o.stock.join(' ')===`A-1,${day(9)},3,30,true A-2,${day(20)},2,20,true B/7,-,4,20,true -,-,1,7,true`,'each lot stands on its own with its date, quantity and value; goods without lots as before');
+  const y=await nw(async()=>{o.replay=(await buy('shop',A,q,k)).replayed;});ok(o.replay===true&&!y.changed['inv.movement'],'a retry: the stored result');
+  // a lot that is known keeps its date; more of it joins it
+  await refusedPlan(ok,o,'known_lot','23514:receipt_lot_other_expiry [1]',await R([M('A-1',day(30))]));
+  const more=await nw(async()=>buy('shop',A,await ready([M('A-1',day(9),2)])));o.more=more.out;ok(more.out==='OK'&&!more.changed['inv.stock_lot'],'more of a known lot: no second lot');
+  // without lots nothing is new in what is approved, so an approval of before 214 still holds
+  const p=await dplan(await R([D(I.salt,1,7)]));o.keys=Object.keys(p.lines[0]).sort().join();ok(!/lot|expiry/.test(o.keys),'a purchase without lots says nothing of lots');
+});
+
+notRun('ED-14','what r1 leaves out: the amount below which no second person is needed (ships empty, K-138), a general market seller per business as master data, the bill and the payment of the purchase (C-026, C-261, K-139), serials (E7)',
   ['the setting of K-138','the seed of C10-FLOW','the public wrappers of C10-PURCHASE','E7']);
 await finish('b04_ed_postgres');
