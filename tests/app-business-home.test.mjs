@@ -41,7 +41,8 @@ async function exercise(host) {
 
     const here={business_id:business},PART={owner:'OWNER',demo_approver:'APPROVER',demo_clerk:'CLERK',registrar:'REGISTRAR',checker:'CHECKER'};
     const home=(who='owner')=>read(who,'business_home',here),step=async(who,k)=>(await home(who)).steps.find(s=>s.key===k);
-    const states=async(who='owner')=>(await home(who)).steps.map(s=>s.state+(s.after?':'+s.after:'')).join(' ');
+    // the steps of slice 1; the rest of the day is walked in tests/app-home-day.test.mjs
+    const states=async(who='owner')=>(await home(who)).steps.slice(0,7).map(s=>s.state+(s.after?':'+s.after:'')).join(' ');
     // whose turn it is: the person himself is told it is his, the Owner is told whom it waits for
     const turn=async(k,task,op,who)=>{const mine=await step(who,k);assert.deepEqual([mine.state,mine.task,mine.op,mine.waits_on],['YOURS',task,op,[]],who+' '+JSON.stringify(mine));
       await same();
@@ -68,7 +69,8 @@ async function exercise(host) {
     const first=await home();
     assert.deepEqual([first.business_id,first.entity_businesses,first.figures],[business,1,{stock:[],owed:[],orders:{open:0,part_received:0,amounts:[]}}]);
     assert.ok(first.business_label&&first.entity_label&&!Number.isNaN(Date.parse(first.as_of)));
-    assert.deepEqual(first.steps.map(s=>[s.no,s.key]),[[1,'price_rule'],[2,'opening'],[3,'order'],[4,'receipt'],[5,'bill'],[6,'payment'],[7,'books']]);
+    assert.deepEqual(first.steps.map(s=>[s.no,s.key]),[[1,'price_rule'],[2,'opening'],[3,'order'],[4,'receipt'],[5,'bill'],[6,'payment'],[7,'books'],
+      [8,'expense'],[9,'making'],[10,'transfer'],[11,'sale'],[12,'sale_back'],[13,'day_end']]);
     assert.equal(await states(),'YOURS LATER:price_rule YOURS LATER:price_rule LATER:receipt LATER:bill LATER:opening');
     for(const who of ['demo_clerk','demo_approver'])assert.equal((await home(who)).figures,null,who+' gets no figure');
     // the registrar and the checker are members without a right in the workspace; a stranger is no member; another place than the workspace root is refused
