@@ -1,7 +1,7 @@
 // The day of one shop on one page (migration 229; H-21.39 (2), H-16.21 (3), H-20.3, H-21.2a, H-21.28), receipt key b05_shop_day_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales, returns, advances, drawers, hand-overs and the difference of a count
 // are made by their own writers. Written straight into the tables, and named as such: the cash of a running cost, of a supplier and of a cost taken back, a stock count,
-// the namespace of a stock movement whose command belongs to another lane, and rows moved to another day.
+// the namespace of a stock movement whose command belongs to another lane, the name of the valuation method, and rows moved to another day.
 //   SD-01  structure: one definer read for the application writer only; it writes nothing.
 //   SD-02  who reads it: the Owner, and who keeps the books at exactly this site; not who only sets the sales choices or keeps a drawer.
 //   SD-03  a day without a drawer; a running drawer says neither what is in it nor what should be.
@@ -12,10 +12,11 @@
 //   SD-08  what is still open, and how much of it is from earlier days.
 //   SD-09  a day begins and ends at the business's own midnight; a drawer kept over midnight stands on both days.
 //   SD-10  another shop's day is not in it.
+//   SD-13  goods on the way between two shops (231): who has to take them in, who still waits for it, and what never arrived, until it is settled.
 // Usage: node tests/b05-shop-day-postgres.mjs local <unix-socket-dir> <database>
 import {harness,ROUTE_MEMBERS,uuid} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
-import {salesFixtures,empty,iso,sleep} from './b05-sales-fixtures.mjs';
+import {salesFixtures,empty,iso,sha,sleep} from './b05-sales-fixtures.mjs';
 
 const H=await harness('b05sd',['boss','mina','kash','kash2','rina','book','nob','other']),database=process.argv[4];
 const {admin,P,S,as,nw,test,setup,finish}=H,F=salesFixtures(H,'b05sd'),AUTH='42501:authority held';
@@ -160,5 +161,40 @@ await test('SD-10',async(o,ok)=>{
   const r=o.r=await shopDay('owner',{scope:O.scope,site:O.id}),own=x=>same([x.state,x.drawers,x.sales,x.cash,x.stock,x.open],[before.state,before.drawers,before.sales,before.cash,before.stock,before.open]);
   ok(own(await shopDay()),'the first shop reads what it read before');ok(r.site_label==='Second shop'&&r.drawers.length===1&&at(r,'CUSTOMERS_IN')==='11'&&r.sales[0].net==='21'&&good(r,cake).left==='48'&&wait(r,'SALE_UNPAID').amount==='10','the second one its own');
   const no=async(label,f)=>{const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),label+': authority held ('+x.out+')');};await no('the bookkeeper of the first shop',()=>shopDay('book',{scope:O.scope,site:O.id}));await no('with their own scope',()=>shopDay('book',{site:O.id}));
+});
+// goods between two shops, by their own commands: a paper for every step, and another person's yes for what never arrived
+await test('SD-13',async(o,ok)=>{
+  const T2=await F.site(A,'owner',X.B,'Third shop'),l3=await F.location(A,'owner',T2),day=(s=X.S)=>shopDay('owner',{scope:s.scope,site:s.id}),there=()=>day(T2),roads=r=>r.open.filter(x=>x.kind.startsWith('GOODS_')).map(x=>[x.kind,x.count,x.earlier].join(' ')).join();
+  const nobody=o.before=roads(await day());ok(nobody===''&&roads(await there())==='','nothing is on the way');X.a.WAY=await F.account(A,X.E,'1070');X.a.LOSS=await F.account(A,X.E,'1080','EXPENSE');for(const [k,v] of [['GOODS_IN_TRANSIT',X.a.WAY],['STOCK_WASTE',X.a.LOSS],['INVENTORY',X.a.INVENTORY]])await F.role('boss',A,X.E,k,v,{business_id:X.B.id,effective_from:iso(300)});await sleep(400);
+  await move(tx=>tx`UPDATE pol.registered_definition SET version_key='ApproveOpening/1', schema_version='c10.stock-valuation-method.r1' WHERE id=${X.m}`);   // the method under the name the engine asks for
+  for(const s of [X.S,T2])for(const [who,a] of [['mina','DispatchStock'],['rina','ConfirmReceipt'],['boss','SettleTransfer']])await F.grantAt(A,who,a,s.scope);
+  for(const s of [X.S,T2])for(const who of ['mina','rina','boss'])for(const a of ['OpenEvidenceIntent','RegisterStockSheetEvidence'])await F.grantAt(A,who,a,s.scope);await A.grant('boss','SettleTransfer');
+  let n=0;const paper=async(who,s,kind)=>{const text=JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',sheet_no:'SD-'+(++n),sheet_kind:kind}),key=()=>'sd13-'+uuid();
+    const i=await as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${A.T}::uuid,${tx.json({scope_id:s.scope,intent_kind:'STOCK_SHEET',intent_key:key(),target_key:'stock_sheet',version_key:'e5-r1',target_digest:sha(text),expires_at:iso(36e5)})}::jsonb,${key()})`);
+    return (await as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${A.T}::uuid,${tx.json({scope_id:s.scope,kind:'STOCK_SHEET',subject_kind:'STOCK_SHEET_INTENT',subject_id:i[0].intent_id,quarantined_object_ref:A.T+'/'+uuid(),expected_content_hash:sha(text),captured_at:iso(-1000),
+      source_description:'SYNTHETIC paper (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64')})}::jsonb,${key()})`))[0].artifact_id;};
+  const run=(fn,who,q)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),A.T,tx.json(q),'sd13-'+uuid()]));
+  const send=async q=>{const id=uuid();await run('dispatch_stock','mina',{transfer_id:id,from_location_id:X.L,to_location_id:l3,lines:[{line_key:'a',item_id:cake,qty:String(q),uom_id:pcs}],dispatched_at:iso(-20),evidence_ids:[await paper('mina',X.S,'TRANSFER_OUT')]});return id;};
+  const part=async(id,q)=>[{line_key:'b',source_line_id:(await admin`SELECT id FROM inv.transfer_line WHERE parent_id=${id}`)[0].id,item_id:cake,qty:String(q),uom_id:pcs}];
+  const left=async()=>Number(good(await day(),cake).left),had=await left();
+  const t=await send(10);let a=o.a=await day(),b=o.b=await there();ok(roads(a)==='GOODS_NOT_TAKEN_IN 1 0'&&roads(b)==='GOODS_TO_TAKE_IN 1 0','ten are sent: one shop waits, the other has to take them in');ok(Number(good(a,cake).left)===had-10&&Number(went(a,cake,'SENT'))===12-10&&!good(b,cake),'they left the shelf here (SD-06 left 12 under that name) and are on none there');
+  await run('confirm_receipt','rina',{transfer_id:t,received_lines:await part(t,8),received_at:iso(-5),evidence_ids:[await paper('rina',T2,'TRANSFER_IN')]});
+  a=await day();b=o.b2=await there();ok(roads(a)==='GOODS_NOT_SETTLED 1 0'&&roads(b)==='GOODS_NOT_SETTLED 1 0','eight came: both shops see that two are missing');ok(went(b,cake,'ARRIVED')==='8'&&good(b,cake).left==='8'&&good(b,cake).began==='0','eight stand on the shelf there');
+  const v=await send(3);ok(roads(await day())==='GOODS_NOT_SETTLED 1 0,GOODS_NOT_TAKEN_IN 1 0'&&roads(await there())==='GOODS_NOT_SETTLED 1 0,GOODS_TO_TAKE_IN 1 0','a second shipment stands beside the first');
+  // it stays open on the next day and is told as an older one; a day before it was sent knows nothing of it
+  const [{was}]=await admin`SELECT dispatched_at was FROM inv.transfer WHERE id=${v}`,to=x=>move(tx=>tx`UPDATE inv.transfer SET dispatched_at=${x} WHERE id=${v}`),y=ago(DAY,1),past=s=>shopDay('owner',{scope:s.scope,site:s.id,day:y});
+  ok(roads(await past(X.S))==='','yesterday there was none');await to(new Date(Date.now()-864e5));ok(roads(await there())==='GOODS_NOT_SETTLED 1 0,GOODS_TO_TAKE_IN 1 1'&&roads(await past(T2))==='GOODS_TO_TAKE_IN 1 0','sent yesterday, it is open on both days');await to(was);
+  const lost=async(id,n,mid=()=>{})=>{const q={transfer_id:id,settlement_kind:'LOST',lines:await part(id,n),reason:'synthetic: looked for it together',actual_at:iso(-3),evidence_ids:[await paper('boss',X.S,'TRANSFER_SETTLE')]};
+    const [e]=await as('boss',tx=>tx`SELECT * FROM api.ui_b04_effect_basis(${S('boss')},${A.T}::uuid,${A.R}::uuid,'SettleTransfer',${tx.json(q)})`),[ask]=await as('boss',tx=>tx`SELECT * FROM api.request_effect_approval(${S('boss')},${A.T}::uuid,${A.R}::uuid,'SettleTransfer',${e.amount},${e.currency},${e.effect_digest},${iso(864e5)}::timestamptz,NULL)`);
+    for(const k of ['rev1','rev2'])if((await F.vote(k,A,ask.request_id)).request_state==='APPROVED')break;await mid();await run('settle_transfer','boss',q);};
+  await lost(t,2,async()=>ok(roads(await day()).startsWith('GOODS_NOT_SETTLED 1'),'a yes alone settles nothing'));
+  ok(roads(await day())==='GOODS_NOT_TAKEN_IN 1 0'&&roads(await there())==='GOODS_TO_TAKE_IN 1 0','settled: only the second shipment is left');
+  await lost(v,1);ok(roads(await day())==='GOODS_NOT_TAKEN_IN 1 0'&&roads(await there())==='GOODS_TO_TAKE_IN 1 0','one fell off the truck and that is settled: the other two still have to be taken in');
+  // it is told and does not hold the day: every drawer of the third shop is counted and right
+  const cash=await F.openShift(A,T2,'mina',X.a.CASH2,'5');ok((await there()).state==='OPEN','a drawer runs there');await F.shiftAct(A,T2,'mina','CLOSE',{amount:'5'});b=o.settled=await there();ok(b.state==='SETTLED'&&b.drawers[0].cash_shift_id===cash&&roads(b)==='GOODS_TO_TAKE_IN 1 0','the day is settled, and the shipment is still told');
+  await run('confirm_receipt','rina',{transfer_id:v,received_lines:await part(v,2),received_at:iso(-2),evidence_ids:[await paper('rina',T2,'TRANSFER_IN')]});ok(roads(await day())===''&&roads(await there())==='','all of it came: nothing is open');
+  // from one place of a shop to another: one shop, told once
+  const l4=await F.location(A,'owner',X.S),w=uuid();await run('dispatch_stock','mina',{transfer_id:w,from_location_id:X.L,to_location_id:l4,lines:[{line_key:'a',item_id:cake,qty:'1',uom_id:pcs}],dispatched_at:iso(-20),evidence_ids:[await paper('mina',X.S,'TRANSFER_OUT')]});
+  a=o.inside=await day();ok(roads(a)==='GOODS_TO_TAKE_IN 1 0','inside one shop it is told once');
 });
 await finish('b05_shop_day_postgres');

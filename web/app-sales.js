@@ -615,7 +615,7 @@ export function salesPage(ctx) {
   const plus=(n,cur)=>n && whole(n.replace('-','')) ? signed(n,cur) : '';
   // Where each thing that is still open is done.
   const ways=[['DRAWER_RUNNING DRAWER_HELD','cash_drawers','MONEY','S13','b04_manage_cash_shift'],['DIFFERENCE_NOT_POSTED OPENING_DIFFERENCE_NOT_POSTED','cash_drawers','MONEY','S13','b04_manage_cash_shift','ap.sale.off.title'],['SALE_UNPAID','sales_counter','MONEY','S12','b04_record_cash_tender'],
-    ['MONEY_TO_GIVE_BACK','sales_counter','SALES','S12','commit_order'],['COUNT_NOT_SETTLED','stock_counts','STOCK','S11','stock_counts']];
+    ['MONEY_TO_GIVE_BACK','sales_counter','SALES','S12','commit_order'],['COUNT_NOT_SETTLED','stock_counts','STOCK','S11','stock_counts'],['GOODS_TO_TAKE_IN GOODS_NOT_TAKEN_IN GOODS_NOT_SETTLED','stock_transfers','STOCK','S08','stock_transfers']];
   const day={
     async load() {
       Object.assign(state,{ready:true,site:oneSite(),scope:null,book:null});
