@@ -1990,7 +1990,7 @@ export function deskPage(ctx) {
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
-        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}], byItem=x=>state.book.goods?.find(g=>g.item_id===x.item);
+        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}], lotted=(state.book.lot_goods ?? []).filter(g=>g.business_id===slip.business_id).map(g=>({...g,by_lot:true})), byItem=x=>lotted.find(g=>g.item_id===x.item);
         const head=el('div',{className:'ap-card'},facts(slipFacts(slip)));
         if (!stores.length) return wrap(head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         if (!state.goods.length) return wrap(head,t('ap.desk.noGoods'),ctx.open({...r,hub:'ITEMS',screen:'B06',op:undefined},t('ap.screen.B06')),back);
@@ -2010,7 +2010,7 @@ export function deskPage(ctx) {
           sum,until(),
           submit('ap.desk.ask',()=>{
             if (!linesFit(lines)) return;
-            if (lines.some(x=>byItem(x)?.by_lot===true && !LOT_CODE.test(x.lot ?? ''))) return say('ap.make.lotRule');
+            if (lines.some(x=>byItem(x) && !LOT_CODE.test(x.lot ?? ''))) return say('ap.make.lotRule');
             if (lines.some(x=>byItem(x)?.expiry_required===true && !x.expiry)) return say('ap.make.expiryRule');
             if (lines.some(x=>!x.place)) return say('ap.desk.storeRule');
             const total=linesTotal(lines);
@@ -2020,7 +2020,7 @@ export function deskPage(ctx) {
             const at=draft.boughtSet ? instantOf('bought') : new Date(clock()-2000).toISOString();
             if (!at || Date.parse(at)>clock()) return say('ap.no.future');
             if (!later('until')) return say('ap.desk.untilRule');
-            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place,...(byItem(lines[i])?.by_lot===true ? {lot_code:lines[i].lot,...(lines[i].expiry ? {expiry_date:lines[i].expiry} : {})} : {})}));
+            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place,...(byItem(lines[i]) ? {lot_code:lines[i].lot,...(lines[i].expiry ? {expiry_date:lines[i].expiry} : {})} : {})}));
             const body=once(JSON.stringify([slip.slip_id,goods,draft.boughtSet && at,later('until')]),()=>({supplier_id:slip.supplier_id,slip_id:slip.slip_id,bought_at:at,lines:goods,valid_until:later('until')}));
             void work(async()=>{
               const receipt=await send('request_direct_purchase_approval',body), {valid_until,...asked}=body;

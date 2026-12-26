@@ -66,7 +66,7 @@ SCRIPT=r"""async(before)=>{
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>({...x,...(root?{total,currency}:{}),can_withdraw:!!world.mayOut?.includes(x.site_id)})),
         withdrawn:(world.gone??[]).filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
-        more_slips:!!world.many,...(world.kept ? {goods:world.kept} : {}),suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
+        more_slips:!!world.many,...(world.kept ? {lot_goods:world.kept} : {}),suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED','ASK_AGAIN'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
@@ -438,7 +438,7 @@ with sync_playwright() as p:
     expect(page.locator('.ap-more li')).to_contain_text('M-১৮')
     assert w('ap.desk.newestOnly') not in page.inner_text('#app')
     # Goods kept by lot are bought with the number on the pack, and with its date where the item asks for one. That is part of what the others agree to.
-    page.evaluate("Object.assign(world,{ask:null,bought:false,state:'SUBMITTED',refuse:null,twoStores:false,kept:[{item_id:ids.SUGAR,by_lot:true,expiry_required:true},{item_id:ids.FLOUR,by_lot:false,expiry_required:false}],slips:["+slip('M-40','S','SLIP')+"]})")
+    page.evaluate("Object.assign(world,{ask:null,bought:false,state:'SUBMITTED',refuse:null,twoStores:false,kept:[{business_id:ids.S2,item_id:ids.FLOUR,expiry_required:true},{business_id:ids.B,item_id:ids.SUGAR,expiry_required:true}],slips:[{..."+slip('M-40','S','SLIP')+",business_id:ids.B}]})")
     page.goto(root+'/buying/B17')
     reopen()
     page.locator('#app a[href*="direct_purchases"]').first.click()
@@ -465,7 +465,7 @@ with sync_playwright() as p:
     tap('ap.desk.ask')
     warns('ap.make.expiryRule')
     assert len(sent('request_direct_purchase_approval'))==asked
-    page.evaluate('world.kept[0].expiry_required=false')
+    page.evaluate('world.kept[1].expiry_required=false')
     page.locator('#line-1-expiry').fill('2027-04-30')
     tap('ap.addItem'); page.locator('#line-2-item').select_option(ids['SUGAR']); says('ap.lot.mayBlank')
     page.get_by_role('button',name=w('ap.removeItem'),exact=True).last.click()
