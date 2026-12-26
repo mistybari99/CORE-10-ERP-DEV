@@ -1,5 +1,5 @@
 // What a business does with its goods (C-311, K-133, K-148) through the production route, as the restricted application login, in a throwaway synthetic database.
-// The action is HELD on canonical and is opened here only. Checked:
+// Where the action is still HELD, that is checked first and it is opened here only. Checked:
 //   * one read gives the page all it needs: units, the settings now and from a later day, the revision to name, what can no longer be changed;
 //   * the page reads back exactly what was sent; goods are set aside and taken back into use, every version stays;
 //   * who may see and do it, in which business; refusals write nothing; HELD without the live marker.
@@ -84,7 +84,7 @@ async function exercise(socketDir,database) {
       return {id,scope};};
     const bakery=await newBusiness('Synthetic bakery',entity),cafe=await newBusiness('Synthetic cafe',entity),far=await newBusiness('Synthetic far',entity2);
     // C-311 is HELD: opened in this throwaway database only. keeper sets the goods of the bakery and of the far one, never of the cafe
-    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    const [{n,state}]=await admin`SELECT handler_migration n, state FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
     const unit=async(code,kind,precision)=>(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,${code},${kind},${precision}::integer) AS id`)[0].id;
     const kg=await unit('kg','MASS',3),g=await unit('g','MASS',0),pc=await unit('pc','COUNT',0),bag=await unit('bag','COUNT',0),box=await unit('box','COUNT',0);
     await A.grant('owner','RegisterItem');
@@ -100,9 +100,9 @@ async function exercise(socketDir,database) {
     const page=(who='keeper',scope=bakery.scope,input={})=>read(who,'item_settings',input,scope),of=async(name,who,scope,input)=>(await page(who,scope,input)).business.items.find(i=>i.item_id===items[name]);
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-    // ======================================================================== while C-311 is HELD nobody but the Owner reads, and nobody sets
+    // ======================================================================== without the right, or while C-311 is HELD, nobody but the Owner reads, and nobody sets
     await quiet(async()=>{assert.notEqual((await set('keeper',goods('flour'))).status,200);await closed(['keeper'],'item_settings',{},bakery.scope);});
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
+    if(state==='HELD')await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
     for(const b of [bakery,far])await grantAt('keeper','SetBusinessItemProfile',b.scope);
     await A.grant('keeper','SetBusinessItemProfile');await B.grant('outsider','SetBusinessItemProfile');await grantAt('nobody','RegisterItem',bakery.scope);
 
