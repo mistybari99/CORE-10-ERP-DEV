@@ -19,7 +19,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   open_evidence_intent:'OpenEvidenceIntent',register_rule_definition_evidence:'RegisterRuleDefinitionEvidence',
   register_opening_source_evidence:'RegisterOpeningSourceEvidence',stage_opening_r1:'StageOpeningR1',run_scenario:'RunScenario',
   create_impact_preview:'CreateImpactPreview',enable_tracking_synthetic:'EnableTracking',refresh_projection:'RefreshProjection',
-  request_opening_approval:'ApproveOpening',set_account_role:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',
+  request_opening_approval:'ApproveOpening',set_account_role:'SetAccountRole',set_account_name:'SetAccountName',request_purchase_approval:'AuthorizePurchase',
   open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',
   request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',b04_resolve_invoice_match:'ResolveInvoiceMatch',
   request_bank_account:'RegisterBankAccount',register_bank_account:'RegisterBankAccount',open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',
@@ -36,11 +36,15 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   b04_record_operating_expense:'RecordOperatingExpense',
   open_bank_return_advice:'OpenEvidenceIntent',register_bank_return_advice:'RegisterBankPaymentEvidence',
   request_expense_move_approval:'ReclassifyOperatingExpense',b04_reclassify_operating_expense:'ReclassifyOperatingExpense',
-  set_account_name:'SetAccountName',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
+  request_chart_definition:'RegisterRuleDefinition',register_chart_definition:'RegisterRuleDefinition',
+  request_lot_expiry:'CorrectLotExpiry',correct_lot_expiry:'CorrectLotExpiry',
+  set_account_name:'SetAccountName',set_item_settings:'SetBusinessItemProfile',set_item_aside:'SetBusinessItemProfile',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
+  release_work_order:'ReleaseWorkOrder',consume_inputs:'ConsumeInputs',return_inputs:'ReturnInputs',request_yield_approval:'RecordYield',record_yield:'RecordYield',
+  request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
   request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
   request_cash_difference_approval:'ManageCashShift',b04_post_cash_difference:'ManageCashShift',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
-  withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
+  request_recipe:'PublishRecipeBOM',publish_recipe:'PublishRecipeBOM',withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
 test('every placement is a real place in the app: its screens reach the operation',()=>{

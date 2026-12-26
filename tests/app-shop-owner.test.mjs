@@ -36,10 +36,13 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,S,P,D,Q]=[1,2,3,4,5,6,7].map(u);
   Object.assign(window,{ids:{T,E,B,S,P,D,Q},sent:[],asked:[],world:{devices:[],home:null,closed:[],drop:false,refuse:null}});
   if (before) Object.assign(world,before);
-  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','configuration','reviews'];
+  const reads=['hierarchy','status','my_authority','devices','business_home','purchase_orders','method_definitions','supplier_payment_desk','staff','grant_places','sales','sale','configuration','reviews',
+    'operating_expenses','work_orders','stock_transfers','sales_counter','cash_drawers'];
   const commands={enroll_device:'EnrollDevice',revoke_device:'RevokeDevice',create_site:'CreateSite',configure_location:'ConfigureLocation',define_attribute:'DefineAttribute',
     provision_legal_entity:'ProvisionLegalEntity',register_role_key:'RegisterRoleKey',add_member:'AddMember',grant_support:'GrantSupport',
-    grant_authority:'GrantAuthority',grant_authority_below_root:'GrantAuthority',b04_authorize_purchase:'AuthorizePurchase',request_purchase_approval:'AuthorizePurchase'};
+    grant_authority:'GrantAuthority',grant_authority_below_root:'GrantAuthority',b04_authorize_purchase:'AuthorizePurchase',request_purchase_approval:'AuthorizePurchase',
+    b04_dispatch_stock:'DispatchStock',b04_manage_cash_shift:'ManageCashShift',record_yield:'RecordYield',set_business_option:'SetBusinessOption',set_account_role:'SetAccountRole',open_expense_voucher:'OpenEvidenceIntent',commit_order:'CommitOrder',
+    set_item_settings:'SetBusinessItemProfile',set_sales_settings:'SetSalesSettings',b04_record_cash_tender:'RecordCashTender',b04_record_verified_refund:'RecordVerifiedRefund'};
   const answers={
     hierarchy:()=>[{kind:'ENTITY',id:E,label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Demo bakery',state:'ACTIVE',subkind:'T01'},
       {kind:'SITE',id:S,parent_id:B,label:'North shop',code:'SHOP-1',subkind:'SHOP',state:'ACTIVE'},{kind:'LOCATION',id:Q,parent_id:S,label:'STORE-1',subkind:'STORE',state:'ACTIVE'}],
@@ -273,6 +276,7 @@ with sync_playwright() as p:
     go('#/b/'+ids['B'])
     path=app.locator('.ap-path li')
     expect(path).to_have_count(7)
+    assert page.evaluate("document.querySelector('.ap-home').firstElementChild.className")=='ap-path-box'
     said=lambda key,lang='BN',**kw:words[key][lang].format(**kw)
     expect(path.nth(0)).to_contain_text(said('ap.home.state.DONE'))
     expect(path.nth(1)).to_contain_text(said('ap.home.WAITING',who=said('ap.home.who.APPROVER')+', '+said('ap.home.who.OWNER')))
@@ -311,10 +315,61 @@ with sync_playwright() as p:
     expect(path.nth(5)).to_contain_text(said('ap.home.needPerson'))
     expect(path.nth(5).get_by_role('button')).to_have_count(0)
     expect(path.nth(4)).to_contain_text(said('ap.home.why.NO_OPEN_SITE'))
+    # The rest of the way through a day (H-21.39): each step has a name and its own page, at the shop where the server names one.
+    more=[dict(no=8,key='expense',state='DONE',waits_on=[]),dict(no=9,key='making',state='YOURS',task='YIELD',op='record_yield',waits_on=[]),
+      dict(no=10,key='transfer',state='YOURS',task='SEND',op='b04_dispatch_stock',site_id=ids['S'],waits_on=[]),dict(no=11,key='sale',state='LATER',after='transfer',site_id=ids['S'],waits_on=[]),
+      dict(no=12,key='sale_back',state='LATER',after='sale',waits_on=[]),dict(no=13,key='day_end',state='WAITING',task='DRAWER_CLOSE',site_id=ids['S'],waits_on=['CLERK'])]
+    page.evaluate('h=>{world.home=h}',dict(home,steps=steps+more)); go('#/o'); go('#/b/'+ids['B'])
+    expect(path).to_have_count(13)
+    assert page.evaluate("document.querySelector('.ap-home').firstElementChild.className")=='ap-kpis'
+    for i,key in enumerate(('expense','making','transfer','sale','sale_back','day_end')): expect(path.nth(7+i)).to_contain_text(said('ap.home.step.'+key))
+    expect(path.nth(8)).to_contain_text(said('ap.home.task.YIELD')); expect(path.nth(12)).to_contain_text(said('ap.home.task.DRAWER_CLOSE'))
+    expect(path.nth(10)).to_contain_text(said('ap.home.LATER',step=said('ap.home.step.transfer')))
+    leads=lambda n:[path.nth(n+i).locator('a').first.get_attribute('href').split('/',3)[3] for i in range(6)]
+    shop='s/'+ids['S']+'/'
+    assert leads(7)==['money/B41/f/operating_expenses','production/PB2/f/record_yield',shop+'stock/S08/f/b04_dispatch_stock',shop+'sales/S12/f/commit_order','sales/B31',shop+'money/S13'],leads(7)
+    every('business-home-day')
+    # What a business need not do is said so, never stands in the way, and is not the main button while something else waits.
+    day=[dict(no=8,key='expense',state='YOURS',task='VOUCHER',op='open_expense_voucher',site_id=ids['S'],waits_on=[]),
+      dict(no=9,key='making',state='YOURS',task='SWITCH_ON',op='set_business_option',optional=True,waits_on=[]),
+      dict(no=10,key='transfer',state='YOURS',task='SWITCH_ON',op='set_account_role',role_key='GOODS_IN_TRANSIT',waits_on=[]),
+      dict(no=11,key='sale',state='YOURS',task='SELL',op='commit_order',site_id=ids['S'],waits_on=[]),
+      dict(no=12,key='sale_back',state='LATER',after='sale',optional=True,waits_on=[]),dict(no=13,key='day_end',state='HELD',reason='SALE_POLICY_HELD',waits_on=[])]
+    show=lambda value:(page.evaluate('h=>{world.home=h}',value),go('#/o'),go('#/b/'+ids['B']))      # opened again, the home is read again
+    show(dict(home,steps=[day[1],day[0],*day[2:]]))
+    expect(path.nth(0)).to_contain_text(said('ap.home.optional')+' · '+said('ap.home.switch.set_business_option'))
+    expect(path.nth(1)).to_have_attribute('aria-current','step')
+    expect(path.nth(1)).to_contain_text(said('ap.home.task.VOUCHER')); expect(path.nth(1)).not_to_contain_text(said('ap.home.optional'))
+    expect(path.nth(2)).to_contain_text(said('ap.home.role',role=said('ap.role.GOODS_IN_TRANSIT'))); expect(path.nth(2)).not_to_contain_text(said('ap.home.task.SWITCH_ON'))
+    expect(path.nth(3)).to_contain_text(said('ap.home.task.SELL'))
+    expect(path.nth(5)).to_contain_text(said('ap.home.why.SALE_POLICY_HELD'))
+    expect(app.locator('.ap-home .ap-buy-send')).to_have_count(1)
+    assert 'GOODS_IN' not in app.inner_text()
+    every('business-home-choice')
+    assert leads(0)==['settings/B58/f/set_business_option',shop+'money/S13/f/open_expense_voucher','O23/'+ids['T']+'/f/set_account_role',shop+'sales/S12/f/commit_order','sales/B31','money/B40'],leads(0)
+    # The other things to switch on, the customer's money, and the reasons nothing can be done about here.
+    other=[dict(day[1],op='set_item_settings',optional=False),dict(day[3],task='SWITCH_ON',op='set_sales_settings'),dict(day[3],key='sale_back',task='TAKE_CASH',op='b04_record_cash_tender'),
+      dict(day[5],reason='REVIEW_ROUTE_MISSING'),dict(day[5],key='bill',reason='BUSINESS_TIMEZONE_HELD'),dict(day[1],key='transfer',op='something_new')]
+    show(dict(home,steps=other))
+    for i,key in enumerate(('switch.set_item_settings','switch.set_sales_settings','task.TAKE_CASH','why.REVIEW_ROUTE_MISSING','why.BUSINESS_TIMEZONE_HELD','task.SWITCH_ON')): expect(path.nth(i)).to_contain_text(said('ap.home.'+key))
+    expect(path.nth(0)).to_have_attribute('aria-current','step')
+    # Money for a sale and money back open at that very sale: the counter of the shop, and the voucher.
+    order='7'*8+'-7777-4777-8777-'+'7'*12
+    show(dict(home,steps=[dict(day[3],task='TAKE_CASH',op='b04_record_cash_tender',order_id=order),dict(day[3],key='sale_back',task='GIVE_CASH',op='b04_record_verified_refund',order_id=order),
+      dict(day[3],task='TAKE_CASH',op='b04_record_cash_tender',order_id='made up')]))
+    expect(path.nth(1)).to_contain_text(said('ap.home.task.GIVE_CASH'))
+    to=[path.nth(i).locator('a').first.get_attribute('href').split('/',3)[3] for i in range(3)]
+    assert to==[shop+'sales/S12/f/b04_record_cash_tender/'+order,'sales/B31/f/sale/'+order,shop+'sales/S12/f/b04_record_cash_tender'],to
+    # Only what one need not do is left: the way is done, and no step is pressed on anybody.
+    show(dict(home,steps=[dict(day[0],state='DONE',optional=True),day[1],day[4]]))
+    expect(app.locator('.ap-home')).to_contain_text(said('ap.home.allDone'))
+    expect(path.nth(0)).not_to_contain_text(said('ap.home.optional')); expect(path.nth(1)).to_contain_text(said('ap.home.optional'))
+    expect(app.locator('.ap-path-box')).not_to_have_attribute('open','')
+    expect(app.locator('.ap-home .ap-buy-send')).to_have_count(0)
+    # A shop that is not in the list is not made up: the page of the business opens.
+    page.evaluate('h=>{world.home=h}',dict(home,steps=[dict(x,site_id=ids['Q']) for x in more])); go('#/o'); go('#/b/'+ids['B'])
+    assert leads(0)==['money/B41/f/operating_expenses','production/PB2/f/record_yield','stock/B23/f/b04_dispatch_stock','sales/B31/f/commit_order','sales/B31','money/B40'],leads(0)
     # Everything done: the money stands first. Nothing in the lists means nothing, not unknown.
-    def show(value):
-        # Opened again, the home is read again: a step may have been done in between.
-        page.evaluate('h=>{world.home=h}',value); go('#/o'); go('#/b/'+ids['B'])
     done=[dict(x,state='DONE',give=None) for x in steps]
     show(dict(home,steps=done,entity_businesses=1,figures=dict(stock=[],owed=[],orders=dict(open=0,part_received=0,amounts=[]))))
     for key in ('ap.home.allDone','ap.home.stockNone','ap.home.owedNone','ap.home.ordersNone'): expect(app.locator('.ap-home')).to_contain_text(said(key))

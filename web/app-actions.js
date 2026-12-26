@@ -679,14 +679,19 @@ export function actionSheet(ctx) {
 export const JOBS=Object.freeze({
   SELLER:Object.freeze({
     SITE:'SwitchContext CommitOrder RecordCashTender ManageCashShift RegisterCashCountEvidence RecordCashHandover OpenEvidenceIntent CancelOrder AcceptReturn RegisterSaleReturnEvidence RecordVerifiedRefund AllocateOpenItem',
-    TENANT:'RegisterParty CancelOrder AcceptReturn'}),
+    TENANT:'RegisterParty CancelOrder AcceptReturn ManageCashShift'}),
   PRICES:Object.freeze({BUSINESS:'SwitchContext SetSalesSettings PreparePriceList ApprovePrice'}),
+  MAKER:Object.freeze({SITE:'SwitchContext ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield OpenEvidenceIntent RegisterStockSheetEvidence',TENANT:'RecordYield'}),
+  SENDER:Object.freeze({SITE:'SwitchContext DispatchStock OpenEvidenceIntent RegisterStockSheetEvidence'}),
   // Whoever sent goods may not take them in (W-03), so somebody at the other shop gets this. The page writes the paper and the receipt in one press: both rights belong to it.
   RECEIVER:Object.freeze({SITE:'SwitchContext ConfirmReceipt OpenEvidenceIntent RegisterStockSheetEvidence'}),
 });
 // The rights of a job that this server can give, at the places of the chosen shop.
+const openRights=data=>new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
+// A job stands in the list once the server can give the right it is about, the first after the way in.
+export const jobsOf=data=>{ const open=openRights(data); return Object.keys(JOBS).filter(k=>open.has(Object.values(JOBS[k])[0].split(' ')[1])); };
 export function jobRights(job,site,data,root) {
-  const places=data.grant_places ?? [], open=new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
+  const places=data.grant_places ?? [], open=openRights(data);
   const scope={TENANT:root,SITE:site?.scope_id,BUSINESS:places.find(x=>x.scope_kind==='BUSINESS' && site && x.business_id===site.business_id)?.scope_id};
   return Object.entries(JOBS[job] ?? {}).flatMap(([kind,list])=>list.split(' ').filter(a=>open.has(a) && scope[kind]).map(action_key=>({action_key,kind,place_id:scope[kind]})));
 }
@@ -744,7 +749,7 @@ export function jobSheet(ctx) {
   const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
   return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
-    pick('job-kind','ap.job.kind',Object.keys(JOBS).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
+    pick('job-kind','ap.job.kind',jobsOf(data).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
@@ -892,14 +897,20 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',withdraw_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market',
   stock_places:'use',open_stock_sheet:'use',register_stock_sheet:'use',b04_issue_stock:'use',request_waste_approval:'waste',b04_record_disposition:'waste',
   account_names:'names',set_account_name:'names',
+  charts:'chart',request_chart_definition:'chart',register_chart_definition:'chart',
+  item_settings:'goods',set_item_settings:'goods',set_item_aside:'goods',
   stock_transfers:'transfer',b04_dispatch_stock:'transfer',b04_confirm_receipt:'transfer',request_transfer_settlement_approval:'transfer',b04_settle_transfer:'transfer',
+  work_orders:'making',release_work_order:'making',consume_inputs:'making',return_inputs:'making',request_yield_approval:'making',record_yield:'making',
+  request_work_order_cancellation:'making',cancel_work_order:'making',request_yield_reversal_approval:'making',reverse_yield:'making',
   b04_record_count:'count',stock_counts:'counts',request_count_approval:'counts',b04_approve_count_adjustment:'counts',
+  lots:'lots',request_lot_expiry:'lots',correct_lot_expiry:'lots',
   method_definitions:'method',record_release_evidence:'method',review_capability_registration:'method',register_capability:'method',
   request_method_definition:'method',register_method_definition:'method',
   operating_expenses:'cost',open_expense_voucher:'cost',register_expense_voucher:'cost',request_operating_expense_approval:'cost',b04_record_operating_expense:'cost',
   request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',open_bank_return_advice:'cost',register_bank_return_advice:'cost',
   request_expense_move_approval:'cost',b04_reclassify_operating_expense:'cost',
   business_options:'options',set_business_option:'options',request_business_option:'options',
+  recipes:'recipes',request_recipe:'recipes',publish_recipe:'recipes',
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
@@ -908,29 +919,30 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
 export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','day','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
-  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],names:['account_names'],counts:['stock_counts'],
-  method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],
+  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],names:['account_names'],chart:['charts'],goods:['item_settings'],counts:['stock_counts'],lots:['lots'],
+  method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],recipes:['recipes'],
   counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],day:['shop_day'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
-  advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],names:['O23'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
-  method:['B12','O23'],cost:['B41','S13'],options:['B58'],
+  advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],names:['O23'],chart:['O23'],goods:['B07','B06'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],lots:['B29','S10'],
+  method:['B12','O23'],cost:['B41','S13'],options:['B58'],recipes:['PB1'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],day:['S13','B43'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
-export const stepOps=Object.freeze(['business_home','set_account_name','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+export const stepOps=Object.freeze(['business_home','set_account_name','set_item_settings','set_item_aside','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
   'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval',
   'open_purchase_slip','register_purchase_slip','request_direct_purchase_approval','b04_record_direct_purchase',
-  'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment','request_transfer_settlement_approval','b04_settle_transfer',
-  'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
+  'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment','request_lot_expiry','correct_lot_expiry','request_transfer_settlement_approval','b04_settle_transfer',
+  'consume_inputs','return_inputs','request_yield_approval','record_yield','request_work_order_cancellation','cancel_work_order','request_yield_reversal_approval','reverse_yield',
+  'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition','request_chart_definition','register_chart_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
   'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
-  'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','request_cash_difference_approval','b04_post_cash_difference','set_business_option','request_business_option']);
+  'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','request_cash_difference_approval','b04_post_cash_difference','set_business_option','request_business_option','request_recipe','publish_recipe']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
-export const placeOps=Object.freeze(['set_account_role','set_account_name','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
-  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_dispatch_stock','b04_confirm_receipt','b04_record_operating_expense','b04_reverse_operating_expense','b04_reclassify_operating_expense','register_bank_return_advice',
-  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option']);
+export const placeOps=Object.freeze(['set_account_role','set_account_name','set_item_settings','set_item_aside','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
+  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_dispatch_stock','b04_confirm_receipt','release_work_order','consume_inputs','return_inputs','record_yield','reverse_yield','b04_record_operating_expense','b04_reverse_operating_expense','b04_reclassify_operating_expense','register_bank_return_advice',
+  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option','publish_recipe']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
 export function placeScope(rows,kind,id) {
   const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];

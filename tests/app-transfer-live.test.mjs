@@ -12,6 +12,7 @@ import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {JOBS} from '../web/app-actions.js';
 
 if (process.argv.length===2 && CONSOLE_OPS.stock_transfers) {
   test('Ten are sent, eight arrive and two come back, on the screens of three people, and the stock of both shops follows',()=>{
@@ -227,8 +228,8 @@ async function serve(socketDir,database) {
     const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
     const items={};
     for(const name of ['Synthetic flour','Synthetic sugar'])items[name]=(await done('owner','register_item',{item_name:name,item_kind:'GOODS',base_uom_id:kg})).item_id;
-    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    const [{n,state}]=await admin`SELECT handler_migration n, state FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    if (state==='HELD') await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
     for(const b of [bakery]){await grantAt('owner','SetBusinessItemProfile',b.scope);
       for(const id of Object.values(items))
         await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:b.id,item_id:id,expected_revision:0,
@@ -246,8 +247,9 @@ async function serve(socketDir,database) {
     for(const [role_key,code] of [['INVENTORY','1300'],['COST_OF_GOODS','5100'],['STOCK_WASTE','5200']])
       await done('owner','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
     // the sender sends from ONE and the lead settles; each keeps their own papers. The taker at TWO may only open a paper, as the clerk of the demo does: the owner gives the rest on the page
-    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['sender',one],['lead',one],['lead',two]])await grantAt(who,action,s.scope);
-    await grantAt('sender','DispatchStock',one.scope);await grantAt('taker','OpenEvidenceIntent',two.scope);await grantAt('owner','RevokeAuthority',two.scope);     // the last one opens the list of who may do what at TWO
+    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['lead',one],['lead',two]])await grantAt(who,action,s.scope);
+    for(const action of JOBS.SENDER.SITE.split(' '))await grantAt('sender',action,one.scope);      // the job as the page gives it, and nothing else
+    await grantAt('taker','OpenEvidenceIntent',two.scope);await grantAt('owner','RevokeAuthority',two.scope);     // the last one opens the list of who may do what at TWO
     for(const s of [one,two])await grantAt('lead','SettleTransfer',s.scope);await A.grant('lead','SettleTransfer');
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
     if (!CONSOLE_OPS.opening_sheet) for (const who of ['sender','lead']) await A.grant(who,'ConfigureLocation');

@@ -2,10 +2,11 @@
 // their reversal (B30), supplier bills, payables and payments (B19, B21, B41). The browser part runs the real app against a scripted server.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {approvalLimit,orderTotal,refusalText,roleAccounts,validNoteNumber,validPrice} from '../web/app-buying.js';
 import {deskOps,deskReady,placeOps,placeScope,stepOps} from '../web/app-actions.js';
-import {APP_REPORTS,MENU,operationCapability,screenOps,taskOps,validReport} from '../web/app-main.js';
+import {APP_REPORTS,MENU,moveSource,operationCapability,screenOps,taskOps,validReport} from '../web/app-main.js';
 
 test('The total a person approves is exact, and the asked limit is never below it',()=>{
   const line=(qty,unit_price)=>({qty,unit_price});
@@ -79,6 +80,12 @@ test('Movements and supplier accounts are shown only when every row is whole',()
   assert.ok(validReport(paged(hand),route,'t','stock_on_hand') && check('stock_movements',{...move,item_label:'T20 biscuit',site_label:'FAC-2'}) && check('supplier_bills',{...bill,supplier_label:'ACI_2'}));
   assert.equal(validReport(paged({...hand,item_label:' '}),route,'t','stock_on_hand'),false);
 });
+test('Every movement of goods says why it happened, also one that this app does not know yet',()=>{
+  const words=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url))).messages, said=(source,direction)=>words['ap.desk.source.'+moveSource({source,direction})]?.EN;
+  for (const source of ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK']) assert.ok(said(source,'IN') && said(source,'IN')===said(source,'OUT') && said(source,'IN')!==said('OTHER'),source);
+  assert.deepEqual(['TRANSFER','MAKING','MADE'].map(x=>[said(x,'OUT'),said(x,'IN')]),[['Sent to another shop','Came from another shop'],['Taken for making goods','Left over from making, put back'],['Making taken back','Made here']]);
+  for (const source of ['OTHER','SOMETHING_NEW','__proto__',undefined]) assert.equal(said(source,'IN'),'Another kind of entry');
+});
 test('Order, receipt, reversal, account role and opening run from the screen, each step once and at its own place',()=>{
   execFileSync('python3',['-c',String.raw`
 import json,os,re
@@ -125,7 +132,7 @@ SCRIPT=r'''async(before)=>{
     receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-25',received_at:'2026-12-24T23:30:00Z',supplier_label:'Synthetic mill'}]
       .flatMap(x=>[{condition:'ACCEPTED',quantity:'10'},{condition:'REJECTED',quantity:'20'},{condition:'DAMAGED',quantity:'30'},{condition:'ACCEPTED',quantity:'40',reversed_at:at},{condition:'NEW_WORD',quantity:'50'}].map(y=>({...x,...y})))),
     stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement},
-      {business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'3',direction:'OUT',source:'ISSUE',movement_id:BATCH,occurred_at:at,evidence_id:NOTE,can_reverse:false,reversed_at:null,request:null}]),
+      {business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'3',direction:'OUT',source:'ISSUE',movement_id:BATCH,occurred_at:at,evidence_id:NOTE,can_reverse:false,counted_after:true,reversed_at:null,request:null}]),
     supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
     supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
     supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'100',kind:'PAYMENT',paid_at:at,bank_reference:'TRX-55',bill_number:'INV-9'}]),
@@ -396,7 +403,17 @@ with sync_playwright() as p:
     page.goto(root+'/stock/B30')
     expect(page.locator('.ap-report-row').first).to_contain_text('+১২')
     expect(page.locator('.ap-report-row').last).to_contain_text('−৩')
+    # What a count already saw says so, has no button, and its page says why.
+    expect(page.locator('.ap-report-row').last).to_contain_text(w('ap.desk.source.ISSUE'))
+    expect(page.locator('.ap-report-row').last).to_contain_text(w('ap.desk.countedSince'))
+    expect(page.locator('.ap-report-row').first).not_to_contain_text(w('ap.desk.countedSince'))
+    expect(page.locator('.ap-undo')).to_have_count(1)
     look('movements')
+    page.goto(root+'/stock/B30/f/b04_reverse_stock_movement/'+ids['BATCH'])
+    expect(app).to_contain_text(w('ap.no.beforeCount'))
+    expect(page.locator('#reason')).to_have_count(0)
+    look('movement-counted')
+    page.goto(root+'/stock/B30')
     page.locator('.ap-undo').click()
     page.locator('#reason').fill('Wrong count')
     look('undo-form')
@@ -463,7 +480,16 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.closed'))
     expect(page.get_by_role('button',name=w('ap.desk.changeNow'))).to_have_count(0)
     expect(page.get_by_role('button',name=w('ap.desk.ask'))).to_be_visible()
-    page.evaluate("world.change.valid_until=null")
+    # Who approved may not approve any more (K-195 (5)): the page says so and asks again.
+    page.evaluate("Object.assign(world.change,{valid_until:null,state:'ASK_AGAIN'})")
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.desk.askAgain'))
+    expect(page.get_by_role('button',name=w('ap.desk.changeNow'))).to_have_count(0)
+    expect(page.get_by_role('button',name=w('ap.desk.ask'))).to_be_visible()
+    tap('ap.back')
+    expect(app).to_contain_text(w('ap.desk.asked.ASK_AGAIN'))
+    page.locator('.ap-report-row button').first.click()
+    page.evaluate("world.change.state='APPROVED'")
     tap('ap.again')
     look('role-approved')
     tap('ap.desk.changeNow')

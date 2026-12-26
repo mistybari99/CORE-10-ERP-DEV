@@ -142,8 +142,8 @@ export const MENU = [
   ['S14', 'Devices', '', ''],
   ['S15', 'Offline', 'offline_replay', ''],
   ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
-  ['PB1', 'Production', '', 'T01 T02 T05'],
-  ['PB2', 'Production', '', 'T01 T02 T05'],
+  ['PB1', 'Production', 'recipes', 'T01 T02 T05'],
+  ['PB2', 'Production', 'work_orders release_work_order', 'T01 T02 T05'],
   ['PB3', 'Production', '', 'T01 T02 T05'],
   ['PB4', 'Stock', '', 'T01 T02 T05'],
   ['PB5', 'Stock', '', 'T01 T02 T05'],
@@ -394,6 +394,9 @@ function reportState(catalog, op) {
 }
 const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+// Why goods moved. Some sources go both ways, and each way has a word of its own; a source this app does not know yet says so instead of nothing.
+export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK'].includes(source) ? source
+  : ['TRANSFER','MAKING','MADE'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
 export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
       !Array.isArray(body?.rows) ||
@@ -1786,7 +1789,7 @@ export function mountApp(root, options = {}) {
     if (['sales','customer_dues','customer_payments'].includes(op)) return [['ADVANCE','ADVANCE_BACK','FROM_ADVANCE'].includes(row.kind) ? t('ap.sale.kind.'+row.kind) : '',codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
-      op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
+      op==='stock_movements' ? t('ap.desk.source.'+moveSource(row)) : '',
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
       row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
@@ -1795,7 +1798,7 @@ export function mountApp(root, options = {}) {
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
   }
   // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
   function receiptFigure(row) {
@@ -2345,12 +2348,18 @@ export function mountApp(root, options = {}) {
   // Every number, state and turn is the server's; the page adds nothing up and guesses nobody's right.
   const homeReady = catalog => opState(catalog,'business_home')==='LIVE' && catalog.ops.business_home.kind==='read';
   const STEP_PAGES={price_rule:['B12','method_definitions'],opening:['B12'],order:['B17','purchase_orders'],receipt:['B18'],bill:['B19'],
-    payment:['B41','supplier_payment_desk'],books:['B42']};
+    payment:['B41','supplier_payment_desk'],books:['B42'],
+    // The rest of the way through a day (H-21.39). The last word is the page of the shop, where the server names one.
+    expense:['B41','operating_expenses','S13'],making:['PB2','work_orders'],transfer:['B23','stock_transfers','S08'],sale:['B31','commit_order','S12'],sale_back:['B31'],day_end:['B40',undefined,'S13']};
   const STEP_STATES=['DONE','YOURS','WAITING','LATER','HELD'];
+  // A step a business need not take (it makes nothing, nobody brought goods back) keeps nobody waiting.
+  const stepOver=x=>x.state==='DONE' || x.optional===true;
   function stepRoute(b,catalog,step) {
-    const page=(id,op)=>{
-      const row=MENU.find(x=>x.id===id), owner=id[0]==='O';
-      return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
+    const site=b.sites.find(x=>x.id===step.site_id)?.id;
+    const page=(id,op,shop)=>{
+      if (site && shop) id=shop;
+      const row=MENU.find(x=>x.id===id), owner=id[0]==='O', inShop=id[0]==='S';
+      return {level:owner?'o':inShop?'s':'b',business:owner?undefined:b.id,site:inShop?site:undefined,hub:row.group.toUpperCase(),screen:id,
         tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
     };
     // A list of opening stock is written by hand. The page for a prepared file stays in the menu.
@@ -2358,9 +2367,12 @@ export function mountApp(root, options = {}) {
     const op=step.state==='YOURS' && !step.give && typeof wanted==='string' && opState(catalog,wanted)==='LIVE' ? wanted : null;
     if (!op) return page(...STEP_PAGES[step.key]);
     if (['reviews','review_approve'].includes(op)) return page('O06');
-    const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??
+    // Money for a sale, or back to the customer, opens at that very sale.
+    const sale=UUID.test(step.order_id ?? '') ? step.order_id : undefined;
+    if (sale && deskOps[op]==='voucher' && opState(catalog,'sale')==='LIVE') return {...page('B31','sale'),record:sale};
+    const own=deskMenu[deskOps[op]] ?? [], id=(site && own.find(x=>x[0]==='S')) ?? own.find(x=>x[0]==='B' || x[0]==='P') ??
       ['B','O'].map(level=>MENU.find(row=>row.id[0]===level && taskOps(catalog,row).includes(op))?.id).find(Boolean);
-    return id ? page(id,op) : page(...STEP_PAGES[step.key]);
+    return id ? {...page(id,op),record:deskOps[op]==='money' ? sale : undefined} : page(...STEP_PAGES[step.key]);
   }
   const homeShape=(body,b)=>body?.business_id===b.id && publicationInstant(body.as_of)!==null && Array.isArray(body.steps) &&
     body.steps.every(x=>Object.hasOwn(STEP_PAGES,x?.key) && STEP_STATES.includes(x.state)) &&
@@ -2390,14 +2402,17 @@ export function mountApp(root, options = {}) {
         opState(catalog,'sales')==='LIVE' ? tile('sales','',[t('ap.home.salesOpen')],page('B31')) : tile('sales','',[t('ap.empty')]));
     }
     function path(home) {
-      const next=home.steps.find(x=>x.state==='YOURS');
+      const next=home.steps.find(x=>x.state==='YOURS' && x.optional!==true);
       const name=key=>t('ap.home.step.'+key);
       const list=el('ol',{className:'ap-path'},home.steps.map((step,i)=>{
         const who=(Array.isArray(step.waits_on)?step.waits_on:[]).map(x=>label('ap.home.who.'+x,'')).filter(Boolean).join(', ');
         const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
           : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
         const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
-        const job=step.task && ['YOURS','WAITING'].includes(step.state) ? label('ap.home.task.'+step.task,'') : '';
+        const role=step.task==='SWITCH_ON' && step.role_key ? label('ap.role.'+step.role_key,'') : '';
+        const job=!step.task || !['YOURS','WAITING'].includes(step.state) ? '' : role ? t('ap.home.role',{role})
+          : (step.task==='SWITCH_ON' && label('ap.home.switch.'+step.op,'')) || label('ap.home.task.'+step.task,'');
+        const free=step.optional===true && step.state!=='DONE' ? t('ap.home.optional') : '';
         const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
         // Rights nobody holds yet are given one at a time; the home is read again after each.
         const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
@@ -2405,13 +2420,13 @@ export function mountApp(root, options = {}) {
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
-            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,job,why,starts].filter(Boolean).join(' · ')}))),
+            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
             rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
           grant ? el('button',{type:'button',className:main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
-      const all=home.steps.every(x=>x.state==='DONE');
+      const all=home.steps.every(stepOver);
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
     }
     function render() {
@@ -2419,8 +2434,8 @@ export function mountApp(root, options = {}) {
       if (!home || home.loading) { box.replaceChildren(el('p',{role:'status',text:t('ap.loading')})); return; }
       if (home.failed!==undefined) { box.replaceChildren(failNote(home,true,'business_home')); return; }
       const parts=[home.steps.length ? path(home) : null,home.figures ? figures(home) : null].filter(Boolean);
-      // With nothing left to do the money comes first.
-      if (home.steps.every(x=>x.state==='DONE')) parts.reverse();
+      // With nothing left to do the money comes first; so it does above the long way of a whole day, where nobody would scroll down to it.
+      if (home.steps.length>7 || home.steps.every(stepOver)) parts.reverse();
       box.replaceChildren(...parts);
     }
     if (!homes.has(b.id)) {
@@ -3890,7 +3905,7 @@ export function mountApp(root, options = {}) {
       const part=cache.get(key), view=editors.get('buying')?.subjectView;
       box.replaceChildren(part?.failed===403 ? el('p',{className:'ap-note',role:'note'},t('ap.desk.paperVoters'),info(['HTTP 403',part.code].filter(Boolean).join(' · ')))
         : part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
-        : part?.body && view ? view({el,t,profile,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
+        : part?.body && view ? view({el,t,profile,has:k=>lang.has(k),info,body:part.body,chart:part.chart,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
           stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
           actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));
     };
@@ -3903,7 +3918,10 @@ export function mountApp(root, options = {}) {
         const [module,body]=await Promise.all([editors.get('buying'),read(ws,'review_subject',{request_id:id},undefined,signal)]);
         editors.set('buying',module);
         addWords(module.words);
-        cache.set(key,body?.request_id===id ? {body,signal} : {failed:200,code:'shape'});
+        // The accounts of a list are read on their own. Whoever may not read them is told what is known without them.
+        const lists=['RegisterRuleDefinition','PublishChartOfAccounts'].includes(body?.action_key) && opState(data.catalogs.get(ws.tenant_id),'charts')==='LIVE';
+        const chart=lists ? await module.chartAsked(input=>read(ws,'charts',input,undefined,signal),body).catch(e=>{ if (failureOf(e).failed===403) return null; throw e; }) : null;
+        cache.set(key,body?.request_id===id ? {body,chart,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;
         if (!editors.get('buying')?.subjectView) editors.delete('buying');

@@ -20,6 +20,8 @@ const expense={site_id:'uuid',expense_account_id:'uuid',amount:'decimal',currenc
   custodian_id:'uuid?',bank_account_id:'uuid?',external_ref:'key?',bank_evidence_id:'uuid?',due_date:'date?'} as const;
 // C-052 (152, K-155): cash from one holder to another at one shop. A holder is a person with a running drawer there, or a safe; the server refuses the rest.
 const handover={from_custodian_id:'uuid',to_custodian_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant'} as const;
+const takeBack={expense_id:'uuid',reason:'text',custodian_id:'uuid?',bank_evidence_id:'uuid?'} as const;
+const moved={expense_id:'uuid',expense_account_id:'uuid',reason:'text'} as const;
 const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'} as const;
 
 export const PAYMENTS_OPS = {
@@ -54,8 +56,14 @@ export const PAYMENTS_OPS = {
   b04_record_operating_expense:{...C('RecordOperatingExpense',{...expense,voucher_id:'uuid'}),requiresReads:['operating_expenses']},
   // 172 (K-167 (8)): a cost recorded wrongly is taken back whole, always with another person's approval, asked for at the tenant root. custodian_id only when a drawer
   // paid: whose drawer gets the money, one of the drawers its take_back names.
-  request_expense_reversal_approval:{...C('ReverseOperatingExpense',{expense_id:'uuid',reason:'text',custodian_id:'uuid?',valid_until:'instant'}),requiresReads:['operating_expenses']},
-  b04_reverse_operating_expense:{...C('ReverseOperatingExpense',{expense_id:'uuid',reason:'text',custodian_id:'uuid?'}),requiresReads:['operating_expenses']},
+  request_expense_reversal_approval:{...C('ReverseOperatingExpense',{...takeBack,valid_until:'instant'}),requiresReads:['operating_expenses']},
+  b04_reverse_operating_expense:{...C('ReverseOperatingExpense',takeBack),requiresReads:['operating_expenses']},
+  // K-199 (211): the bank's own document of money that came back, registered at the legal entity of the account; then the cost it paid can be taken back.
+  open_bank_return_advice:{...C('OpenEvidenceIntent',{...advice,expires_at:'instant'}),requiresReads:['operating_expenses']},
+  register_bank_return_advice:{...C('RegisterBankPaymentEvidence',{...advice,intent_id:'uuid',captured_at:'instant'}),requiresReads:['operating_expenses']},
+  // C-326 (210, K-198): the whole cost moves to another expense account, with the approval of another person. No money moves.
+  request_expense_move_approval:{...C('ReclassifyOperatingExpense',{...moved,valid_until:'instant'}),requiresReads:['operating_expenses']},
+  b04_reclassify_operating_expense:{...C('ReclassifyOperatingExpense',moved),requiresReads:['operating_expenses']},
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
   // S13 (150, 152, 179): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
