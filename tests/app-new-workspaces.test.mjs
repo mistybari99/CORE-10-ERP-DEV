@@ -6,6 +6,8 @@
 // method, the opening, an order, the goods, the bill, a price list, a drawer, sales, and the books. Then nothing of the one is found in the other.
 // Last, two cashiers sell the same goods in the same shop at the same time, until the shelf is empty: nothing is sold twice, nothing goes below zero, and the
 // drawers and the books say the same. C10_BUSY_SALES=<n> makes it n sales for each cashier and prints how long they took (H-21.39 (6)); 12 without it.
+// Between the two, 10 of a thing go from one shop to the other, 8 arrive, and 2 stay on the way until a second person agrees what became of them (W-03, H-21.39 (1));
+// it runs as soon as the chain has api.dispatch_stock. Until the console has its operations it calls the public commands directly, as the person whose step it is.
 // Any shared change of the engines must keep this file passing. A step without a public command yet is a named stop (KNOWN); there is no other.
 // Real PostgreSQL, SYNTHETIC data only.
 import assert from 'node:assert/strict';
@@ -21,6 +23,7 @@ import {newWorkspace,platformStaff,registerMethod} from '../ui/tests/lib-ui-mone
 const KNOWN={units:['UNIT_REGISTRY_NOT_ADMITTED'],                            // C-032 PublishUnit
   fiscal_year:['review_route_unavailable'],                                   // K-196
   chart_paper:['RULE_DEFINITION_FAMILY_NOT_ADMITTED'],chart_request:['review_route_unavailable'],chart_publish:['review_route_unavailable'],   // K-189 (2), then K-196
+  transfer:['STOCK_SOURCE_NOT_ADMITTED'],                                     // W-03
   item_profile:['ACTION_HELD']};                                              // K-200
 const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
   ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
@@ -43,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='core10-new-') as tmp:
 `],{encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','inherit']}));
   t.diagnostic('stops: '+JSON.stringify(out.stops));
   t.diagnostic('two cashiers: '+JSON.stringify(out.busy));
-  assert.deepEqual(out.done,['paint','third','apart','busy']);
+  assert.deepEqual(out.done,['paint','third','apart','transfer','busy']);
 });
 else await exercise(process.argv[2]);
 
@@ -55,7 +58,7 @@ async function exercise(host) {
       {key:'works',name:'রংধনু মিস্ত্রি সেবা',sites:[{code:'W-1',name:'মিস্ত্রি ঘর',kind:'SHOP',store:'TOOLS'}]}],
     units:[['l','VOLUME',3],['gal','VOLUME',3],['kg','MASS',3],['pc','COUNT',0]],conversions:[['gal','l','4','1']],
     accounts:[['10','ASSET','CASH_ON_HAND'],['20','ASSET','INVENTORY'],['30','ASSET','CUSTOMER_RECEIVABLE'],['40','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'],['50','LIABILITY','SUPPLIER_PAYABLE'],
-      ['60','EQUITY','OPENING_EQUITY'],['70','INCOME','SALES_REVENUE'],['80','EXPENSE','COST_OF_GOODS'],['90','EXPENSE','SALES_DISCOUNT']],
+      ['60','EQUITY','OPENING_EQUITY'],['70','INCOME','SALES_REVENUE'],['80','EXPENSE','COST_OF_GOODS'],['90','EXPENSE','SALES_DISCOUNT'],['91','ASSET',null],['92','EXPENSE',null]],
     parties:[['supplier','কাল্পনিক রঙ কোম্পানি','supplier'],['walkin','খুচরা খদ্দের (রঙ)','customer']],
     items:[{key:'enamel',name:'এনামেল রঙ সাদা',unit:'l',use:{shop:{stock_cost_per_site:false,purchase_uom_id:'gal'}}},{key:'nail',name:'তারকাঁটা',unit:'kg',use:{shop:{stock_cost_per_site:false}}},
       {key:'drill',name:'ড্রিল মেশিন',unit:'pc',use:{shop:{stock_cost_per_site:false},works:{roles:['EQUIPMENT'],can_sell:false,can_stock:false,can_maintain:true,accounting_class:'ASSET'}}}]};
@@ -70,7 +73,7 @@ async function exercise(host) {
     businesses:[{key:'only',name:n.b,sites:[{code:'S-1',name:n.s1,kind:'SHOP',store:'RACK'},{code:'S-2',name:n.s2,kind:'SHOP',store:'RACK'}]}],
     units:[['kg','COUNT',0],['l','LENGTH',2]],
     accounts:[['10','EXPENSE','COST_OF_GOODS'],['20','LIABILITY','SUPPLIER_PAYABLE'],['30','EQUITY','OPENING_EQUITY'],['40','ASSET','INVENTORY'],['50','ASSET','CASH_ON_HAND'],['60','INCOME','SALES_REVENUE'],
-      ['70','ASSET','CUSTOMER_RECEIVABLE'],['80','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'],['90','EXPENSE','SALES_DISCOUNT']],
+      ['70','ASSET','CUSTOMER_RECEIVABLE'],['80','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'],['90','EXPENSE','SALES_DISCOUNT'],['91','ASSET',null],['92','EXPENSE',null]],
     parties:[['supplier',n.sup,'supplier'],['walkin',n.cus,'customer']],
     items:[{key:'a',name:n.i1,unit:'kg',use:{only:{stock_cost_per_site:true}}},{key:'b',name:n.i2,unit:'l',use:{only:{stock_cost_per_site:true}}}]};
   const THIRD_WALK={business:'only',site:'S-2',opening:[['S-1','a','40','16000'],['S-2','a','20','9200'],['S-2','b','12.25','49']],opened:'25249',
@@ -85,6 +88,9 @@ async function exercise(host) {
     const paint=await newWorkspace(H,platform,route,PAINT,staff);await walk(H,paint,PAINT_WALK,staff);out.done.push('paint');
     const third=await newWorkspace(H,platform,route,THIRD,staff);await walk(H,third,THIRD_WALK,staff);out.done.push('third');
     await equipment(H,paint);await apart(H,paint,third);await apart(H,third,paint);out.done.push('apart');
+    // 80 litres that cost 400 each on average, and what did not come is found on the shelf it left; 60 at 380 in the shop it leaves (40 at 400, 20 at 340), and what did not come is lost
+    await tenEightTwo(H,paint,paint.owner,third,{item:'enamel',value:['4000','3200','800'],end:'RETURNED'});
+    await tenEightTwo(H,third,third.owner,paint,{item:'a',value:['3800','3040','760'],end:'LOST'});out.done.push('transfer');
     out.busy=await busy(H,paint,Number(process.env.C10_BUSY_SALES??12));out.done.push('busy');
     for(const x of [paint,third]){out.stops[x.key]=x.stops;for(const [k,v] of Object.entries(x.stops))assert.ok(KNOWN[k]?.includes(v),x.key+' stops at '+k+': '+v);}
   } finally {await w.end();await admin.end();}
@@ -231,4 +237,55 @@ async function busy(H,W,each) {
   for(const [op,input] of [['stock_on_hand',{business_id:business.id}],['stock_valuation',{business_id:business.id}],['journals',{business_id:business.id}],['trial_balance',{business_id:business.id}],
     ['daily_sales',{business_id:business.id,site_id:shop.id}],['sales',{business_id:business.id,site_id:shop.id}],['stock_movements',{business_id:business.id}]]){const [t,r]=await took(()=>W.call(owner,op,input,business.scope));assert.equal(r.status,200,op+JSON.stringify(r.body));reads[op]=Math.round(t);}
   return {sales:sold.length,seconds:Math.round(seconds*10)/10,sale_ms:mid(ms),first_ms:mid(ms.slice(0,20)),last_ms:mid(ms.slice(-20)),longest_ms:Math.round(Math.max(...ms)),refused:not[0].body.reason,read_ms:reads};
+}
+
+// 10 sent from S-1, 8 received at S-2, 2 on the way under that shipment; a repeated request changes nothing; then the 2 are settled with another person's yes.
+async function tenEightTwo(H,W,sender,other,{item,value:[sent,came,open],end}) {
+  const {admin,w,S,P,key,as}=H,{T,R,partner,approver,clerks:[,taker],entity,leaf,sites,items,accounts,currency,give,done,review,now,until}=W,from=sites['S-1'],to=sites['S-2'];
+  const [{ready}]=await admin`SELECT to_regprocedure('api.dispatch_stock(text,uuid,jsonb,text)') IS NOT NULL AND EXISTS (SELECT FROM iam.grantable_action WHERE action_key='DispatchStock' AND state='SUPPORTED') ready`;
+  if(!ready){W.stops.transfer='STOCK_SOURCE_NOT_ADMITTED';return;}
+  const call=(fn,who,q,k=key('tr'))=>as(who,tx=>tx`SELECT * FROM ${tx('api')}.${tx(fn)}(${S(who)},${T}::uuid,${tx.json(q)},${k})`.then(r=>r[0])),refused=async(want,f)=>{const before=await H.census();await assert.rejects(f,e=>e.message.includes(want)||assert.fail(e.message));
+    const d=H.delta(before,await H.census());for(const t of ['inv.movement','inv.transfer','inv.transfer_event','fin.journal'])assert.equal(d[t],undefined,want+' writes '+t);};
+  const PAPER=['OpenEvidenceIntent','RegisterStockSheetEvidence'];
+  await give(partner,sender,[...PAPER,'DispatchStock','ConfirmReceipt','SettleTransfer'],from.scope);await give(partner,sender,['ConfirmReceipt'],to.scope);await give(partner,taker,[...PAPER,'ConfirmReceipt'],to.scope);
+  await give(partner,sender,['SettleTransfer']);
+  for(const [role_key,code] of [['GOODS_IN_TRANSIT','91'],['STOCK_WASTE','92']])await call('set_account_role',sender,{entity_id:entity,role_key,account_id:accounts[code],expected_revision:0,effective_from:now(-1000)});
+  const sheet=async(who,at,sheet_kind)=>{const body=Buffer.from(JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',sheet_no:'T-'+uuid().slice(0,6),sheet_kind})),hash=createHash('sha256').update(body).digest('hex');
+    const i=await call('open_evidence_intent',who,{scope_id:at.scope,intent_kind:'STOCK_SHEET',intent_key:key('sheet'),target_key:'stock_sheet',version_key:'e5-r1',target_digest:hash,expires_at:until()});
+    return (await call('register_evidence_artifact',who,{scope_id:at.scope,kind:'STOCK_SHEET',subject_kind:'STOCK_SHEET_INTENT',subject_id:i.intent_id,quarantined_object_ref:`${T}/${uuid()}`,expected_content_hash:hash,captured_at:now(-1000),
+      source_description:'কাল্পনিক মজুতের কাগজ',content_base64:body.toString('base64')})).artifact_id;};
+  const it=items[item],line=(qty,over={})=>({line_key:key('l').slice(-12),item_id:it.id,qty,uom_id:it.uom,...over}),shelf=async at=>(await admin`SELECT trim_scale(coalesce(sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END),0))::float8 q
+    FROM inv.stock_account a JOIN inv.movement m ON a.id IN (m.to_account_id,m.from_account_id) WHERE a.item_id=${it.id} AND a.location_id=${at.place}`)[0].q;
+  const book=async(code,at)=>(await admin`SELECT coalesce(sum(debit_base-credit_base),0)::float8 v FROM fin.journal_line WHERE account_id=${accounts[code]} AND (${at?.id??null}::uuid IS NULL OR site_id=${at?.id??null}::uuid)`)[0].v;
+  const goods=async()=>[await shelf(from),await shelf(to)],inventory=W.accountOf.INVENTORY,start=await goods(),stock0=await book(inventory),before=await book('92');
+  const read=(who,at,X=W)=>as(who,tx=>tx`SELECT * FROM api.stock_transfers(${S(who)},${X.T}::uuid,${at.id}::uuid)`),mine=async at=>(await read(sender,at)).find(r=>r.transfer_id===transfer_id);
+
+  // ---- 10 leave
+  const transfer_id=uuid(),out={transfer_id,from_location_id:from.place,to_location_id:to.place,lines:[line('10')],dispatched_at:now(-50),evidence_ids:[await sheet(sender,from,'TRANSFER_OUT')]},k1=key('out');
+  const one=await call('dispatch_stock',sender,out,k1),same=await call('dispatch_stock',sender,out,k1);assert.deepEqual([same.result_id,same.replayed],[one.result_id,true]);
+  assert.deepEqual([await goods(),await book('91'),await book(inventory)-stock0],[[start[0]-10,start[1]],Number(sent),-Number(sent)],'10 have left, and nobody has them yet');
+  await refused('',()=>call('dispatch_stock',sender,{...out,evidence_ids:[out.evidence_ids[0]]}));                                            // the same shipment is not sent twice
+  // ---- 8 arrive, said by somebody else
+  const [{source_line_id}]=(await mine(to)).lines;
+  const arrived=async(who,qty)=>({transfer_id,received_lines:[line(qty,{source_line_id})],received_at:now(-20),evidence_ids:[await sheet(who,to,'TRANSFER_IN')]});
+  await give(partner,sender,PAPER,to.scope);const own=await arrived(sender,'8');await refused('transfer_received_by_its_sender',()=>call('confirm_receipt',sender,own));
+  const tooMany=await arrived(taker,'11');await refused('transfer_more_than_on_the_way',()=>call('confirm_receipt',taker,tooMany));
+  const eight=await arrived(taker,'8'),k2=key('in'),got=await call('confirm_receipt',taker,eight,k2);assert.equal((await call('confirm_receipt',taker,eight,k2)).result_id,got.result_id);
+  assert.deepEqual([await goods(),await book('91'),await book('91',from),await book('91',to)],[[start[0]-10,start[1]+8],Number(open),Number(open),0],'8 are on the other shelf, and 2 with their value wait at the shop they left');
+  assert.equal(await book(inventory)-stock0,Number(came)-Number(sent));
+  const seen=await mine(from),[left]=seen.lines;assert.deepEqual([seen.state,left.sent_qty,left.received_qty,left.on_the_way_qty],['PART_RECEIVED','10','8','2'],JSON.stringify(seen));
+  assert.ok(!JSON.stringify(seen).includes(open),'the read shows no money');
+  const again=await arrived(taker,'2');await refused('transfer_already_received',()=>call('confirm_receipt',taker,again));
+  // ---- the 2: one person says what became of them, another agrees to exactly that
+  const last={transfer_id,settlement_kind:end,lines:[line('2',{source_line_id})],reason:'কাল্পনিক: দুজনে মিলে খুঁজে দেখা হয়েছে',actual_at:now(-5),evidence_ids:[await sheet(sender,from,'TRANSFER_SETTLE')]};
+  await refused('APPROVAL',()=>call('settle_transfer',sender,last));
+  const [{p:plan}]=await admin`SELECT api._transfer_event_plan(${T}::uuid,api._transfer_request(${admin.json(last)}::jsonb,'SettleTransfer'),${end},clock_timestamp()) p`;assert.equal(String(plan.value),open);   // the console will ask with it
+  const [ask]=await as(sender,tx=>tx`SELECT * FROM api.request_effect_approval(${S(sender)},${T}::uuid,${R}::uuid,'SettleTransfer',${open},${currency},${plan.effect_digest},${new Date(Date.now()+3_600_000)},NULL)`);await review(ask.request_id);
+  const k3=key('end'),settled=await call('settle_transfer',sender,last,k3);assert.equal((await call('settle_transfer',sender,last,k3)).result_id,settled.result_id);
+  const back=end==='RETURNED'?2:0;
+  assert.deepEqual([await goods(),await book('91'),await book('92')-before],[[start[0]-10+back,start[1]+8],0,end==='LOST'?Number(open):0]);assert.equal(await book(inventory)-stock0,end==='LOST'?-Number(open):0);
+  assert.equal((await mine(from)).state,'SETTLED');
+  // ---- the other workspace learns nothing of it and cannot touch it
+  await assert.rejects(()=>read(other.owner,from));await assert.rejects(()=>read(other.owner,from,other));
+  await refused('',()=>as(other.owner,tx=>tx`SELECT * FROM api.confirm_receipt(${S(other.owner)},${other.T}::uuid,${tx.json(again)},${key('no')})`));
 }

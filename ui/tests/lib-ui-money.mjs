@@ -364,7 +364,7 @@ export async function newWorkspace(H,platform,route,spec,{registrar,checker}) {
     const [{id:approval}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${request.request_id} ORDER BY reviewed_at DESC LIMIT 1`;
     const {definition_id}=await as(owner,tx=>tx`SELECT * FROM api.register_method_definition(${S(owner)}::text,${T}::uuid,${R}::uuid,${family}::text,${approval}::uuid,${new Date(Date.now()+300)}::timestamptz,
       NULL::timestamptz,${key('reg')}::text)`.then(r=>r[0]));await wait(500);
-    const plan={entity_id:entity,revision:1,account_definition_ref:definition_id,effective_from:starts_on},ask=await send(owner,'b04_request_chart_approval',{...plan,reason:'কাল্পনিক হিসাবের খাতা',valid_until:until()});
+    const plan={entity_id:entity,revision:0,account_definition_ref:definition_id,effective_from:starts_on},ask=await send(owner,'b04_request_chart_approval',{...plan,reason:'কাল্পনিক হিসাবের খাতা',valid_until:until()});
     if(ask.status!==200)return bridge({chart_publish:ask.body.reason??ask.body.code});
     await review(ask.body.receipt.request_id);
     const [{id:review_id}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${ask.body.receipt.request_id} ORDER BY reviewed_at DESC LIMIT 1`;
