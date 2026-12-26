@@ -89,7 +89,7 @@
     "manufactured_at": "now()",
     "state": "'ACTIVE'"
    },
-   "produced_by": "RecordReceiptEvidence"
+   "produced_by": "RecordReceiptEvidence and api._made_lot (198)"
   },
   "inv.stock_account": {
    "columns": [
@@ -924,6 +924,13 @@
     "inv.movement"
    ],
    "revised_by": "118, 166, 194"
+  },
+  "_made_lot": {
+   "migration": "198",
+   "card": "#188 B5-2",
+   "produces": [
+    "inv.stock_lot"
+   ]
   }
  }
 }
