@@ -4051,7 +4051,8 @@
         "210": "B04-ENG-COUNTED-DELIVERY",
         "211": "B04-ENG-PROFILE-OPEN",
         "212": "B04-ENG-RECIPE-DEFAULT",
-        "213": "B04-ENG-REVERSAL-DEFAULT"
+        "213": "B04-ENG-REVERSAL-DEFAULT",
+        "214": "B04-ENG-DIRECT-LOTS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4865,15 +4866,27 @@
           "to": "B04-ENG-APPROVER-CURRENT",
           "reason": "205 (Center K-185 (8)) adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything 132 decided stays"
         },
-        "api._direct_purchase_plan": {
-          "from": "B04-ENG-SLIP-WITHDRAW",
-          "to": "B04-ENG-COUNTED-DELIVERY",
-          "reason": "210 (Center K-194 (5)(6)) adds the same member to the paper of a purchase without an order. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api._direct_purchase_plan": [
+          {
+            "from": "B04-ENG-SLIP-WITHDRAW",
+            "to": "B04-ENG-COUNTED-DELIVERY",
+            "reason": "210 (Center K-194 (5)(6)) adds the same member to the paper of a purchase without an order. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-COUNTED-DELIVERY",
+            "to": "B04-ENG-DIRECT-LOTS",
+            "reason": "214 (Center K-138, K-171): the body of 210; the questions of a lot are asked before the approval, and the lot is part of what is approved."
+          }
+        ],
         "api.reverse_stock_movement": {
           "from": "B04-E8-REVERSAL",
           "to": "B04-ENG-REVERSAL-DEFAULT",
           "reason": "213 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
+        },
+        "api.record_direct_purchase": {
+          "from": "B04-ENG-COUNTED-DELIVERY",
+          "to": "B04-ENG-DIRECT-LOTS",
+          "reason": "214 (Center K-138, K-171): the body of 210; the lot and its date go to C-025 with the goods."
         }
       },
       "may_replace": {
@@ -5430,6 +5443,11 @@
         "B04-ENG-REVERSAL-DEFAULT": [
           "api.reverse_stock_movement",
           "pol.default_route_serves"
+        ],
+        "B04-ENG-DIRECT-LOTS": [
+          "api._direct_purchase_plan",
+          "api._direct_purchase_request",
+          "api.record_direct_purchase"
         ]
       },
       "lane_number_map": {
