@@ -4046,7 +4046,8 @@
         "205": "B04-ENG-APPROVER-CURRENT",
         "206": "B04-ENG-BEFORE-COUNT",
         "207": "B04-ENG-CHART-PAPER",
-        "208": "B04-ENG-CHART-DEFAULT"
+        "208": "B04-ENG-CHART-DEFAULT",
+        "209": "B04-ENG-TRANSFER"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4504,6 +4505,11 @@
             "from": "B04-ENG-LOT-DATE",
             "to": "B04-ENG-BEFORE-COUNT",
             "reason": "206 (Center K-183 (9)) adds one block to the engine of 194: goods dated up to a settled count of the same stock are refused. Everything 194 decided stays"
+          },
+          {
+            "from": "B04-ENG-BEFORE-COUNT",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "209 (Center H-21.39 (1)) adds one slot to two rules of the body of 206: goods that were on the way may still arrive or come back when their item was set aside, and never with a date before a settled count. Everything 206 decided stays"
           }
         ],
         "api.approve_count_adjustment": {
@@ -4553,6 +4559,11 @@
             "from": "B05-ADVANCE-CHOICE",
             "to": "B05-2-ORDER",
             "reason": "Center K-174, K-150 (ruled 2026-12-25): the account role WORK_IN_PROGRESS may be set. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "209 (Center H-21.39 (1)): the account role GOODS_IN_TRANSIT may be set. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.record_manual_bank_tender": {
@@ -4774,16 +4785,30 @@
           "to": "B04-W4-OPTIONS",
           "reason": "W4 (K-188): this migration continues the same function in number order (hash-checked); the two limits of a cash difference come from the business's own options, and without one every answer is as before"
         },
-        "ops.stock_sheet_schema": {
-          "from": "B04-ENG-LOT-DATE",
-          "to": "B05-2-ORDER",
-          "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
-        "ops.stock_sheet_violation": {
-          "from": "B04-ENG-LOT-DATE",
-          "to": "B05-2-ORDER",
-          "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "ops.stock_sheet_schema": [
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "209 (Center H-21.39 (1)): the papers of a transfer (out, in, settlement) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "ops.stock_sheet_violation": [
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "209 (Center H-21.39 (1)): the papers of a transfer (out, in, settlement) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api._work_order_state": {
           "from": "B05-2-YIELD",
           "to": "B05-2-UNDO",
@@ -5338,6 +5363,14 @@
           "fin._register_chart_definition",
           "fin._request_chart_definition",
           "pol.default_route_serves"
+        ],
+        "B04-ENG-TRANSFER": [
+          "api._post_stock_movement",
+          "api.confirm_receipt",
+          "api.dispatch_stock",
+          "api.set_account_role",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
         ]
       },
       "lane_number_map": {
