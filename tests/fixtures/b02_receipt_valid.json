@@ -1850,7 +1850,9 @@
    "228_ui_work_rights.sql",
    "229_b05_ui_shop_day.sql",
    "230_ui_cash_difference.sql",
-   "231_b05_shop_day_on_the_way.sql"
+   "231_b05_shop_day_on_the_way.sql",
+   "232_b05_marker_once_policies.sql",
+   "233_b05_com_next_sale_quick.sql"
   ],
   "violations": [],
   "changed": {
@@ -2508,6 +2510,10 @@
    ],
    "231_b05_shop_day_on_the_way.sql": [
     "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)"
+   ],
+   "232_b05_marker_once_policies.sql": [],
+   "233_b05_com_next_sale_quick.sql": [
+    "api.commit_order(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -12248,7 +12254,9 @@
    "SD-08": "PASS",
    "SD-09": "PASS",
    "SD-10": "PASS",
-   "SD-13": "PASS"
+   "SD-13": "PASS",
+   "SD-11": "PASS",
+   "SD-12": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

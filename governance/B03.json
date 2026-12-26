@@ -20533,6 +20533,26 @@
         "required_by": "migrations/224_b04_eng_transfer.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-202, H_Current H-21.39 (1), synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 224 promotes DispatchStock and ConfirmReceipt, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-079",
+        "path": "tests/b03-s3a-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "26f1b5bc1628443c32312e2333f213409d9134f657ed584919d98034f05ae5d7",
+        "sha256_after": "6a088a98c6d7415752c14d2d9c2707b84bbdc8a6bca09c41ee18fc7121e4d5d7",
+        "required_by": "migrations/232_b05_marker_once_policies.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-143 (b), K-203, K-206, K-3 slice B05-MARKER-ONCE, synthetic-only",
+        "reason": "U-01 pins the two policies of mdm.unit by their exact text. The select policy now asks for the live marker once per statement and not once per row; the case requires exactly the new text. The rows admitted, the insert policy and every case id are unchanged."
+      },
+      {
+        "id": "SA-080",
+        "path": "tests/b03-s4-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "a8336c8acba98ba0a68e5882b1cf2dbb0ef7f829d095ff889a83e553926a35c6",
+        "sha256_after": "7dace450e044a9e78b6b92d9fe51ad53c356fa0fb3ae264f0b9816230ef7bf9d",
+        "required_by": "migrations/232_b05_marker_once_policies.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-143 (b), K-203, K-206, K-3 slice B05-MARKER-ONCE, synthetic-only",
+        "reason": "O-09 pins the policies of ops.paper_form_version by their exact text. The select policy now asks for the live marker once per statement and not once per row; the case requires exactly the new text. The rows admitted, the insert policy and every case id are unchanged."
       }
     ]
   },

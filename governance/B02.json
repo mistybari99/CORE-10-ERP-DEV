@@ -4069,7 +4069,9 @@
         "228": "UI-WORK-RIGHTS",
         "229": "UI-S13-SHOP-DAY",
         "230": "UI-CASH-DIFFERENCE",
-        "231": "B05-SHOP-DAY-ROADS"
+        "231": "B05-SHOP-DAY-ROADS",
+        "232": "B05-MARKER-ONCE",
+        "233": "B05-NEXT-SALE-QUICK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5599,6 +5601,9 @@
         ],
         "B05-SHOP-DAY-ROADS": [
           "api.ui_shop_day"
+        ],
+        "B05-NEXT-SALE-QUICK": [
+          "api.commit_order"
         ]
       },
       "lane_number_map": {
