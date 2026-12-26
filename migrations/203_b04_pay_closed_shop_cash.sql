@@ -1,6 +1,6 @@
 -- 203 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): what a drawer of a shop paid that has closed since comes back into a
 -- drawer of another shop of the same business.
--- Sources: Center K-193 (4), ruled 2026-12-26 by control; K-185 (7); 172 (C-324 ReverseOperatingExpense), 195 (an expense of a closed shop), 202 (its bodies).
+-- Sources: Center K-193 (4), ruled 2026-12-26 by control; K-185 (7); 172 (C-324 ReverseOperatingExpense), 200 (an expense of a closed shop), 202 (its bodies).
 --
 -- C-324 for an expense that a drawer paid, when the shop has closed: the request may name another shop (drawer_site_id) beside the cashier (custodian_id). The money goes into the drawer that
 --   this cashier has running there. The shop works and is of the same business (otherwise 23514 expense_reversal_drawer_shop, one word for every reason), and its drawer stands on the same
