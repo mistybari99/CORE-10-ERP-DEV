@@ -69,7 +69,14 @@ def journey(browser,info):
         assert form.locator('#ap-input-action_key').input_value() in ('RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition')
         empty=form.evaluate("f=>[...f.querySelectorAll('[required]')].filter(x=>x.offsetParent && x.type!=='checkbox' && !x.disabled && !x.value).map(x=>x.id)")
         assert not empty,empty
-        if left=='৩': shot(page,'home-grant')
+        if left=='৩':
+            # Every right in the list says what it lets a person do: no bare number, no "task", no code, and no two alike.
+            names=form.locator('#ap-input-action_key').evaluate("s=>[...s.options].filter(o=>o.value).map(o=>[o.value,o.textContent])")
+            assert len(names)>100,len(names)
+            bad=[x for x in names if x[0] in x[1] or x[1] in (w('ap.right.unnamed'),w('ap.task')) or re.search('^[0-9০-৯]|_',x[1])]
+            assert not bad,bad
+            assert len({x[1] for x in names})==len(names),[x for x in names if [y[1] for y in names].count(x[1])>1]
+            shot(page,'home-grant')
         with page.expect_response(re.compile('/api/v1/workspace/grant_authority')) as saved:
             page.locator('.ap-sheet [type=submit]').click()
             if page.locator('#ap-input-confirm').is_visible(): page.check('#ap-input-confirm'); page.locator('.ap-sheet [type=submit]').click()
@@ -83,12 +90,16 @@ def journey(browser,info):
     shot(page,'home-waiting')
     order.locator('.ap-buy-send').click()
     expect(page.locator('#supplier')).to_be_visible()
+    expect(page.locator('#supplier')).to_contain_text('ডেমো সরবরাহকারী ট্রেডার্স')
+    shot(page,'order-supplier')
     page.close()
 
     # The clerk sees the same steps without the figures, and is led to the page of the rule.
     page=person('clerk')
     home(page)
     expect(page.locator('.ap-home .ap-kpis')).to_have_count(0)
+    # The clerk is not shown the places inside a shop. The page does not say that there are none.
+    expect(page.locator('#app')).not_to_contain_text(w('ap.fig.none.places'))
     rule=line(page,'price_rule')
     expect(rule).to_contain_text(w('ap.home.state.YOURS'))
     shot(page,'home-clerk')

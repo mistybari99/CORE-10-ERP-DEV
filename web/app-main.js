@@ -417,7 +417,7 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (op === 'below_cost') return UUID.test(row.id) && UUID.test(row.order_id) && calendarDay(row.day) && !!row.order_code && named(row.site_label) && named(row.item_label) && named(row.unit) &&
       [row.qty,row.net,row.cost,row.loss].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
-      [row.gross,row.discount,row.net,row.received,row.owed,row.back_waste ?? '0',row.from_advance ?? '0',row.advance_in ?? '0',row.advance_back ?? '0'].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
+      [row.gross,row.discount,row.net,row.received,row.owed,row.back_waste ?? '0',row.back_cost ?? '0',row.from_advance ?? '0',row.advance_in ?? '0',row.advance_back ?? '0'].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
       !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
     if (op === 'receipts' || APP_STOCK_VIEWS.includes(op))
@@ -525,6 +525,11 @@ export function readableName(value, bangla = false, actions = new Set()) {
 export function typedName(value, bangla = false) {
   if (typeof value !== 'string' || !value.trim() || /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-/i.test(value)) return null;
   return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
+}
+export function rightWord(action, has) {
+  if (typeof action!=='string' || !action) return null;
+  const op=action.replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/([A-Z])([A-Z][a-z])/g,'$1_$2').toLowerCase();
+  return ['ap.right.'+action,'ws.moneyStep.'+action,'ap.read.'+op,'ap.read.b04_'+op,'ws.op.'+op,'ws.op.b04_'+op,'ap.design.'+action].find(has) ?? null;
 }
 export function humanLabel(op, row) {
   const kinds = { hierarchy: ['BUSINESS','ENTITY','SITE'], items: ['ITEM'], treasury: ['ENTITY','CREDIT'], b04_books: ['ENTITY'] };
@@ -705,13 +710,15 @@ export function businessesOf(results) {
     const all = Array.isArray(rows) ? rows : [];
     const entities = new Map(all.filter(r => r?.kind === 'ENTITY').map(e => [e.id, String(e.label ?? '')]));
     const locations = new Map();
+    // Who does not see everything gets no places inside a shop, and no list of business types either. Then nothing is said: "none" would be wrong.
+    const sees = all.some(r => ['LOCATION','PROFILE'].includes(r?.kind));
     for (const l of all.filter(r => r?.kind === 'LOCATION')) locations.set(l.parent_id, (locations.get(l.parent_id) ?? 0) + 1);
     for (const b of all.filter(r => r?.kind === 'BUSINESS' && UUID.test(r.id ?? '')))
       list.push({ id: b.id, name: String(b.label ?? ''), state: String(b.state ?? ''), workspace, type: str(b.subkind),
         entity: entities.get(b.parent_id) || null, since: str(b.effective_from),
         sites: all.filter(r => r?.kind === 'SITE' && r.parent_id === b.id && UUID.test(r.id ?? ''))
           .map(s => ({ id: s.id, name: String(s.label ?? ''), state: String(s.state ?? ''), kind: str(s.subkind), code: str(s.code),
-            since: str(s.effective_from), locations: locations.get(s.id) ?? 0 })) });
+            since: str(s.effective_from), locations: sees ? locations.get(s.id) ?? 0 : null })) });
   }
   return list;
 }
@@ -1108,6 +1115,13 @@ export function mountApp(root, options = {}) {
     const read = { status: 'overview', my_authority: 'staff', grant_places: 'staff', lifecycle: 'suspension',
       my_requests: 'requests', hierarchy: 'business', work_context: 'workplace', treasury: 'b04_treasury', b04_books: 'b04_ledger' };
     return label('ws.op.' + op, label('ws.screen.' + (read[op] ?? op), t('ap.task')));
+  };
+  // What a right lets a person do. Several commands can need one right: the one that carries its name says it, never the first one found.
+  const rightName = (action,catalog) => {
+    const key=rightWord(action,key=>lang.has(key));
+    if (key) return t(key);
+    const op=Object.keys(catalog?.ops ?? {}).find(op=>action && catalog.ops[op]?.action===action), name=op && opLabel(op);
+    return name && name!==t('ap.task') ? name : t('ap.right.unnamed');
   };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
@@ -1639,15 +1653,23 @@ export function mountApp(root, options = {}) {
     } else if (views) current.reportView.op=op;
     panel.append(output);
     // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
-    let seat=ws;
+    let seat=ws, own={};
     async function ask(name,params) {
-      try { return await read(seat,name,params,undefined,signal); }
+      try { return await read(seat,name,{...params,...own},undefined,signal); }
       catch (error) {
         if (seat!==ws || failureOf(error).failed!==403) throw error;
-        const scope_id=await ownScope(op=>read(ws,op,{},undefined,signal),catalog,r.site?'SITE':'BUSINESS',r.site ?? r.business).catch(()=>null);
+        const lists=new Map(), placeOf=(kind,id)=>ownScope(op=>lists.get(op) ?? lists.set(op,read(ws,op,{},undefined,signal)).get(op),catalog,kind,id).catch(()=>null);
+        let scope_id=await placeOf(r.site?'SITE':'BUSINESS',r.site ?? r.business), site;
+        // Who works in one shop only reads there. With several shops the person picks one: figures of two shops are never added up here.
+        if (!scope_id && !r.site) {
+          const mine=[];
+          for (const x of sites) { const id=await placeOf('SITE',x.id); if (id) mine.push({site:x,id}); }
+          if (mine.length>1) throw Object.assign(error,{shops:mine});
+          scope_id=mine[0]?.id; site=mine[0]?.site.id;
+        }
         if (!scope_id) throw error;
-        const body=await read({...ws,scope_id},name,params,undefined,signal);
-        seat={...ws,scope_id};
+        const at=site ? {site_id:site} : {}, body=await read({...ws,scope_id},name,{...params,...at},undefined,signal);
+        seat={...ws,scope_id}; own=at;
         return body;
       }
     }
@@ -1665,7 +1687,7 @@ export function mountApp(root, options = {}) {
       status.replaceChildren(t('ap.loading'));
       void ask(reading,params).then(body => {
         if (!live()) return;
-        if (!validReport(body,r,ws.tenant_id,reading)) throw Error('shape');
+        if (!validReport(body,own.site_id ? {...r,site:own.site_id} : r,ws.tenant_id,reading)) throw Error('shape');
         const page=money ? ledgerPage(body,params) : stockPage(body,params);
         if (page===false) throw Error('page');
         const list=el('ul',{className:'ap-rows'});
@@ -1735,6 +1757,16 @@ export function mountApp(root, options = {}) {
         if (!live()) return;
         const failure=failureOf(e);
         output.replaceChildren();
+        if (e.shops) {
+          const buttons=e.shops.map(x=>el('button',{type:'button',className:'ap-button','aria-pressed':'false',text:displayName(x.site.name,'ap.site'),onclick:event=>{
+            seat={...ws,scope_id:x.id}; own={site_id:x.site.id};
+            buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===event.target)));
+            load(input);
+          }}));
+          panel.querySelector('.ap-report-shops')?.remove();
+          panel.insertBefore(el('div',{className:'ap-stock-views ap-report-shops',role:'group','aria-label':t('ap.site')},buttons),status);
+          return status.replaceChildren(el('p',{className:'ap-lead',text:t('ap.report.pickShop')}));
+        }
         // The badge speaks for the first list. A failed second list says so in its own place.
         if (reading===op) record(failure);
         status.replaceChildren(failure.reason==='REPORT_CHANGED'
@@ -1781,7 +1813,7 @@ export function mountApp(root, options = {}) {
     if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
       /[1-9]/.test(row.back_net ?? '') ? figure('ap.sale.takenBack',row.back_net) : null,/[1-9]/.test(row.given_back ?? '') ? figure('ap.sale.did.GIVEN',row.given_back) : null,
       ...[['ADVANCE',row.advance_in],['ADVANCE_BACK',row.advance_back],['FROM_ADVANCE',row.from_advance]].map(([k,n])=>/[1-9]/.test(n ?? '') ? figure('ap.sale.kind.'+k,n) : null),
-      row.cost===undefined ? null : figure('ap.sale.cost',row.cost),/[1-9]/.test(row.back_waste ?? '') ? figure('ap.sale.waste',row.back_waste) : null);
+      row.cost===undefined ? null : figure('ap.sale.cost',row.cost),/[1-9]/.test(row.back_cost ?? '') ? figure('ap.sale.costBack',row.back_cost) : null,/[1-9]/.test(row.back_waste ?? '') ? figure('ap.sale.waste',row.back_waste) : null);
     if (op==='below_cost') return el('div',{className:'ap-balances'},el('strong',{text:t('ap.sale.loss')+' '+amount(row.loss)}),figure('ap.sale.soldFor',row.net),figure('ap.sale.cost',row.cost),
       opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id},'ap-button',t('ap.sale.seeVoucher')) : null);
     if (row.order_code) {
@@ -2417,7 +2449,7 @@ export function mountApp(root, options = {}) {
   function businessBoard(r, b) {
     const workflow=profileWorkflow(b);
     const home=homePart(b);
-    const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
+    const counts = siteCounts(b), places = b.sites.some(s => s.locations===null) ? null : b.sites.reduce((a, s) => a + s.locations, 0);
     return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
       b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
@@ -2427,7 +2459,7 @@ export function mountApp(root, options = {}) {
         null,{level:'b',business:b.id,view:'sites'},home ? null : undefined) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
-        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
+        places===null ? null : kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
         home ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
       workflow,
       el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b, workflow)];
@@ -2446,7 +2478,7 @@ export function mountApp(root, options = {}) {
         el('ul', { className: 'ap-cards' }, group.map(s => el('li', {}, link({ level: 's', business: b.id, site: s.id }, 'ap-card',
           el('span', { className: 'ap-card-name', text: displayName(s.name,'ap.site') }),
           el('span',{className:'ap-card-note',text:siteKind(s)}),
-          el('span', { className: 'ap-card-meta' }, bchip(s.state), el('span', { text: s.locations ? t('ap.count.places', { n: s.locations }) : t('ap.fig.none.places') })),
+          el('span', { className: 'ap-card-meta' }, bchip(s.state), s.locations===null ? null : el('span', { text: s.locations ? t('ap.count.places', { n: s.locations }) : t('ap.fig.none.places') })),
           s.since ? el('span', { className: 'ap-card-note', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null))))));
     }
     const tasks = taskRows(catalog, { level: 'b', business: b.id }, ['create_site']);
@@ -2465,7 +2497,7 @@ export function mountApp(root, options = {}) {
         null,{...r,hub:'SETUP',screen:'S03',op:'hierarchy'}) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
-        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' }))]].flat(),
+        s.locations===null ? null : kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' }))]].flat(),
       tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
       el('h3', { className: 'ap-h', text: t('ap.menu') }), directory(r, b)];
   }
@@ -2676,8 +2708,7 @@ export function mountApp(root, options = {}) {
         if (row.kind==='COMMITMENT') return safe(row.label?.replace(/[._]/g,' ')) || t('ws.commitments');
         if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
       }
-      if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
-        label('ap.design.'+row.action_key,opLabel(action)));
+      if (row.action_key && (r.op === 'my_authority' && action || ['ACTION','GRANT'].includes(row.kind))) return rightName(row.action_key,catalog);
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
         || nameOf(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
     };
@@ -2983,7 +3014,7 @@ export function mountApp(root, options = {}) {
           const task = grant && Object.keys(catalog.ops).find(op=>catalog.ops[op].action===row.action_key);
           return el('li',{className:'ap-workplace','data-kind':row.kind},el('article',{className:'ap-card'},
             el('small',{text:t(grant ? 'ws.myGrants' : row.kind==='PLACE' ? 'ws.places' : 'ws.value.CURRENT')}),
-            name,task ? el('strong',{text:opLabel(task)}) : null,details(row),
+            name,task ? el('strong',{text:rightName(row.action_key,catalog)}) : null,details(row),
             info([row.action_key,row.label,row.id,row.scope_id].filter(Boolean).join(' · ')),
             el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
               .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
@@ -3026,7 +3057,7 @@ export function mountApp(root, options = {}) {
           const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
           return el('li',{className:'ap-request','data-kind':row.kind},el('article',{className:'ap-card'},
             row.kind==='LAPSED' ? el('p',{className:'ap-note',text:t('ws.lapsedRequests')}) : null,
-            el('strong',{text:task ? opLabel(task) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
+            el('strong',{text:task ? rightName(row.action_key,catalog) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
             details(row),info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
             el('div',{className:'ap-review-actions'},subjectLink(r,catalog,row),ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
               .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
@@ -3036,7 +3067,7 @@ export function mountApp(root, options = {}) {
             .filter(op=>UUID.test(row.id ?? '') && opState(catalog,op));
           const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
           return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
-            el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? opLabel(task) : t('ap.screen.O06'))}),details(row),
+            el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? rightName(row.action_key,catalog) : t('ap.screen.O06'))}),details(row),
             info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
             el('div',{className:'ap-review-actions'},subjectLink(r,catalog,row),actions.map(op=>
               link({...r,op,record:row.id},'ap-button',opLabel(op))))));
@@ -3500,9 +3531,8 @@ export function mountApp(root, options = {}) {
       if (entry.attempt.review) return wrap(decisionReceipt(entry.attempt.review));
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
-      const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
       return wrap(el('section',{className:'ap-card'},saved,
-        el('strong',{text:op ? opLabel(op) : t('ws.field.action_key')}),
+        el('strong',{text:rightName(grant.action,catalog)}),
         el('p',{text:label('ws.value.'+grant.effect,t('ap.saved'))}),
         el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
         info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
@@ -3510,6 +3540,7 @@ export function mountApp(root, options = {}) {
     // brief: only the name, where the page has already said what it is.
     const rowTitle = (row,index,brief) => {
       const days = row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label) ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null;
+      if (row.kind === 'ACTION') return rightName(row.action_key,catalog);
       if (brief) return days ?? publicName(row.label);
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
@@ -3522,7 +3553,7 @@ export function mountApp(root, options = {}) {
       const company = companies?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
       return [num(index+1),publicName(name),publicName(place),
-        label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
+        label('ws.value.'+row.scope_kind,''),evidence,action ? rightName(row.action_key,catalog) : null,
         label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.kind === 'COMMITMENT' ? row.remaining : row.amount,row.currency,profile === 'BN'),
         company && publicName(humanLabel('b04_books',company)), row.revision != null ? t('ws.field.version')+' '+num(Number(row.revision)) : null,
         days ? null : formatDay(row.starts_on ?? row.effective_from ?? row.created_at,prof()), formatDay(row.ends_on,prof()), days].filter(Boolean).join(' · ');
@@ -3886,7 +3917,7 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : deskOps[r.op] ? opLabel(r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,

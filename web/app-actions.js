@@ -356,7 +356,10 @@ export function actionSheet(ctx) {
           !(kind === 'BUSINESS' && route.business && row.id !== route.business) &&
           !(kind === 'LOCATION' && row.parent_id !== selected?.id) &&
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
-        control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
+        const options = entries.map((row,i) => [row[key],rowTitle(row,i)]);
+        // A hundred rights in the order of their codes cannot be searched by eye. They stand by their names.
+        if (kind==='ACTION') options.sort((a,b) => a[1].localeCompare(b[1],['bn','en']));
+        control = picker(options,type === 'multi',optional,title);
         if (type !== 'multi') extra = selectedInfo(control,entries);
         // No screen writes such a record yet, so without one the work cannot be done here. Said at once, not after the rest is filled in.
         if (kind==='EVIDENCE' && !optional && !entries.length) {
