@@ -188,6 +188,7 @@ async function exercise(socketDir,database) {
     // ======================================================================== the date of M-1 was typed wrongly
     const wrong=await lot('M-1'),paper=await sheet('head',one,'LOT_DATE','LD-1');
     assert.deepEqual((await lots()).sheets.map(x=>[x.sheet_id,x.sheet_no,x.site_label]),[[paper,'LD-1','Synthetic ONE']]);
+    assert.deepEqual([(await lots('shop',one.scope)).sheets.map(x=>x.sheet_id),(await lots('shop2',two.scope)).sheets],[[paper],[]],'the paper of one shop waits at that shop only');
     const q={lot_id:wrong.lot_id,current_expiry_date:wrong.expiry_date,expiry_date:day(3),reason:'Synthetic: the label says another month',sheet_id:paper};
     const ask=(who,over={},k)=>send(who,'request_lot_expiry',{...q,valid_until:until(),...over},A.R,k),finish=(who,review_id,over={},k)=>send(who,'correct_lot_expiry',{...q,...over,review_id},A.R,k);
     await quiet(async()=>{
@@ -223,6 +224,13 @@ async function exercise(socketDir,database) {
     const review2=(await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${A.T} AND request_id=${second} AND decision='APPROVE' ORDER BY reviewed_at DESC LIMIT 1`)[0].id;
     await done('head','correct_lot_expiry',{...q,...over,review_id:review2},A.R);
     assert.deepEqual([(await lot('M-1')).expiry_date,(await mine(third)).date_changed],[day(9),true]);
+
+    // ======================================================================== goods are good on their last day (166), by the calendar of the business
+    const [{today}]=await admin`SELECT api._business_day(${A.T}::uuid,${bakery.id}::uuid,now())::text today`;
+    assert.equal((await receive('shop2',two,await note('shop2',two,'DN-4'),come(milk,'1',two,{lot_code:'M-0',expiry_date:today}))).status,200);
+    assert.deepEqual([(await lot('M-0')).expiry_date,(await lot('M-0')).expired],[today,false]);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE inv.stock_lot SET expiry_date=expiry_date-1 WHERE tenant_id=${A.T} AND lot_code='M-0'`;});
+    assert.equal((await lot('M-0')).expired,true,'the day after');
     process.stdout.write(JSON.stringify({receipt:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }
