@@ -13542,6 +13542,9 @@
   "ap.job.giveAll": {"type": "label", "terms": [], "EN": "Give all {n}", "BN": "{n}টা অধিকারই দিন", "ENG_BNG": "{n}টা right-ই দিন", "params": {"n": "text"}},
   "ap.job.giveRest": {"type": "label", "terms": [], "EN": "Give the other {n}", "BN": "বাকি {n}টা দিন", "ENG_BNG": "বাকি {n}টা দিন", "params": {"n": "text"}},
   "ap.startNowAgain": {"type": "label", "terms": [], "EN": "The page waited too long. Press send again: it starts at once.", "BN": "পাতাটা বেশিক্ষণ খোলা ছিল। আবার জমা দিন, সাথে সাথেই শুরু হবে।", "ENG_BNG": "Page-টা বেশিক্ষণ খোলা ছিল। আবার submit করুন, সাথে সাথেই শুরু হবে।"},
-  "ap.job.approves": {"type": "label", "terms": [], "EN": "only approves", "BN": "শুধু অনুমোদন করেন", "ENG_BNG": "শুধু approve করেন"}
+  "ap.job.approves": {"type": "label", "terms": [], "EN": "only approves", "BN": "শুধু অনুমোদন করেন", "ENG_BNG": "শুধু approve করেন"},
+  "ap.job.untilDay": {"type": "label", "terms": [], "params": {"time": "text"}, "EN": "Until {time}", "BN": "{time} পর্যন্ত", "ENG_BNG": "{time} পর্যন্ত"},
+  "ap.job.barred": {"type": "label", "terms": [], "EN": "Barred", "BN": "বারণ আছে", "ENG_BNG": "বারণ আছে"},
+  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"}
  }
 }
