@@ -9,14 +9,17 @@
 --    of the command without its evidence_id, the bills included. A kind of its own, so that no expense is proven by it and no payment of a bill by the voucher of an expense.
 -- 2. THE REQUEST: site_id, custodian_id (whose drawer pays), party_id, amount, currency, actual_at, allocations [{open_item_id, amount}], evidence_id. The order of the bills says nothing.
 -- 3. A SECOND PERSON, ALWAYS, for exactly this payment. A vote does not count when it is of the cashier, of the one who registered the voucher or of one who entered a bill it pays (168); the
---    person who asks never counts (056). C-202 keeps looking back at who approved the payment: it now reads every approver of a cash payment too, not only the one the tender names.
--- 4. ONE HANDING OVER IS RECORDED ONCE: a second voucher for the same drawer, supplier, amount and moment is refused.
--- What is wrong with the payment is said before the approval is asked, in the words of 151 and 144.
--- Still HELD: a payment that names no bill, a bill of another shop (each shop's cash is its own), another currency, cash back from a supplier. A wrongly named bill is corrected by the
---   private writer of 144, which has no command either.
--- Lock order: the key, the custodian, the voucher, the account roles (shared), the ledger account of the advance, the bills in id order; 151 takes the same ones in the same order.
--- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (211) and api._payment_approved_by (168), each checked by hash first; signature, owner and ACL unchanged, the
---   changed lines are marked 222. One new key, PaySupplierInCash.
+--    person who asks never counts (056). A later use of the money left over (C-202) asks the same: a vote of the cashier whose drawer paid does not count there either, and it looks back at
+--    every approver of the cash payment, not only at the one the tender names.
+-- 4. ONE HANDING OVER IS RECORDED ONCE: a second voucher that pays bills with the same drawer, supplier, amount and moment is refused. A running cost with the same facts (C-318) is not compared.
+-- What is wrong with the payment is said before the approval is asked, in the words of 151 and 144. A bill of another shop and one that does not exist get one and the same answer: the right at
+--   one shop says nothing about another.
+-- Not here: a payment that names no bill (no voucher can be registered for it, and 151 holds it), a bill of another shop out of this drawer (each shop's cash is its own), another currency, cash
+--   back from a supplier, a command for the private correction of a wrongly named bill (144). The page's side is C10-CONNECT's: api.ui_b04_effect_basis (what an approver is asked to
+--   approve) and api._ui_involved do not know this command yet, so the application cannot ask for its approval until they do.
+-- Lock order: the key, the custodian, the voucher, the account roles (shared), the ledger account of the advance, the bills in id order. 151 takes its own of these in the same order.
+-- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (211), api._payment_approved_by (168) and api.allocate_open_item (190), each checked by hash first; signature, owner
+--   and ACL unchanged; the changes are the pair SUPPLIER_CASH in the first two, the second key in the third and the cashier in the last. One new key, PaySupplierInCash.
 -- Renumbering: the file name, the marks and the '222' of the registry rows. Tests: tests/b04-pay-supplier-in-cash-postgres.mjs (receipt key b04_psc_postgres).
 
 DO $check$ BEGIN
@@ -25,9 +28,10 @@ DO $check$ BEGIN
     IF EXISTS (SELECT FROM (VALUES
             ('api.open_evidence_intent(text,uuid,jsonb,text)','9594638bcda2bd6d021a951a01953cabde3cbfa7e4ff56838405ed571dc2f620'),
             ('api.register_evidence_artifact(text,uuid,jsonb,text)','4ca567da1ac6698673a7d2a807d06617b0ee5f095d003fd382e23edc6c4dcc44'),
-            ('api._payment_approved_by(uuid,uuid)','1bb75a277f4abe591b5ef11a0bae266151c2f3e746b3de2df85ac0c074a13955')) v(f, h)
+            ('api._payment_approved_by(uuid,uuid)','1bb75a277f4abe591b5ef11a0bae266151c2f3e746b3de2df85ac0c074a13955'),
+            ('api.allocate_open_item(text,uuid,jsonb,text)','87704d22d2ee3312345bac9d254e058c416d4671d167f7d57b82597a8ebac546')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '222 requires 168 and 211: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '222 requires 168, 190 and 211: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the request (pure: it reads no table)
@@ -450,13 +454,88 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
          WHERE t.tenant_id = p_tenant AND t.id = p_tender) x(who)
 $$;
 
--- ---------------------------------------------------------------- 6. the plan: what another person approves, and everything that would refuse the posting
+-- ---------------------------------------------------------------- 5b. C-202 AllocateOpenItem: the 190 body; the cashier whose drawer paid does not approve the use of what was left over
+CREATE OR REPLACE FUNCTION api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
+RETURNS TABLE (allocation_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sale boolean; q jsonb; h char(64); sc uuid; root uuid; w record; prior ops.command_receipt; plan jsonb; reqid uuid; e record; uses jsonb;
+        at timestamptz; s bigint; res jsonb; aid uuid; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
+    IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
+       OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
+        RAISE EXCEPTION 'allocate_open_item_request_invalid' USING ERRCODE='23514'; END IF;
+    q := api._open_item_allocation_request(p_request);                               -- 23514 open_item_allocation_request_invalid
+    IF sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: AllocateOpenItem acts only inside a live synthetic isolation context (H-20.3); re-entry Operational Activation'
+            USING ERRCODE='55000'; END IF;
+    IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
+    h := api._payload_hash(jsonb_build_object('action', 'AllocateOpenItem', 'tenant_id', p_tenant, 'request', q));
+    -- authority at the legal entity of the bill; an unknown bill is refused as authority (no existence oracle)
+    PERFORM api._aud_context(p_tenant);
+    -- a customer's bill: the customer's own advance pays it, and the right is asked at the shop of the sale (189)
+    SELECT x.id INTO sc FROM com.customer_order o JOIN iam.scope_registry x ON x.tenant_id = p_tenant AND x.site_id = o.site_id AND x.scope_kind = 'SITE' AND x.valid_to IS NULL
+     WHERE o.tenant_id = p_tenant AND o.open_item_id = (q->>'open_item_id')::uuid;
+    sale := FOUND;
+    IF NOT sale THEN SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (q->>'open_item_id')::uuid; END IF;
+    IF sc IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'AllocateOpenItem');
+    PERFORM api._aud_context(p_tenant);
+    PERFORM sas.resource_admission('AllocateOpenItem');
+    PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item_allocation.key:' || p_tenant::text || ':' || p_idempotency_key, 0));
+    IF sale THEN
+        RETURN QUERY SELECT * FROM api._use_customer_advance(p_tenant, w.actor_id, sc, q, p_idempotency_key, h);
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+    END IF;
+    SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id, c.action_key, c.idempotency_key) = (p_tenant, 'AllocateOpenItem', p_idempotency_key);
+    IF FOUND THEN
+        IF prior.actor_id <> w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+        IF prior.payload_hash <> h OR prior.scope_id <> sc THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        RETURN QUERY SELECT (prior.result_projection->>'allocation_id')::uuid, prior.id,
+            (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id = p_tenant AND a.subject_table = 'fin.open_item_allocation'
+               AND a.subject_id = (prior.result_projection->>'allocation_id')::uuid AND a.action_key = 'AllocateOpenItem'), true;
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+    END IF;
+    plan := api._advance_use_plan(p_tenant, q);
+    PERFORM api._aud_context(p_tenant);
+    root := mdm._tenant_root(p_tenant);
+    -- the money went out by another approval: a vote of this bill's clerk there cannot be made good by one here
+    IF api._payment_approved_by(p_tenant, (q->>'tender_id')::uuid) && api._bills_entered_by(p_tenant, ARRAY[(q->>'open_item_id')::uuid]) IS NOT FALSE THEN
+        RAISE EXCEPTION 'payment_same_person' USING ERRCODE='23514', DETAIL='approval of the payment'; END IF;
+    reqid := api._payment_approval(p_tenant, root, 'AllocateOpenItem', w.actor_id, plan->>'amount', plan->>'currency', plan->>'effect_digest',
+               (SELECT p.origin_actor_id FROM pay.tender t JOIN ops.artifact_provenance p ON p.tenant_id = t.tenant_id AND p.artifact_id = t.evidence_id
+                 WHERE t.tenant_id = p_tenant AND t.id = (q->>'tender_id')::uuid) || api._bills_entered_by(p_tenant, ARRAY[(q->>'open_item_id')::uuid])
+               -- 222: and of the cashier whose drawer paid it
+               || ARRAY(SELECT c.custodian_id FROM pay.tender t JOIN pay.cash_shift c ON c.tenant_id = t.tenant_id AND c.id = t.cash_shift_id WHERE t.tenant_id = p_tenant AND t.id = (q->>'tender_id')::uuid));
+    SELECT * INTO e FROM api._enforce_native_effect(p_subject, p_tenant, root, 'AllocateOpenItem', plan->>'amount', plan->>'currency', plan->>'effect_digest', reqid);
+    PERFORM api._aud_context(p_tenant);
+    at := clock_timestamp();
+    INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES (occ,p_tenant,1,at,at,'fin.open_item_allocation',occ::text,h,w.actor_id,at,at,'RECORDED');
+    uses := api._post_advance_use(p_tenant, occ, e.policy_version_id, at, q, plan);
+    PERFORM api._aud_context(p_tenant);
+    aid := (uses->0->>'allocation_id')::uuid;
+    res := q || jsonb_build_object('allocation_id', aid, 'allocations', uses, 'bill_outstanding_after', plan->>'bill_outstanding_after', 'posted_at', api._instant(at), 'equal_use_no', plan->'equal_use_no',
+             'effect_digest', plan->>'effect_digest', 'enforcement_id', e.enforcement_id, 'approval_request_id', reqid, 'policy_version_id', e.policy_version_id);
+    INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
+        contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
+      VALUES (rcp,p_tenant,1,at,at,occ,'AllocateOpenItem',p_idempotency_key,h,'RECORDED',w.actor_id,sc,'c202.allocate-open-item.synthetic.r1',
+        gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
+    s := api._append_audit(p_tenant, sc, w.actor_id, occ, 'AllocateOpenItem', 'fin.open_item_allocation', aid, h);
+    RETURN QUERY SELECT aid, rcp, s, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+END $$;
+
+-- ---------------------------------------------------------------- 6. the plan: what another person approves, and what is wrong with it
 -- p_q: the canonical request. Result: {entity_id, business_id, cash_shift_id, amount, currency, basis, bills, totals, voucher_by, bills_entered_by, effect_digest}.
--- Refusals, in this order: 23503 cash_payment_evidence_unknown, 23514 cash_payment_evidence_mismatch (DETAIL the first field that differs); 55000 HELD: PAYMENT_WITHOUT_BILL_HELD; 23514
+-- Refusals, in this order: 23503 cash_payment_evidence_unknown, 23514 cash_payment_evidence_mismatch (DETAIL the first field that differs); 23514
 --   cash_payment_amount_not_enforceable, cash_payment_in_future; 23503 cash_payment_custodian_unknown, cash_payment_no_shift; 23514 cash_payment_shift_state (DETAIL the state),
 --   cash_payment_currency_mismatch, cash_payment_before_last_event, cash_payment_not_enough_cash; 23505 cash_payment_voucher_used, cash_payment_already_recorded; 23514
---   cash_payment_period_closed; 23503 supplier_payment_open_item_unknown, 55000 HELD: CASH_PAYMENT_OTHER_SITE_HELD; 23514 supplier_payment_exceeds_tender; 55000 HELD: ACCOUNT_ROLE_UNASSIGNED
---   (only when money is left over); then per bill the refusals of 144.
+--   cash_payment_period_closed; 23503 supplier_payment_open_item_unknown (also a bill of another shop); 23514 supplier_payment_exceeds_tender; 55000 HELD: ACCOUNT_ROLE_UNASSIGNED, HELD:
+--   ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE (only when money is left over); then per bill the refusals of 144. The DETAIL allocations[n] counts the bills in the order of their ids.
 CREATE FUNCTION api._supplier_in_cash_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; al jsonb := p_q->'allocations'; paid_at timestamptz := (p_q->>'actual_at')::timestamptz; ev record; doc jsonb; k text;
@@ -471,8 +550,6 @@ BEGIN
     doc := api._supplier_in_cash_request(ev.doc->'request' || jsonb_build_object('evidence_id', q->'evidence_id'));
     SELECT x INTO k FROM jsonb_object_keys(q) x WHERE doc->x IS DISTINCT FROM q->x ORDER BY x COLLATE "C" LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'cash_payment_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
-    IF al = '[]'::jsonb THEN
-        RAISE EXCEPTION 'HELD: PAYMENT_WITHOUT_BILL_HELD: a cash payment that names no bill is a pure advance to the supplier; re-entry a control ruling on cash advances without a bill' USING ERRCODE='55000'; END IF;
     IF (q->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'cash_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
     IF paid_at > clock_timestamp() THEN RAISE EXCEPTION 'cash_payment_in_future' USING ERRCODE='23514'; END IF;
 
@@ -496,16 +573,11 @@ BEGIN
     IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND f.state <> 'CLOSED' AND (paid_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
         RAISE EXCEPTION 'cash_payment_period_closed' USING ERRCODE='23514'; END IF;
 
-    -- the bills. One of another legal entity and one that does not exist get one and the same answer (148); one of another shop is named as such before anything else is said about it
+    -- the bills. One that is owed at another shop and one that does not exist get one and the same answer
     SELECT format('allocations[%s]', e.n) INTO k FROM jsonb_array_elements(al) WITH ORDINALITY e(v, n) LEFT JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e.v->>'open_item_id')::uuid
-     WHERE i.id IS NULL OR i.entity_id <> ent ORDER BY e.n LIMIT 1;
+      LEFT JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id
+     WHERE i.id IS NULL OR i.entity_id <> ent OR l.site_id IS DISTINCT FROM (q->>'site_id')::uuid OR l.business_id IS DISTINCT FROM (pos->>'business_id')::uuid ORDER BY e.n LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503', DETAIL=k; END IF;
-    SELECT format('allocations[%s]', e.n) INTO k FROM jsonb_array_elements(al) WITH ORDINALITY e(v, n) JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e.v->>'open_item_id')::uuid
-      JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id
-     WHERE l.site_id IS DISTINCT FROM (q->>'site_id')::uuid OR l.business_id IS DISTINCT FROM (pos->>'business_id')::uuid ORDER BY e.n LIMIT 1;
-    IF FOUND THEN
-        RAISE EXCEPTION 'HELD: CASH_PAYMENT_OTHER_SITE_HELD: this bill is owed at another shop than the drawer''s, and every shop''s cash is its own (H-21.2a); re-entry the drawer of that shop, a bank account, or the transfer rule between shops'
-            USING ERRCODE='55000', DETAIL=k; END IF;
     SELECT sum((e->>'amount')::numeric) INTO paid FROM jsonb_array_elements(al) e;
     rest := (q->>'amount')::numeric - paid;
     IF rest < 0 THEN RAISE EXCEPTION 'supplier_payment_exceeds_tender' USING ERRCODE='23514'; END IF;

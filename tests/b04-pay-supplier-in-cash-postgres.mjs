@@ -7,19 +7,19 @@
 // Usage: node tests/b04-pay-supplier-in-cash-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep,sha} from './lib-b04.mjs';
 
-const H=await harness('b04psc',['karim','rahim','boss','clerk','buyer','shop','setter','third','nob','noroot','other']);
+const H=await harness('b04psc',['karim','rahim','boss','clerk','buyer','shop','setter','third','chief','nob','noroot','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
 const CASH='PaySupplierInCash',DOC='RegisterExpenseEvidence',SHIFT='ManageCashShift',USE='AllocateOpenItem',MATCH='MatchSupplierInvoice',CONTRACT='k212.pay-supplier-in-cash.synthetic.r1';
 const NO='C1E01:enforcement_held:APPROVAL_INVALID',SAME='23514:payment_same_person [approval]',BACK='23514:payment_same_person [approval of the payment]';
-const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','boss','clerk','buyer','shop','setter','third','nob','noroot'],b:[...ROUTE_MEMBERS,'other']},
+const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','boss','clerk','buyer','shop','setter','third','chief','nob','noroot'],b:[...ROUTE_MEMBERS,'other']},
   {beforePin:async o=>{for(const a of ['AuthorizePurchase',CASH,USE])await H.routePolicy(o.a,a);await H.routePolicy(o.b,'AuthorizePurchase');}});
 const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,SWEET,STORE,EA}=F;
 for(const p of ['karim','rahim','boss','noroot','rev1','rev2','third'])for(const a of [CASH,DOC,SHIFT,'RegisterCashCountEvidence','OpenEvidenceIntent'])await F.grantAt(A,p,a,MAIN.scope);
 for(const p of ['boss','nob'])for(const a of [CASH,DOC,'OpenEvidenceIntent'])await F.grantAt(A,p,a,BRANCH.scope);
-for(const p of ['karim','boss','rev1','rev2','third'])await A.grant(p,CASH);await A.grant('third','ReviewAction');await A.grant('karim','ReviewAction');
+for(const p of ['karim','boss','rev1','rev2','third'])await A.grant(p,CASH);await A.grant('third','ReviewAction');for(const p of ['karim','chief'])await A.grant(p,'ReviewAction');await A.grant('chief',CASH);await F.grantAt(A,'chief',CASH,MAIN.scope);await F.grantAt(A,'chief','ResolveInvoiceMatch',EA.L);await A.grant('karim',USE);
 for(const p of ['clerk','rev1'])await F.grantAt(A,p,MATCH,EA.L);
 await F.grantAt(A,'boss',USE,EA.L);for(const p of ['boss','rev1','rev2','third'])await A.grant(p,USE);
 for(const a of [CASH,DOC])await F.grantAt(B,'other',a,F.SB.scope);await B.grant('other',CASH);
@@ -156,11 +156,13 @@ await test('PSC-09',async(o,ok)=>{
   await r('a cashier who is no member',await req([[bill,20]],{custodian_id:uuid()}),'23503:cash_payment_custodian_unknown');await r('a cashier without a drawer',await req([[bill,20]],{custodian_id:P.rahim}),'23503:cash_payment_no_shift');
   await r('before the drawer was opened',await req([[bill,20]],{actual_at:iso(-3_600_000)}),'23514:cash_payment_before_last_event');await r('more than the drawer holds',await req([[bill,20]],{amount:'99999'}),'23514:cash_payment_not_enough_cash');
   await r('another currency',await req([[bill,20]],{currency:'XXX'}),'23514:cash_payment_currency_mismatch');await r('an unknown bill',await req([[uuid(),20]]),'23503:supplier_payment_open_item_unknown [allocations[1]]');
-  const far=await F.payable({s:BRANCH});await sleep(60);await r('a bill of another shop',await req([[far,20]]),'55000:HELD: CASH_PAYMENT_OTHER_SITE_HELD');const two=[[bill,20],[far,1]];await r('one of two bills of another shop',await req(two),'55000:HELD: CASH_PAYMENT_OTHER_SITE_HELD');
-  await r('a bill of another business',await req([[await F.payable({s:SWEET}),20]]),'55000:HELD: CASH_PAYMENT_OTHER_SITE_HELD');
+  const far=await F.payable({s:BRANCH});await sleep(60);const U='23503:supplier_payment_open_item_unknown';await r('a bill of another shop: the answer of an unknown one',await req([[far,20]]),U+' [allocations[1]]');await r('one of two bills of another shop',await req([[bill,20],[far,1]]),U+` [allocations[${bill<far?2:1}]]`);
+  await r('a bill of another business',await req([[await F.payable({s:SWEET}),20]]),U);
   await r('less money than the bills take',await req([[bill,20]],{amount:'19'}),'23514:supplier_payment_exceeds_tender');await r('more than the bill owes',await req([[bill,601]]),'23514:supplier_payment_over_allocated [allocations[1]]');
   await r('another supplier\'s bill',await req([[bill,20]],{party_id:F.TRADER}),'23514:supplier_payment_party_mismatch');const early=at();await sleep(60);const late=await F.payable();await r('before the bill was in the books',await req([[late,20]],{actual_at:early}),'23514:supplier_payment_before_bill');
   const advance=(await done('boss',await req([[bill,1]],{amount:'3'}))).advance.open_item_id;await r('an advance in place of a bill',await req([[advance,1]]),'23514:supplier_payment_side_mismatch');
+  const role=when=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.account_role_assignment SET effective_from=${when} WHERE entity_id=${EA.E} AND role_key='SUPPLIER_ADVANCE'`;}),[{f:since}]=await admin`SELECT effective_from f FROM fin.account_role_assignment WHERE entity_id=${EA.E} AND role_key='SUPPLIER_ADVANCE'`;
+  await role(new Date(Date.now()+3_600_000));try{await r('money left over without an account for advances',await req([[bill,1]],{amount:'2'}),'55000:HELD: ACCOUNT_ROLE_UNASSIGNED');const whole=await plan(await req([[bill,1]]));ok(whole.totals.unallocated==='0','(nothing left over needs none)');}finally{await role(since);}
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA.E}`;});try{await r('a month that is closed',await req([[bill,20]]),'23514:cash_payment_period_closed');}
   finally{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='OPEN' WHERE entity_id=${EA.E}`;});}
   await r('no approval',await req([[bill,20]]),NO);const changed=await req([[bill,20]]);await approve('boss',changed);const {evidence_id,...f}=changed,other={...f,allocations:[{open_item_id:bill,amount:'19'}]};
@@ -177,6 +179,10 @@ await test('PSC-10',async(o,ok)=>{
   await t('the cashier whose drawer pays, first',await req([[bill,10]]),['karim','rev1'],SAME);await t('the cashier, last',await req([[bill,11]]),['rev1','karim'],SAME);
   await t('the one who registered the voucher',await req([[bill,12]],{by:'rev2'}),['rev2','rev1'],SAME);await t('the same, voting last',await req([[bill,13]],{by:'rev2'}),['rev1','rev2'],SAME);
   await t('the one who entered the bill',await req([[mine,14]]),['rev1','rev2'],SAME);await t('the one who entered one of two bills',await req([[bill,5],[mine,10]]),['rev2','rev1'],SAME);await t('the same bill, two others',await req([[mine,16]]),['rev2','third'],'OK');
+  // a held bill: who entered it counts, who released it does not
+  const [x1,x2]=[await F.delivered(),await F.delivered()],b1=await F.match('clerk',A,x1.bill({invoice_number:'SC-1-21'})),held=await F.match('rev1',A,x2.bill({invoice_number:'SC-12-1'})),
+    rel=await F.projection(await as('chief',tx=>tx`SELECT * FROM api.resolve_invoice_match(${S('chief')},${A.T}::uuid,${tx.json({match_id:held.result_id,decision:'RELEASE',reason:'Synthetic: another bill',other_bill_ids:[b1.result_id]})},${key('res')})`.then(one))),let_go=rel.open_item_ids[0];await sleep(60);
+  await t('the one who entered a bill that was held',await req([[let_go,11]]),['rev1','rev2'],SAME);await t('the one who released it',await req([[let_go,12]]),['chief','rev2'],'OK');
   const both=await req([[mine,17]]);await approve('boss',both,['rev2','third']);await sleep(5);await t('a sound approval, and a later one with the clerk\'s vote',both,['rev1','rev2'],'OK');
   const own=await req([[bill,18]]);await approve('boss',own,['rev2','third']);await refused(o,ok,'recorded by one who approved it',()=>pay('third',own),NO);const [v]=[await F.projection(await pay('boss',own))];ok(['rev2','third'].some(n=>P[n]===v.approved_by),'and by the one who asked: recorded');
   const spent=await req([[bill,19]]);await approve('boss',spent);await pay('boss',spent);const {evidence_id,...f}=spent,moment={...f,actual_at:at()},next={...moment,evidence_id:await paper('boss',moment)};await refused(o,ok,'the same payment a moment later needs an approval of its own',()=>pay('boss',next),NO);
@@ -189,6 +195,7 @@ await test('PSC-11',async(o,ok)=>{
   const u=(open_item_id,amount)=>({open_item_id,tender_id,amount:String(amount),currency:'XTS'}),t=async(label,x,reviewers,want)=>{await F.useApproved(x,{who:'boss',reviewers});const s=await why(()=>F.use('boss',A,x));o[label]=s;ok(s===want,label+': '+want+' | '+s);};
   const mine=await F.payable({},'rev1');await t('a bill entered by the first who approved the cash',u(mine,20),['rev2','third'],BACK);
   const later=await F.payable();await t('the bill of somebody else',u(later,20),['rev2','third'],'OK');ok((await F.position(A,later)).outstanding==='580','580 left of that bill');
+  await t('approved by the cashier whose drawer paid',u(later,21),['rev2','karim'],SAME);await t('by the cashier, first',u(later,22),['karim','rev2'],SAME);await t('by two others again',u(later,23),['rev2','third'],'OK');
   await t('approved by the one who registered the voucher',(await (async()=>{const z=await done('boss',await req([[bill,1]],{amount:'31',by:'rev2'}),['rev1','third']);return {...u(later,30),tender_id:z.tender_id};})()),['rev2','rev1'],SAME);
 });
 
@@ -213,6 +220,6 @@ await test('PSC-13',async(o,ok)=>{
   const [z]=await admin`SELECT count(*)::int n FROM (SELECT j.id FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id GROUP BY j.id, l.site_id HAVING sum(l.debit_base-l.credit_base)<>0) x`;ok(z.n===0,'every journal balances in its shop');
 });
 
-notRun('PSC-14','Not built: a cash payment on account without a bill; a bill of another shop paid from this drawer; another currency; cash back from a supplier; a command that corrects a wrongly named bill; a screen; real vouchers.',
+notRun('PSC-14','Not built: a cash payment on account without a bill; a bill of another shop paid from this drawer; another currency; cash back from a supplier; a command that corrects a wrongly named bill; what the application reads to ask for the approval (api.ui_b04_effect_basis, api._ui_involved) and a screen; a running cost recorded for the same cash; real vouchers.',
   ['a ruling on cash advances','H-21.2 (a) transfers between shops','the exchange rate rule','C-027 refund (B06)','lanes C10-CONNECT and C10-SCREENS','Operational Activation']);
 await finish('b04_psc_postgres');
