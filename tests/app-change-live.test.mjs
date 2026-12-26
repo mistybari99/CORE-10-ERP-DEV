@@ -85,6 +85,15 @@ def journey(browser,info,server):
     pick=lambda page,name,value:page.locator('#'+name).select_option(label=value)
     fill=lambda page,name,value:page.locator('#'+name).fill(value)
 
+    # The page of the rule leads to the work the rule is for.
+    page=person('maker')
+    page.goto(origin+'/#/o/money/O23/'+info['tenant']+'/f/method_definitions')
+    page.locator('#which').select_option(label=w('ap.method.change'))
+    says(page,w('ap.method.changeAfter'))
+    page.get_by_role('link',name=w('ap.read.transformations'),exact=True).click()
+    expect(page.locator('.ap-desk')).to_contain_text(w('ap.change.lead')); assert page.url.endswith('/#/b/'+business+'/production/PB3/f/transformations'),page.url
+    page.close()
+
     # Thirty kilograms of milk: twenty-eight of curd, two lost. Nothing is known but what stands on the shelf and on the paper.
     page=at('lead','transform_lot')
     pick(page,'in-0-item','Synthetic milk')
