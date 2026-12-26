@@ -456,6 +456,8 @@ const REFUSALS={
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
   changed:'option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier',
+  slipUsed:'purchase_slip_made_a_purchase',
+  slipGone:'purchase_slip_already_withdrawn direct_purchase_note_withdrawn',
   optionValue:'option_value_invalid option_needs_a_value',
   optionSame:'option_nothing_to_change',
   optionLoose:'OPTION_CHANGE_NEEDS_REVIEW',
@@ -1607,7 +1609,8 @@ export function deskPage(ctx) {
       await companyOrSite('direct_purchases');
       state.buyer=state.wide;
       if (!state.book) return;
-      if (!['slips','places','requests'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
+      state.book.withdrawn ??= [];
+      if (!['slips','places','requests','withdrawn'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
       const stores=new Set(state.book.places.map(x=>x.site_id));
       if (!state.site && stores.size===1) [state.site]=stores;
       if (!state.buyer && !Array.isArray(state.book.suppliers)) throw Error();
@@ -1647,6 +1650,22 @@ export function deskPage(ctx) {
           Object.assign(state,{request:null,error:null});
           draw();
         }),back,el('small',{text:t('ap.desk.sameOrder')}));
+
+      // A slip typed wrongly, before it bought anything. Nothing moves, so nobody else is asked; the reason stays readable and the number is free again.
+      const wrong=draft.out ? state.book.slips.find(x=>x.slip_id===draft.out && x.can_withdraw===true) : null;
+      if (wrong && on('withdraw_purchase_slip')) return wrap(el('div',{className:'ap-card'},facts(slipFacts(wrong))),el('p',{className:'ap-lead',text:t('ap.slip.why')}),
+        field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,autocomplete:'off',value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+        submit('ap.slip.do',()=>{
+          const reason=draft.reason?.trim();
+          if (!reason) return say('ap.desk.reasonRule');
+          void work(async()=>{
+            const scope=await scopeOf('SITE',wrong.site_id);
+            if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
+            await send('withdraw_purchase_slip',{slip_id:wrong.slip_id,reason},scope);
+            state.draft={left:true,site:draft.site};
+            await market.load();
+          });
+        }),back);
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
@@ -1720,11 +1739,14 @@ export function deskPage(ctx) {
       }
 
       const asked=openRequests(state.book.requests,'purchase').filter(here), taken=new Set(asked.map(x=>x.purchase.slip_id));
-      const waitingSlips=slips.filter(x=>!taken.has(x.slip_id)), buys=state.buyer && on('b04_record_direct_purchase');
+      const out=x=>x.can_withdraw===true && on('withdraw_purchase_slip');
+      // One that is asked for already stands above. It stays here only for who may take it out.
+      const waitingSlips=slips.filter(x=>!taken.has(x.slip_id) || out(x)), gone=state.book.withdrawn.filter(here), buys=state.buyer && on('b04_record_direct_purchase');
       const card=x=>[el('span',{className:'ap-row-name'},el('strong',{text:publicName(x.supplier_label)}),' · ',code(x.slip_no),
         el('small',{className:'ap-card-note',text:[publicName(x.site_label),stamp(x.registered_at)].filter(Boolean).join(' · ')})),x.total===undefined ? null : el('span',{text:money(x.total,x.currency)})];
       return wrap(state.buyer ? null : siteField(ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')])),
         draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.slipSaved')}) : null,
+        draft.left ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.slip.done')}) : null,
         el('p',{className:'ap-lead',text:t('ap.desk.marketLead')}),
         askedCards('ap.desk.askedMarket',asked,x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(x.total,x.currency),
           el('small',{className:'ap-card-note',text:[code(x.slip_no),publicName(x.site_label),stamp(x.asked_at)].filter(Boolean).join(' · ')})],x=>{
@@ -1733,10 +1755,14 @@ export function deskPage(ctx) {
             draw();
           }),
         el('h3',{className:'ap-h',text:t('ap.desk.slips')}),
-        waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys
-          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x))))) : el('p',{text:t('ap.desk.noSlip')}),
+        waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys && !taken.has(x.slip_id)
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x)),
+          out(x) ? button('ap.slip.out',()=>{ state.draft={out:x.slip_id,site:draft.site}; state.error=null; draw(); },{'aria-label':t('ap.slip.out')+' · '+[publicName(x.supplier_label),code(x.slip_no)].filter(Boolean).join(' · ')}) : null))) : el('p',{text:t('ap.desk.noSlip')}),
         state.book.more_slips===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
-        on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,again);
+        on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,
+        gone.length ? el('details',{className:'ap-more'},el('summary',{text:t('ap.slip.gone')}),el('ul',{className:'ap-rows'},gone.map(x=>el('li',{className:'ap-report-row'},el('div',{},
+          el('strong',{text:[publicName(x.supplier_label),code(x.slip_no)].filter(Boolean).join(' · ')}),el('small',{className:'ap-card-note',text:[publicName(x.site_label),stamp(x.withdrawn_at),x.reason].filter(Boolean).join(' · ')})),
+          x.total===undefined ? null : el('s',{text:money(x.total,x.currency)}))))) : null,again);
     }};
   // ------------------------------------------------------------------ S10, B27, S11, B24: goods used, waste, a count and its differences (K-152)
   // Each piece of work stands on one paper sheet. The page keeps its number, and the server lets one sheet serve once.

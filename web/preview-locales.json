@@ -244,6 +244,7 @@
  "ws.op.b04_record_receipt_evidence": {"BN":"মাল পাওয়ার রেকর্ড","ENG_BNG":"Receipt Evidence Record","EN":"Record goods received"},
  "ws.op.open_purchase_slip": {"BN":"কেনার রসিদ তুলুন","ENG_BNG":"Purchase slip তুলুন","EN":"Enter a purchase slip"},
  "ws.op.register_purchase_slip": {"BN":"কেনার রসিদ জমা দিন","ENG_BNG":"Purchase slip save করুন","EN":"Save a purchase slip"},
+ "ws.op.withdraw_purchase_slip": {"BN":"ভুল রসিদ বাদ দেওয়া","ENG_BNG":"ভুল slip বাদ দেওয়া","EN":"Take out a wrong slip"},
  "ws.op.request_direct_purchase_approval": {"BN":"বাজারের কেনার অনুমোদন চান","ENG_BNG":"বাজারের কেনার approval চান","EN":"Ask to approve a purchase at the market"},
  "ws.op.b04_record_direct_purchase": {"BN":"বাজারের কেনা লিখে রাখুন","ENG_BNG":"বাজারের কেনা record করুন","EN":"Record a purchase at the market"},
  "ws.op.b04_record_supplier_quote": {"BN":"সরবরাহকারীর দাম রেকর্ড","ENG_BNG":"Supplier Quote Record","EN":"Record a supplier price"},

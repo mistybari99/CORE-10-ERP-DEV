@@ -406,6 +406,21 @@ def journey(browser,info,server):
         tap(page,'ap.desk.newSlip')
         page.locator('#supplier').select_option(info['supplier'])
         page.locator('#slipNo').fill('M-17')
+        page.locator('#slipTotal').fill('১০৫২.৫')
+        tap(page,'ap.desk.saveSlip')
+        # The total was typed wrongly. The slip is taken out with a reason, and the right one takes the same number.
+        tap(page,'ap.back')
+        page.locator('.ap-cards').get_by_role('button',name=w('ap.slip.out')+' · ').click()
+        page.locator('#reason').fill('Synthetic: two digits changed places')
+        with page.expect_response(origin+'/api/v1/workspace/withdraw_purchase_slip') as saved: tap(page,'ap.slip.do')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.slip.done'))
+        page.locator('.ap-more summary').click()
+        for text in ('M-১৭','Synthetic: two digits changed places','১,০৫২.৫'): expect(page.locator('.ap-more')).to_contain_text(text)
+        shot(page,'slip-out')
+        tap(page,'ap.desk.newSlip')
+        page.locator('#supplier').select_option(info['supplier'])
+        page.locator('#slipNo').fill('M-17')
         page.locator('#slipTotal').fill('১০২৫.৫')
         tap(page,'ap.desk.saveSlip')
         page.locator('#line-0-item').select_option(info['item'])
@@ -664,6 +679,7 @@ async function serve(socketDir,database) {
     await A.grant('head','ReverseStockMovement');
     if (market) {
       await A.grant('buyer','RecordDirectPurchase');
+      await grantAt('buyer','WithdrawPurchaseSlip',siteScope);
       for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','SwitchContext']) await grantAt('buyer',action,siteScope);
     }
     if (costs) {

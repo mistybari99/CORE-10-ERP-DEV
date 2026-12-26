@@ -688,7 +688,7 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
   bank_accounts:'bank',request_bank_account:'bank',register_bank_account:'bank',
   supplier_payment_desk:'pay',open_bank_advice:'pay',register_bank_advice:'pay',request_supplier_payment_approval:'pay',b04_record_manual_bank_tender:'pay',
   request_advance_use_approval:'advance',b04_allocate_open_item:'advance',
-  direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market',
+  direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',withdraw_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market',
   stock_places:'use',open_stock_sheet:'use',register_stock_sheet:'use',b04_issue_stock:'use',request_waste_approval:'waste',b04_record_disposition:'waste',
   b04_record_count:'count',stock_counts:'counts',request_count_approval:'counts',b04_approve_count_adjustment:'counts',
   method_definitions:'method',record_release_evidence:'method',review_capability_registration:'method',register_capability:'method',
