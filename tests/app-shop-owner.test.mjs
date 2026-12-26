@@ -164,6 +164,25 @@ with sync_playwright() as p:
     expect(have).to_be_visible()
     again=sent('enroll_device')
     assert len(again)==1 and again[0]['input']['public_key_fingerprint']!=made['public_key_fingerprint']
+    # Added without an answer and ended on another phone since: the next press is a new device, not the old request once more.
+    page.evaluate("world.devices=[]")
+    page.reload(); page.evaluate(SCRIPT)
+    page.evaluate("world.drop=true")
+    add.click()
+    expect(app.locator('.ap-this-device [role=alert]')).to_be_visible()
+    page.evaluate("world.devices[0].state='REVOKED'")
+    go('#/b/'+ids['B']); expect(app.locator('[data-tab=stock],[data-tab=money]').first).to_be_visible(); go('#/o/devices/O12')
+    expect(app.locator('.ap-device').nth(1)).to_contain_text(words['ws.value.REVOKED']['BN'])
+    add.click()
+    page.wait_for_function("sent.filter(x=>x.op==='enroll_device').length===2")
+    twice=sent('enroll_device')
+    assert twice[0]['key']!=twice[1]['key'] and twice[0]['input']['public_key_fingerprint']!=twice[1]['input']['public_key_fingerprint'],twice
+    # A row of the same name with another fingerprint is not this phone.
+    expect(have).to_be_visible()
+    page.evaluate("world.devices.forEach(x=>{x.state='ACTIVE';x.fingerprint_prefix='000000000000';})")
+    app.get_by_role('button',name='আবার দেখুন').first.click()
+    expect(add).to_be_visible()
+    expect(have).to_have_count(0)
     # The old address of the form opens the same list with the same button.
     page.evaluate("world.devices=[]")
     page.goto(root+'/o/devices/O12/'+ids['T']+'/f/enroll_device')
@@ -180,6 +199,7 @@ with sync_playwright() as p:
     page.reload(); page.evaluate(SCRIPT)
     go('#/b/'+ids['B']+'/setup/B03/f/create_site')
     kind=page.locator('#ap-input-site_kind'); code=page.locator('#ap-input-site_code')
+    expect(kind).to_be_visible()
     assert kind.locator('option').all_inner_texts()[1:6]==[words['ap.pick.'+k]['BN'] for k in ('shop','showroom','factory','warehouse','branch')]
     kind.select_option('SHOP'); expect(code).to_have_value('SHOP-2')
     kind.select_option('FACTORY'); expect(code).to_have_value('FACTORY-1')
@@ -222,7 +242,7 @@ with sync_playwright() as p:
     go('#/o/people/O08'); expect(app.locator('.ap-tools')).to_be_visible(); expect(app.locator('.ap-add')).to_have_count(0)
 
     # 3 and 5. The server's figures and the way to work.
-    steps=[dict(no=1,key='price_rule',state='DONE',waits_on=[]),dict(no=2,key='opening',state='WAITING',waits_on=['APPROVER','OWNER']),
+    steps=[dict(no=1,key='price_rule',state='DONE',waits_on=[]),dict(no=2,key='opening',state='WAITING',op='request_purchase_approval',waits_on=['APPROVER','OWNER']),
       dict(no=3,key='order',state='YOURS',op='request_purchase_approval',waits_on=[]),dict(no=4,key='receipt',state='LATER',after='order',waits_on=[]),
       dict(no=5,key='bill',state='HELD',reason='nobody_knows_this',waits_on=[]),dict(no=6,key='payment',state='WAITING',waits_on=['CLERK'],
         give=dict(actions=['AuthorizePurchase'],to='CLERK',to_id=ids['Q'],place_id=ids['S'],place_kind='SITE',place_label='North shop')),
@@ -266,7 +286,7 @@ with sync_playwright() as p:
     assert page.evaluate("document.querySelector('.ap-home').firstElementChild.className")=='ap-kpis'
     expect(app.locator('.ap-path-box')).not_to_have_attribute('open','')
     # Someone who is not the owner gets the steps and no figures, not a line that figures are missing.
-    show(dict(home,figures=None)); expect(path).to_have_count(7); expect(app.locator('.ap-home .ap-kpis')).to_have_count(0)
+    show(dict(home,figures=None)); expect(path).to_have_count(7); expect(app.locator('.ap-home .ap-kpis')).to_have_count(0); expect(app.locator('.ap-home')).not_to_contain_text(said('ap.empty'))
     # An answer that is not this shape, or none, is said to be unread. No zero is made of it.
     for bad in (dict(status=403,body=dict(code='forbidden')),dict(home,steps=[dict(key='other',state='DONE')]),dict(home,as_of=None)):
         show(bad); expect(app.locator('.ap-home [role=alert]')).to_be_visible(); expect(app.locator('.ap-home .ap-kpi')).to_have_count(0)
