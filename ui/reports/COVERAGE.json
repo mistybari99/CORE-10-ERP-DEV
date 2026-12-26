@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "81ffba05c592b550f90d827d175b0c22ce89dc706f59d113078b8124db5e246b",
- "inputs": 274,
+ "source_sha256": "5464738e79779eed2058e9c1477285b0c871d52867935520b24fc4c733977650",
+ "inputs": 275,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 264,
+  "ops": 267,
   "covered": 264,
-  "held": 86,
-  "gap_functions": 139
+  "held": 84,
+  "gap_functions": 136
  },
  "ops": [
   {
@@ -7788,46 +7788,30 @@
    "covered": true
   },
   {
-   "op": "b04_confirm_receipt",
-   "route": "POST /api/v1/workspace/b04_confirm_receipt",
-   "kind": "command",
-   "outcome": "HELD",
-   "action": "ConfirmReceipt",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
-   "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "b04_transfer",
-     "as": "action"
-    }
-   ],
+   "op": "stock_transfers",
+   "route": "POST /api/v1/workspace/stock_transfers",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
    "fields": [],
-   "database_function": null,
+   "database_function": "api.ui_stock_transfers",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ws.op.b04_confirm_receipt",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_dispatch_stock",
    "route": "POST /api/v1/workspace/b04_dispatch_stock",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "DispatchStock",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -7836,24 +7820,96 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.dispatch_stock",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_dispatch_stock",
      "all_profiles": true
-    },
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_confirm_receipt",
+   "route": "POST /api/v1/workspace/b04_confirm_receipt",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConfirmReceipt",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
     {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.confirm_receipt",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_confirm_receipt",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "request_transfer_settlement_approval",
+   "route": "POST /api/v1/workspace/request_transfer_settlement_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_transfer_settlement_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_settle_transfer",
+   "route": "POST /api/v1/workspace/b04_settle_transfer",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.settle_transfer",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_settle_transfer"
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_issue_stock",
@@ -13145,14 +13201,6 @@
    "migration": "088_b04_inv_stock_core.sql"
   },
   {
-   "function": "api.confirm_receipt",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
-   "function": "api.dispatch_stock",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
    "function": "api.move_stock_within_site",
    "migration": "089_b04_inv_transfer_count.sql"
   },
@@ -13439,10 +13487,6 @@
   {
    "function": "api.chart_definitions",
    "migration": "207_b04_eng_chart_paper.sql"
-  },
-  {
-   "function": "api.settle_transfer",
-   "migration": "209_b04_eng_transfer.sql"
   },
   {
    "function": "api.stock_transfers",

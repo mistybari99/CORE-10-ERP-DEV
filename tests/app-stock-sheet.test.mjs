@@ -170,7 +170,7 @@ async function exercise(socketDir,database) {
     await quiet(async()=>{
       await refused(send('keeper','register_stock_sheet',{...paper,sheet_no:'IS-2'},one.scope),422,'evidence_intent_digest_mismatch');
       await refused(send('keeper','register_stock_sheet',{...paper,sheet_kind:'WASTE'},one.scope),422,'evidence_intent_digest_mismatch');
-      assert.equal((await send('keeper','open_stock_sheet',{...intent,sheet_kind:'TRANSFER'},one.scope)).status,400);
+      assert.equal((await send('keeper','open_stock_sheet',{...intent,sheet_kind:'TRANSFER_BACK'},one.scope)).status,400);
       assert.equal((await send('keeper','open_stock_sheet',intent,two.scope)).status,403);
     });
     const issueSheet=(await done('keeper','register_stock_sheet',paper,one.scope,rk)).artifact_id;

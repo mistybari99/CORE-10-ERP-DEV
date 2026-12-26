@@ -23,6 +23,10 @@ export function balancedLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return net===0n;
 }
 
+// Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
+// its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
+export const ACCOUNT_ROLES=['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE',
+  'SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE','WORK_IN_PROGRESS','GOODS_IN_TRANSIT'] as const;
 export const LEDGER_OPS = {
   // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key.
   // E1 (#169, #345): the two journal commands carry their request fields now, so admission is one change here (HELD -> SUPPORTED) plus the
@@ -41,15 +45,11 @@ export const LEDGER_OPS = {
   // E4 (124): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
   // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
   account_roles:R({entity_id:'uuid'}),
-  set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
-    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE',
-    'SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
+  set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:ACCOUNT_ROLES,account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
     requiresReads:['account_roles']},
   // The first account of a role needs nobody else. A change of it, and a business's own account beside the entity's, is asked for here, approved
   // by other people, and then carried out by the person who asked: set_account_role with the same fields and the review_id the read gives.
-  request_account_role_change:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
-    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE',
-    'SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
+  request_account_role_change:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:ACCOUNT_ROLES,account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
     reason:'text',valid_until:'instant'}),requiresReads:['account_roles']},
   b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
