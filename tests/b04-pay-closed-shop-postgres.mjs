@@ -114,7 +114,7 @@ await test('PCL-06',async(o,ok)=>{
   const rent=Number(await F.balance(ACC.RENT)),x=await nw(async()=>back('head',await agreed('head',of(E.own)))),r=x.value??x.result;o.own=x.out;ok(x.out==='OK'&&rent-Number(await F.balance(ACC.RENT))===40,'the owner\'s pocket: taken back with the right at the legal entity | '+x.out);
   const [z]=await admin`SELECT command_receipt_id FROM (SELECT c.id AS command_receipt_id FROM ops.command_receipt c JOIN fin.expense_reversal v ON v.occurrence_id=c.occurrence_id WHERE v.expense_voucher_id=${E.own.expense_voucher_id}) q`,sc=await scopeOf(z);ok(sc.c===EA.L&&sc.a===EA.L,'receipt and audit row name the legal entity\'s scope');
   await back('head',await agreed('head',of(E.bill)));ok((await F.position(A,E.bill.open_item_id)).state==='TAKEN_BACK','what was owed is owed no more');
-  o.bank=await why(()=>back('head',of(E.bank)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','what the bank paid waits for the bank\'s own document (197) | '+o.bank);
+  o.bank=await why(()=>back('head',of(E.bank)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','what the bank paid waits for the bank\'s own document (202) | '+o.bank);
   await refused(o,ok,'twice',()=>back('head',of(E.own)),'23505:expense_reversal_already');
 });
 

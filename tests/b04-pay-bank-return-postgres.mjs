@@ -1,4 +1,4 @@
-// Card K-185 (6), first way (lane L2, C10-PURCHASE), migration 197: an expense that a bank account paid is taken back when the bank's own document says that the money came back.
+// Card K-185 (6), first way (lane L2, C10-PURCHASE), migration 202: an expense that a bank account paid is taken back when the bank's own document says that the money came back.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The other sources are in tests/b04-pay-expense-back-postgres.mjs.
 //   PBR-01 structure   PBR-02 the document   PBR-03 its registration   PBR-04 the money comes back   PBR-05 one key   PBR-06 refusals before the approval   PBR-07 the second person
 //   PBR-08 at the same time   PBR-09 below the command   PBR-10 the books at the end   PBR-11 NOT_RUN
@@ -64,7 +64,7 @@ await test('PBR-01',async(o,ok)=>{
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   for(const s of ['api.reverse_operating_expense(text,uuid,jsonb,text)','api.open_evidence_intent(text,uuid,jsonb,text)','api.register_evidence_artifact(text,uuid,jsonb,text)']){const f=await fn(s);ok(f.def&&f.owner==='c10_definer'&&f.app&&!f.reader&&!f.pub,s+' keeps its owner and its rights');}
   for(const s of ['ops.bank_return_advice_schema()','ops.bank_return_advice_violation(bytea)','api._expense_reversal_request(jsonb)','api._expense_reversal_plan(uuid,jsonb)','fin.check_expense_reversal()']){const f=await fn(s);ok(!f.def&&!f.app&&!f.reader&&!f.pub,s+': private');}
-  const [c]=o.c=await admin`SELECT ops.bank_return_advice_schema()->>'authority_action' a, (SELECT count(*)::int FROM iam.grantable_action WHERE handler_migration='197') n`;ok(c.a==='RegisterBankPaymentEvidence'&&c.n===0,'no new right: who registers the bank\'s documents registers this one');
+  const [c]=o.c=await admin`SELECT ops.bank_return_advice_schema()->>'authority_action' a, (SELECT count(*)::int FROM iam.grantable_action WHERE handler_migration='202') n`;ok(c.a==='RegisterBankPaymentEvidence'&&c.n===0,'no new right: who registers the bank\'s documents registers this one');
 });
 
 // ======================================================================== the document, in the rules of C/301 and C/299

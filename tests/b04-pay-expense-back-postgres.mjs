@@ -144,7 +144,7 @@ await test('PEB-06',async(o,ok)=>{
 // ======================================================================== a bank account
 await test('PEB-07',async(o,ok)=>{
   const f={bank_account_id:BANK,external_ref:'EXB-1',actual_at:iso(-50)},bank_evidence_id=await F.advice({...f,amount:'70',currency:'XTS'},{who:'payer'}),e=await done('boss',await req('BANK',70,{...f,bank_evidence_id}));
-  await refused(o,ok,'an expense the bank paid, without the bank\'s own document (197)',()=>back('boss',of(e)),'23514:expense_reversal_request_invalid');ok(await F.balance(ACC.LED)!=='0','the bank account still says that it left');
+  await refused(o,ok,'an expense the bank paid, without the bank\'s own document (202)',()=>back('boss',of(e)),'23514:expense_reversal_request_invalid');ok(await F.balance(ACC.LED)!=='0','the bank account still says that it left');
 });
 
 // ======================================================================== one key
