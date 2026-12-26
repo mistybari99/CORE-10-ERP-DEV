@@ -269,9 +269,16 @@ async function exercise(socketDir,database) {
     const r6=await requested(ask(jar));assert.equal((await read('rev1','review_subject',{request_id:r6})).amount,'3.333334');await agree('rev1',r6);assert.deepEqual((await wait()).find(r=>r.request_id===r6).yield,jar);assert.equal((await finish(jar)).status,200);
     assert.deepEqual((await row(oc)).made.lots,[{lot_code:'C-1',expiry_date:'2035-01-31'}]);
     const ob=(await done('head','release_work_order',plan(bread,{planned_qty:'10'}),one.scope)).result_id;
-    await done('cook','consume_inputs',{work_order_id:ob,lines:[line('flour','5'),line('salt','0.1')],actual_at:now(),sheet_id:await sheet('INPUT_USE','USE-4')},one.scope);
+    // somebody who only took the materials, and brought nothing back, is no second person either
+    await grantAt('baker','ConsumeInputs',one.scope);await done('baker','consume_inputs',{work_order_id:ob,lines:[line('flour','5'),line('salt','0.1')],actual_at:now(),sheet_id:await sheet('INPUT_USE','USE-4')},one.scope);
     const burnt={work_order_id:ob,output_lines:[],waste_lines:[loss('bread','10')],actual_at:now(),sheet_id:await sheet('YIELD','OUT-4')},before=await books();
-    await agree('rev1',await requested(ask(burnt)));assert.equal((await finish(burnt)).status,200);assert.deepEqual([(await books())[2],before[2],(await row(ob)).made.output_qty],['252','0','0'],'five of flour and a tenth of salt went to waste');
+    const r8=await requested(ask(burnt)),last=async()=>(await marks()).find(m=>m[0]===r8).slice(1);
+    assert.deepEqual([(await read('baker','review_subject',{request_id:r8})).involved,(await read('cook','review_subject',{request_id:r8})).involved],[true,false]);
+    await agree('rev1',r8);assert.deepEqual(await last(),['APPROVED',true,false,null]);
+    // the right at the root is taken back after the approval: the shop's own right is not enough, and the page does not offer it
+    const root=v=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;assert.equal((await tx`UPDATE iam.authority_grant SET revoked_at=${v} WHERE tenant_id=${A.T} AND scope_id=${A.R} AND action_key='RecordYield' AND membership_id IN (SELECT id FROM iam.membership WHERE tenant_id=${A.T} AND principal_id=${P.lead})`).count,1);});
+    await root(now());assert.deepEqual((await list('lead')).requests.filter(m=>m.request_id===r8).map(m=>[m.state,m.can_finish]),[['APPROVED',false]]);await quiet(async()=>assert.equal((await finish(burnt)).status,403));await root(null);
+    assert.equal((await finish(burnt)).status,200);assert.deepEqual([(await books())[2],before[2],(await row(ob)).made.output_qty],['252','0','0'],'five of flour and a tenth of salt went to waste');
 
     // ======================================================================== cancelled: asked, approved and applied by who asked, only with an empty pot
     const ox=(await done('head','release_work_order',plan(curd),one.scope)).result_id,drop={work_order_id:ox,reason:'Synthetic: not wanted any more'};
