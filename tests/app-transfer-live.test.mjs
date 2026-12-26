@@ -95,7 +95,6 @@ def journey(browser,info,server):
     page.close()
 
     # The day of the shop that sent them tells of the shipment. Whoever only keeps the books there may not open the shipments, and is shown no way to them; whoever settles them is.
-    if os.getenv('DBG'): p=person('books'); p.goto(origin+'/#/b/'+business+'/s/'+one+'/money/S13/f/shop_day'); p.wait_for_timeout(6000); p.screenshot(path=os.environ['DBG'])
     for role,ways in (('books',0),('lead',1)):
         page=person(role)
         page.goto(origin+'/#/b/'+business+'/s/'+one+'/money/S13/f/shop_day')
