@@ -72,12 +72,12 @@ async function exercise(host) {
     await done('owner','add_member',{principal_id:P.visitor});
     for(const who of ['registrar','stranger','visitor'])await refused(call(who,'hierarchy'),403);
     await refused(call('demo_clerk','hierarchy',{},leaf),403);
-    await give('visitor','RegisterParty');                            // a right in the workspace, but none of the work in a business
+    await give('visitor','RegisterRoleKey');                          // a right in the workspace, but none of the work in a business
     await refused(call('visitor','hierarchy'),403);
     // ---- a right at one shop shows that shop, a right at a business or a company shows what is under it, and no other
     const seen=async(home=true)=>{const r=await list('visitor');if(home)await opens('visitor');return [ids(r,'ENTITY'),ids(r,'BUSINESS'),ids(r,'SITE'),kinds(r).filter(k=>!['ENTITY','BUSINESS','SITE'].includes(k))];};
     const drop=()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;       // FIXTURE: the right ended by hand
-      await tx`UPDATE iam.authority_grant g SET revoked_at=now() FROM iam.membership m WHERE m.id=g.membership_id AND m.tenant_id=${T} AND m.principal_id=${P.visitor} AND g.action_key<>'RegisterParty'`;});
+      await tx`UPDATE iam.authority_grant g SET revoked_at=now() FROM iam.membership m WHERE m.id=g.membership_id AND m.tenant_id=${T} AND m.principal_id=${P.visitor} AND g.action_key<>'RegisterRoleKey'`;});
     await give('visitor','RecordReceiptEvidence',one.scope);
     assert.deepEqual(await seen(),[[entity],[business],[one.id],[]]);
     await drop();await refused(call('visitor','hierarchy'),403);
@@ -108,8 +108,8 @@ async function exercise(host) {
     // ---- every right there is, given at the root: one about the workspace itself opens nothing, every other one the businesses, also one that comes later
     const people=['AddMember','GrantAuthority','RevokeAuthority','RegisterRoleKey','AssignRoleKey','EnrollDevice','RevokeDevice','GrantSupport','RevokeSupport','ConfigureSupportLifecycle','SwitchContext','SetDemoMembers',
       'SuspendTenant','ComposeProfile','PreviewActivation','ActivateProfile','RetirePack','ConfigureBusinessReactivation','TransitionCapabilityAssignment','RegisterCapability','ReviewCapabilityRegistration'];
-    const common=['RegisterParty','RegisterPartyContact','RegisterItem','RegisterBarcode','PublishConversion','DefineAttribute','EnableTracking','PublishMasterAttribute','RegisterIdentityCrosswalk','ResolveDuplicate',
-      'RetireMasterIdentity','CaptureOccurrence','PublishPolicy','PublishMetricDefinition','PublishReport','RefreshProjection','ReadScopedProjection','ResolveEffectiveConfiguration','CreateImpactPreview','RunScenario'];
+    const common=['RegisterPartyContact','DefineAttribute','EnableTracking','PublishMasterAttribute','RegisterIdentityCrosswalk',
+      'RetireMasterIdentity','PublishPolicy','PublishMetricDefinition','PublishReport','RefreshProjection','ReadScopedProjection','ResolveEffectiveConfiguration','CreateImpactPreview','RunScenario'];
     const known=await admin`SELECT action_key k, state FROM iam.grantable_action ORDER BY 1`,rights=known.filter(r=>r.state==='SUPPORTED').map(r=>r.k),opened=[];      // a HELD one gives nobody anything
     assert.deepEqual([...people,...common].filter(k=>!known.some(r=>r.k===k)),[]);
     for(const right of rights){
@@ -119,7 +119,11 @@ async function exercise(host) {
       await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${id}`;});
     }
     assert.deepEqual(opened,rights.filter(k=>!k.startsWith('approval_settings.')&&![...people,...common].includes(k)));
-    for(const k of ['IssueStock','RecordDirectPurchase','RecordCashTender','PublishRecipeBOM','SetBusinessOption'])assert.ok(opened.includes(k),k);
+    for(const k of ['IssueStock','RecordDirectPurchase','RecordCashTender','PublishRecipeBOM','SetBusinessOption','RegisterItem','RegisterParty','RegisterBarcode','PublishConversion','ResolveDuplicate','CaptureOccurrence'])assert.ok(opened.includes(k),k);
+    // ---- who writes down goods has the list of goods, and now a business to open it from; there he sees no more than any other worker
+    await give('visitor','RegisterItem');assert.equal((await call('visitor','items')).status,200);
+    assert.deepEqual([(await seen(false))[1],(await seen(false))[3]],[[business,other.b].sort(),[]]);await refused(call('visitor','business_home',{business_id:business}),403);
+    await drop();await refused(call('visitor','hierarchy'),403);
     // ---- who changes shops still sees everything, as before
     await give('visitor','CreateSite');
     assert.deepEqual(await list('visitor'),await list('owner'));

@@ -708,8 +708,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if op=='b04_authorize_purchase' and ordering: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
             if op=='b04_match_supplier_invoice' and catalog[op]['outcome']=='SUPPORTED':
-                # A bill has its own page too: it belongs to a legal entity, and this workspace has none.
-                expect(page.locator('.ap-desk')).to_contain_text(labels['ap.empty'][lang])
+                # A bill has its own page too: it belongs to a legal entity, and whoever writes down suppliers sees the ones of his businesses.
+                expect(page.locator('.ap-desk')).to_contain_text('Synthetic Traders Ltd')
                 layout('bill')
                 continue
             picker = page.locator('.ap-suppliers')
@@ -788,7 +788,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         receiving=catalog['b04_record_receipt_evidence']['outcome']=='SUPPORTED'
         if receiving:
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/b04_record_receipt_evidence')
-            expect(page.locator('.ap-desk')).to_contain_text(labels['ap.sitesNone'][lang])
+            expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
             expect(page.locator('.ap-receive')).to_have_count(0)
             layout('receive-order')
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
