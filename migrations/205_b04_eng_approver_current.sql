@@ -75,8 +75,9 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION pol.require_current_approvers() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pol.require_current_approvers() TO c10_definer;
+-- The name sorts after every other check of the same table, so a request that was never fully approved is refused with the reason of that table (042).
 CREATE TRIGGER require_current_approvers BEFORE INSERT ON pol.review_intent_consumption FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('final_review_decision_id');
 CREATE TRIGGER require_current_approvers BEFORE INSERT ON pol.registered_definition FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('approval_id');
 CREATE TRIGGER require_current_approvers BEFORE INSERT ON pol.policy_version FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('publication_approval_id');
-CREATE TRIGGER require_current_approvers BEFORE INSERT ON sas.support_lifecycle_setting FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('approval_id');
+CREATE TRIGGER reviewers_still_current BEFORE INSERT ON sas.support_lifecycle_setting FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('approval_id');
 CREATE TRIGGER require_current_approvers BEFORE INSERT ON org.locale_policy FOR EACH ROW EXECUTE FUNCTION pol.require_current_approvers('review_id');

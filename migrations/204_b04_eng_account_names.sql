@@ -83,7 +83,7 @@ CREATE TRIGGER preserve_b04_account_name_history BEFORE UPDATE OR DELETE OR TRUN
 ALTER TABLE fin.account_name ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON fin.account_name FROM PUBLIC;
 GRANT SELECT, INSERT ON fin.account_name TO c10_definer;
-CREATE POLICY c10_definer_select ON fin.account_name FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND sas.live_synthetic_marker() IS NOT NULL);
+CREATE POLICY c10_definer_select ON fin.account_name FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
 CREATE POLICY c10_definer_insert ON fin.account_name FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant() AND sas.live_synthetic_marker() IS NOT NULL);
 
 -- ---------------------------------------------------------------- 3. the name in force of one account, for the reads (private; it asks no authority)

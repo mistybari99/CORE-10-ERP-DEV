@@ -80,6 +80,9 @@ await test('AC-01',async(o,ok)=>{
   ok(o.fns.length===3&&o.fns.every(f=>!f.def&&f.d&&!f.app&&!f.pub&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'),'three private functions with a pinned search_path');
   o.triggers=(await admin`SELECT tgrelid::regclass::text||':'||encode(tgargs,'escape')||':'||tgtype||':'||tgenabled::text t FROM pg_trigger WHERE tgfoid='pol.require_current_approvers()'::regprocedure ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.triggers)===JSON.stringify(['org.locale_policy:review_id\\000:7:O','pol.policy_version:publication_approval_id\\000:7:O','pol.registered_definition:approval_id\\000:7:O','pol.review_intent_consumption:final_review_decision_id\\000:7:O','sas.support_lifecycle_setting:approval_id\\000:7:O']),'one trigger before every new row of the five tables');
+  // the checks of the table itself speak first: before a new row, no other trigger comes after this one
+  o.later=(await admin`SELECT t.tgrelid::regclass::text||':'||t.tgname f FROM pg_trigger m JOIN pg_trigger t ON t.tgrelid=m.tgrelid AND NOT t.tgisinternal AND t.tgtype&7=7 AND t.tgname>m.tgname WHERE m.tgfoid='pol.require_current_approvers()'::regprocedure ORDER BY 1`).map(r=>r.f);
+  ok(o.later.length===0,'it is the last check before a new row of its table');
   // every function that reads whether a request is APPROVED and writes: it rests on one of the checks, or it is the review itself
   o.writers=(await admin`SELECT p.oid::regproc::text f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','fin','pol','sas','inv','pur','pay','org','mdm') AND p.prosrc ~ 'action_request' AND p.prosrc ~ $$'APPROVED'$$ AND p.prosrc ~ 'INSERT INTO'
       AND p.prosrc !~ '_enforce_native_effect|_adopt_request|review_intent_consumption|INSERT INTO pol\\.registered_definition|INSERT INTO pol\\.policy_version|INSERT INTO sas\\.support_lifecycle_setting' ORDER BY 1`).map(r=>r.f);
