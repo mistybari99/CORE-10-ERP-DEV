@@ -20543,6 +20543,26 @@
         "required_by": "migrations/209_b04_eng_transfer.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one path on which a command on hold is opened), H-21.39 (1) (W-03), synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 209 promotes DispatchStock and ConfirmReceipt, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-080",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "eb77fd2c326adfb28dc3a8f691adfc547980bdca9621bc25214dd2504ca402f4",
+        "sha256_after": "05077be028cf670454610a1264d506a609fd082c29da3aa3a9efd746763615fd",
+        "required_by": "migrations/211_b04_eng_item_profile_open.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one path on which a command on hold is opened), K-133 (C-311 SetBusinessItemProfile), synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 211 promotes SetBusinessItemProfile, so its row joins the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-081",
+        "path": "tests/b03-itemprofile-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "9a696699bda85ea69cba4eade472ee5a7f60d31a39f97d5d928151f7c8a79cae",
+        "sha256_after": "2b81bf4f28a761a8a5a84473184c036d43ac845cb4b49700a2b97a9eb3d800c3",
+        "required_by": "migrations/211_b04_eng_item_profile_open.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one path on which a command on hold is opened), K-133 (C-311 SetBusinessItemProfile), synthetic-only",
+        "reason": "IP-15a required the registry row to be on hold and IP-15b promoted it itself; 211 promotes it, so IP-15a now requires exactly the one promotion of 211 in the history, puts the row back on hold for one transaction that is rolled back and requires the same refusal of the granted member there, and IP-15b requires that nobody promotes it a second time. No case id changes."
       }
     ]
   },
