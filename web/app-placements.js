@@ -122,6 +122,10 @@ export const APP_PLACEMENTS = Object.freeze([
     stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',
     request_count_approval: 'ap.read.request_count_approval ap.desk.ask ap.desk.counted ap.desk.pickLine ws.field.reason ap.desk.worth ws.field.valid_until',
     b04_approve_count_adjustment: 'ap.read.b04_approve_count_adjustment ap.desk.saveAdjust ap.desk.counted ap.desk.pickLine ws.field.reason'}),
+  ...at('task', 'app-buying.js', 'app-lot-dates', 'B29 S10', {
+    lots: 'ap.read.lots ap.lot.lead ap.lot.none ap.lot.where ap.make.expiry',
+    request_lot_expiry: 'ap.read.request_lot_expiry ap.desk.ask ap.lot.fix ap.lot.dateRight ap.lot.hasNone ws.field.reason ap.desk.sheetNo ws.field.valid_until',
+    correct_lot_expiry: 'ap.read.correct_lot_expiry ap.lot.now ap.lot.dateNow ap.lot.dateRight ws.field.reason'}),
   ...at('task', 'app-buying.js', 'app-recipe-page', 'PB1', {
     recipes: 'ap.read.recipes ap.recipe.lead ap.recipe.lines ap.recipe.yield ap.recipe.version',
     request_recipe: 'ap.read.request_recipe ap.recipe.new ap.desk.ask ap.recipe.good ap.recipe.yield ap.recipe.version ap.recipe.lines ws.field.effective_from ws.field.reason ws.field.valid_until',
@@ -324,6 +328,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   b04_issue_stock: Object.freeze({location_id: 'ap.desk.store', purpose_ref: 'ap.site', lines: 'ws.field.item_id ws.field.qty', actual_at: 'ap.desk.usedAt', sheet_id: 'ap.desk.sheetNo'}),
   ...Object.fromEntries(['request_waste_approval', 'b04_record_disposition'].map(op => [op, Object.freeze({item_id: 'ws.field.item_id', uom_id: 'ws.field.qty', location_id: 'ap.desk.store',
     disposition_kind: 'ap.desk.conditionTitle', sheet_id: 'ap.desk.sheetNo', approved_limit: 'ap.desk.worth'})])),
+  ...Object.fromEntries(['request_lot_expiry', 'correct_lot_expiry'].map(op => [op, Object.freeze({lot_id: 'ap.make.lot', current_expiry_date: 'ap.make.expiry', expiry_date: 'ap.lot.dateRight', sheet_id: 'ap.desk.sheetNo', review_id: 'ap.lot.now'})])),
   b04_record_count: Object.freeze({location_id: 'ap.desk.store', snapshot_at: 'ap.desk.countedAt', observations: 'ap.desk.counted', sheet_id: 'ap.desk.sheetNo'}),
   ...Object.fromEntries(['request_count_approval', 'b04_approve_count_adjustment'].map(op => [op, Object.freeze({count_id: 'ap.desk.counted', discrepancy_ids: 'ap.desk.pickLine',
     approved_limit: 'ap.desk.worth'})])),
@@ -355,6 +360,7 @@ export const APP_SCREENS = Object.freeze({
   item_settings: group('B03', 'item_settings', 'SetBusinessItemProfile', {set_item_settings: ['item_settings'], set_item_aside: ['item_settings']}),
   production: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
     {release_work_order: ['work_orders'], consume_inputs: ['work_orders'], return_inputs: ['work_orders'], request_yield_approval: ['work_orders'], record_yield: ['work_orders'], request_work_order_cancellation: ['work_orders'], cancel_work_order: ['work_orders'], request_yield_reversal_approval: ['work_orders'], reverse_yield: ['work_orders']}),
+  lots: group('B04', 'lots', 'CorrectLotExpiry', {request_lot_expiry: ['lots'], correct_lot_expiry: ['lots']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
   b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts'],
     b04_dispatch_stock: ['stock_transfers', 'stock_places'], b04_confirm_receipt: ['stock_transfers'], request_transfer_settlement_approval: ['stock_transfers'], b04_settle_transfer: ['stock_transfers']}),
