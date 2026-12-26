@@ -1865,7 +1865,10 @@
    "243_ui_movement_reasons.sql",
    "244_ui_home_of_a_day.sql",
    "245_ui_market_lots.sql",
-   "246_ui_expense_moved.sql"
+   "246_ui_expense_moved.sql",
+   "247_b04_eng_publish_unit.sql",
+   "248_b04_eng_recipe_default.sql",
+   "249_b04_eng_reversal_default.sql"
   ],
   "violations": [],
   "changed": {
@@ -2604,6 +2607,14 @@
     "api._ui_take_back(p_tenant uuid, p_expense uuid)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
+   ],
+   "247_b04_eng_publish_unit.sql": [],
+   "248_b04_eng_recipe_default.sql": [
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ],
+   "249_b04_eng_reversal_default.sql": [
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ]
   }
  },
@@ -11979,6 +11990,35 @@
    "CD-11": "PASS",
    "CD-12": "PASS",
    "CD-13": "NOT_RUN"
+  },
+  "b04_un_postgres": "pass",
+  "b04_un_not_run": {
+   "UN-09": [
+    "the console operation and the page (C10-CONNECT, C10-SCREENS), with who holds the right on the demo (K-197 (3))",
+    "a unit made by mistake: it stays, unused; no command retires a unit (RetireMasterIdentity is on hold)",
+    "units outside a live synthetic isolation context: Operational Activation"
+   ]
+  },
+  "b04_un_cases": {
+   "UN-01": "PASS",
+   "UN-02": "PASS",
+   "UN-03": "PASS",
+   "UN-04": "PASS",
+   "UN-05": "PASS",
+   "UN-06": "PASS",
+   "UN-07": "PASS",
+   "UN-08": "PASS",
+   "UN-09": "NOT_RUN"
+  },
+  "b04_rd_postgres": "pass",
+  "b04_rd_not_run": {},
+  "b04_rd_cases": {
+   "RD-01": "PASS",
+   "RD-02": "PASS",
+   "RD-03": "PASS",
+   "RD-04": "PASS",
+   "RD-05": "PASS",
+   "RD-06": "PASS"
   }
  },
  "b05_slices_postgres": {
