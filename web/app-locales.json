@@ -13872,6 +13872,7 @@
   "ap.name.bank": {"type": "label", "terms": [], "params": {"name": "text"}, "EN": "bank account {name}", "BN": "ব্যাংক হিসাব {name}", "ENG_BNG": "bank account {name}"},
   "ap.job.untilDay": {"type": "label", "terms": [], "params": {"time": "text"}, "EN": "Until {time}", "BN": "{time} পর্যন্ত", "ENG_BNG": "{time} পর্যন্ত"},
   "ap.job.barred": {"type": "label", "terms": [], "EN": "Barred", "BN": "বারণ আছে", "ENG_BNG": "বারণ আছে"},
-  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"}
+  "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"},
+  "ap.option.production.yield_tolerance_percent": {"type": "label", "terms": [], "EN": "How far the materials may differ from the recipe without approval", "BN": "রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না", "ENG_BNG": "Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না"}
  }
 }

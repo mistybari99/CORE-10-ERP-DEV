@@ -973,5 +973,6 @@ export default {
 "ap.method.recipeAfter":["এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।","এই method চালুর পরে recipe চালু করা যাবে।","Recipes can start after this rule has started."],
 "ap.name.usedFor":["যে কাজে লাগে: {what}",0,"Used for: {what}",{"params":{"what":"text"}}],
 "ap.name.unused":["এখনো কোনো কাজে লাগানো হয়নি",0,"Not used for anything yet"],
-"ap.name.bank":["ব্যাংক হিসাব {name}",2,"bank account {name}",{"params":{"name":"text"}}]
+"ap.name.bank":["ব্যাংক হিসাব {name}",2,"bank account {name}",{"params":{"name":"text"}}],
+"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"]
 };

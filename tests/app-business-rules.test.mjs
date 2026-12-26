@@ -49,7 +49,7 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,B2,ES,REQ,REV,REC]=[1,2,3,4,5,6,7,8].map(u), at='2026-12-24T10:00:00Z', PAY='pay.';
   Object.assign(window,{ids:{T,E,B,B2,ES,REQ,REV,REC},sent:[],world:{own:{},asks:[],drop:null,refuse:null,closed:false,subject:null,
     options:[['pack.production','BOOL','false',false,'NEVER','BUSINESS'],[PAY+'bank_account_second_person','BOOL','true',false,'FALSE','ENTITY'],[PAY+'cash_closing_difference_limit','AMOUNT',null,true,'HIGHER','BOTH'],
-      [PAY+'cash_opening_difference_limit','AMOUNT','0',false,'HIGHER','BOTH'],[PAY+'expense_of_paused_shop','BOOL','true',false,'TRUE','BOTH'],['test.brand_new','WHOLE','3',false,'NEVER','BOTH']]
+      [PAY+'cash_opening_difference_limit','AMOUNT','0',false,'HIGHER','BOTH'],[PAY+'expense_of_paused_shop','BOOL','true',false,'TRUE','BOTH'],['production.yield_tolerance_percent','PERCENT','0',false,'HIGHER','BOTH'],['test.brand_new','WHOLE','3',false,'NEVER','BOTH']]
       .map(([option_key,value_kind,default_value,none_allowed,loosens,place])=>({option_key,value_kind,default_value,none_allowed,loosens,place,purpose:'Synthetic purpose (K-000)'}))}});
   const ok=(receipt={})=>({status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:REC,...receipt}}}),no=(status,code,reason)=>({status,body:{code,reason}});
   const flat=x=>JSON.stringify(Object.entries(x).sort()), def=key=>world.options.find(x=>x.option_key===key), kept=(key,b)=>world.own[key+'/'+(b??'')];
@@ -134,7 +134,7 @@ with sync_playwright() as p:
         page.reload()
         page.evaluate(SCRIPT,[world,done])
         page.locator('#app a[href*="business_options"]').first.click()
-        expect(page.locator('.ap-rows li')).to_have_count(6)
+        expect(page.locator('.ap-rows li')).to_have_count(7)
     def change(key): row(key).get_by_role('button').click()
     def look(name):
         for lang in ('EN','ENG_BNG','BN'):
@@ -162,6 +162,9 @@ with sync_playwright() as p:
     for key,value,source in ((OPEN,'৳০','fromStart'),(CLOSE,'৳৫০','fromCompany'),(BANK,w('ws.yes'),'fromStart'),(MAKE,w('ws.no'),'fromStart')):
         expect(row(key)).to_contain_text(value+' · '+w('ap.opt.'+source))
     expect(row(MAKE)).to_contain_text('২০৩০')             # a change that waits for its day
+    # How far a batch may differ from its recipe is told in percent and can be changed here.
+    expect(row('production.yield_tolerance_percent')).to_contain_text('০%')
+    expect(row('production.yield_tolerance_percent').get_by_role('button',name=w('ap.desk.change'))).to_have_count(1)
     new=page.locator('.ap-rows li',has_text=w('ap.opt.unnamed'))
     expect(new.get_by_role('button',name=w('ap.desk.change'))).to_have_count(0)
     look('list')
@@ -314,7 +317,7 @@ with sync_playwright() as p:
     page.reload()
     page.evaluate(SCRIPT.replace("options:[[","readOnly:true,options:[[",1))
     page.locator('#app a[href*="business_options"]').first.click()
-    expect(page.locator('.ap-rows li')).to_have_count(6)
+    expect(page.locator('.ap-rows li')).to_have_count(7)
     expect(page.locator('.ap-rows').get_by_role('button',name=w('ap.desk.change'))).to_have_count(0)
 
     # Who decides reads the rule, what counts today and what is asked instead.
