@@ -18,7 +18,7 @@ import {activationRead,activationReady,activationWrite,packRead,packWrites} from
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
-import { actionPlan, actionSheet, jobSheet, synthetic, sendAttempt } from './app-actions.js';
+import { actionPlan, actionSheet, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
 import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -144,7 +144,7 @@ export const MENU = [
   ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
   ['PB1', 'Production', 'recipes', 'T01 T02 T05'],
   ['PB2', 'Production', 'work_orders release_work_order', 'T01 T02 T05'],
-  ['PB3', 'Production', '', 'T01 T02 T05'],
+  ['PB3', 'Production', 'transformations transform_lot', 'T01 T02 T05'],
   ['PB4', 'Stock', '', 'T01 T02 T05'],
   ['PB5', 'Stock', '', 'T01 T02 T05'],
   ['PB6', 'Sales', '', 'T01 T02 T05'],
@@ -396,7 +396,7 @@ const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.te
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 // Why goods moved. Some sources go both ways, and each way has a word of its own; a source this app does not know yet says so instead of nothing.
 export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK'].includes(source) ? source
-  : ['TRANSFER','MAKING','MADE'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
+  : ['TRANSFER','MAKING','MADE','CHANGED'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
 export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
       !Array.isArray(body?.rows) ||
@@ -2418,13 +2418,15 @@ export function mountApp(root, options = {}) {
         const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
         const grant=give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
+        const whole=grant && ['grant_authority_below_root','grant_authority'].every(op=>opState(catalog,op)==='LIVE') ? jobFor(rights,give.to) : null;
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
             el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
             rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
-          grant ? el('button',{type:'button',className:main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
+          whole ? el('button',{type:'button',className:main,text:t('ap.home.giveJob',{job:t('ap.job.'+whole)}),onclick:()=>openJob(ws,b,{id:give.to_id,kind:whole,site:rights.find(x=>x.place_kind==='SITE')?.place_id})}) : null,
+          grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
       const all=home.steps.every(stepOver);
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
@@ -2448,6 +2450,13 @@ export function mountApp(root, options = {}) {
     }
     render();
     return box;
+  }
+  // All the rights of one job at once: person, job and shop are filled in, and every right is read out before anything is given.
+  function openJob(ws,b,{id,kind,site}) {
+    const row=MENU.find(x=>x.id==='O08');
+    const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op:'grant_authority_below_root'};
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{job:{who:id,kind,site,business:b.id,fresh:true}}});
+    go(to);
   }
   // The right named by the server is filled in; the person looks it over and sends it.
   function openGrant(ws,op,person,right,asOf) {
@@ -3402,7 +3411,7 @@ export function mountApp(root, options = {}) {
     const entry = stale || cached?.prefill ? null : cached;
     if (!entry) {
       const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
-      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? { draft:cached.prefill } : {}) };
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? cached.prefill.job ? cached.prefill : { draft:cached.prefill } : {}) };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']

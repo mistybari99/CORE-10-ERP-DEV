@@ -16,6 +16,8 @@ export const validMadeLines=(value:unknown,uuid:Is):boolean=>rows(value,0,'item_
 export const validSpoiledLines=(value:unknown,uuid:Is):boolean=>rows(value,0,'item_id,qty,uom_id',uuid)!==null;
 
 const made={work_order_id:'uuid',output_lines:'made_lines',waste_lines:'spoiled_lines',actual_at:'instant',sheet_id:'uuid'} as const;
+// Goods that become other goods, or the same goods in another lot: what goes in, what comes out, and what is lost on the way.
+const change={method_version_id:'uuid',input_lines:'use_lines',output_lines:'made_lines',loss_lines:'spoiled_lines',actual_at:'instant',sheet_id:'uuid'} as const;
 const undo={yield_id:'uuid',reason:'text',sheet_id:'uuid'} as const;
 
 const recipe={business_id:'uuid',output_item_id:'uuid',revision:'revision',input_lines:'issue_lines',planned_yield:'quantity',effective_from:'instant'} as const;
@@ -40,4 +42,9 @@ export const PRODUCTION_OPS = {
   cancel_work_order:{...C('CancelWorkOrder',{work_order_id:'uuid',reason:'text',review_id:'uuid'}),requiresReads:['work_orders']},
   request_yield_reversal_approval:{...C('ReverseYield',{...undo,valid_until:'instant'}),requiresReads:['work_orders']},
   reverse_yield:{...C('ReverseYield',undo),requiresReads:['work_orders']},
+  // C-038: no recipe says that these goods may become those, so another person always agrees to exactly this entry first. The rule (method_version_id) is the one the
+  // read shows; the lot that leaves, the numbers of the lines and the amount of the approval are worked out here and in the books: nobody types them.
+  transformations:R({site_id:'uuid?',after_transformation_id:'uuid?'}),
+  request_transform_approval:{...C('TransformLot',{...change,valid_until:'instant'}),requiresReads:['transformations']},
+  transform_lot:{...C('TransformLot',change),requiresReads:['transformations']},
 };

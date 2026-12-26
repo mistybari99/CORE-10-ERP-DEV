@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d",
- "inputs": 312,
- "app_places_sha256": "f6546e75985b35f5eab45124b5059c43e44cc3dc28b05efdc1c9ac183031980c",
+ "source_sha256": "70aa7be3c3aa159e3ae27b3d9ea03d0aaa83dd65dbd4b50a5755d66081b02c28",
+ "inputs": 313,
+ "app_places_sha256": "bd8471c21dfbb6516670c192726a047b2a5017f6883bd7289449b58872c52f0b",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 305,
-  "covered": 305,
+  "ops": 308,
+  "covered": 308,
   "held": 83,
-  "gap_functions": 122
+  "gap_functions": 121
  },
  "ops": [
   {
@@ -10080,6 +10080,224 @@
    "covered": true
   },
   {
+   "op": "transformations",
+   "route": "POST /api/v1/workspace/transformations",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_transformations",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.transformations",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.none",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.past",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_transform_approval",
+   "route": "POST /api/v1/workspace/request_transform_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_transform_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.writeLead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.expiry",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.toPlace",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "transform_lot",
+   "route": "POST /api/v1/workspace/transform_lot",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransformLot",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.transform_lot",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.transform_lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.new",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.expiry",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.toPlace",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.save",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_approve_supplier_qualification",
    "route": "POST /api/v1/workspace/b04_approve_supplier_qualification",
    "kind": "command",
@@ -15827,10 +16045,6 @@
   {
    "function": "api.work_orders",
    "migration": "214_b05_mfg_yield.sql"
-  },
-  {
-   "function": "api.transform_lot",
-   "migration": "215_b05_mfg_transform.sql"
   },
   {
    "function": "api.transformations",
