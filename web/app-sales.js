@@ -29,13 +29,14 @@ const REFUSALS={
   customer:'sale_customer_not_a_customer walk_in_customer_unknown walk_in_customer_not_a_customer walk_in_customer_of_another_business cash_tender_order_of_another_customer',
   second:'price_same_person cash_shift_same_person cancel_order_same_person accept_return_same_person',
   approver:'cash_refund_same_person',
-  taken:'cash_difference_already_posted order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
+  taken:'cash_tender_paper_used cash_refund_paper_used cash_sheet_used cash_difference_already_posted order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
   paper:'return_paper_required return_slip_mismatch return_slip_used sale_return_slip_invalid',
   paperTwice:'return_slip_no_used',
   late:'return_too_late',
-  back:'return_more_than_sold order_partly_returned accept_return_review_mismatch',
+  back:'cancel_order_review_mismatch return_more_than_sold order_partly_returned accept_return_review_mismatch',
   start:'effective_time_not_live effective_time_not_after_previous_version',
-  again:'cash_difference_other_count cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
+  again:'cash_refund_in_future cash_refund_before_cancellation cash_shift_account_changed cash_difference_other_count cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
+  site:'cash_shift_site_state sale_site_not_active',
   setup:'SALE_POLICY_HELD CASH_TENDER_POLICY_HELD CASH_REFUND_POLICY_HELD CUSTOMER_ADVANCE_POLICY_HELD BUSINESS_TIMEZONE_HELD cash_shift_account_invalid cash_shift_site_ledger_mismatch',
   small:'sale_amount_too_small return_qty_too_small'};
 const refusalWord=new Map(Object.entries(REFUSALS).flatMap(([word,keys])=>keys.split(' ').map(key=>[key,word])));
