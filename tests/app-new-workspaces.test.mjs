@@ -4,6 +4,8 @@
 //   a third workspace nobody here has heard of: its names are made up at each run, and it uses the same codes as the first with other meanings.
 // Each is made by newWorkspace (ui/tests/lib-ui-money.mjs), without the demo seed and without the demo members option. Then in each: the valuation
 // method, the opening, an order, the goods, the bill, a price list, a drawer, sales, and the books. Then nothing of the one is found in the other.
+// Last, two cashiers sell the same goods in the same shop at the same time, until the shelf is empty: nothing is sold twice, nothing goes below zero, and the
+// drawers and the books say the same. C10_BUSY_SALES=<n> makes it n sales for each cashier and prints how long they took (H-21.39 (6)); 12 without it.
 // Any shared change of the engines must keep this file passing. A step without a public command yet is a named stop (KNOWN); there is no other.
 // Real PostgreSQL, SYNTHETIC data only.
 import assert from 'node:assert/strict';
@@ -40,7 +42,8 @@ with tempfile.TemporaryDirectory(prefix='core10-new-') as tmp:
         subprocess.run([*run_pg.docker,'stop','--time','20',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
 `],{encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','inherit']}));
   t.diagnostic('stops: '+JSON.stringify(out.stops));
-  assert.deepEqual(out.done,['paint','third','apart']);
+  t.diagnostic('two cashiers: '+JSON.stringify(out.busy));
+  assert.deepEqual(out.done,['paint','third','apart','busy']);
 });
 else await exercise(process.argv[2]);
 
@@ -82,6 +85,7 @@ async function exercise(host) {
     const paint=await newWorkspace(H,platform,route,PAINT,staff);await walk(H,paint,PAINT_WALK,staff);out.done.push('paint');
     const third=await newWorkspace(H,platform,route,THIRD,staff);await walk(H,third,THIRD_WALK,staff);out.done.push('third');
     await equipment(H,paint);await apart(H,paint,third);await apart(H,third,paint);out.done.push('apart');
+    out.busy=await busy(H,paint,Number(process.env.C10_BUSY_SALES??12));out.done.push('busy');
     for(const x of [paint,third]){out.stops[x.key]=x.stops;for(const [k,v] of Object.entries(x.stops))assert.ok(KNOWN[k]?.includes(v),x.key+' stops at '+k+': '+v);}
   } finally {await w.end();await admin.end();}
   console.log(JSON.stringify(out));
@@ -129,9 +133,10 @@ async function walk(H,W,plan,staff) {
   assert.deepEqual([setup.currency,setup.items.map(i=>i.item_id).sort()],[currency,Object.keys(plan.prices).map(k=>items[k].id).sort()],'sells what its own profiles say');
   const list=await done(owner,'prepare_price_list',{scope_id:setup.price_scope_id,expected_revision:0,lines:Object.entries(plan.prices).map(([i,unit_price])=>({item_id:items[i].id,uom_id:items[i].uom,unit_price}))},business.scope);
   await done(owner,'approve_price',{scope_id:setup.price_scope_id,price_rule_id:list.price_rule_id,proof_id:list.proof_id,effective_from:now(-100)},business.scope);
-  const count={site_id:shop.id,custodian_id:P[c1],action:'OPEN',actual_at:now(-300),counted_amount:'0',currency},sheet=await done(c1,'open_cash_sheet',{...count,expires_at:until()},shop.scope);
-  const sheet_id=(await done(c1,'register_cash_sheet',{...count,intent_id:sheet.intent_id,captured_at:now(-100)},shop.scope)).artifact_id;
-  const drawer=(await done(c1,'b04_manage_cash_shift',{...count,sheet_id},shop.scope)).result_id;
+  const openDrawer=async who=>{const count={site_id:shop.id,custodian_id:P[who],action:'OPEN',actual_at:now(-300),counted_amount:'0',currency},sheet=await done(who,'open_cash_sheet',{...count,expires_at:until()},shop.scope);
+    const sheet_id=(await done(who,'register_cash_sheet',{...count,intent_id:sheet.intent_id,captured_at:now(-100)},shop.scope)).artifact_id;
+    return (await done(who,'b04_manage_cash_shift',{...count,sheet_id},shop.scope)).result_id;};
+  const drawer=await openDrawer(c1);
   const basket=(lines,over={})=>({customer_id:parties.walkin,price_version_id:list.price_rule_id,cash_shift_id:drawer,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
     order_lines:lines.map(([i,qty],n)=>({line_key:String(n+1),item_id:items[i].id,uom_id:items[i].uom,qty})),...over});
   const sale=W.sale=await done(c1,'commit_order',basket(plan.sale.lines),shop.scope);assert.equal(sale.net_amount,plan.sale.net);
@@ -141,7 +146,7 @@ async function walk(H,W,plan,staff) {
   const books=Object.fromEntries((await admin`SELECT a.account_code c,sum(l.debit_base-l.credit_base)::float8 v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id WHERE l.tenant_id=${T} GROUP BY 1`).map(r=>[r.c,r.v]));
   assert.deepEqual(books,plan.books,W.key);
   const [day]=(await read(owner,'daily_sales',{business_id:business.id,site_id:shop.id},business.scope)).rows;assert.deepEqual([Number(day.net),Number(day.cost)],[Number(plan.sale.net),Number(plan.sale.cost)]);
-  Object.assign(W,{po_id,place,receive,basket,shop,drawer,list,business});
+  Object.assign(W,{openDrawer,po_id,place,receive,basket,shop,drawer,list,business});
 }
 
 // The same drill: stock in the shop, equipment in the other business of the same legal entity. The shop takes it in; the other does not put it on a shelf.
@@ -194,6 +199,36 @@ async function apart(H,me,other) {
   const d=H.delta(before,await H.census());assert.deepEqual(d,{},'nothing is written by any of them');
   // a sale is made where its drawer stands: naming a shop of the other beside it changes nothing there
   const mine=await me.send(c1,'commit_order',me.basket(own),other.shop.scope);
-  if(mine.status===200)assert.deepEqual((await admin`SELECT tenant_id t,site_id s FROM com.customer_order WHERE id=${mine.body.receipt.order_id}`).map(r=>[r.t,r.s]),[[me.T,me.shop.id]]);
+  if(mine.status===200){assert.deepEqual((await admin`SELECT tenant_id t,site_id s FROM com.customer_order WHERE id=${mine.body.receipt.order_id}`).map(r=>[r.t,r.s]),[[me.T,me.shop.id]]);
+    await me.done(c1,'b04_record_cash_tender',{cash_shift_id:me.drawer,amount:mine.body.receipt.net_amount,currency:me.currency,order_id:mine.body.receipt.order_id},me.shop.scope);}
   assert.deepEqual(await theirRows(),untouched,'the other workspace is as it was');
+}
+
+// `each` sales for each of two cashiers, one litre at a time, both at once; the shelf holds one litre less than they want.
+async function busy(H,W,each) {
+  const {admin,P,key}=H,{T,owner,partner,clerks:[c1,c2],shop,items,units,business,currency,basket}=W,qty=async()=>Number((await W.read(owner,'stock_on_hand',{business_id:business.id,site_id:shop.id})).rows.find(r=>r.item_id===items.enamel.id||r.item_label===items.enamel.name.normalize('NFC'))?.quantity??0);
+  const {give,send,done,read}=W;
+  await give(partner,c2,SELLS,shop.scope);await give(partner,owner,['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'],shop.scope);
+  const gallons=Math.ceil(each/2)+1,po=await W.place([{line_key:'1',item_id:items.enamel.id,uom_id:units.gal,qty:String(gallons),unit_price:'1600'}],String(gallons*1600));
+  assert.equal((await W.receive(po,shop,[['enamel',String(gallons),'gal']])).status,200);
+  const drawers={[c1]:W.drawer,[c2]:await W.openDrawer(c2)},start=await qty(),spare=start-(2*each-1),price=550,one=(who,q,k)=>send(who,'commit_order',basket([['enamel',q]],{cash_shift_id:drawers[who]}),shop.scope,k);
+  const paid=(who,r)=>done(who,'b04_record_cash_tender',{cash_shift_id:drawers[who],amount:r.body.receipt.net_amount,currency,order_id:r.body.receipt.order_id},shop.scope);
+  // what is too much goes in one sale, its button pressed twice at the same moment: it is one sale
+  assert.ok(spare>0);const k=key('twice'),twice=await Promise.all([one(c1,String(spare),k),one(c1,String(spare),k)]);
+  assert.deepEqual([twice.map(r=>r.status),twice.map(r=>r.body.status).sort(),new Set(twice.map(r=>r.body.receipt.order_id)).size],[[200,200],['COMMITTED','REPLAYED'],1],JSON.stringify(twice.map(r=>r.body)));
+  assert.equal(await qty(),2*each-1);await paid(c1,twice[0]);
+  const cash0=await admin`SELECT coalesce(sum(debit_base-credit_base),0)::float8 v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id WHERE l.tenant_id=${T} AND a.account_code=${W.accountOf.CASH_ON_HAND}`.then(r=>r[0].v);
+  const ms=[],took=async f=>{const t=performance.now(),r=await f();return [performance.now()-t,r];};
+  const sell=async who=>{const out=[];for(let n=0;n<each;n++){const [t,r]=await took(()=>one(who,'1'));out.push(r);if(r.status===200){ms.push(t);await paid(who,r);}}return out;};
+  const began=performance.now(),said=(await Promise.all([sell(c1),sell(c2)])).flat(),seconds=(performance.now()-began)/1000,sold=said.filter(r=>r.status===200),not=said.filter(r=>r.status!==200);
+  assert.deepEqual([sold.length,not.length,await qty()],[2*each-1,1,0],JSON.stringify(not.map(r=>r.body)));
+  assert.equal(new Set(sold.map(r=>r.body.receipt.order_id)).size,sold.length);assert.equal(new Set(sold.map(r=>r.body.receipt.order_code)).size,sold.length,'no two sales with one number');
+  const books=await admin`SELECT a.account_code c,sum(l.debit_base-l.credit_base)::float8 v FROM fin.journal_line l JOIN fin.account a ON a.id=l.account_id WHERE l.tenant_id=${T} GROUP BY 1`.then(r=>Object.fromEntries(r.map(x=>[x.c,x.v])));
+  assert.equal(books[W.accountOf.CASH_ON_HAND]-cash0,sold.length*price);assert.ok(Math.abs(Object.values(books).reduce((a,b)=>a+b,0))<1e-6,'the books balance');
+  const [{below}]=await admin`SELECT count(*)::int below FROM (SELECT a.id,sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END) q FROM inv.stock_account a JOIN inv.movement m ON a.id IN (m.to_account_id,m.from_account_id)
+    WHERE a.tenant_id=${T} GROUP BY 1) x WHERE q<0`;assert.equal(below,0);
+  const mid=a=>Math.round([...a].sort((x,y)=>x-y)[Math.floor(a.length/2)]),reads={};
+  for(const [op,input] of [['stock_on_hand',{business_id:business.id}],['stock_valuation',{business_id:business.id}],['journals',{business_id:business.id}],['trial_balance',{business_id:business.id}],
+    ['daily_sales',{business_id:business.id,site_id:shop.id}],['sales',{business_id:business.id,site_id:shop.id}],['stock_movements',{business_id:business.id}]]){const [t,r]=await took(()=>W.call(owner,op,input,business.scope));assert.equal(r.status,200,op+JSON.stringify(r.body));reads[op]=Math.round(t);}
+  return {sales:sold.length,seconds:Math.round(seconds*10)/10,sale_ms:mid(ms),first_ms:mid(ms.slice(0,20)),last_ms:mid(ms.slice(-20)),longest_ms:Math.round(Math.max(...ms)),refused:not[0].body.reason,read_ms:reads};
 }
