@@ -142,9 +142,8 @@ async function serve(socketDir,database) {
     } finally { await D.end?.(); }
     const [{t:tenant}]=await admin`SELECT id t FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const [{id:business}]=await admin`SELECT id FROM org.business WHERE tenant_id=${tenant} AND setup_key='demo-seed/bakery'`;
-    // FIXTURE: the list of businesses (074, 114) answers only the Owner and who may open or change a shop. The clerk of the demo cannot reach any business
-    // page without it (#389). Remove this right when that read answers whoever business_home answers.
-    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
+    // FIXTURE until the list of businesses answers whoever works there; that read comes together with opening_sheet (C10-CONNECT, 8083111307).
+    if (!CONSOLE_OPS.opening_sheet) await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
       SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ConfigureLocation',m.scope_id,now()-interval '1 minute','ALLOW' FROM iam.membership m
        WHERE m.tenant_id=${tenant} AND m.principal_id=${P.demo_clerk}`;
     // Replace provider lookup only. The server and database verify locally signed subjects.

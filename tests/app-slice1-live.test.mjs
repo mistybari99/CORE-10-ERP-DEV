@@ -77,7 +77,7 @@ def journey(browser,info,server):
     page.locator('#open-0-qty').fill('১০০')
     page.locator('#open-0-price').fill('৫০')
     tap(page,'ap.desk.reviewReceipt')
-    says(page,'১০০ কেজি · ৳৫,০০০')
+    says(page,'১০০ কেজি · XTS ৫,০০০')
     with page.expect_response(origin+'/api/v1/workspace/stage_opening_r1') as staged: tap(page,'ap.open.save')
     assert staged.value.status==200,staged.value.text()
     says(page,w('ap.open.saved'))
@@ -659,7 +659,7 @@ async function serve(socketDir,database) {
     const users={};
     for (const who of ['maker','stager','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
     const place=(await admin`SELECT id FROM org.location WHERE tenant_id=${A.T} AND site_id=${site}`)[0].id;
-    const opening=CONSOLE_OPS.opening_sheet ? null : {as_of:now(),business_id:business,business_label:'Synthetic bakery',entity_label:'Synthetic company',currency:'BDT',scope_id:leaf,held:null,
+    const opening=CONSOLE_OPS.opening_sheet ? null : {as_of:now(),business_id:business,business_label:'Synthetic bakery',entity_label:'Synthetic company',currency:'XTS',scope_id:leaf,held:null,
       can:['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'],accounts:{stock:'1300',offset:'3900'},
       places:[{location_id:place,location_code:'SHELF-1',site_id:site,site_code:'ONE',site_label:'Synthetic WH-1'}],
       goods:[{item_id:item,item_code,item_label:'Oil_5L',units:[{code:'kg',decimals:3}],opened:[]}]};

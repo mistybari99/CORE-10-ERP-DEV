@@ -218,6 +218,11 @@ with sync_playwright() as p:
     world(can=keep['can'],places=[]); expect(form).to_contain_text(said('ap.desk.noStore'))
     world(places=keep['places'],goods=[]); expect(form).to_contain_text(said('ap.open.noGoods')); expect(link('ap.screen.B06')).to_be_visible()
     world(goods=[dict(g,opened=[ids['S'],ids['S2']]) for g in keep['goods']]); expect(form).to_contain_text(said('ap.open.allOpen'))
+    # Goods kept by lot are named, never offered; a list that was cut says so.
+    lots=[dict(keep['goods'][0],by_lot=True),keep['goods'][1]]
+    world(goods=lots,more_goods=True); expect(form).to_contain_text(said('ap.open.byLot').replace('{names}','Demo flour')); expect(form).to_contain_text(said('ap.open.more'))
+    f(0,'place').select_option(index=1); expect(f(0,'item').locator('option')).to_have_text([said('ap.choose'),'Demo sugar'])
+    world(goods=lots[:1],more_goods=False); expect(form).to_contain_text(said('ap.open.onlyLots')); expect(send).to_have_count(0); expect(form).not_to_contain_text(said('ap.open.more'))
     # One place: it is not asked for. Accounts missing without a reason: not shown as a page to fill in.
     world(goods=keep['goods'],places=keep['places'][:1]); expect(f(0,'place')).to_have_count(0); expect(f(0,'item')).to_be_visible()
     world(accounts=None); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)
