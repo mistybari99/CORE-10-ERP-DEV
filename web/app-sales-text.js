@@ -1173,5 +1173,7 @@ export default {
 "ap.no.changeUnits":["এই মালগুলোর একক এক নয়, তাই দুই দিক মেলানো যায় না।","এই মালগুলোর unit এক নয়, তাই দুই দিক মেলানো যায় না।","These goods are not kept in the same unit, so the two sides cannot be compared."],
 "ap.no.changeBig":["এক লেখায় অনেক বেশি লট। ভাগ করে লিখুন।","এক entry-তে অনেক বেশি lot। ভাগ করে লিখুন।","Too many lots in one entry. Write it in smaller parts."],
 "ap.change.paperSaved":["কাগজ জমা হয়েছে। যাঁর মাল বদলের অধিকার আছে, তিনি এতে যা আছে লিখবেন।","Sheet save হয়েছে। যাঁর মাল change করার right আছে, তিনি এতে যা আছে লিখবেন।","The sheet is saved. Whoever may change goods writes what is on it."],
-"ap.change.newLot":["{item}, নতুন লটে","{item}, নতুন lot-এ","{item}, in a new lot",{"params":{"item":"text"}}]
+"ap.change.newLot":["{item}, নতুন লটে","{item}, নতুন lot-এ","{item}, in a new lot",{"params":{"item":"text"}}],
+"ap.sale.addCustomer":["খদ্দের যোগ করুন","Customer যোগ করুন","Add a customer"],
+"ap.sale.askCustomer":["খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।","Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।","You may not add customers. Ask the owner to add one, then look again here."]
 };

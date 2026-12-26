@@ -14135,6 +14135,8 @@
   "ap.job.MAKER": {"type": "label", "terms": [], "EN": "Making goods from recipes", "BN": "রেসিপি দেখে মাল তৈরি", "ENG_BNG": "Recipe দেখে মাল তৈরি"},
   "ap.job.SENDER": {"type": "label", "terms": [], "EN": "Sending goods to another shop", "BN": "অন্য শাখায় মাল পাঠানো", "ENG_BNG": "অন্য branch-এ মাল পাঠানো"},
   "ap.job.notDemo": {"type": "label", "terms": [], "EN": "not in the demo", "BN": "ডেমোতে নয়", "ENG_BNG": "demo-তে নয়"},
-  "ap.job.notDemoWhy": {"type": "label", "terms": [], "params": {"jobs": "text"}, "EN": "In the demo this person cannot be given: {jobs}. It would stop the next change of the demo's people.", "BN": "ডেমোতে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে ডেমোর মানুষদের পরের বদল আটকে যায়।", "ENG_BNG": "Demo-তে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে demo-র মানুষদের পরের বদল আটকে যায়।"}
+  "ap.job.notDemoWhy": {"type": "label", "terms": [], "params": {"jobs": "text"}, "EN": "In the demo this person cannot be given: {jobs}. It would stop the next change of the demo's people.", "BN": "ডেমোতে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে ডেমোর মানুষদের পরের বদল আটকে যায়।", "ENG_BNG": "Demo-তে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে demo-র মানুষদের পরের বদল আটকে যায়।"},
+  "ap.sale.addCustomer": {"type": "label", "terms": [], "EN": "Add a customer", "BN": "খদ্দের যোগ করুন", "ENG_BNG": "Customer যোগ করুন"},
+  "ap.sale.askCustomer": {"type": "label", "terms": [], "EN": "You may not add customers. Ask the owner to add one, then look again here.", "BN": "খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।", "ENG_BNG": "Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।"}
  }
 }
