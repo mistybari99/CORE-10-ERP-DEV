@@ -4084,7 +4084,12 @@
         "243": "UI-MOVEMENT-REASONS",
         "244": "UI-HOME-OF-A-DAY",
         "245": "UI-MARKET-LOTS",
-        "246": "UI-EXPENSE-MOVED"
+        "246": "UI-EXPENSE-MOVED",
+        "247": "UI-TRANSFORMATIONS",
+        "248": "B04-W3-REVERSE-ALLOCATION",
+        "249": "UI-PAYMENT-OFF-BILL",
+        "250": "UI-HOME-TAKES-CASH",
+        "251": "B05-SHOP-DAY-ROADS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4489,6 +4494,16 @@
             "from": "UI-WORK-ORDERS",
             "to": "UI-EXPENSE-MOVED",
             "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-EXPENSE-MOVED",
+            "to": "UI-TRANSFORMATIONS",
+            "reason": "247 (C-038 on the console, H-21.38) adds TransformLot: the amount of its approval comes from the books. Every other branch is unchanged; the prior body is checked by its hash first."
+          },
+          {
+            "from": "UI-TRANSFORMATIONS",
+            "to": "UI-PAYMENT-OFF-BILL",
+            "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4578,6 +4593,16 @@
             "from": "UI-ACCOUNT-NAMES",
             "to": "UI-EXPENSE-MOVED",
             "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-EXPENSE-MOVED",
+            "to": "UI-TRANSFORMATIONS",
+            "reason": "247 (C-038 on the console, H-21.38) names a registered method by its version. Every other branch is unchanged; the prior body is checked by its hash first."
+          },
+          {
+            "from": "UI-TRANSFORMATIONS",
+            "to": "UI-PAYMENT-OFF-BILL",
+            "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4745,6 +4770,16 @@
             "from": "UI-WORK-ORDERS",
             "to": "UI-EXPENSE-MOVED",
             "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-EXPENSE-MOVED",
+            "to": "UI-TRANSFORMATIONS",
+            "reason": "247 (C-038 on the console, H-21.38) adds the right of TransformLot, at the shop and at the root. Every other branch is unchanged; the prior body is checked by its hash first."
+          },
+          {
+            "from": "UI-TRANSFORMATIONS",
+            "to": "UI-PAYMENT-OFF-BILL",
+            "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -5103,6 +5138,11 @@
             "from": "UI-WORK-ORDERS",
             "to": "UI-EXPENSE-MOVED",
             "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-EXPENSE-MOVED",
+            "to": "UI-PAYMENT-OFF-BILL",
+            "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_cash_drawers": {
@@ -5159,6 +5199,11 @@
             "from": "UI-ASK-AGAIN",
             "to": "UI-MOVEMENT-REASONS",
             "reason": "H-21.39: why goods moved; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-MOVEMENT-REASONS",
+            "to": "UI-TRANSFORMATIONS",
+            "reason": "247 (C-038 on the console, H-21.38) says CHANGED for a movement of a change of goods, where it said OTHER. Every other branch is unchanged; the prior body is checked by its hash first."
           }
         ],
         "api.ui_ledger_report": {
@@ -5892,6 +5937,28 @@
           "api._ui_take_back",
           "api.ui_b04_effect_basis",
           "api.ui_operating_expenses"
+        ],
+        "UI-TRANSFORMATIONS": [
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_documents"
+        ],
+        "B04-W3-REVERSE-ALLOCATION": [
+          "api.reverse_tender_allocation"
+        ],
+        "UI-PAYMENT-OFF-BILL": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis"
+        ],
+        "UI-HOME-TAKES-CASH": [
+          "api._ui_day_steps",
+          "api._ui_step"
+        ],
+        "B05-SHOP-DAY-ROADS": [
+          "api.ui_shop_day"
         ]
       },
       "lane_number_map": {

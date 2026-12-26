@@ -113,7 +113,7 @@ async function exercise(host) {
     assert.equal(scopes.length,SCOPES);
     const fact=async(who,tenant,scope,action)=>(await admin`SELECT fact FROM iam.resolve_scope_fact(${S(who)},${tenant}::uuid,${scope}::uuid,${action})`)[0].fact;
     const judge=async(on,label)=>{const seen={open:0,closed:0};
-      for(const s of scopes)for(const a of new Set(PEOPLE.flatMap(p=>ACTIONS[p])))for(const p of PEOPLE){
+      for(const s of scopes)for(const a of new Set([...PEOPLE.flatMap(p=>ACTIONS[p]),'RecognizeReceivable']))for(const p of PEOPLE){   // the last is HELD and nobody holds it: since 248 every action of the lists is open
         const known=state.get(a)==='SUPPORTED',mine=on&&ACTIONS[p].includes(a);seen[known?'open':'closed']++;
         assert.equal(await fact(p,T,s.id,a),!known?'ACTION_NOT_REGISTERED':mine?(s.scope_kind==='TENANT'?'ROOT_ALLOW_FACT':'SCOPED_ALLOW_FACT'):'NO_CURRENT_GRANT',`${label} ${p} ${a} ${s.scope_kind}`);}
       assert.ok(seen.open>0&&seen.closed>0,'both kinds of action were seen');};

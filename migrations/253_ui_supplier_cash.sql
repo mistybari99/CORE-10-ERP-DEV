@@ -1,43 +1,44 @@
--- 249 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's bills paid in cash out of a drawer, on the console: PaySupplierInCash (248, Center K-212, not ruled yet: this goes into no train before the ruling).
+-- 253 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's bills paid in cash out of a drawer, on the console: PaySupplierInCash (252, Center K-212, not ruled yet: this goes into no train before the ruling).
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_supplier_cash (new): one shop: whom it owes, the bills of one supplier, the running drawers (never what one of them holds, K-168 (4)), the vouchers no payment has used, the approvals that wait, each with the
 --     reason why the command would refuse it now, and the last payments. At the root without a shop: the same lists of papers, approvals and payments for every shop. For the Owner, and for whoever has the command at
 --     that place; who may only register vouchers does not read it, because it tells what is owed.
 --   * api._ui_supplier_in_cash_refusal (new, private): what stands against an approved payment now: nobody is sent to finish something that can only be refused.
---   * api.ui_b04_effect_basis (247) knows PaySupplierInCash; api._ui_may_finish (247): the right at the shop and at the root.
---   * api._ui_involved (246): the cashier, who registered the voucher, who entered a bill; and for the use of money left over from such a payment, the cashier whose drawer paid.
---   * api.ui_supplier_report (189), api.ui_supplier_payment_desk (189), api._ui_names (247): a payment out of a drawer has no reference of a bank; they say in_cash.
--- K-3: the six replaced bodies are checked by hash first. Renumbering: the file name, the '249' in the messages and 248 in the comments. Tests: tests/app-supplier-cash.test.mjs.
+--   * api.ui_b04_effect_basis (249) knows PaySupplierInCash; api._ui_may_finish (249): the right at the shop and at the root.
+--   * api._ui_involved (249): the cashier, who registered the voucher, who entered a bill; and for the use of money left over from such a payment, the cashier whose drawer paid.
+--   * api.ui_supplier_report (189), api.ui_supplier_payment_desk (189), api._ui_names (249): a payment out of a drawer has no reference of a bank; they say in_cash.
+-- K-3: the six replaced bodies are checked by hash first. Renumbering: the file name, the '253' in the messages and 252 in the comments. Tests: tests/app-supplier-cash.test.mjs.
 DO $check$ BEGIN
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM '6d5d40e10fd381eaadb483503fe9b6a0e5c605286d9e2a870d1b7cd59742e826' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api._ui_may_finish (247)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM 'f27804ce663d0e791c710b7afc67a73477060e5f86d5729c6ccf2e815fc2118f' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api._ui_involved (246)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '6d52850838732db1026ff0265418f354398eb220cf0ee8de9a31bf77e801bb61' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api._ui_names (247)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)')) IS DISTINCT FROM '9d1d8e7b80a2170078b6efa755bb57882c88755a49d0c6dc07cefa918b34929a' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api.ui_b04_effect_basis (247)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM 'e55566557c537d5320af510db7df1ce791aac883be23d0849e9d1bb05040e126' THEN
+        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_may_finish (249)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM '30f4aece46b20f061c575b1c7bd59bd2b8f1964fcf76ba3a31ab094fe41b9c04' THEN
+        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_involved (249)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '103e47a5f7c97c420c1167c11fd9b6840e4d920c011b909da3261483c98e0f39' THEN
+        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_names (249)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)')) IS DISTINCT FROM '42cb05ccacc82972f3e37b13aa7037c35cd88b2d612311550d6143f524d5dd99' THEN
+        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_b04_effect_basis (249)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM 'e112b250a77822c8116f3c2055b80e53270e9b0bde3ef436d554318b8ced3e9d' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api.ui_supplier_report (189)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_supplier_report (189)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM 'fe495947d5486ce1eb60dd284b3e3b25c6b1a0e0135744e309c3db64650654b3' THEN
-        RAISE EXCEPTION '249 base differs from the reviewed body of api.ui_supplier_payment_desk (189)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_supplier_payment_desk (189)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 DO $needs$ BEGIN
-    IF to_regprocedure('api._supplier_in_cash_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '249 requires 248' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._supplier_in_cash_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '253 requires 252' USING ERRCODE='55000'; END IF;
 END $needs$;
 
 CREATE FUNCTION api._ui_supplier_in_cash_refusal(p_tenant uuid, p_request uuid, p_document jsonb) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE plan jsonb;
+DECLARE plan jsonb; why text;
 BEGIN
+    -- the plan locks the drawer, the voucher and the supplier's account. The block always ends in an exception, which lets those locks go: this is a read of a whole list
     BEGIN plan := api._supplier_in_cash_plan(p_tenant, api._supplier_in_cash_request(p_document));
-    EXCEPTION WHEN check_violation OR foreign_key_violation OR unique_violation OR object_not_in_prerequisite_state THEN
-        PERFORM api._aud_context(p_tenant);
-        RETURN CASE WHEN SQLERRM LIKE 'HELD: %' THEN btrim(split_part(SQLERRM, ':', 2)) ELSE SQLERRM END; END;
+        RAISE EXCEPTION 'planned' USING ERRCODE='P0263';
+    EXCEPTION WHEN SQLSTATE 'P0263' THEN why := NULL;
+        WHEN check_violation OR foreign_key_violation OR unique_violation OR object_not_in_prerequisite_state THEN why := CASE WHEN SQLERRM LIKE 'HELD: %' THEN btrim(split_part(SQLERRM, ':', 2)) ELSE SQLERRM END; END;
     PERFORM api._aud_context(p_tenant);
     -- the approval holds for the drawer that was running when it was asked for
-    RETURN CASE WHEN plan->>'effect_digest' IS DISTINCT FROM (SELECT x.effect_digest::text FROM pol.effect_subject x WHERE x.tenant_id = p_tenant AND x.request_id = p_request) THEN 'DRAWER_CHANGED' END;
+    RETURN coalesce(why, CASE WHEN plan->>'effect_digest' IS DISTINCT FROM (SELECT x.effect_digest::text FROM pol.effect_subject x WHERE x.tenant_id = p_tenant AND x.request_id = p_request) THEN 'DRAWER_CHANGED' END);
 END $$;
 ALTER FUNCTION api._ui_supplier_in_cash_refusal(uuid, uuid, jsonb) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api._ui_supplier_in_cash_refusal(uuid, uuid, jsonb) FROM PUBLIC;
@@ -54,6 +55,11 @@ BEGIN
         SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
     ELSIF p_action = 'AllocateOpenItem' THEN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSIF p_action = 'ReverseTenderAllocation' THEN
+        -- the legal entity of the bill; the command also asks for the right at the root, where the approval stands
+        SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item_allocation o JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = o.open_item_id WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'allocation_id')::uuid;
+        BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), p_action);
+        EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     ELSIF p_action = 'PaySupplierInCash' THEN
         SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->>'evidence_id')::uuid AND v.kind = 'SUPPLIER_CASH_VOUCHER';
         BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), p_action);
@@ -102,7 +108,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
         SELECT v.origin_actor_id FROM ops.artifact_provenance v
          WHERE v.tenant_id = p_tenant AND v.artifact_id IN ((p_document->>'evidence_id')::uuid, (p_document->>'bank_evidence_id')::uuid) AND p_action IN ('RecordOperatingExpense','RecordManualBankTender','ReverseOperatingExpense','PaySupplierInCash')
         UNION ALL SELECT (p_document->>'custodian_id')::uuid WHERE p_action IN ('RecordOperatingExpense','PaySupplierInCash')
-        -- what a cash payment to a supplier left over: the cashier whose drawer paid it (248)
+        -- what a cash payment to a supplier left over: the cashier whose drawer paid it (252)
         UNION ALL SELECT s.custodian_id FROM pay.tender t JOIN pay.cash_shift s ON s.tenant_id = p_tenant AND s.id = t.cash_shift_id
          WHERE p_action = 'AllocateOpenItem' AND t.tenant_id = p_tenant AND t.id = (p_document->>'tender_id')::uuid AND t.direction = 'OUTFLOW'
         -- taken back: who recorded the expense, who registered its voucher, whose drawer paid and whose gets the money
@@ -129,7 +135,13 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
           FROM fin.expense_voucher x WHERE p_action = 'ReclassifyOperatingExpense' AND x.tenant_id = p_tenant AND x.id = (p_document->>'expense_voucher_id')::uuid
         UNION ALL SELECT v.origin_actor_id FROM pay.tender t JOIN ops.artifact_provenance v ON v.tenant_id = t.tenant_id AND v.artifact_id = t.evidence_id
          WHERE p_action = 'AllocateOpenItem' AND t.tenant_id = p_tenant AND t.id = (p_document->>'tender_id')::uuid
+        -- a payment taken off a bill (248): who recorded the payment, who registered its paper, the cashier whose drawer paid
+        UNION ALL SELECT unnest(ARRAY[y.actor_id, v.origin_actor_id, s.custodian_id]) FROM fin.open_item_allocation x JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = x.tender_id
+                  JOIN ops.occurrence y ON y.tenant_id = p_tenant AND y.id = t.occurrence_id LEFT JOIN ops.artifact_provenance v ON v.tenant_id = p_tenant AND v.artifact_id = t.evidence_id
+                  LEFT JOIN pay.cash_shift s ON s.tenant_id = p_tenant AND s.id = t.cash_shift_id
+         WHERE p_action = 'ReverseTenderAllocation' AND x.tenant_id = p_tenant AND x.id = (p_document->>'allocation_id')::uuid
         UNION ALL SELECT unnest(api._bills_entered_by(p_tenant, CASE p_action WHEN 'AllocateOpenItem' THEN ARRAY[(p_document->>'open_item_id')::uuid]
+                 WHEN 'ReverseTenderAllocation' THEN ARRAY(SELECT x.open_item_id FROM fin.open_item_allocation x WHERE x.tenant_id = p_tenant AND x.id = (p_document->>'allocation_id')::uuid)
                  WHEN 'RecordManualBankTender' THEN ARRAY(SELECT (e->>'open_item_id')::uuid FROM jsonb_array_elements(p_document->'allocations') e)
                  WHEN 'PaySupplierInCash' THEN ARRAY(SELECT (e->>'open_item_id')::uuid FROM jsonb_array_elements(p_document->'allocations') e) ELSE '{}' END))) x(who)
 $$;
@@ -164,6 +176,9 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
                 LEFT JOIN fin.expense_voucher v ON v.tenant_id = p_tenant AND v.occurrence_id = j.occurrence_id
                WHERE j.effect_slot <> 'pay.customer_advance'
+    -- what one payment paid of one bill: the bill by its number, the payment by its reference; cash out of a drawer has none
+    UNION ALL SELECT i.id, 'BILL_PAYMENT', w.d->>'label', w.d-'label'-CASE WHEN p_money THEN '{}'::text[] ELSE ARRAY['amount','currency'] END
+                FROM ids i JOIN fin.open_item_allocation o ON o.tenant_id = p_tenant AND o.id = i.id CROSS JOIN LATERAL (SELECT api._ui_bill_payment(p_tenant, o.id) AS d) w WHERE w.d IS NOT NULL
     -- money a customer left (190): whose, where and when
     UNION ALL SELECT i.id, 'CUSTOMER_ADVANCE', y.name, jsonb_build_object('site_label', s.name, 'taken_at', n.actual_at)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency, 'owes', trim_scale(api._customer_owes(p_tenant, l.site_id, t.party_id, t.currency))::text) ELSE '{}'::jsonb END
@@ -246,7 +261,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','ReverseTenderAllocation','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -341,6 +356,16 @@ BEGIN
         plan := api._transform_lot_plan(p_tenant, api._transform_lot_request(q), clock_timestamp());
         -- nobody types the amount: it is what the goods that go in are worth in the books now, and it goes up to the six places an approval carries
         d := plan->>'effect_digest'; amt := trim_scale(ceil(api._ui_transform_worth(p_tenant, plan) * 1000000) * 0.000001)::text; cur := plan->>'currency';
+    ELSIF p_action = 'ReverseTenderAllocation' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a payment is taken off a bill only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        -- the request of the command: it names no review, the server finds it
+        IF q ? 'review_id' THEN RAISE EXCEPTION 'allocation_reversal_request_invalid' USING ERRCODE='23514', DETAIL='request: unknown key'; END IF;
+        q := api._allocation_reversal_request(q || jsonb_build_object('review_id', '00000000-0000-0000-0000-000000000000')) - 'review_id';
+        -- an allocation that does not exist, or of another workspace, is refused in the words of a missing right
+        IF NOT EXISTS (SELECT FROM fin.open_item_allocation x WHERE x.tenant_id = p_tenant AND x.id = (q->>'allocation_id')::uuid) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+        plan := api._allocation_reversal_plan(p_tenant, q);
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action = 'PaySupplierInCash' THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;

@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"0c9bcdc0778a15641df1cf95157c6fadd649936733865c4f4a784fc537fcba37","operations":"688a7825ca9d3c8fa98f4f550af2ed43e4f6bae85360588f99221feefe921d4a"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"c6b0acdefa0fba4b23140ffb3bf1f6aa30f29ad49788b109c09120f950bdd38a","operations":"acbd524db52e9cbddf23d1d1a377eed0e530cbb16658f7040fc970ffdf18974f"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},
@@ -264,7 +264,7 @@
   "RecordCashTender": {"fields":[["cash_shift_id","uuid",1],["order_id","uuid",3],["party_id","uuid",3],["amount","string",1],["currency","string",1],["actual_at","date-time",1],["evidence_id","uuid",1]],"operations":["b04_record_cash_tender"]},
   "RecordManualBankTender": {"fields":[["bank_account_id","uuid",1],["party_id","uuid",1],["amount","string",1],["currency","string",1],["direction","choice",1],["actual_at","date-time",1],["external_ref","string",1],["evidence_id","uuid",1]],"operations":["request_supplier_payment_approval","b04_record_manual_bank_tender"]},
   "RecordVerifiedRefund": {"fields":[["refund_id","uuid",1],["original_tender_id","uuid",1],["amount","string",1],["currency","string",1],["actual_at","date-time",1],["verified_evidence_id","uuid",1],["provider_message_id","uuid",3]],"operations":["request_advance_refund_approval","b04_record_verified_refund"]},
-  "ReverseTenderAllocation": {"fields":[["allocation_id","uuid",1],["reversal_amount","string",1],["currency","string",1],["reason","string",1],["evidence_id","uuid",1],["review_id","uuid",1],["allocation_kind","choice",1]],"operations":["b04_reverse_tender_allocation"]},
+  "ReverseTenderAllocation": {"fields":[["allocation_id","uuid",1],["reversal_amount","string",1],["currency","string",1],["reason","string",1],["evidence_id","uuid",1],["review_id","uuid",1],["allocation_kind","choice",1]],"operations":["request_payment_off_bill_approval","b04_reverse_tender_allocation"]},
   "RegisterServiceJob": {"fields":[["business_id","uuid",1],["customer_id","uuid",1],["contract_ref","uuid",1],["quote_id","uuid",3],["service_item_id","uuid",1],["job_code","string",1],["scope_id","uuid",1],["evidence_id","uuid",1]],"operations":[]},
   "GrantCustomerEntitlement": {"fields":[["customer_id","uuid",1],["subscription_id","uuid",1],["order_id","uuid",1],["capability_key","string",1],["valid_from","date-time",1],["valid_to","date-time",1],["delivery_evidence_id","uuid",1]],"operations":[]},
   "RevokeCustomerEntitlement": {"fields":[["entitlement_id","uuid",1],["reason","string",1],["effective_at","date-time",1],["review_id","uuid",1]],"operations":[]},
@@ -418,7 +418,8 @@
   "b04_reopen_period": {"action":"ReopenPeriod","fields":[]},
   "b04_recognize_receivable": {"action":"RecognizeReceivable","fields":[]},
   "b04_allocate_open_item": {"action":"AllocateOpenItem","fields":[["open_item_id","uuid",0],["tender_id","uuid",0],["amount","decimal",0],["currency","key",0]]},
-  "b04_reverse_tender_allocation": {"action":"ReverseTenderAllocation","fields":[]},
+  "request_payment_off_bill_approval": {"action":"ReverseTenderAllocation","fields":[["allocation_id","uuid",0],["reversal_amount","decimal",0],["currency","key",0],["evidence_id","uuid",0],["reason","text",0],["valid_until","instant",0]]},
+  "b04_reverse_tender_allocation": {"action":"ReverseTenderAllocation","fields":[["allocation_id","uuid",0],["reversal_amount","decimal",0],["currency","key",0],["evidence_id","uuid",0],["reason","text",0]]},
   "b04_reserve_stock": {"action":"ReserveStock","fields":[["item_id","text",1],["location_id","text",1],["qty","decimal",1],["purpose_ref","text",1],["lot_id","text",3],["expires_at","instant",3],["serial_ids","list",3]]},
   "b04_release_reservation": {"action":"ReleaseReservation","fields":[["expected_version","int",1],["reservation_id","uuid",1],["reason","text",1]]},
   "request_stock_reversal": {"action":"ReverseStockMovement","fields":[["movement_id","uuid",0],["reason","text",0],["evidence_id","uuid",0],["valid_until","instant",0]]},

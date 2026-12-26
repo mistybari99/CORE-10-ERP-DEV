@@ -435,7 +435,9 @@ const REFUSALS={
   period:'expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
-  done:'transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
+  offChanged:'ADVANCE_ACCOUNT_CHANGED',
+  offHeld:'PAYMENT_PARTIAL_REVERSAL_HELD ADVANCE_USE_REVERSAL_HELD CUSTOMER_CASH_REVERSAL_HELD PAYMENT_TENDER_LINE_HELD allocation_reversal_amount_not_enforceable allocation_reversal_of_reversal',
+  done:'allocation_reversal_already_reversed transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_of_another_site yield_reversal_evidence_unknown stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed NEGATIVE_STOCK_HELD',
   expiredLeft:'stock_only_expired_left stock_lot_expired',
@@ -599,7 +601,7 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
   expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version',
   cash_shift_id:'ap.sale.drawer',count:'ap.sale.off.title',counted:'ap.sale.counted',expected:'ap.sale.expected',difference:'ap.sale.difference',
-  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',method_version_id:'ap.method.rule',cost_evidence_ids:'ap.desk.papers'});
+  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',method_version_id:'ap.method.rule',cost_evidence_ids:'ap.desk.papers',allocation_id:'ap.desk.bill'});
 // Goods that were made: the good ones and the spoiled ones are two lists, and nobody ordered them.
 // The server keeps them in no order that says anything: they are read in this one.
 const SUBJECT_LISTS=Object.freeze({input_lines:'ap.change.in',output_lines:'ap.make.goodQty',waste_lines:'ap.make.badQty',loss_lines:'ap.change.lost'});
@@ -625,8 +627,9 @@ export function optionText({t,money,code},kind,value,currency) {
 export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\d{0,8})$/,AMOUNT:/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/,PERCENT:/^(100(\.0{1,4})?|[1-9]?\d(\.\d{1,4})?)$/})[kind]?.test(value ?? '') ?? false;
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
-const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final'];
-const SUBJECT_MONEY=['approved_limit','amount','unit_price','counted','expected'];
+// A payment comes off a bill whole: its sum is the sum asked for, and it is always a supplier's bill.
+const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final','allocation_kind'];
+const SUBJECT_MONEY=['reversal_amount','approved_limit','amount','unit_price','counted','expected'];
 export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
@@ -641,6 +644,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     // A running cost still owed has no number either: its label is what the voucher says.
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
+    if (x.kind==='BILL_PAYMENT') return [code(x.label) || publicName(x.label),publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),stamp(x.paid_at)].filter(Boolean).join(' · ');
     if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
     if (x.kind==='METHOD') return /^TransformLot\//.test(x.label ?? '') ? t('ap.method.change') : null;
     if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
@@ -685,7 +689,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
       if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
-        || object===doc && key==='amount' && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW') continue;
+        || object===doc && ['amount','reversal_amount'].includes(key) && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
       // A quantity says its unit. Without the name of the unit it is not said at all.
       const made=key==='planned_yield' && names.get(object.output_item_id)?.unit;     // a yield is counted in the unit of the good itself
@@ -749,6 +753,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
       el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     if (became) parts.push(el('p',{className:'ap-note',text:t('ap.change.askedWhy')}));
+    if (doc.allocation_id) parts.push(el('p',{className:'ap-note',text:t('ap.off.stays')}));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
     const rest=doc.allocations && decimalLess(doc.amount,decimalSum(doc.allocations.map(a=>a.amount)));
@@ -871,7 +876,7 @@ export function deskPage(ctx) {
   const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
-    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
+    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
     transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
@@ -1836,7 +1841,8 @@ export function deskPage(ctx) {
         draft.ahead ? [field('supplier',t('ap.desk.supplier'),select('supplier',state.book.suppliers.map(x=>[x.supplier_id,displayName(x.supplier_label,'ap.desk.supplier')]),'',id=>{ draft.supplier=id; void work(()=>desk.load()); })),desk.back()]
           : [...desk.suppliers('ap.desk.payWhom','owed','ap.desk.nothingOwed'),
             deskReady(catalog,'supplier_cash') ? ctx.open({...r,hub:'MONEY',screen:r.site ? 'S13' : 'B41',op:'supplier_cash',record:undefined},t('ap.read.supplier_cash')) : null,
-            state.book.suppliers?.length && state.book.shops?.length ? button('ap.desk.payAhead',()=>{ draft.ahead=true; draw(); }) : null,again()]);
+            state.book.suppliers?.length && state.book.shops?.length ? button('ap.desk.payAhead',()=>{ draft.ahead=true; draw(); }) : null,
+            deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,again()]);
       const head=el('h3',{className:'ap-h',text:desk.supplier()});
       if (!banks.length) return wrap(head,t('ap.desk.noBank'),ctx.open({...r,hub:'MONEY',screen:'B41',op:'bank_accounts',record:undefined},t('ap.read.bank_accounts')),desk.back());
       // What the bank's document says. It is registered once; a payment names it and repeats its facts.
@@ -2085,6 +2091,86 @@ export function deskPage(ctx) {
               Object.assign(state,{once:{},request:null});
             });
           })],desk.back());
+    }};
+
+  // ------------------------------------------------------------------ B41, B21: a payment that is on the wrong bill comes off it (C-263, K-145 (1))
+  // The server names every payment that stands on a bill, with the whole request. A person writes only what was wrong, another person agrees, and no money moves.
+  const offbill={
+    async load() {
+      if (!await company.find()) return;
+      const d=state.draft;
+      state.book=lists(await ask('paid_bills',{entity_id:state.entity,...(d.supplier ? {supplier_id:d.supplier} : {})},state.scope),'rows','requests','taken_back');
+      // The choice of suppliers comes from the list of all of them. It stays when the list is of one.
+      if (!d.supplier) state.payees=new Map(state.book.rows.map(x=>[x.supplier_id,displayName(x.supplier_label,'ap.desk.supplier')]));
+      if (d.request) state.request=state.book.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    // Why an approval is of no use any more: what the command itself would answer now.
+    dead:x=>useless(x) ?? (x?.why_not ? refusalText(x.why_not,has) : null),
+    how:x=>x.in_cash ? t('ap.cost.from.CASH') : code(x.bank_reference),
+    leave(more={}) { state.draft={entity:draft.entity,supplier:draft.supplier,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>offbill.load()); },
+    home:()=>button('ap.back',()=>offbill.leave()),
+    about:(x,sum)=>el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],['ap.desk.bill',desk.bill(x)],['ap.off.billAmount',x.bill_amount ? money(x.bill_amount,x.currency) : ''],
+      ['ap.off.amount',sum],[x.in_cash ? 'ap.off.how' : 'ap.desk.bankRef',offbill.how(x)],['ap.off.paidAt',stamp(x.paid_at)+' · '+t('ap.dhaka')],['ws.field.reason',x.request?.reason]])),
+    line:(x,amount,currency,...more)=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',money(amount,currency),
+      el('small',{className:'ap-card-note',text:[desk.bill(x),offbill.how(x),stamp(x.paid_at),...more].filter(Boolean).join(' · ')})],
+    ask:row=>[el('p',{className:'ap-lead',text:t('ap.off.stays')}),el('p',{className:'ap-note',text:t('ap.off.askWhy')}),
+      field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}),t('ap.off.reasonHint')),until(),
+      submit('ap.desk.ask',()=>{
+        const reason=(draft.reason ?? '').trim();
+        if (!reason) return say('ap.off.reasonHint');
+        if (!later('until')) return say('ap.desk.untilRule');
+        const input={...row.request,reason}, body=once(JSON.stringify(input),()=>({...input,valid_until:later('until')}));
+        void work(async()=>{
+          const {approval_request_id:request}=await send('request_payment_off_bill_approval',body);
+          state.draft={entity:draft.entity,supplier:draft.supplier,request};
+          state.once={};
+          await offbill.load();
+        });
+      })],
+    asked(x) {
+      const dead=offbill.dead(x), row=state.book.rows.find(y=>y.allocation_id===x.request.allocation_id), may=state.book.may?.take_back===true && on('b04_reverse_tender_allocation');
+      return wrap(offbill.about({...row,...x},money(x.request.reversal_amount,x.request.currency)),
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>offbill.load())) : null,
+          may ? submit('ap.read.b04_reverse_tender_allocation',()=>void work(async()=>{
+            state.done=await send('b04_reverse_tender_allocation',x.request,state.scope);
+            state.draft={entity:draft.entity};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        // The same payment is asked for again, with the same words in it.
+        dead && row?.request && state.book.may?.ask===true ? button('ap.desk.askNew',()=>offbill.leave({row:row.allocation_id,reason:x.request.reason})) : null,
+        offbill.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      if (state.done) return done('ap.off.done',state.done,
+        deskReady(catalog,'b04_allocate_open_item') && on('b04_allocate_open_item') ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'b04_allocate_open_item',record:undefined},t('ap.off.next')) : null,fresh('ap.read.paid_bills'));
+      if (!state.entity) return wrap(company.pick());
+      const {rows,requests,taken_back:past,may={}}=state.book, mayAsk=may.ask===true && on('request_payment_off_bill_approval');
+      const request=draft.request && state.request;
+      if (request?.request) return offbill.asked(request);
+      if (request) return wrap(waiting(request),offbill.home());
+      const row=draft.row && rows.find(x=>x.allocation_id===draft.row);
+      if (row) return wrap(offbill.about({...row,request:null},money(row.amount,row.currency)),...offbill.ask(row),offbill.home());
+      const here=x=>r.site ? x.site_id===r.site : !r.business || x.business_id===r.business;
+      const asked=openRequests(requests,'request'), busy=new Set(asked.filter(x=>!offbill.dead(x)).map(x=>x.request.allocation_id));
+      // One payment that was asked for twice stands there once: with the request that still counts.
+      const cards=asked.filter(x=>!offbill.dead(x) || !busy.has(x.request.allocation_id)), stand=rows.filter(x=>here(x) && !busy.has(x.allocation_id));
+      const gone=past.filter(here), unset=stand.some(x=>x.why_not==='ACCOUNT_ROLE_UNASSIGNED');
+      return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.off.lead')}),
+        state.payees?.size>1 ? field('supplier',t('ap.desk.supplier'),el('select',{id:'supplier',onchange:e=>offbill.leave({supplier:e.target.value || undefined})},el('option',{value:'',text:t('ap.off.all'),selected:!draft.supplier}),
+          [...state.payees].map(([id,name])=>el('option',{value:id,text:name,selected:id===draft.supplier})))) : null,
+        askedCards('ap.desk.askedPayments',cards,x=>offbill.line(x,x.request.reversal_amount,x.request.currency),x=>offbill.leave({request:x.request_id}),offbill.dead),
+        el('h3',{className:'ap-h',text:t('ap.off.which')}),
+        unset ? el('p',{className:'ap-note'},t('ap.no.account')+' ',deskReady(catalog,'account_roles') ? ctx.open({level:'o',hub:'MONEY',screen:'O23',op:'account_roles'},t('ap.role.SUPPLIER_ADVANCE')) : null) : null,
+        !mayAsk ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        stand.length ? el('ul',{className:'ap-cards'},stand.map(x=>el('li',{},x.request && mayAsk
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>offbill.leave({row:x.allocation_id})},el('span',{className:'ap-row-name'},offbill.line(x,x.amount,x.currency)))
+          : el('div',{className:'ap-row'},el('span',{className:'ap-row-name'},offbill.line(x,x.amount,x.currency))),
+          x.why_not && x.why_not!=='ACCOUNT_ROLE_UNASSIGNED' ? el('small',{className:'ap-card-note',text:t(refusalText(x.why_not,has))}) : null))) : el('p',{text:t('ap.off.none')}),
+        state.book.more_rows===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,
+        gone.length ? [el('h3',{className:'ap-h',text:t('ap.off.past')}),el('ul',{className:'ap-rows'},gone.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
+          el('small',{className:'ap-card-note',text:[desk.bill(x),offbill.how(x),stamp(x.taken_back_at)].filter(Boolean).join(' · ')}),x.reason ? el('small',{className:'ap-card-note',text:x.reason}) : null,
+          x.still_ahead ? el('small',{className:'ap-card-note',text:whole(x.still_ahead) ? t('ap.off.ahead',{amount:money(x.still_ahead,x.currency)}) : t('ap.off.used')}) : null),el('strong',{text:money(x.amount,x.currency)}))))] : null,
+        state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
     }};
 
   // Who works for the whole company reads all of it, who works at one site reads that site. Only "no right" leads to the shorter list; any other failure is said.
@@ -3052,7 +3138,8 @@ export function deskPage(ctx) {
           q=>{ making.reset({mode:'asked',open:q.work_order_id,request:q.request_id}); draw(); }),
         groups.flatMap(([word,rows])=>rows.length ? [el('h3',{className:'ap-h',text:t(word)}),el('ul',{className:'ap-cards'},rows.map(card))] : null),
         state.book.orders.length ? null : el('p',{text:t('ap.make.none')}),state.book.next_after ? button('ap.desk.more',()=>void work(making.more)) : null,
-        making.can('release','release_work_order') ? submit('ap.make.new',()=>making.leave({mode:'start'})) : null,again());
+        making.can('release','release_work_order') ? submit('ap.make.new',()=>making.leave({mode:'start'})) : null,
+        deskReady(catalog,'transformations') ? ctx.open({...r,hub:'PRODUCTION',screen:'PB3',op:'transformations',record:undefined},t('ap.read.transformations')) : null,again());
     }};
 
   // ------------------------------------------------------------------ PB3: goods that become other goods, or the same goods in another lot, without a recipe (C-038)
@@ -3071,7 +3158,8 @@ export function deskPage(ctx) {
       const taken=new Set(book.requests.filter(openRequest).map(q=>q.change?.sheet_id));
       book.sheets=book.sheets.filter(x=>!taken.has(x.sheet_id));
       state.siteScope=state.wide ? await scopeOf('SITE',site) : state.scope;
-      if (!state.draft.mode && r.op==='transform_lot' && !changing.blocked()) state.draft.mode='write';
+      // What was asked already is seen first: nobody asks for the same twice.
+      if (!state.draft.mode && r.op==='transform_lot' && !changing.blocked() && !openRequests(book.requests,'change').length) state.draft.mode='write';
     },
     async more() {
       const body=lists(await ask('transformations',{site_id:state.site,after_transformation_id:state.book.next_after},state.scope),'changes');
@@ -3125,7 +3213,7 @@ export function deskPage(ctx) {
               s ? t('ap.change.left',{n:amountOf(s.left,s.good.unit)}) : undefined),
             field(id+'qty',t('ws.field.qty')+(s ? ' · '+unitName(s.good.unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); })),drop(ins,i,'ap.change.in'));
         }),ins.length<20 && first && shelf.some(s=>s.good.base_uom_id===unit && !ins.some(x=>x.key===s.key)) ? button('ap.change.moreIn',()=>{ ins.push({}); draw(); }) : null,
-        !first ? null : !may.length ? el('p',{className:'ap-note',text:t('ap.change.nothingFits',{unit:unitName(first.good.unit)})}) : [
+        !first ? null : !may.length ? el('p',{className:'ap-note'},t('ap.change.nothingFits',{unit:unitName(first.good.unit)})+' ',deskReady(catalog,'item_settings') ? ctx.open({...r,hub:'ITEMS',screen:'B07',op:'item_settings',record:undefined},t('ap.read.item_settings')) : null) : [
           outs.map((x,i)=>{
             const g=may.find(g=>g.item_id===x.item), id='out-'+i+'-', until=g && oldest(g.item_id);
             return el('fieldset',{className:'ap-buy-line'},title('ap.change.out',outs,i),
@@ -3398,7 +3486,7 @@ export function deskPage(ctx) {
   const RULES={
     stock:{input:{},paper:{method:'MOVING_AVERAGE'},key:'stock-rule-',test:'stock.valuation.release',name:'ap.method.average',lead:'ap.method.lead',paperWhy:'ap.method.paperWhy',after:'ap.method.openingAfter',next:['OPENING','B12']},
     recipe:{input:{action_key:'PublishRecipeBOM'},paper:{},key:'recipe-rule-',test:'recipe.method.release',name:'ap.method.recipe',lead:'ap.method.recipeLead',paperWhy:'ap.method.recipePaperWhy',after:'ap.method.recipeAfter',next:['PRODUCTION','PB1']},
-    change:{input:{action_key:'TransformLot'},paper:{},key:'change-rule-',test:'transform.method.release',name:'ap.method.change',lead:'ap.method.changeLead',paperWhy:'ap.method.changePaperWhy',after:'ap.method.changeAfter',next:['PRODUCTION','PB3']}};
+    change:{input:{action_key:'TransformLot'},paper:{},key:'change-rule-',test:'transform.method.release',name:'ap.method.change',lead:'ap.method.changeLead',paperWhy:'ap.method.changePaperWhy',after:'ap.method.changeAfter',next:['PRODUCTION','PB3'],op:'transformations'}};
   const method={
     async load() {
       const get=async name=>ruleStep((await ask('method_definitions',RULES[name].input)).rows,clock());
@@ -3426,7 +3514,8 @@ export function deskPage(ctx) {
       const several=state.rules.length>1, head=[several ? field('which',t('ap.method.which'),select('which',state.rules.map(id=>[id,t(RULES[id].name)]),state.rule,id=>{ Object.assign(state,{rule:id || 'stock',draft:{},once:{},error:null}); void work(()=>method.load()); })) : null,
         el('p',{className:'ap-lead',text:t(kind.lead)}),several ? null : facts([['ap.method.rule',t(kind.name)]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
-        el('p',{text:t(kind.after)}),r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
+        el('p',{text:t(kind.after)}),kind.op && ctx.business && deskReady(catalog,kind.op) ? ctx.open({level:'b',business:ctx.business,hub:kind.next[0],screen:kind.next[1],op:kind.op},t('ap.read.'+kind.op))
+          : r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
       const list=el('ol',{className:'ap-rows'},RULE_STEPS.map((name,i)=>el('li',{className:'ap-report-row','aria-current':name===step?'step':null},
         el('strong',{text:num(i+1)+' · '+t('ap.method.'+name)}),el('span',{text:t('ap.method.'+(did[name]?'done':name===step?'now':'later'))}))));
       if (step==='drift') return wrap(...head,el('p',{className:'ap-note',role:'alert',text:t('ap.method.drift')}),again);
@@ -4164,7 +4253,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={handpay,names,chart,goods,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={handpay,offbill,names,chart,goods,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

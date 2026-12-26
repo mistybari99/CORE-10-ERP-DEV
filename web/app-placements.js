@@ -103,6 +103,9 @@ export const APP_PLACEMENTS = Object.freeze([
     request_supplier_payment_approval: 'ap.read.request_supplier_payment_approval ap.desk.ask ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt ap.desk.supplier ap.desk.payBills ap.desk.aheadFor ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B21', {
     request_advance_use_approval: 'ap.read.request_advance_use_approval ap.desk.ask ap.desk.bill ap.desk.kind.ADVANCE ap.desk.useAmount ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-off-bill', 'B41 B21', {
+    paid_bills: 'ap.read.paid_bills ap.off.lead ap.off.which ap.off.past',
+    request_payment_off_bill_approval: 'ap.read.request_payment_off_bill_approval ap.off.stays ap.desk.bill ap.off.amount ap.desk.papers ws.field.reason ws.field.valid_until ap.desk.ask'}),
   ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
     direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
     open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
@@ -343,6 +346,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   ...Object.fromEntries(['open_bank_return_advice', 'register_bank_return_advice'].map(op => [op, Object.freeze({bank_account_id: 'ap.cost.returnTo', external_ref: 'ap.desk.bankRef', amount: 'ap.cost.cameBack', currency: 'ap.cost.cameBack',
     actual_at: 'ap.cost.cameAt', expires_at: 'ap.cost.keepReturn', intent_id: 'ap.cost.keepReturn', captured_at: 'ap.cost.keepReturn'})])),
   ...Object.fromEntries(['request_expense_move_approval', 'b04_reclassify_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', expense_account_id: 'ap.cost.moveTo', reason: 'ws.field.reason'})])),
+  request_payment_off_bill_approval: Object.freeze({allocation_id: 'ap.desk.bill', reversal_amount: 'ap.off.amount', currency: 'ap.off.amount', evidence_id: 'ap.desk.papers', reason: 'ws.field.reason'}),
   request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
   ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
     intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
@@ -378,7 +382,7 @@ export const APP_SCREENS = Object.freeze({
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
   supplier_cash: group('B04', 'supplier_cash', 'PaySupplierInCash', {open_supplier_voucher: ['supplier_cash'], register_supplier_voucher: ['supplier_cash'], request_supplier_cash_approval: ['supplier_cash'], pay_supplier_in_cash: ['supplier_cash']}),
-  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
+  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   recipes: group('B04', 'recipes', 'PublishRecipeBOM', {request_recipe: ['recipes'], publish_recipe: ['recipes']}),

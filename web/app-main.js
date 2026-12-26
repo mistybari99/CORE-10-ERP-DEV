@@ -842,6 +842,9 @@ export function mountApp(root, options = {}) {
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
+  // While companies are still being read: what is in so far. It is shown only for a business that is in it, never for the board or a list.
+  let part = null;
+  const LAST='core10.root'; // The company opened last on this device. It only decides which one is read first.
   let showPlanned = false;
   try { showPlanned = localStorage.getItem('core10.planned') === '1'; } catch { /* Hidden, as by default. */ }
   const t = (k, p) => lang ? lang.t(k, p) : '';
@@ -947,18 +950,17 @@ export function mountApp(root, options = {}) {
       .map(op=>catalog.ops[op]).filter(meta=>meta?.kind==='command' && meta.outcome==='SUPPORTED' && meta.action)
       .map(meta=>meta.action))];
     if (!actions.length) return null;
-    const rows=[];
     let now;
     try {
-      for (let i=0;i<actions.length;i+=64) {
-        if (session!==client) return null;
-        const answer=await read(ws,'my_authority',{actions:actions.slice(i,i+64)},date=>{
-          const stamp=Date.parse(date), received=performance.now();
-          if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
-        });
-        if (!Array.isArray(answer.rows)) return {failed:200};
-        rows.push(...answer.rows);
-      }
+      const groups=[];
+      for (let i=0;i<actions.length;i+=64) groups.push(actions.slice(i,i+64));
+      const answers=await Promise.all(groups.map(group=>read(ws,'my_authority',{actions:group},date=>{
+        const stamp=Date.parse(date), received=performance.now();
+        if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
+      })));
+      if (session!==client) return null;
+      if (answers.some(answer=>!Array.isArray(answer.rows))) return {failed:200};
+      const rows=answers.flatMap(answer=>answer.rows);
       return {rows,now};
     } catch(e) { return failureOf(e); }
   }
@@ -994,10 +996,38 @@ export function mountApp(root, options = {}) {
   function capability(ws,row,r) {
     return screenCapability(data.catalogs.get(ws.tenant_id),row,context(ws,r));
   }
+  // Everything the pages know of the companies in the list.
+  function facts(list) {
+    for (const {catalog} of list) for (const meta of Object.values(catalog?.ops ?? {}))
+      if (meta.action) actionNames.add(meta.action);
+    const read = list.filter(p => Array.isArray(p.parts.hierarchy?.rows));
+    const hier = list.map(p => p.parts.hierarchy);
+    return { initial:new Map(list.map(p=>[p.ws.tenant_id,p.parts])),
+      markers:new Map(list.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+      parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
+        .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
+      catalogs: new Map(list.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
+      companies: list.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
+        .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
+      figures: {
+        hierarchy: countFigure(hier),
+        available: availableCommands(list.map(p => p.catalog)),
+        businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
+        sites: countFigure(hier, r => r?.kind === 'SITE'),
+        company: countFigure(list.map(p => p.parts.status)),
+        reviews:{kind:'pending'},requests:{kind:'pending'},
+      } };
+  }
+  const holds = (owner,r) => {
+    const b=r.level!=='o' && owner.businesses.find(x=>x.id===r.business);
+    return !!b && (!r.site || b.sites.some(x=>x.id===r.site));
+  };
   async function load() {
     const mine = ++version;
+    let first=data && findBusiness(parseRoute(location.hash))?.workspace.tenant_id;
+    try { first ||= localStorage.getItem(LAST); } catch { /* The order the server gave. */ }
     invalidateReads();
-    loading = true; failed = null; data = null;
+    loading = true; failed = null; data = null; part = null;
     if (lang) draw();
     else if (options.loadingText) {
       root.hidden=false;
@@ -1005,8 +1035,9 @@ export function mountApp(root, options = {}) {
     }
     const texts=loadBundles().catch(()=>null);
     try {
-      const roots = session.workspaces.filter(w => w.scope_kind === 'TENANT');
-      // One catalog per root, at most two roots and two dependent reads
+      const roots = session.workspaces.filter(w => w.scope_kind === 'TENANT')
+        .sort((a,b)=>(b.tenant_id===first)-(a.tenant_id===first));
+      // One catalog per root, at most three roots and two dependent reads
       // per root in progress. A failed catalog cannot trigger probes.
       const per=roots.map(ws=>({ws,catalog:null,catFail:null,parts:{}}));
       async function eachRoot(work) {
@@ -1014,16 +1045,32 @@ export function mountApp(root, options = {}) {
         async function worker() {
           while (mine===version && next<per.length) await work(per[next++]);
         }
-        await Promise.all([worker(),worker()]);
+        await Promise.all([worker(),worker(),worker()]);
       }
-      async function part(p,op) {
+      async function readOne(p,op) {
         const meta=p.catalog?.ops?.[op];
         p.parts[op]=p.catFail ?? (meta?.kind==='read' && opState(p.catalog,op)==='LIVE'
           ? await readPart(p.ws,op) : 'off');
       }
+      // The page of one business does not wait for the other companies. A company that could not be read counts only at the end.
+      const come=async p=>{
+        p.done=true;
+        const labels=await texts;
+        if (mine!==version || !labels || per.every(x=>x.done)) return;
+        const now=facts(per.filter(x=>x.done && Array.isArray(x.parts.hierarchy?.rows) && Array.isArray(x.parts.status?.rows)));
+        part=Object.assign(part ?? blank(),now);
+        if (data) picker?.arrived?.();
+        else if (holds(part,parseRoute(location.hash))) {
+          if (!lang) lang=createLanguage(labels,profile);
+          data=part;
+          draw();
+        }
+      };
+      const blank=()=>({scopedReads:new Map(),authorities:new Map(),reports:new Map(),actions:new Map(),lists:new Map()});
       await eachRoot(async p=>{
         try { p.catalog=await read(p.ws,'catalog'); } catch(e) { p.catFail=failureOf(e); }
-        if (mine===version) await Promise.all([part(p,'hierarchy'),part(p,'status')]);
+        if (mine===version) await Promise.all([readOne(p,'hierarchy'),readOne(p,'status')]);
+        if (mine===version) await come(p);
       });
       if (mine!==version) return;
       const labels=await texts;
@@ -1033,29 +1080,11 @@ export function mountApp(root, options = {}) {
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
       else {
-        for (const {catalog} of per) for (const meta of Object.values(catalog?.ops ?? {}))
-          if (meta.action) actionNames.add(meta.action);
-        const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
-        const hier = per.map(p => p.parts.hierarchy);
-        data = { initial:new Map(per.map(p=>[p.ws.tenant_id,p.parts])), scopedReads:new Map(),
-          authorities:new Map(), reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
-          parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
-            .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
-          catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
-          companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
-            .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
-          figures: {
-            hierarchy: countFigure(hier),
-            available: availableCommands(per.map(p => p.catalog)),
-            businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
-            sites: countFigure(hier, r => r?.kind === 'SITE'),
-            company: countFigure(per.map(p => p.parts.status)),
-            reviews:{kind:'pending'},requests:{kind:'pending'},
-          } };
-        const owner=data;
+        const shown=!!data, owner=data=Object.assign(part ?? blank(),facts(per));
+        part=null;
         owner.loadCounts=()=>{
           owner.loadCounts=null;
-          void eachRoot(p=>Promise.all([part(p,'reviews'),part(p,'my_requests')])).then(()=>{
+          void eachRoot(p=>Promise.all([readOne(p,'reviews'),readOne(p,'my_requests')])).then(()=>{
             if (mine!==version || owner!==data) return;
             owner.figures.reviews=countFigure(per.map(p=>p.parts.reviews),undefined,ROW_CAP);
             owner.figures.requests=countFigure(per.map(p=>p.parts.my_requests),
@@ -1064,9 +1093,12 @@ export function mountApp(root, options = {}) {
             owner.updateCounts=null;
           });
         };
+        // What a person is writing on the page stays: only the list of places learns of the rest.
+        if (shown) { loading=false; picker?.arrived?.(); return; }
+        if (owner.dirty) { void load(); return; }
       }
-    } catch (e) { if (mine === version) failed = failureOf(e); }
-    finally { if (mine === version) { loading = false; draw(); } }
+    } catch (e) { if (mine === version) { part=null; failed = failureOf(e); } }
+    finally { if (mine === version && loading) { loading = false; draw(); } }
   }
   const refresh = () => { if (session) void load(); };
 
@@ -1220,13 +1252,14 @@ export function mountApp(root, options = {}) {
           el('details',{open:!!query || b.id===r.business || data.businesses.length===1},
             el('summary',{text:t('ap.count.sites',{n:sites.length})}),sites) : null));
       }
+      if (part) groups.push(el('p',{role:'status',text:t('ap.loading')}));
       results.replaceChildren(...(groups.length ? groups : [el('p',{role:'status',text:t('ap.empty')})]));
     }
     modal.append(el('div',{className:'ap-place-top'},el('h2',{text:heading}),
       el('button',{type:'button',className:'ap-button',text:t('ap.pick.close'),onclick:close})),
       search,choice({level:'o'},t('ap.board.title'),null,r.level==='o'),results);
     render();
-    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw};
+    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw,arrived:render};
     modal.addEventListener('close',()=>{
       modal.remove();
       if (picker!==open) return;
@@ -2424,7 +2457,7 @@ export function mountApp(root, options = {}) {
             el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
-            rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+            rights.length>1 && !whole && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
           whole ? el('button',{type:'button',className:main,text:t('ap.home.giveJob',{job:t('ap.job.'+whole)}),onclick:()=>openJob(ws,b,{id:give.to_id,kind:whole,site:rights.find(x=>x.place_kind==='SITE')?.place_id})}) : null,
           grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
       }));
@@ -3587,7 +3620,7 @@ export function mountApp(root, options = {}) {
     // Several rights of one job are given on one page. The form below stays for a single right.
     const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
-      reload:()=>{ cache.delete(key); draw(); },changed:()=>{
+      reload:()=>{ cache.delete(key); draw(); },home:business=>{ cache.delete(key); go({level:'b',business}); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
@@ -4009,6 +4042,8 @@ export function mountApp(root, options = {}) {
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
+        // The business of this page, or the only one of the company.
+        business:r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id)),
         entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id).flatMap(x=>x.sites ?? []),
         attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
         open:(route,text)=>link(route,'ap-button',text),go:route=>{ location.hash=routeHash(route); }});
@@ -4186,6 +4221,7 @@ export function mountApp(root, options = {}) {
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
         renderedWorkspace = b.workspace;
+        try { localStorage.setItem(LAST,b.workspace.tenant_id); } catch { /* This visit only. */ }
         const place = [displayName(b.name,'ap.screen.B01'),s && displayName(s.name,'ap.site')].filter(Boolean).join(' · ');
         page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
@@ -4228,21 +4264,23 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('hashchange', () => {
     const next=parseRoute(location.hash);
     const contextKey=listContext(next);
-    if (data && data.listContext!==contextKey) {
-      data.lists.clear();
-      data.listContext=contextKey;
+    const kept=part ?? data;
+    if (kept && kept.listContext!==contextKey) {
+      kept.lists.clear();
+      kept.listContext=contextKey;
     }
     // The home is read anew each time it is opened: a step may have been done in between.
-    if (data) { delete data.ledgerView; delete data.homes; }
+    if (kept) { delete kept.ledgerView; delete kept.homes; }
     routeReads.abort();
     routeReads=new AbortController();
     pending.clear();
-    for (const [key,entry] of data?.lists ?? []) if (entry.signal?.aborted) data.lists.delete(key);
+    for (const [key,entry] of kept?.lists ?? []) if (entry.signal?.aborted) kept.lists.delete(key);
     // Re-check permissions and fresh approvals on re-entry. Preserve pending writes and their receipts.
-    for (const [key,entry] of data?.publications ?? []) {
-      if (!entry.busy && !entry.done && !entry.loading) data.publications.delete(key);
+    for (const [key,entry] of kept?.publications ?? []) {
+      if (!entry.busy && !entry.done && !entry.loading) kept.publications.delete(key);
     }
-    if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
+    if (part) data=holds(part,next) ? part : null;
+    if (kept?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {
     connect(next) {
@@ -4251,10 +4289,11 @@ export function mountApp(root, options = {}) {
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && workspaceKey(was)===workspaceKey(session)) {
-        if (loading) return;
         if (data) { draw(); return; }
+        if (loading) return;
       }
-      invalidateReads(); loading=false; data = null; failed = null; ++version;
+      if (!next) try { localStorage.removeItem(LAST); } catch { /* Nothing was kept. */ }
+      invalidateReads(); loading=false; data = null; part = null; failed = null; ++version;
       if (session && profile) void load(); else draw();
     },
     async setProfile(id) {

@@ -55,7 +55,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)',record_cash_handover:'api.record_cash_handover(text,uuid,jsonb,text)',
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
-  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
+  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',reverse_tender_allocation:'api.reverse_tender_allocation(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
   reclassify_operating_expense:'api.reclassify_operating_expense(text,uuid,jsonb,text)',
   reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)',
   withdraw_purchase_slip:'api.withdraw_purchase_slip(text,uuid,jsonb,text)'};
@@ -83,6 +83,8 @@ const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations,...(i.site_id===undefined?{}:{site_id:i.site_id})});
+// what a payment paid of a supplier's bill: the kind is always this one, a customer's order line is HELD in the command
+const offBillOf=(i:In)=>({allocation_id:i.allocation_id,reversal_amount:i.reversal_amount,currency:i.currency,reason:i.reason,evidence_id:i.evidence_id,allocation_kind:'FIN_OPEN_ITEM'});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
 // the bank's document of money that came back (211): the same facts, a kind of its own
 const returnOf=(i:In)=>{const body=JSON.stringify({schema:'k185.bank-return-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
@@ -102,7 +104,7 @@ const takeBackOf=(i:In)=>({expense_voucher_id:i.expense_id,reason:i.reason,...sa
 const movedOf=(i:In)=>({expense_voucher_id:i.expense_id,expense_account_id:i.expense_account_id,reason:i.reason});
 const voucherOf=(i:In)=>{const body=JSON.stringify({schema:'c10.expense-voucher.synthetic.r1',label:'SYNTHETIC expense voucher (NOT OPERATIONAL)',request:spentOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
-// K-212 (248): the voucher of a supplier paid out of a drawer, made the same way.
+// K-212 (252): the voucher of a supplier paid out of a drawer, made the same way.
 const cashPaidOf=said('site_id','custodian_id','party_id','amount','currency','actual_at','allocations');
 const supplierVoucherOf=(i:In)=>{const body=JSON.stringify({schema:'k212.supplier-cash-voucher.synthetic.r1',label:'SYNTHETIC voucher of a supplier paid in cash (NOT OPERATIONAL)',request:cashPaidOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -264,6 +266,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.po_id as string|undefined)??null}::uuid,${(i.after_match_id as string|undefined)??null}::uuid) AS r`).r,
   bank_accounts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_bank_accounts(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_payment_desk:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_payment_desk(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
+    ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
+  paid_bills:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_paid_bills(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_bills:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_bills',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
@@ -580,7 +584,9 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_manual_bank_tender:native('record_manual_bank_tender',paymentOf),
   request_advance_use_approval:askApproval('AllocateOpenItem',useOf),
   b04_allocate_open_item:native('allocate_open_item',useOf),
-  // K-212 (248): a supplier's bills paid out of a drawer
+  request_payment_off_bill_approval:askApproval('ReverseTenderAllocation',offBillOf),
+  b04_reverse_tender_allocation:native('reverse_tender_allocation',offBillOf),
+  // K-212 (252): a supplier's bills paid out of a drawer
   open_supplier_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SUPPLIER_CASH',intent_key:k,target_key:'supplier_cash_payment',version_key:'k212-r1',target_digest:supplierVoucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
   register_supplier_voucher:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=supplierVoucherOf(i),tenant=t.toLowerCase();
@@ -696,6 +702,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],
+  paid_bills:['api.ui_paid_bills'],request_payment_off_bill_approval:['api.request_effect_review','api.reverse_tender_allocation'],b04_reverse_tender_allocation:['api.reverse_tender_allocation'],
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
 

@@ -1,4 +1,4 @@
-// A supplier's bills paid in cash out of a drawer (PaySupplierInCash, C10-PURCHASE's 248; Center K-212, K-145 (4), K-155 (8), K-162 (3), K-168 (4)). From the voucher to the books through
+// A supplier's bills paid in cash out of a drawer (PaySupplierInCash, C10-PURCHASE's 252; Center K-212, K-145 (4), K-155 (8), K-162 (3), K-168 (4)). From the voucher to the books through
 // the production route, as the restricted application login, in a throwaway synthetic database. Checked here:
 //   * one read gives a shop its suppliers, bills and running drawers, and never what a drawer holds; a bill of another shop is not among them;
 //   * the voucher, the approval and the payment say the same thing; what stands against an approval is said before somebody tries;
@@ -169,6 +169,10 @@ async function exercise(socketDir,database) {
     // a second payment, agreed to as well: it wants 100 of the water bill, of which only 70 will be open
     const B1=await file('manager',pay('100',[[water,'100']],{actual_at:now(-80)})),b1=await asked(B1);await reviewBy('rev2',b1);assert.deepEqual((await mine())[b1],['APPROVED',true,false,null]);
 
+    // the read is one transaction: when it is over inside a longer one, it holds none of the locks of the plan
+    await H.as('manager',async tx=>{const [{r}]=await tx`SELECT api.ui_supplier_cash(${S('manager')},${A.T}::uuid,${one.scope}::uuid,${one.id}::uuid,NULL::uuid) r`;assert.equal(r.requests.length,3);
+      const [{n}]=await admin`SELECT count(*)::int n FROM pg_locks l WHERE l.locktype='advisory' AND l.mode='ExclusiveLock' AND l.pid=ANY(SELECT a.pid FROM pg_stat_activity a WHERE a.state='idle in transaction')`;assert.equal(n,0,'locks kept by a read');});
+
     // ======================================================================== the payment
     await quiet(async()=>{for(const who of ['till','clerk','buyer','nobody','outsider','manager2'])assert.equal((await give(A1,who)).status,403,who);});
     const k=key('give'),r1=await give(A1,'manager',k);assert.equal(r1.status,200,JSON.stringify(r1.body));
@@ -181,6 +185,9 @@ async function exercise(socketDir,database) {
     await quiet(async()=>refused(give(B1),422,'supplier_payment_over_allocated'));
     const report=(await read('maker','supplier_payments',{business_id:business},A.R)).rows;
     assert.deepEqual(report.map(r=>[r.kind,r.amount.replace(/[.]0+$/,''),r.bank_reference,r.in_cash]).sort(),[['PAYMENT','300',null,true],['PAYMENT','50',null,true]]);
+
+    // the page of payments on a wrong bill (C-263) has it too, and says it came out of a drawer
+    assert.deepEqual((await read('maker','paid_bills',{entity_id:entity},leaf)).rows.map(r=>[r.label??r.description,r.amount,r.bank_reference,r.in_cash]).sort(),[['Synthetic rent','300',null,true],['Synthetic water','50',null,true]]);
 
     // ======================================================================== more than the bills: it stays with the supplier
     const more=await file('manager',pay('100',[[water,'70']],{actual_at:now(-50)}));

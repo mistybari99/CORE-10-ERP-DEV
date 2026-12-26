@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "0c9bcdc0778a15641df1cf95157c6fadd649936733865c4f4a784fc537fcba37",
- "inputs": 315,
- "app_places_sha256": "a9a64fc62dafac8187a6f07d95ed369a947b171b8ad0f58958a4a2992382f1b3",
+ "source_sha256": "c6b0acdefa0fba4b23140ffb3bf1f6aa30f29ad49788b109c09120f950bdd38a",
+ "inputs": 319,
+ "app_places_sha256": "6636031c699954c1f664d1257ddc9a45a79751b4157dced605eec5c5b10adb5b",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 313,
-  "covered": 313,
-  "held": 83,
-  "gap_functions": 121
+  "ops": 315,
+  "covered": 315,
+  "held": 82,
+  "gap_functions": 120
  },
  "ops": [
   {
@@ -7806,12 +7806,120 @@
    "covered": true
   },
   {
+   "op": "paid_bills",
+   "route": "POST /api/v1/workspace/paid_bills",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_paid_bills",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.paid_bills",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-off-bill.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_payment_off_bill_approval",
+   "route": "POST /api/v1/workspace/request_payment_off_bill_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseTenderAllocation",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_payment_off_bill_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.stays",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bill",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-off-bill.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_reverse_tender_allocation",
    "route": "POST /api/v1/workspace/b04_reverse_tender_allocation",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "ReverseTenderAllocation",
-   "held_reason": "ALLOCATION_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -7820,21 +7928,17 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.reverse_tender_allocation",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_reverse_tender_allocation",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.ALLOCATION_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -16130,10 +16234,6 @@
   },
   {
    "function": "api.recognize_receivable",
-   "migration": "087_b04_fin_open_items.sql"
-  },
-  {
-   "function": "api.reverse_tender_allocation",
    "migration": "087_b04_fin_open_items.sql"
   },
   {
