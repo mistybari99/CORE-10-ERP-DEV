@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "bdc9a5a4c6be62c287d0521d424f43d635206be8ae8bd114f406ee4f5d852cd0",
- "inputs": 260,
+ "source_sha256": "8d7b68a693cb82f2dc40f3846c093e5a665891b4b1c341bca263b9f778c6200c",
+ "inputs": 261,
  "app_places_sha256": "f04c18a15debc851c290f1bc0e9ccb04654a13c3a6d7fa9df27ffdbd6b680eed",
  "viewports": [
   320,
@@ -24,7 +24,7 @@
   "ops": 261,
   "covered": 261,
   "held": 86,
-  "gap_functions": 123
+  "gap_functions": 125
  },
  "ops": [
   {
@@ -13216,6 +13216,14 @@
   {
    "function": "api.purchase_slip_withdrawal",
    "migration": "195_b04_eng_slip_withdraw.sql"
+  },
+  {
+   "function": "api.publish_recipe_bom",
+   "migration": "196_b05_mfg_recipe_bom.sql"
+  },
+  {
+   "function": "api.recipe_bom_versions",
+   "migration": "196_b05_mfg_recipe_bom.sql"
   }
  ]
 }

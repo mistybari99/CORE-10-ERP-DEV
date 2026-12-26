@@ -1814,7 +1814,8 @@
    "192_b05_ui_customer_advance.sql",
    "193_b05_com_return_slip_number.sql",
    "194_b04_eng_lot_date.sql",
-   "195_b04_eng_slip_withdraw.sql"
+   "195_b04_eng_slip_withdraw.sql",
+   "196_b05_mfg_recipe_bom.sql"
   ],
   "violations": [],
   "changed": {
@@ -2342,6 +2343,9 @@
    ],
    "195_b04_eng_slip_withdraw.sql": [
     "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)"
+   ],
+   "196_b05_mfg_recipe_bom.sql": [
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -6303,7 +6307,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1593",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10405,7 +10409,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1593",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,

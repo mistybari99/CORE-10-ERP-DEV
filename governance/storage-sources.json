@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 85,
+    "count": 86,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1815,6 +1815,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-slip-withdraw-postgres.mjs"
+        ]
+      },
+      "mfg.bom_line": {
+        "migration": "migrations/196_b05_mfg_recipe_bom.sql",
+        "line": 104,
+        "purpose": "The materials of one list: one append-only row per input with its item, quantity, unit and the same quantity in the item's base unit",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-150 (1) (ruled 2026-12-24): a new table mfg.bom_line, because no Master table holds the input lines of a recipe",
+          "C-211 PublishRecipeBOM r1, K-1 iam.grantable_action registry row SUPPORTED at birth, synthetic marker required"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.publish_recipe_bom"
+        ],
+        "sole_writer": "api.publish_recipe_bom",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-recipe-postgres.mjs"
         ]
       }
     }
