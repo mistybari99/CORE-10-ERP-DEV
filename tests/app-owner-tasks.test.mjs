@@ -47,7 +47,7 @@ START=r"""async ([catalog,lang])=>{
     asked.push(op);
     if(op===world.lost) throw Error('no answer');
     if(op===world.refused) return {status:403,body:{code:'not_authorized'}};
-    if(op===world.slow) await new Promise(resolve=>{ window.release=()=>{ world.slow=null; resolve(); }; });
+    if(op===world.slow) await new Promise(resolve=>{ const others=window.release; window.release=()=>{ world.slow=null; others?.(); resolve(); }; });  // the menu asks its questions at once
     if(op==='my_authority') return {status:200,date:'Thu, 24 Dec 2026 00:00:00 GMT',body:{rows:input.actions.map(action_key=>({action_key,allowed:world.allow.includes(action_key),fact:world.allow.includes(action_key)?'ROOT_ALLOW_FACT':'DENY_FACT',valid_to:ends[action_key]??null}))}};
     if(catalog.ops[op]?.kind!=='read') throw Error('a list never writes');
     return {status:200,body:{as_of:at,complete:true,rows:op==='status'?[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]
