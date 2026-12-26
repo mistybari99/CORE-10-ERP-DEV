@@ -1820,7 +1820,8 @@
    "198_b05_mfg_yield.sql",
    "199_b05_mfg_transform.sql",
    "200_b05_mfg_undo.sql",
-   "201_b04_eng_account_names.sql"
+   "201_b04_eng_account_names.sql",
+   "202_b04_eng_approver_current.sql"
   ],
   "violations": [],
   "changed": {
@@ -2367,7 +2368,10 @@
     "api._work_order_state(p_tenant uuid, p_order uuid)",
     "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ],
-   "201_b04_eng_account_names.sql": []
+   "201_b04_eng_account_names.sql": [],
+   "202_b04_eng_approver_current.sql": [
+    "pol.effect_approval_valid(p_tenant uuid, p_scope uuid, p_action text, p_request uuid, p_effect_digest text, p_amount text, p_currency text, p_policy uuid, p_actor uuid, p_expiry_minutes integer, p_independent boolean, p_at timestamp with time zone)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -11531,6 +11535,17 @@
    "AN-07": "PASS",
    "AN-08": "PASS",
    "AN-09": "NOT_RUN"
+  },
+  "b04_ac_postgres": "pass",
+  "b04_ac_not_run": {},
+  "b04_ac_cases": {
+   "AC-01": "PASS",
+   "AC-02": "PASS",
+   "AC-03": "PASS",
+   "AC-04": "PASS",
+   "AC-05": "PASS",
+   "AC-06": "PASS",
+   "AC-07": "PASS"
   }
  },
  "b05_slices_postgres": {
