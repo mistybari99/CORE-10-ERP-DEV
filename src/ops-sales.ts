@@ -40,6 +40,8 @@ export const SALES_OPS = {
   // S12 (177, 179): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
   sales_counter:R({business_id:'uuid',site_id:'uuid',find:'text?'}),
   sale:R({order_id:'uuid'}),
+  // S13, B43 (209): one shop and one business day: drawers, sales, cash, stock and what is still open. Closing a day is this read and the count of each drawer.
+  shop_day:R({business_id:'uuid',site_id:'uuid',day:'date?'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),
     requiresReads:['sales_counter']},
   // B31 (187, 188): the slip the customer signed, where the business asks for one: opened and registered before the approval is asked for. It names the whole

@@ -67,7 +67,7 @@ SCRIPT=r"""async(before)=>{
         withdrawn:(world.gone??[]).filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
         more_slips:!!world.many,suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
-        requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
+        requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED','ASK_AGAIN'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
     withdraw_purchase_slip:({slip_id,reason},scope)=>{
@@ -261,6 +261,18 @@ with sync_playwright() as p:
     expect(page.locator('#line-1-qty')).to_have_value('০.৫')
     expect(page.locator('#line-1-place')).to_have_value(ids['ROOM'])
     expect(page.locator('#bought')).to_have_value('2026-12-24T09:30')
+    tap('ap.back')
+    # Approved by somebody who may no longer approve (K-195 (5)): it says so, cannot be finished, and the slip can be asked for again.
+    page.evaluate("world.state='ASK_AGAIN'")
+    fresh()
+    expect(page.locator('.ap-desk-asked .ap-chip')).to_have_text(w('ap.desk.asked.ASK_AGAIN'))
+    expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askAgain'))
+    expect(page.locator('.ap-order')).to_have_count(2)      # the request, and the slip that is free again
+    page.locator('.ap-desk-asked button').click()
+    says('ap.desk.askAgain')
+    expect(page.get_by_role('button',name=w('ap.desk.savePurchase'),exact=True)).to_have_count(0)
+    tap('ap.buy.change')
+    expect(page.locator('#line-1-qty')).to_have_value('০.৫')
     tap('ap.back')
     # Refused by the other person: nothing waits any more, and the slip can be used again.
     page.evaluate("world.state='REJECTED'")

@@ -3,7 +3,8 @@ screens against the REAL app, route, adapter, UI-09 read and the merged 050/051 
 (ui/tests/ui-live-server.mjs: the synthetic manager has added one company, one business, two sites (one paused) and one place through the
 console route). SYNTHETIC data only.
   UH-05 the screen in all three languages: the open site (Active, with pause, close and add-a-place), the paused site (with reopen, not
-        pause), the business (with open-a-site) and the company with its currency; a member without any of the actions is told so.
+        pause), the business (with open-a-site) and the company with its currency; a member without any work is told so, and one who only
+        writes down papers reads the business and its sites, no place inside, and may do none of the actions.
   UH-06 open a site through the screen: nothing is sent while a field is missing; with name, code, type and "now" the new site is listed as
         Active and the receipt stays in view; then the paused site is reopened with the check record and one settling record picked from the
         server's list, and it is listed as Active.
@@ -87,10 +88,22 @@ try:
                 o[lang] = main.inner_text()
                 shot(page, f'{lang}-48-business')
                 page.close()
+            nobody = open_page('viewer')     # a member who has no work here
+            screen(nobody, 'business')
+            expect(nobody.locator('#workspace .ws-bad[role=alert]')).to_have_count(1)
+            expect(nobody.locator('#workspace')).not_to_contain_text('Synthetic Main Branch')
+            o['nobody'] = nobody.locator('#workspace .ws-bad[role=alert]').inner_text()
+            nobody.close()
+            # Who writes down papers finds the business they work in and its sites (228), and nothing more: no place inside a site, and every action refused.
             staff = open_page('staff')
             screen(staff, 'business')
-            expect(staff.locator('#workspace .ws-bad[role=alert]')).to_have_count(1)
-            o['staff'] = staff.locator('#workspace .ws-bad[role=alert]').inner_text()
+            for name in ('Synthetic Corner Shop', 'Synthetic Main Branch · MAIN', 'Synthetic Lake Road Branch · LAKE'):
+                expect(row(staff, name)).not_to_have_count(0)
+            expect(staff.locator('#workspace')).not_to_contain_text('SHELF-A')
+            expect(staff.locator('#workspace')).to_contain_text('Your authority here: 0 actions allowed')
+            cards = staff.locator('#workspace details.ws-action')
+            assert cards.count() > 0 and cards.filter(has_text=W('ws.outcome.NOT_ALLOWED', 'EN')).count() == cards.count(), cards.all_inner_texts()
+            o['staff'] = f'{cards.count()} actions, none allowed'
             staff.close()
         test('UH-05', ue05)
 

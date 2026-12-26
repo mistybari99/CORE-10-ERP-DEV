@@ -3561,7 +3561,7 @@ export function mountApp(root, options = {}) {
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
     const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
-    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,
+    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
       reload:()=>{ cache.delete(key); draw(); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
@@ -3890,7 +3890,7 @@ export function mountApp(root, options = {}) {
       const part=cache.get(key), view=editors.get('buying')?.subjectView;
       box.replaceChildren(part?.failed===403 ? el('p',{className:'ap-note',role:'note'},t('ap.desk.paperVoters'),info(['HTTP 403',part.code].filter(Boolean).join(' · ')))
         : part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
-        : part?.body && view ? view({el,t,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
+        : part?.body && view ? view({el,t,profile,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
           stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
           actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));
     };
@@ -3978,7 +3978,7 @@ export function mountApp(root, options = {}) {
       const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;
       if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
-      return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
+      return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),

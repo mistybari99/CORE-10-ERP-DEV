@@ -2,6 +2,7 @@ import {R,C,H} from './ops-spec.ts';
 
 // One step of a drawer: a count is said when it is opened and closed, and may be said with a hold; a release names the drawer.
 const drawerStep={site_id:'uuid',custodian_id:'uuid',action:['OPEN','CLOSE','HOLD','RELEASE'],actual_at:'instant',counted_amount:'decimal?',currency:'key',cash_shift_id:'uuid?'} as const;
+const countedDrawer={site_id:'uuid',custodian_id:'uuid',cash_shift_id:'uuid',currency:'key',actual_at:'instant',sheet_id:'uuid'} as const;
 // The bills a payment names, checked before any database call: each once, with a decimal amount above zero. Empty is refused (a payment without a bill is HELD).
 export function validPaymentLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   if(!Array.isArray(value)||value.length>1000)return false;
@@ -58,11 +59,14 @@ export const PAYMENTS_OPS = {
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
   // S13 (150, 152, 179): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
-  // POST_DIFFERENCE is not offered here: it needs an approval of its own.
+  // POST_DIFFERENCE has operations of its own (below): it needs an approval.
   cash_drawers:R({business_id:'uuid',site_id:'uuid'}),
   open_cash_sheet:{...C('OpenEvidenceIntent',{...drawerStep,expires_at:'instant'}),requiresReads:['cash_drawers']},
   register_cash_sheet:{...C('RegisterCashCountEvidence',{...drawerStep,intent_id:'uuid',captured_at:'instant'}),requiresReads:['cash_drawers']},
   b04_manage_cash_shift:{...C('ManageCashShift',{...drawerStep,sheet_id:'uuid'}),requiresReads:['cash_drawers']},
+  // K-206 (5) (210): what was counted too much or too little goes into the books. The read gives these fields of the count; a person only confirms.
+  request_cash_difference_approval:{...C('ManageCashShift',{...countedDrawer,valid_until:'instant'}),requiresReads:['cash_drawers']},
+  b04_post_cash_difference:{...C('ManageCashShift',countedDrawer),requiresReads:['cash_drawers']},
   // S13 (152, 200): cash handed over. Its paper is a count sheet too, opened and registered with the same facts; one of the two holders records it.
   open_handover_sheet:{...C('OpenEvidenceIntent',{...handover,expires_at:'instant'}),requiresReads:['cash_drawers']},
   register_handover_sheet:{...C('RegisterCashCountEvidence',{...handover,intent_id:'uuid',captured_at:'instant'}),requiresReads:['cash_drawers']},

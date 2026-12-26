@@ -681,6 +681,8 @@ export const JOBS=Object.freeze({
     SITE:'SwitchContext CommitOrder RecordCashTender ManageCashShift RegisterCashCountEvidence RecordCashHandover OpenEvidenceIntent CancelOrder AcceptReturn RegisterSaleReturnEvidence RecordVerifiedRefund AllocateOpenItem',
     TENANT:'RegisterParty CancelOrder AcceptReturn'}),
   PRICES:Object.freeze({BUSINESS:'SwitchContext SetSalesSettings PreparePriceList ApprovePrice'}),
+  // Whoever sent goods may not take them in (W-03), so somebody at the other shop gets this. The page writes the paper and the receipt in one press: both rights belong to it.
+  RECEIVER:Object.freeze({SITE:'SwitchContext ConfirmReceipt OpenEvidenceIntent RegisterStockSheetEvidence'}),
 });
 // The rights of a job that this server can give, at the places of the chosen shop.
 export function jobRights(job,site,data,root) {
@@ -698,20 +700,28 @@ export function jobSheet(ctx) {
   // Who approves in the demo cannot also sell: the server then holds the next change of the demo's people.
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
   const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
-  const key=x=>x.place_id+' '+x.action_key, has=x=>job.done?.has(key(x)) || job.held?.has(key(x)), left=rights.filter(x=>!has(x));
-  // What this person holds there already is not given twice. A list that does not open leaves the question to the server.
+  job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
+  // What this person holds there already is not given twice, unless it ends before the day that is chosen: then it is given for longer. The last day may differ by hours.
+  // A right that is barred stays barred whatever is given (051), so it is said and not given. A list that does not open leaves the question to the server.
+  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(x.kind+' '+x.action_key);
+  const has=x=>!barred(x) && ends(x)>=(+(ctx.dhakaInstant(job.until) ?? 0))-864e5, toGive=()=>rights.filter(x=>!has(x) && !barred(x)), left=toGive(), stopped=rights.filter(barred);
   async function look() {
     const mine=job.serial=(job.serial ?? 0)+1;
-    Object.assign(job,{held:null,done:new Set(),error:null});
+    Object.assign(job,{held:null,barred:null,error:null});
     if (!rightsNow().length) return redraw();
     job.loading=true; redraw();
-    const held=new Set();
-    await Promise.all([...new Set(rightsNow().map(x=>x.place_id))].map(async place=>{
-      const rows=place===ws.scope_id ? data.staff : await readAt(place).catch(()=>[]);
-      for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.effect==='ALLOW' && x.state==='CURRENT') held.add(place+' '+x.action_key);
+    const held=new Map(), bars=new Set(), here=sites.find(x=>x.scope_id===job.site), place=(kind,id)=>data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+    // A bar higher up counts below it too: the shop stands under its business, its company and the whole workspace.
+    const chain=[['SITE',here.scope_id],['BUSINESS',place('BUSINESS','business_id')],['ENTITY',place('ENTITY','entity_id')],['TENANT',ws.scope_id]].filter(x=>x[1]);
+    await Promise.all(chain.map(async([kind,id],depth)=>{
+      const rows=kind==='TENANT' ? data.staff : await readAt(id).catch(()=>[]);
+      for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.state==='CURRENT') {
+        if (x.effect==='ALLOW') held.set(id+' '+x.action_key,Math.max(held.get(id+' '+x.action_key) ?? 0,x.valid_to ? Date.parse(x.valid_to) : Infinity));
+        else for (const [below] of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
+      }
     }));
     if (job.serial!==mine || state.job!==job) return;
-    Object.assign(job,{held,loading:false}); if (active()) redraw();
+    Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
   const rightsNow=()=>job.who && job.kind && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
   async function give() {
@@ -723,31 +733,35 @@ export function jobSheet(ctx) {
       const attempt={}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
         effect:'ALLOW',valid_to:until.toISOString(),delegable:false},attempts,serverNow);
       if (!attempt.done) { job.error={right:x,reason:reply?.body?.reason ?? reply?.body?.code,status:reply?.status}; break; }
-      job.done.add(key(x));
+      (job.held ??= new Map()).set(key(x),+until);
+      job.gave=true;
       if (active()) redraw();
     }
     job.busy=false; changed(); if (active()) redraw();
   }
   const pick=(id,word,list,value,change)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:t(word)})),
     el('select',{id,required:true,disabled:!!job.busy,onchange:e=>{ change(e.target.value); void look(); }},el('option',{value:'',text:t('ap.choose')}),list.map(([v,text,disabled])=>el('option',{value:v,text,disabled:!!disabled,selected:v===value}))));
-  job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
-  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.length-left.length;
+  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
   return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
     pick('job-kind','ap.job.kind',Object.keys(JOBS).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
-      el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; }})),
+      el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
+        // Drawn again only when another day changes what there is to give, so a press on the button is not lost.
+        onchange:()=>{ if (toGive().length!==left.length) redraw(); }})),
     job.loading ? el('p',{role:'status',text:t('ap.loading')}) : null,
     rights.length && !job.loading && (job.busy || given && left.length) ? el('p',{role:'status',text:t('ap.job.progress',{n:num(given),all:num(rights.length)})}) : null,
     job.error ? el('div',{className:'ap-note',role:'alert'},el('p',{text:job.error.word ? t(job.error.word) : t('ap.job.stopped',{right:rightName(job.error.right.action_key)})}),
       job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
       job.error.reason ? info(String(job.error.reason)) : null) : null,
-    rights.length && !left.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
+    !job.loading && stopped.length ? el('p',{className:'ap-note',role:'status',text:t('ap.job.barredWhy',{n:num(stopped.length)})}) : null,
+    rights.length && given===rights.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
     left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
     rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
-      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')}) : null)))] : null,
-    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.done?.size ? ctx.reload : redraw)(); }}));
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
+        : ends(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.untilDay',{time:ctx.localTime(ends(x))})}) : null)))] : null,
+    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.gave ? ctx.reload : redraw)(); }}));
 }
 
 // Catalog checks stay available before the subjects editor is requested.
@@ -877,43 +891,46 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   request_advance_use_approval:'advance',b04_allocate_open_item:'advance',
   direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',withdraw_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market',
   stock_places:'use',open_stock_sheet:'use',register_stock_sheet:'use',b04_issue_stock:'use',request_waste_approval:'waste',b04_record_disposition:'waste',
+  account_names:'names',set_account_name:'names',
+  stock_transfers:'transfer',b04_dispatch_stock:'transfer',b04_confirm_receipt:'transfer',request_transfer_settlement_approval:'transfer',b04_settle_transfer:'transfer',
   b04_record_count:'count',stock_counts:'counts',request_count_approval:'counts',b04_approve_count_adjustment:'counts',
   method_definitions:'method',record_release_evidence:'method',review_capability_registration:'method',register_capability:'method',
   request_method_definition:'method',register_method_definition:'method',
   operating_expenses:'cost',open_expense_voucher:'cost',register_expense_voucher:'cost',request_operating_expense_approval:'cost',b04_record_operating_expense:'cost',
-  request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',
+  request_expense_reversal_approval:'cost',b04_reverse_operating_expense:'cost',open_bank_return_advice:'cost',register_bank_return_advice:'cost',
+  request_expense_move_approval:'cost',b04_reclassify_operating_expense:'cost',
   business_options:'options',set_business_option:'options',request_business_option:'options',
   // L2: web/app-sales.js draws these.
   sales_counter:'counter',commit_order:'counter',b04_record_cash_tender:'money',use_customer_advance:'money',request_advance_refund_approval:'money',
   sales_setup:'prices',prepare_price_list:'prices',approve_price:'prices',set_sales_settings:'choices',
-  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',
+  cash_drawers:'drawer',open_cash_sheet:'drawer',register_cash_sheet:'drawer',b04_manage_cash_shift:'drawer',open_handover_sheet:'drawer',register_handover_sheet:'drawer',b04_record_cash_handover:'drawer',request_cash_difference_approval:'drawer',b04_post_cash_difference:'drawer',shop_day:'day',
   sale:'voucher',open_return_slip:'voucher',register_return_slip:'voucher',request_sale_return_approval:'voucher',cancel_order:'voucher',request_part_return_approval:'voucher',accept_return:'voucher',b04_record_verified_refund:'voucher'});
-export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','voucher']);
+export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','day','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
-  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],counts:['stock_counts'],
+  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],names:['account_names'],counts:['stock_counts'],
   method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],
-  counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],voucher:['sale']});
+  counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],day:['shop_day'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
-  advance:['B21'],market:['B17','S07'],use:['S10'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
+  advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],names:['O23'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
   method:['B12','O23'],cost:['B41','S13'],options:['B58'],
-  counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
+  counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],day:['S13','B43'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
-export const stepOps=Object.freeze(['business_home','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+export const stepOps=Object.freeze(['business_home','set_account_name','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
   'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval',
   'open_purchase_slip','register_purchase_slip','request_direct_purchase_approval','b04_record_direct_purchase',
-  'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment',
+  'stock_places','open_stock_sheet','register_stock_sheet','request_waste_approval','request_count_approval','b04_approve_count_adjustment','request_transfer_settlement_approval','b04_settle_transfer',
   'record_release_evidence','review_capability_registration','register_capability','request_method_definition','register_method_definition',
   'open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
-  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
-  'request_expense_reversal_approval','b04_reverse_operating_expense','set_business_option','request_business_option']);
+  'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
+  'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','request_cash_difference_approval','b04_post_cash_difference','set_business_option','request_business_option']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
-export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
-  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_record_operating_expense','b04_reverse_operating_expense',
-  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','b04_record_cash_handover','prepare_price_list','approve_price','set_sales_settings','set_business_option']);
+export const placeOps=Object.freeze(['set_account_role','set_account_name','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
+  'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_dispatch_stock','b04_confirm_receipt','b04_record_operating_expense','b04_reverse_operating_expense','b04_reclassify_operating_expense','register_bank_return_advice',
+  'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
 export function placeScope(rows,kind,id) {
   const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];

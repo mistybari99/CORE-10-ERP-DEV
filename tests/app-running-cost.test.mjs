@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
+import {gunzipSync} from 'node:zlib';
+import appText from '../web/app-text.js';
 import {refusalText,roleAccounts} from '../web/app-buying.js';
 import {deskOps,deskReady,stepOps} from '../web/app-actions.js';
-import {MENU,screenOps,taskOps} from '../web/app-main.js';
+import {MENU,screenOps,taskOps,unpackBundle} from '../web/app-main.js';
 
 const STEPS=['open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
   'request_expense_reversal_approval','b04_reverse_operating_expense'];
@@ -19,9 +21,19 @@ test('Running costs are one task of the bank page and of the cash drawer of a sh
   assert.equal(deskReady({ops:{}},'operating_expenses'),false);
   assert.equal(deskReady({ops:{operating_expenses:{kind:'read',outcome:'SUPPORTED'}}},'operating_expenses'),true);
 });
+test('A shop that cannot be closed because of its cash says which cash, on the form that closes it',()=>{
+  // That form is one of the general ones: it takes the word named after the reason, and only from the words the app starts with.
+  const core=Object.assign({},...JSON.parse(gunzipSync(Buffer.from(appText,'base64'))).map(x=>unpackBundle(x).messages));
+  for (const reason of ['site_cash_drawer_running','site_cash_difference_unposted','site_cash_difference_business_paused']) {
+    const word=core['ws.reason.'+reason];
+    assert.ok(word?.BN && word.EN && word.ENG_BNG,reason);
+    assert.equal(refusalText(reason,key=>key in core),reason==='site_cash_drawer_running' ? 'ap.no.drawerOpen' : 'ws.reason.'+reason);
+  }
+});
 test('A cost that is refused says why in its own words',()=>{
   for (const [reason,word] of [['expense_same_person','tookPart'],['payment_same_person','tookPart'],['expense_not_enough_cash','cashShort'],['expense_no_shift','drawer'],['expense_shift_state','drawer'],
-    ['expense_before_last_event','drawerTime'],['site_cash_drawer_running','drawerOpen'],['expense_period_closed','period'],['expense_evidence_mismatch','voucher'],['expense_voucher_used','done'],
+    ['expense_before_last_event','drawerTime'],['site_cash_drawer_running','drawerOpen'],['expense_shop_paused','costPaused'],['stock_only_expired_left','expiredLeft'],['stock_lot_expired','expiredLeft'],['NEGATIVE_STOCK_HELD','short'],
+    ['EXPENSE_BANK_REVERSAL_MOVED','backMoved'],['EXPENSE_BANK_REVERSAL_BEFORE_MOVE','backBefore'],['expense_reversal_drawer_shop','backDrawer'],['STOCK_ZERO_VALUE_HELD','noValue'],['STOCK_REVERSAL_REVALUE_HELD','usedSince'],['expense_period_closed','period'],['expense_evidence_mismatch','voucher'],['expense_voucher_used','done'],
     ['expense_bank_reference_used','payTwice'],['expense_bank_evidence_mismatch','payPaper'],['expense_account_has_role','kind'],['expense_credit_account_invalid','account'],
     ['EXPENSE_CURRENCY_HELD','currency'],['expense_in_future','future'],['expense_site_unknown','place'],['supplier_payment_site_closed','place'],['expense_reversal_same_person','tookPart'],['expense_reversal_already','done'],['expense_reversal_unknown','changed'],['expense_reversal_period_closed','period'],['expense_reversal_account_invalid','account'],
     ['EXPENSE_BANK_REVERSAL_HELD','backBank'],['expense_reversal_is_paid','backPaid'],['expense_reversal_no_shift','backDrawer'],['expense_reversal_shift_state','backDrawer'],['expense_reversal_cash_account','backDrawer'],

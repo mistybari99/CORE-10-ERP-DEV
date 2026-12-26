@@ -1,4 +1,4 @@
-// Card K-212 (lane L2, C10-PURCHASE), migration 222: PaySupplierInCash r1, a supplier's bills paid in cash out of a cashier's drawer; its voucher on C/301 and C/299; who may approve it.
+// Card K-212 (lane L2, C10-PURCHASE), migration 231: PaySupplierInCash r1, a supplier's bills paid in cash out of a cashier's drawer; its voucher on C/301 and C/299; who may approve it.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. Orders, receipts, bills, drawers and vouchers are made by their public commands
 // (tests/lib-b04.mjs says what is not). The writer below the command has its own suite, tests/b04-pay-cash-payment-postgres.mjs.
 //   PSC-01 structure   PSC-02 no live marker   PSC-03 the voucher   PSC-04 the request   PSC-05 a bill paid in part, then whole   PSC-06 several bills and money left over
