@@ -1010,22 +1010,27 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.'+('OPEN' if arriving or 'receipts' in catalog else 'BUILT')][lang])
     layout('stock-site')
     link(site+'/stock/S07').click()
-    # A task that is built but not yet live may stand folded away.
-    link(site+'/stock/S07/f/b04_confirm_receipt').wait_for(state='attached')     # the page is there before the fold is looked for
-    if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').first.click()
-    link(site+'/stock/S07/f/b04_confirm_receipt').click()
-    if arriving:
-        # This person may receive nothing here: the page says so and offers nothing to send.
+    held='b04_confirm_receipt'
+    if catalog[held]['outcome']=='SUPPORTED':
+        # Goods from another shop: this person may not take them in, so the page names none and has nothing to press.
+        page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S07/f/b04_confirm_receipt')
         expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
         expect(page.locator('.ap-desk')).to_contain_text(labels['ap.denied'][lang])
-        expect(page.locator('.ap-desk [type=submit]')).to_have_count(0)
-    else:
-        expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
-        if 'items' not in catalog:
-            expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
-            assert 'items' not in posts
-        page.locator('.ap-sheet [type=submit]').click()
-        expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        expect(page.locator('.ap-desk .ap-order, .ap-desk .ap-buy-send, .ap-desk [type=submit]')).to_have_count(0)
+        held='b04_move_stock_within_site'
+        page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S09')
+    assert catalog[held]['outcome']=='HELD'
+    code='S07' if held=='b04_confirm_receipt' else 'S09'
+    # A task that is built but not yet live may stand folded away.
+    link(site+'/stock/'+code+'/f/'+held).wait_for(state='attached')     # the page is there before the fold is looked for
+    if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').first.click()
+    link(site+'/stock/'+code+'/f/'+held).click()
+    expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
+    if 'items' not in catalog and held=='b04_confirm_receipt':
+        expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
+        assert 'items' not in posts
+    page.locator('.ap-sheet [type=submit]').click()
+    expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     assert {'catalog','hierarchy','status'} <= set(posts)
     assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
     assert not denied and not errors, (denied,errors)
