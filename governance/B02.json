@@ -4044,7 +4044,9 @@
         "203": "B05-2-UNDO",
         "204": "B04-ENG-ACCOUNT-NAME",
         "205": "B04-ENG-APPROVER-CURRENT",
-        "206": "B04-ENG-BEFORE-COUNT"
+        "206": "B04-ENG-BEFORE-COUNT",
+        "207": "B04-ENG-CHART-PAPER",
+        "208": "B04-ENG-CHART-DEFAULT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4136,6 +4138,11 @@
             "from": "HW4",
             "to": "HW5",
             "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW4 (068) merged first; migration 069 (slice HW5, provisional number) admits formula_ref at the same single admission point. Synthetic only; the K-3 order is the migration number order."
+          },
+          {
+            "from": "HW5",
+            "to": "B04-ENG-CHART-PAPER",
+            "reason": "207 (Center K-189 (2)) adds one line to the body of 081: the chart of accounts may be handed in. The answers for the six other families stay"
           }
         ],
         "pol.definition_family_source": {
@@ -4782,11 +4789,18 @@
           "to": "B05-2-UNDO",
           "reason": "Center K-174 (5): an order whose yield was taken back is open again, and a cancelled order is closed. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "pol.default_route_serves": {
-          "from": "B04-ENG-DEFAULT-REQUEST",
-          "to": "B05-2-UNDO",
-          "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "pol.default_route_serves": [
+          {
+            "from": "B04-ENG-DEFAULT-REQUEST",
+            "to": "B05-2-UNDO",
+            "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B05-2-UNDO",
+            "to": "B04-ENG-CHART-DEFAULT",
+            "reason": "208 (Center K-196): the default route of one independent reviewer also serves the chart of accounts, its publication and a fiscal period while a workspace has no setting. Everything else is unchanged."
+          }
+        ],
         "pol.effect_approval_valid": {
           "from": "B04-K158-DEFAULT-APPROVAL",
           "to": "B04-ENG-APPROVER-CURRENT",
@@ -5316,6 +5330,14 @@
         ],
         "B04-ENG-BEFORE-COUNT": [
           "api._post_stock_movement"
+        ],
+        "B04-ENG-CHART-PAPER": [
+          "pol.typed_definition_admission"
+        ],
+        "B04-ENG-CHART-DEFAULT": [
+          "fin._register_chart_definition",
+          "fin._request_chart_definition",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {

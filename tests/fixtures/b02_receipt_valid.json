@@ -1825,7 +1825,9 @@
    "203_b05_mfg_undo.sql",
    "204_b04_eng_account_names.sql",
    "205_b04_eng_approver_current.sql",
-   "206_b04_eng_before_count.sql"
+   "206_b04_eng_before_count.sql",
+   "207_b04_eng_chart_paper.sql",
+   "208_b04_eng_chart_default.sql"
   ],
   "violations": [],
   "changed": {
@@ -2392,6 +2394,14 @@
    ],
    "206_b04_eng_before_count.sql": [
     "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)"
+   ],
+   "207_b04_eng_chart_paper.sql": [
+    "pol.typed_definition_admission(p_family text)"
+   ],
+   "208_b04_eng_chart_default.sql": [
+    "fin._register_chart_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
+    "fin._request_chart_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_definition_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)",
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ]
   }
  },
@@ -11606,6 +11616,26 @@
    "BC-08": "PASS",
    "BC-09": "PASS",
    "BC-10": "NOT_RUN"
+  },
+  "b04_cp_postgres": "pass",
+  "b04_cp_not_run": {
+   "CP-09": [
+    "b04_register_chart_definition on the console with api.chart_definitions, C10-CONNECT, and its page, C10-SCREENS (H-21.32)",
+    "the names come through SetAccountName (204) once the accounts are published"
+   ]
+  },
+  "b04_cp_cases": {
+   "CP-01": "PASS",
+   "CP-02": "PASS",
+   "CP-03": "PASS",
+   "CP-04": "PASS",
+   "CP-05": "PASS",
+   "CP-06": "PASS",
+   "CP-07": "PASS",
+   "CP-08": "PASS",
+   "CP-09": "NOT_RUN",
+   "CP-10": "PASS",
+   "CP-11": "PASS"
   }
  },
  "b05_slices_postgres": {
