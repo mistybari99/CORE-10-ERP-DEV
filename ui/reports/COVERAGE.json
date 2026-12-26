@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "70aa7be3c3aa159e3ae27b3d9ea03d0aaa83dd65dbd4b50a5755d66081b02c28",
- "inputs": 313,
- "app_places_sha256": "155872c044a38d4bfe141ffdbb6d07800cdfbe292b380da72e44260e9a4b3087",
+ "source_sha256": "0c9bcdc0778a15641df1cf95157c6fadd649936733865c4f4a784fc537fcba37",
+ "inputs": 315,
+ "app_places_sha256": "969d7b92254590b603e3ea1126bc45d6818d2c1fdd70b5431966899d90aad156",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 308,
-  "covered": 308,
+  "ops": 313,
+  "covered": 313,
   "held": 83,
   "gap_functions": 121
  },
@@ -13454,6 +13454,320 @@
    ],
    "tests": [
     "tests/app-slice1-money.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "supplier_cash",
+   "route": "POST /api/v1/workspace/supplier_cash",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_supplier_cash",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.supplier_cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.owed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.owed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "open_supplier_voucher",
+   "route": "POST /api/v1/workspace/open_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.saveVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_supplier_voucher",
+   "route": "POST /api/v1/workspace/register_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterExpenseEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.saveVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_supplier_cash_approval",
+   "route": "POST /api/v1/workspace/request_supplier_cash_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_supplier_cash_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "pay_supplier_in_cash",
+   "route": "POST /api/v1/workspace/pay_supplier_in_cash",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.pay_supplier_in_cash",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.pay_supplier_in_cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payNow",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
    ],
    "screenshots": [],
    "covered": true
