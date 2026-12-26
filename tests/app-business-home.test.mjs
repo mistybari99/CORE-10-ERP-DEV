@@ -203,6 +203,8 @@ async function exercise(host) {
     assert.deepEqual([(await agree()).orders.part_received,(await home()).figures.stock],[1,[{currency:'BDT',value:'14520'}]]);
 
     // ======================================================================== 5. the bill
+    // somebody who may write the bill and may not choose to work there has no page for it, so nobody waits for him
+    assert.deepEqual((await step('owner','bill')).waits_on,[]);await give('visitor','SwitchContext',leaf);
     const bill=await step('owner','bill');assert.deepEqual([bill.state,bill.task,bill.op,bill.waits_on],['YOURS','RECORD','b04_match_supplier_invoice',['MEMBER']]);
     const billOf=async(item,invoice_number)=>{const d=await read('owner','supplier_invoices',{entity_id:entity,po_id},leaf),l=d.rows.find(r=>r.item_label===item.name),parts=d.receipt_lines.filter(r=>r.po_line_id===l.po_line_id);
       return {po_id,supplier_id:d.supplier_id,invoice_number,invoice_date:now().slice(0,10),currency:d.currency,receipt_ids:[...new Set(parts.map(r=>r.receipt_id))],invoice_lines:[{po_line_id:l.po_line_id,
