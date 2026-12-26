@@ -974,5 +974,9 @@ export default {
 "ap.name.usedFor":["যে কাজে লাগে: {what}",0,"Used for: {what}",{"params":{"what":"text"}}],
 "ap.name.unused":["এখনো কোনো কাজে লাগানো হয়নি",0,"Not used for anything yet"],
 "ap.name.bank":["ব্যাংক হিসাব {name}",2,"bank account {name}",{"params":{"name":"text"}}],
-"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"]
+"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"],
+"ap.no.noValue":["খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন এন্ট্রি এখানে এখনো করা যায় না।","খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন entry এখানে এখনো করা যায় না।","These goods have no value in the books, or this would leave goods without a value. Such an entry cannot be made here yet."],
+"ap.no.usedSince":["এই এন্ট্রির পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।","এই entry-র পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।","Goods left after this entry, so it can no longer go back at its own price."],
+"ap.no.cashOpen":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি। আগে সেটা মেটান, তারপর শাখা বন্ধ করুন।",0,"Money counted at this shop does not match the books yet. Put that right first, then close the shop."],
+"ap.no.cashPaused":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর ব্যবসা থামানো আছে। ব্যবসা আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর business থামানো আছে। Business আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","Money counted at this shop does not match the books yet, and the business is paused. Open the business again, put that right, then close the shop."]
 };

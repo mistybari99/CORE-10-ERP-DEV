@@ -13900,6 +13900,10 @@
   "ap.home.task.SETTLE": {"type": "label", "terms": [], "EN": "settle what did not arrive", "BN": "যা পৌঁছায়নি তার হিসাব করা", "ENG_BNG": "যা পৌঁছায়নি তার হিসাব করা"},
   "ap.home.task.PRICE": {"type": "label", "terms": [], "EN": "set the selling price", "BN": "বিক্রির দাম বসানো", "ENG_BNG": "বিক্রির দাম বসানো"},
   "ap.home.task.DRAWER_OPEN": {"type": "label", "terms": [], "EN": "open the cash drawer", "BN": "ক্যাশ ড্রয়ার খোলা", "ENG_BNG": "Cash drawer খোলা"},
-  "ap.home.task.DRAWER_CLOSE": {"type": "label", "terms": [], "EN": "count and close the cash drawer", "BN": "ক্যাশ ড্রয়ার গুনে বন্ধ করা", "ENG_BNG": "Cash drawer গুনে বন্ধ করা"}
+  "ap.home.task.DRAWER_CLOSE": {"type": "label", "terms": [], "EN": "count and close the cash drawer", "BN": "ক্যাশ ড্রয়ার গুনে বন্ধ করা", "ENG_BNG": "Cash drawer গুনে বন্ধ করা"},
+  "ap.no.noValue": {"type": "label", "terms": [], "EN": "These goods have no value in the books, or this would leave goods without a value. Such an entry cannot be made here yet.", "BN": "খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন এন্ট্রি এখানে এখনো করা যায় না।", "ENG_BNG": "খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন entry এখানে এখনো করা যায় না।"},
+  "ap.no.usedSince": {"type": "label", "terms": [], "EN": "Goods left after this entry, so it can no longer go back at its own price.", "BN": "এই এন্ট্রির পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।", "ENG_BNG": "এই entry-র পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।"},
+  "ap.no.cashOpen": {"type": "label", "terms": [], "EN": "Money counted at this shop does not match the books yet. Put that right first, then close the shop.", "BN": "এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি। আগে সেটা মেটান, তারপর শাখা বন্ধ করুন।", "ENG_BNG": "এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি। আগে সেটা মেটান, তারপর শাখা বন্ধ করুন।"},
+  "ap.no.cashPaused": {"type": "label", "terms": [], "EN": "Money counted at this shop does not match the books yet, and the business is paused. Open the business again, put that right, then close the shop.", "BN": "এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর ব্যবসা থামানো আছে। ব্যবসা আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।", "ENG_BNG": "এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর business থামানো আছে। Business আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।"}
  }
 }
