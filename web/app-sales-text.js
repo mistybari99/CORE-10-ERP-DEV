@@ -1175,5 +1175,6 @@ export default {
 "ap.change.paperSaved":["কাগজ জমা হয়েছে। যাঁর মাল বদলের অধিকার আছে, তিনি এতে যা আছে লিখবেন।","Sheet save হয়েছে। যাঁর মাল change করার right আছে, তিনি এতে যা আছে লিখবেন।","The sheet is saved. Whoever may change goods writes what is on it."],
 "ap.change.newLot":["{item}, নতুন লটে","{item}, নতুন lot-এ","{item}, in a new lot",{"params":{"item":"text"}}],
 "ap.sale.addCustomer":["খদ্দের যোগ করুন","Customer যোগ করুন","Add a customer"],
-"ap.sale.askCustomer":["খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।","Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।","You may not add customers. Ask the owner to add one, then look again here."]
+"ap.sale.askCustomer":["খদ্দের যোগ করার অধিকার আপনার নেই। মালিককে বলুন, তিনি একজন খদ্দের যোগ করবেন। তারপর এখানে আবার দেখুন।","Customer যোগ করার right আপনার নেই। মালিককে বলুন, তিনি একজন customer যোগ করবেন। তারপর এখানে আবার দেখুন।","You may not add customers. Ask the owner to add one, then look again here."],
+"ap.sale.askReturn":["মাল ফেরত নেওয়ার অধিকার আপনার নেই। খদ্দের কিছু ফেরত আনলে মালিককে বলুন।","মাল ফেরত নেওয়ার right আপনার নেই। Customer কিছু ফেরত আনলে মালিককে বলুন।","You may not take goods back. Ask the owner when a customer brings something back."]
 };

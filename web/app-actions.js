@@ -690,6 +690,11 @@ export const JOBS=Object.freeze({
 // holds a right outside these jobs, so the page does not give it. Who has no such part, in the demo or anywhere else, may get every job.
 const PART_JOBS=Object.freeze({APPROVER:[],CLERK:['SELLER','PRICES','RECEIVER'],REGISTRAR:['PRICES'],CHECKER:['PRICES']});
 export const mayHaveJob=(part,job)=>!Object.hasOwn(PART_JOBS,part ?? '') || PART_JOBS[part].includes(job);
+// The one job that holds every right a step of the home still needs, at the same kind of place, and that this person may have. Two that fit are a choice of the person, not of the page.
+export function jobFor(rights,part) {
+  const fits=Object.keys(JOBS).filter(k=>mayHaveJob(part,k) && rights.length && rights.every(x=>JOBS[k][x.place_kind]?.split(' ').includes(x.action_key)));
+  return fits.length===1 ? fits[0] : null;
+}
 // The rights of a job that this server can give, at the places of the chosen shop.
 const openRights=data=>new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
 // A job stands in the list once the server can give the right it is about, the first after the way in.
@@ -702,7 +707,7 @@ export function jobRights(job,site,data,root) {
 export function jobSheet(ctx) {
   const {data,route,ws,catalog,el,t,info,num,label,rowTitle,rightName,active,post,readAt,serverNow,attempts,state,redraw,changed}=ctx, job=state.job;
   const can=op=>catalog.ops?.[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED';
-  const sites=(data.grant_places ?? []).filter(x=>x.scope_kind==='SITE' && (!route.site || x.site_id===route.site) && (!route.business || x.business_id===route.business));
+  const sites=(data.grant_places ?? []).filter(x=>x.scope_kind==='SITE' && (!route.site || x.site_id===route.site) && (!route.business || x.business_id===route.business) && (!job?.business || x.business_id===job.business));
   if (!serverNow || !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
@@ -734,6 +739,8 @@ export function jobSheet(ctx) {
     if (job.serial!==mine || state.job!==job) return;
     Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
+  // Opened from a step of the home: person, job and shop are filled in, and what is held already is looked up at once.
+  if (job.fresh) { delete job.fresh; job.site ??= sites[0].scope_id; job.loading=true; queueMicrotask(()=>void look()); }
   const rightsNow=()=>job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
   async function give() {
     const until=ctx.dhakaInstant(job.until);

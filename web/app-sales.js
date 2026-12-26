@@ -683,6 +683,12 @@ export function salesPage(ctx) {
       state.sale=saw(sale);
       if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests) || !Array.isArray(state.sale.returns) || !Array.isArray(state.sale.return_requests)) throw Error();
       state.scope=await scopeOf('SITE',state.sale.site_id);
+      // Whoever asks for a return needs the right in the workspace, where it is asked for, and in the shop, where it is written. A button that the server would refuse is not shown.
+      state.may=null;
+      if (state.scope && catalog.ops.my_authority?.outcome==='SUPPORTED') {
+        const actions=['CancelOrder','AcceptReturn'], both=await Promise.all([ws.scope_id,state.scope].map(at=>ask('my_authority',{actions},at)));
+        state.may=new Set(actions.filter(a=>both.every(x=>x.rows.some(y=>y.action_key===a && y.allowed===true))));
+      }
     },
     view() {
       const back=ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B31'},t('ap.report.sales')), x=state.sale;
@@ -698,10 +704,13 @@ export function salesPage(ctx) {
     }};
   // What the business asks for a return: until when, and with which paper. A server that does not know these choices asks for nothing.
   const slipOps=['open_return_slip','register_return_slip'];
-  const mayAsk=(op,x)=>on(op) && !x.return_rules?.too_late && (!x.return_rules?.paper_required || slipOps.every(on));
+  const RETURN_RIGHT={cancel_order:'CancelOrder',request_sale_return_approval:'CancelOrder',accept_return:'AcceptReturn',request_part_return_approval:'AcceptReturn'};
+  const may=op=>!state.may || state.may.has(RETURN_RIGHT[op]);
+  const mayAsk=(op,x)=>on(op) && may(op) && !x.return_rules?.too_late && (!x.return_rules?.paper_required || slipOps.every(on));
   function returnNote(x) {
     const rules=x.return_rules ?? {}, date=rules.last_day && ctx.day(rules.last_day);
     if (!state.scope || !on('cancel_order') && !on('accept_return') || !x.lines.some(l=>whole(l.left))) return [];
+    if (!['cancel_order','accept_return'].some(op=>on(op) && may(op))) return x.requests.length || x.return_requests.length ? [] : [el('p',{className:'ap-card-note',text:t('ap.sale.askReturn')})];
     return [date ? el('p',{className:'ap-note',text:t(rules.too_late ? 'ap.sale.returnOver' : 'ap.sale.returnUntil',{date})}) : null,
       rules.paper_required && !rules.too_late && !slipOps.every(on) ? el('p',{className:'ap-note',text:t('ap.sale.paperOther')}) : null];
   }
@@ -750,12 +759,12 @@ export function salesPage(ctx) {
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
   // The customer had paid for what came back: the server names the next payment it goes back from, and how much of it.
   function giveBackPart(p) {
-    const may=state.scope && on('b04_record_verified_refund');
+    const pays=state.scope && on('b04_record_verified_refund');
     state.book={drawers:p.drawers,settings:{cash_only_into_own_drawer:p.cash_only_from_own_drawer}};
     const tills=openTills(state.book);
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.giveBack')}),el('p',{className:'ap-desk-total ap-kpi-n',text:money(p.all,p.currency)}),
       whole(p.all)>whole(p.amount) ? el('p',{className:'ap-card-note',text:t('ap.sale.giveSteps')}) : null,
-      !may ? null : !tills.length ? noTill() : [tillField(),
+      !pays ? null : !tills.length ? noTill() : [tillField(),
         submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope))]);
   }
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
@@ -781,12 +790,12 @@ export function salesPage(ctx) {
   // What the customer had paid goes out of an open drawer, each payment whole.
   function giveBack(x) {
     const c=x.cancellation, book={drawers:c.drawers,settings:{cash_only_into_own_drawer:c.cash_only_from_own_drawer}}, tills=openTills(book);
-    const may=state.scope && on('b04_record_verified_refund');
+    const pays=state.scope && on('b04_record_verified_refund');
     state.book=book;
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takenBack')}),facts([['ap.sale.takenBackAt',stamp(c.cancelled_at)+' · '+t('ap.dhaka')],['ws.field.reason',c.reason],['ap.sale.slipNo',code(c.paper_no)]]),
-      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),may && !tills.length ? noTill() : may ? tillField() : null,
+      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),pays && !tills.length ? noTill() : pays ? tillField() : null,
         ...c.give_back.map(p=>el('div',{className:'ap-report-row'},el('div',{},el('strong',{text:money(p.amount,p.currency)}),el('small',{className:'ap-card-note',text:stamp(p.paid_at)})),
-          may && tills.length ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:c.id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope)) : null))]);
+          pays && tills.length ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:c.id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope)) : null))]);
   }
 
   const after={

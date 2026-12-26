@@ -12,7 +12,7 @@ import {DEMO_KEY,SEED_NUMBER,demoWorkspace} from '../ui/tests/lib-ui-money.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
-import {JOBS,jobRights,jobsOf,mayHaveJob} from '../web/app-actions.js';
+import {JOBS,jobFor,jobRights,jobsOf,mayHaveJob} from '../web/app-actions.js';
 
 const PARTS={APPROVER:'demo_approver',CLERK:'demo_clerk',REGISTRAR:'registrar',CHECKER:'checker'};
 // The last word on who may hold what in the demo: the block of the newest migration that puts the option ON, as a release runs it.
@@ -22,6 +22,14 @@ assert.ok(NEWEST,'a migration puts the option ON');
 const ON=`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${NEWEST.slice(NEWEST.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`;
 
 if (process.argv.length===2 && CONSOLE_OPS.b04_dispatch_stock) {
+  test('a step of the home offers one job only when that job holds every right it needs, and the person may have it',()=>{
+    const R=(action_key,place_kind='SITE')=>({action_key,place_kind});
+    assert.equal(jobFor([R('CommitOrder'),R('RecordCashTender')],'CLERK'),'SELLER');assert.equal(jobFor([R('CommitOrder')],'MEMBER'),'SELLER');
+    assert.equal(jobFor([R('SetSalesSettings','BUSINESS')],'CLERK'),'PRICES');assert.equal(jobFor([R('DispatchStock')],'MEMBER'),'SENDER');
+    assert.equal(jobFor([R('CommitOrder')],'REGISTRAR'),null,'kept back in the demo');assert.equal(jobFor([R('DispatchStock')],'CLERK'),null);
+    assert.equal(jobFor([R('CommitOrder'),R('AuthorizePurchase')],'CLERK'),null,'one right would still be missing');assert.equal(jobFor([R('CommitOrder','BUSINESS')],'CLERK'),null,'another place');
+    assert.equal(jobFor([R('OpenEvidenceIntent')],'MEMBER'),null,'several jobs hold it');assert.equal(jobFor([],'MEMBER'),null);
+  });
   test('a job given on the page never stops the next change of the demo members, on the real server',()=>{
     execFileSync('python3',['-c',String.raw`
 import json,os,shutil,subprocess,sys,tempfile
@@ -59,6 +67,36 @@ def journey(browser,info,again):
     job=page.locator('.ap-job')
     given=[]
     page.on('request',lambda r:given.append((r.post_data_json['input']['subject_id'],r.post_data_json['input']['action_key'])) if '/grant_authority' in r.url else None)
+    # From a step of the home: the server's own answer, with one step put in its place that asks for rights of the clerk; everything after the press is the real server.
+    site=next(x for x in info['places'] if x['scope_kind']=='SITE' and x['site_id']==info['site'])['scope_id']
+    def ask(route):
+        reply=route.fetch(); home=reply.json()
+        home['steps'][-1]=dict(no=len(home['steps']),key=home['steps'][-1]['key'],state='YOURS',task='GIVE_RIGHT',op='grant_authority_below_root',then='commit_order',waits_on=[],
+            give=dict(to='CLERK',to_id=info['people']['CLERK'],rights=[dict(action_key=a,place_id=site,place_kind='SITE') for a in ('CommitOrder','RecordCashTender')]))
+        route.fulfill(response=reply,json=home)
+    owner=person('owner')
+    owner.route('**/api/v1/workspace/business_home*',ask)
+    owner.goto(origin+'/#/b/'+business)
+    step=owner.locator('.ap-path li').last
+    expect(step.get_by_role('button')).to_have_count(2)
+    shot(owner,'home-job')
+    step.get_by_role('button',name=w('ap.home.giveJob',job=w('ap.job.SELLER')),exact=True).click()
+    sheet=owner.locator('.ap-job')
+    expect(sheet.locator('#job-who')).to_have_value(info['people']['CLERK'])
+    expect(sheet.locator('#job-kind')).to_have_value('SELLER')
+    if sheet.locator('#job-site').count(): expect(sheet.locator('#job-site')).to_have_value(site)
+    # What the clerk has from the option already is known before anything is pressed.
+    expect(sheet.locator('[data-right]')).to_have_count(16)
+    expect(sheet.locator('.ap-buy-send')).to_be_visible()
+    had=sheet.locator('.ap-chip').count()
+    assert had>0,sheet.inner_text()
+    assert not owner.locator('.ap-sheet form').count(),'the form for one right is not beside it'
+    shot(owner,'home-job-sheet')
+    sheet.locator('.ap-buy-send').click()
+    expect(sheet).to_contain_text(w('ap.job.finished'),timeout=60000)
+    owner.close()
+    # This tab read the list of the people before that.
+    page.reload()
     for part in ('CLERK','REGISTRAR','CHECKER'):
         who=info['people'][part]
         for kind in info['may'][part]:
@@ -71,7 +109,11 @@ def journey(browser,info,again):
             for k,_ in closed: expect(job.locator('.ap-job-closed')).to_contain_text(w('ap.job.'+k))
             if kind==info['may'][part][0]: shot(page,'job-part-'+part.lower())
             job.locator('#job-kind').select_option(kind)
-            job.locator('.ap-buy-send').click()
+            if (part,kind)==('CLERK','SELLER'):
+                # Given from the step of the home already: at that shop nothing is left to press.
+                expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
+                expect(job.locator('.ap-buy-send')).to_have_count(0)
+            else: job.locator('.ap-buy-send').click()
             expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
             job.get_by_role('button',name=w('ap.back'),exact=True).click()
     # The job first and the person after it: a job that is not for the second person is taken off, and there is nothing to press.
@@ -181,7 +223,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const [name,who] of [['owner','owner'],['registrar','registrar']]) users[name]={token:await H.token(who),subject:S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,business,site,people,jobs,may:Object.fromEntries(Object.keys(PARTS).map(p=>[p,jobs.filter(k=>mayHaveJob(p,k))])),on:ON,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,business,site,people,jobs,may:Object.fromEntries(Object.keys(PARTS).map(p=>[p,jobs.filter(k=>mayHaveJob(p,k))])),on:ON,users,places:data.grant_places}));
     for await (const message of createInterface({input:process.stdin})) void message;
   } finally {
     server?.close();
