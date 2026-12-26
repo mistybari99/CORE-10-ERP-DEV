@@ -103,7 +103,7 @@ async function exercise(socketDir,database) {
     // C-311 SetBusinessItemProfile is HELD on canonical: promoted in this throwaway database only (the 115 IP-15b precedent), then called
     // by a member holding it at the business scope.
     const [{n:profileMigration}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${profileMigration},'116')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${profileMigration},'116') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
     const [{id:businessScope}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='BUSINESS' AND business_id=${business}`;
     await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m.owner},'SetBusinessItemProfile',${businessScope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
