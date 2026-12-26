@@ -128,7 +128,7 @@ await test('PEA-06',async(o,ok)=>{
   await refused(o,ok,'taken back while it stands on another account',()=>back('boss',q),'23514:expense_reversal_moved');o.plan=await why(()=>bplan(of(e)));ok(o.plan==='23514:expense_reversal_moved','said before the approval is asked | '+o.plan);await moved('boss',to(e,ACC.RENT));
   ok((await back('boss',q)).replayed===false&&await F.balance(ACC.RENT)===r0&&await F.balance(ACC.OWN)===w0,'put back first: then it is taken back whole');
   await refused(o,ok,'moved after it was taken back',()=>move('boss',to(e,ACC.POWER)),'23514:expense_reclassification_taken_back');E.GONE=e;
-  o.bank=await why(()=>bplan(of(E.BANK)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','taking back what the bank paid waits for the bank\'s own document (202) | '+o.bank);
+  o.bank=await why(()=>bplan(of(E.BANK)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','taking back what the bank paid waits for the bank\'s own document (211) | '+o.bank);
 });
 
 // ======================================================================== one key

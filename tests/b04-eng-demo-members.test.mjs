@@ -180,10 +180,11 @@ async function exercise(host) {
     // cash and the Owner's pocket have an account; the engines' own nine are as 153 left them
     assert.deepEqual((await admin`SELECT r.role_key k,a.account_code c,r.revision::int n FROM fin.account_role_assignment r JOIN fin.account a ON a.id=r.account_id WHERE r.tenant_id=${T} AND r.role_key IN ('CASH_ON_HAND','OWNER_SUSPENSE') ORDER BY 1`)
       .map(x=>[x.k,x.c,x.n]),[['CASH_ON_HAND','1100',1],['OWNER_SUSPENSE','2300',1]]);
-    // eleven roles by the seed and the costs, four more by the accounts of a sale (200_b05_demo_sale_accounts.sql, K-192 (1)), no other
-    assert.deepEqual((await admin`SELECT c.contract_version v,count(*)::int n FROM fin.account_role_assignment r JOIN ops.command_receipt c ON c.id=r.command_receipt_id WHERE r.tenant_id=${T} GROUP BY 1 ORDER BY 1`).map(r=>[r.v==='demo-sale-accounts.synthetic.r1',r.n])
-      .reduce((o,[sale,n])=>{o[sale?'sale':'before']+=n;return o;},{before:0,sale:0}),{before:11,sale:4});
-    assert.equal((await admin`SELECT count(*)::int n FROM fin.account_role_assignment WHERE tenant_id=${T}`)[0].n,15);
+    // eleven roles by the seed and the costs, four more by the accounts of a sale (200_b05_demo_sale_accounts.sql, K-192 (1)), one by the account of
+    // goods in making (221_b05_demo_making_account.sql), no other
+    assert.deepEqual((await admin`SELECT c.contract_version v,count(*)::int n FROM fin.account_role_assignment r JOIN ops.command_receipt c ON c.id=r.command_receipt_id WHERE r.tenant_id=${T} GROUP BY 1 ORDER BY 1`).map(r=>[r.v==='demo-sale-accounts.synthetic.r1'?'sale':r.v==='demo-making-account.synthetic.r1'?'making':'before',r.n])
+      .reduce((o,[by,n])=>{o[by]+=n;return o;},{before:0,sale:0,making:0}),{before:11,sale:4,making:1});
+    assert.equal((await admin`SELECT count(*)::int n FROM fin.account_role_assignment WHERE tenant_id=${T}`)[0].n,16);
     // a role that a person set stays theirs, and an account with another role is not taken: on the accounts taken out again, everything rolled back
     const without=async(change,want)=>{const tag='demo-accounts.synthetic.r1',took=["DELETE FROM fin.account_role_assignment WHERE command_receipt_id IN (SELECT id FROM ops.command_receipt WHERE contract_version='"+tag+"')",
         "DELETE FROM fin.account WHERE entity_id='"+bakery+"' AND account_code IN ('2300','5500','5600','5700')","DELETE FROM ops.command_receipt WHERE contract_version='"+tag+"'"].join(';');

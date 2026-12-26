@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "96718c83843201dad82337909aa77c44c1fb3e6b2a0bbbda5a0b5d6309c7e045",
- "inputs": 273,
+ "source_sha256": "cbf6aad15a6e8f56a3b96421e646e7256741992afe93beb13a9bad419caacdea",
+ "inputs": 286,
  "app_places_sha256": "7d9744765bcfb6f379d10c5e32010443c9117bbc391cc062e9b2ebfeb4248d3e",
  "viewports": [
   320,
@@ -24,7 +24,7 @@
   "ops": 271,
   "covered": 271,
   "held": 85,
-  "gap_functions": 121
+  "gap_functions": 134
  },
  "ops": [
   {
@@ -13821,6 +13821,58 @@
   {
    "function": "api.recipe_bom_versions",
    "migration": "196_b05_mfg_recipe_bom.sql"
+  },
+  {
+   "function": "api.reclassify_operating_expense",
+   "migration": "210_b04_pay_expense_other_account.sql"
+  },
+  {
+   "function": "api.release_work_order",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.consume_inputs",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.return_inputs",
+   "migration": "213_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.record_yield",
+   "migration": "214_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.work_orders",
+   "migration": "214_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.transform_lot",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.transformations",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.reverse_yield",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.cancel_work_order",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.work_order_undoings",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.set_account_name",
+   "migration": "217_b04_eng_account_names.sql"
+  },
+  {
+   "function": "api.account_names",
+   "migration": "217_b04_eng_account_names.sql"
   }
  ]
 }
