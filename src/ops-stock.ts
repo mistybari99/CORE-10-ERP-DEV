@@ -18,8 +18,10 @@ export function validCountLines(value:unknown,uuid:(v:unknown)=>boolean):boolean
     new Set(lines.map(l=>String(l.account_id).toLowerCase())).size===lines.length;
 }
 
-const SHEET=['ISSUE','WASTE','COUNT'] as const;
+const SHEET=['ISSUE','WASTE','COUNT','LOT_DATE'] as const;
 const waste={item_id:'uuid',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
+// A date that is not there: the lot has none. current_expiry_date is what the read showed, so a date changed meanwhile is refused.
+const lotDate={lot_id:'uuid',current_expiry_date:'date?',expiry_date:'date?',reason:'text',sheet_id:'uuid'} as const;
 const difference={count_id:'uuid',discrepancy_ids:'uuid_list',reason:'text'} as const;
 
 export const STOCK_OPS = {
@@ -31,6 +33,10 @@ export const STOCK_OPS = {
   b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',review_id:'uuid'}),requiresReads:['stock_movements']},
   // E5, E6 (158 to 160): the paper of an issue, a waste or a count is opened, then registered with the same two facts, at the site it belongs to.
   stock_places:R({location_id:'uuid?',after_account_id:'uuid?'}),
+  // C-319 (194): goods kept by lot, and a wrong expiry date put right with a paper of kind LOT_DATE and another person's approval of exactly this.
+  lots:R({after_lot_id:'uuid?'}),
+  request_lot_expiry:{...C('CorrectLotExpiry',{...lotDate,valid_until:'instant'}),requiresReads:['lots']},
+  correct_lot_expiry:{...C('CorrectLotExpiry',{...lotDate,review_id:'uuid'}),requiresReads:['lots']},
   open_stock_sheet:{...C('OpenEvidenceIntent',{sheet_kind:SHEET,sheet_no:'key',expires_at:'instant'}),requiresReads:['stock_places']},
   register_stock_sheet:{...C('RegisterStockSheetEvidence',{intent_id:'uuid',sheet_kind:SHEET,sheet_no:'key',captured_at:'instant'}),requiresReads:['stock_places']},
   // Waste: two reviews of exactly these goods; approved_limit is the highest value the approval covers, the value itself is the moment's.

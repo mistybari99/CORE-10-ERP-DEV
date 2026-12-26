@@ -43,7 +43,7 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
 const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',set_business_option:'api.set_business_option(text,uuid,jsonb,text)',publish_recipe_bom:'api.publish_recipe_bom(text,uuid,jsonb,text)',set_business_item_profile:'api.set_business_item_profile(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
-  issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
+  issue_stock:'api.issue_stock(text,uuid,jsonb,text)',correct_lot_expiry:'api.correct_lot_expiry(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
   cancel_order:'api.cancel_order(text,uuid,jsonb,text)',accept_return:'api.accept_return(text,uuid,jsonb,text)',record_verified_refund:'api.record_verified_refund(text,uuid,jsonb,text)',
@@ -115,6 +115,7 @@ const registerCashSheet=(sheet:ReturnType<typeof cashSheet>)=>b04(async({q,s,t,s
 const slipFacts=said('order_id','reason','return_lines');
 const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
   command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const lotDateOf=(i:In)=>({lot_id:i.lot_id,current_expiry_date:i.current_expiry_date,expiry_date:i.expiry_date,reason:i.reason,evidence_ids:[i.sheet_id]});
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
@@ -194,6 +195,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   stock_movements:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_movements',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  lots:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_lots(${s},${t}::uuid,${sc}::uuid,${(i.after_lot_id as string|undefined)??null}::uuid) AS r`).r as Record<string,unknown>,
   stock_places:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_places(${s},${t}::uuid,${sc}::uuid,${(i.location_id as string|undefined)??null}::uuid,
     ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
   stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
@@ -464,6 +466,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
       ${json(q,{scope_id:sc.toLowerCase(),kind:'STOCK_SHEET',subject_kind:'STOCK_SHEET_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
         expected_content_hash:hash,captured_at:i.captured_at,source_description:'Stock sheet '+i.sheet_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_lot_expiry:askRequest('CorrectLotExpiry','correct_lot_expiry',lotDateOf),
+  correct_lot_expiry:native('correct_lot_expiry',i=>({...lotDateOf(i),review_id:i.review_id})),
   b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
   request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
   b04_record_disposition:native('record_disposition',wasteOf),
@@ -580,6 +584,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
   request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
   request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
+  lots:['api.ui_lots'],request_lot_expiry:['api.request_action','api.correct_lot_expiry'],correct_lot_expiry:['api.correct_lot_expiry'],
   stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
   b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],

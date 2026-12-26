@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "291f6f4520f8ecc807aea90a6196c5a5460c39509ad3ae21fcbbeb89c8ee4080",
- "inputs": 277,
+ "source_sha256": "52f4ba29a349f82b38a19e6101363b997331c4864a268928a440ecd887340790",
+ "inputs": 278,
  "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 277,
+  "ops": 280,
   "covered": 271,
   "held": 85,
-  "gap_functions": 119
+  "gap_functions": 118
  },
  "ops": [
   {
@@ -7735,6 +7735,68 @@
    "covered": true
   },
   {
+   "op": "lots",
+   "route": "POST /api/v1/workspace/lots",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_lots",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_lot_expiry",
+   "route": "POST /api/v1/workspace/request_lot_expiry",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CorrectLotExpiry",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_lot_expiry"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "correct_lot_expiry",
+   "route": "POST /api/v1/workspace/correct_lot_expiry",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CorrectLotExpiry",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.correct_lot_expiry",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.correct_lot_expiry"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "open_stock_sheet",
    "route": "POST /api/v1/workspace/open_stock_sheet",
    "kind": "command",
@@ -13921,10 +13983,6 @@
   {
    "function": "api.price_list_lines",
    "migration": "176_b05_com_price_list.sql"
-  },
-  {
-   "function": "api.correct_lot_expiry",
-   "migration": "194_b04_eng_lot_date.sql"
   },
   {
    "function": "api.lot_expiry_dates",

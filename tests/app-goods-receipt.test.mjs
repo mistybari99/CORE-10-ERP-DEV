@@ -40,7 +40,7 @@ if (process.argv.length===2) {
     for(const bad of [[],null,{},[null],[[]],Array(1001).fill(line),[line,line],[{...line,note:'x'}],[{...line,qty:1}],[{...line,qty:'0'}],[{...line,qty:'0.0'}],[{...line,qty:'01'}],[{...line,qty:'-1'}],[{...line,qty:'1e3'}],
       [{...line,qty:'1.1234567890123'}],[{...line,unit_price:'0'}],[{...line,unit_price:'1.123456789'}],[{...line,item_id:'x'}],[{...line,uom_id:'x'}],[{...line,line_key:'a b'}],[{...line,line_key:''}]])
       assert.equal(validOrderLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
-    for(const bad of [[],[{...got,condition:'LOST'}],[{...got,condition:null}],[{...got,qty_received:'0'}],[{...got,qty_received:2}],[{...got,lot_code:'L1'}],[{...got,location_id:null}],[{...got,po_line_id:'x'}],[{...got,uom_id:''}]])
+    for(const bad of [[],[{...got,condition:'LOST'}],[{...got,condition:null}],[{...got,qty_received:'0'}],[{...got,qty_received:2}],[{...got,lot_code:null}],[{...got,expiry_date:'2030-01-31'}],[{...got,location_id:null}],[{...got,po_line_id:'x'}],[{...got,uom_id:''}]])
       assert.equal(validReceiptLines(bad,isUuid),false,JSON.stringify(bad));
   });
   test('Goods are ordered, received above and within the order and taken back, through the route',()=>{
