@@ -325,7 +325,6 @@ async function serve(socketDir,database) {
     await grantAt('owner','PublishRecipeBOM',bakery.scope);
     for(const action of ['PublishRecipeBOM','CancelWorkOrder'])await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
-    if (!CONSOLE_OPS.opening_sheet) for (const who of ['head','cook','baker','lead']) await A.grant(who,'ConfigureLocation');
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
     const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();

@@ -22,7 +22,6 @@ if (process.argv.length===2 && NEEDED.every(op=>CONSOLE_OPS[op])) {
     execFileSync('python3',['-c',String.raw`
 import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
-from email.utils import formatdate
 from playwright.sync_api import sync_playwright,expect
 sys.path.insert(0,'ui/tests')
 import run_pg
@@ -61,17 +60,8 @@ def journey(browser,info,server):
     says=lambda page,text:expect(page.locator('#app')).to_contain_text(text)
     rows=lambda page:page.locator('.ap-report-row')
 
-    # B12: the clerk writes the stock on hand by name; the server takes the paper the page made (105, 106). Where the server has no opening_sheet yet,
-    # the names and codes come from the rows this test created; the three commands always go to the real server.
+    # B12: the clerk writes the stock on hand by name; the server takes the paper the page made (105, 106).
     page=person('stager')
-    if info['opening']:
-        api='**/api/v1/workspace/'
-        def catalog(route):
-            answer=route.fetch(); body=answer.json(); body['ops']['opening_sheet']=dict(kind='read',outcome='SUPPORTED')
-            route.fulfill(response=answer,json=body)
-        page.route(api+'catalog',catalog)
-        page.route(api+'opening_sheet',lambda route:route.fulfill(json=info['opening'],headers=dict(date=formatdate(usegmt=True))))
-        page.reload()
     page.goto(origin+'/#/b/'+business+'/opening/B12/f/opening_sheet')
     page.locator('#open-0-item').select_option(info['item'])
     page.locator('#open-0-qty').fill('১০০')
@@ -683,7 +673,6 @@ async function serve(socketDir,database) {
     const [{scope:siteScope}]=await admin`SELECT id scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${site}`;
     const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
     const {item_id:item}=await done('owner','register_item',{item_name:'Oil_5L',item_kind:'GOODS',base_uom_id:kg});
-    const [{c:item_code}]=await admin`SELECT item_code c FROM mdm.item WHERE id=${item}`;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
     await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
     await grantAt('owner','SetBusinessItemProfile',businessScope);
@@ -757,12 +746,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','stager','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    const place=(await admin`SELECT id FROM org.location WHERE tenant_id=${A.T} AND site_id=${site}`)[0].id;
-    const opening=CONSOLE_OPS.opening_sheet ? null : {as_of:now(),business_id:business,business_label:'Synthetic bakery',entity_label:'Synthetic company',currency:'XTS',scope_id:leaf,held:null,
-      can:['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'],accounts:{stock:'1300',offset:'3900'},
-      places:[{location_id:place,location_code:'SHELF-1',site_id:site,site_code:'ONE',site_label:'Synthetic WH-1'}],
-      goods:[{item_id:item,item_code,item_label:'Oil_5L',units:[{code:'kg',decimals:3}],opened:[]}]};
-    console.log(JSON.stringify({opening,origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       if (message==='grant cost') { await grantAt('head','RecordOperatingExpense',siteScope); console.log(JSON.stringify('granted')); continue; }

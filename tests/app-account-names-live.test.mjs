@@ -190,7 +190,6 @@ async function serve(socketDir,database) {
       await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${bakery},${A.T},1,now(),now(),'Synthetic bakery',${profile},'ACTIVE','setup-names')`;
       await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${bakery},${entity},'2025-01-01T00:00:00Z',NULL)`;
       await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},'BUSINESS',${entity},${bakery},'2025-01-01T00:00:00Z',NULL)`;});
-    if (!CONSOLE_OPS.opening_sheet) for (const who of ['owner','namer']) await A.grant(who,'ConfigureLocation');
     await fixture.period(entity,'2020-01-01','2035-12-31');
     const account={};
     for(const [code,kind] of [['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY']])

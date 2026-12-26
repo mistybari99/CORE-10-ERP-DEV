@@ -258,10 +258,6 @@ async function serve(socketDir,database) {
     const [{t:tenant}]=await admin`SELECT id t FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const [{id:business}]=await admin`SELECT id FROM org.business WHERE tenant_id=${tenant} AND setup_key='demo-seed/bakery'`;
     const [{id:site}]=await admin`SELECT id FROM org.site WHERE tenant_id=${tenant} AND site_code='DEMO-1'`;
-    // FIXTURE until the list of businesses answers whoever works there; that read comes together with opening_sheet (C10-CONNECT, 8083111307).
-    if (!CONSOLE_OPS.opening_sheet) await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
-      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ConfigureLocation',m.scope_id,now()-interval '1 minute','ALLOW' FROM iam.membership m
-       WHERE m.tenant_id=${tenant} AND m.principal_id=${P.demo_clerk}`;
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;

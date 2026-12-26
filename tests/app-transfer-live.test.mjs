@@ -229,7 +229,6 @@ async function serve(socketDir,database) {
     await grantAt('sender','DispatchStock',one.scope);await grantAt('taker','ConfirmReceipt',two.scope);
     for(const s of [one,two])await grantAt('lead','SettleTransfer',s.scope);await A.grant('lead','SettleTransfer');
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
-    if (!CONSOLE_OPS.opening_sheet) for (const who of ['sender','taker','lead']) await A.grant(who,'ConfigureLocation');
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
     const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();
