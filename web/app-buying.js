@@ -435,7 +435,9 @@ const REFUSALS={
   done:'transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_of_another_site yield_reversal_evidence_unknown stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed',
-  worth:'YIELD_ABOVE_APPROVAL_HELD YIELD_REVERSAL_ABOVE_APPROVAL_HELD TRANSFER_ABOVE_APPROVAL_HELD DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
+  // A person said the amount of the first two. For the others the server took it from the books.
+  worth:'DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
+  worthNow:'YIELD_ABOVE_APPROVAL_HELD YIELD_REVERSAL_ABOVE_APPROVAL_HELD TRANSFER_ABOVE_APPROVAL_HELD',
   moved:'COUNT_STOCK_MOVED',
   surplus:'COUNT_SURPLUS_NO_AVERAGE COUNT_SURPLUS_ZERO_VALUE',
   nameUsed:'account_name_in_use',
@@ -2581,7 +2583,7 @@ export function deskPage(ctx) {
     },
     kind:q=>['yield','cancellation','reversal'].find(k=>q[k]),
     // An approval nobody can use any more: the server said so in the list, or when it was used because the goods are worth more now. It holds the order no longer.
-    dead:q=>useless(q) ?? (state.spent?.has(q.request_id) ? 'ap.no.worth' : null),
+    dead:q=>useless(q) ?? (state.spent?.has(q.request_id) ? 'ap.no.worthNow' : null),
     // Exactly what was asked goes out again, without the names the list gave it.
     said(q) {
       const pick=(x,...keys)=>Object.fromEntries(keys.filter(k=>x[k]!=null).map(k=>[k,x[k]]));
@@ -2597,7 +2599,7 @@ export function deskPage(ctx) {
         making.dead(q) ? el('p',{className:'ap-note',role:'note',text:t(making.dead(q))}) : waiting(q,[button('ap.desk.checkApproval',()=>void work(making.load)),submit(word,()=>void work(async()=>{
           // Cancelling is a right of the workspace, the other two of the site.
           try { state.done=await send(op,said,kind==='cancellation' ? ws.scope_id : state.scope); }
-          catch (error) { if (refusalText(error?.reply?.body?.reason)==='ap.no.worth') (state.spent ??= new Set()).add(q.request_id); throw error; }
+          catch (error) { if (refusalText(error?.reply?.body?.reason)==='ap.no.worthNow') (state.spent ??= new Set()).add(q.request_id); throw error; }
           state.doneWord=finished;
           making.reset({mode:'list',open:q.work_order_id});
         }))]),el('small',{text:t('ap.desk.sameRequest')}),making.back(x));

@@ -22,7 +22,7 @@ test('Every refusal of these commands is said in its own words',()=>{
   for (const [reason,word] of [['PRODUCTION_CAPABILITY_HELD','makeOff'],['work_order_completed','makeEnded'],['work_order_cancelled','makeEnded'],['work_order_recipe_not_in_force','makeRecipe'],
     ['work_order_output_not_made_here','makeGoods'],['INPUT_NOT_IN_RECIPE_HELD','makeGoods'],['YIELD_WITHOUT_COST_HELD','makeNothingIn'],['work_order_has_materials','makeStillIn'],['yield_approved_by_a_handler','makeHandled'],
     ['yield_reversal_approved_by_its_writer','makeHandled'],['consume_before_the_order','beforeOrder'],['yield_before_its_materials','beforeOrder'],['input_return_before_its_issue','beforeTaken'],
-    ['input_return_more_than_taken','backMuch'],['YIELD_APPROVAL_HELD','approval'],['YIELD_ABOVE_APPROVAL_HELD','worth'],['YIELD_METHOD_HELD','method'],['made_lot_required','lotNeeded'],['made_expiry_required','lotDate'],
+    ['input_return_more_than_taken','backMuch'],['YIELD_APPROVAL_HELD','approval'],['YIELD_ABOVE_APPROVAL_HELD','worthNow'],['YIELD_REVERSAL_ABOVE_APPROVAL_HELD','worthNow'],['YIELD_METHOD_HELD','method'],['made_lot_required','lotNeeded'],['made_expiry_required','lotDate'],
     ['made_lot_expired','makeLotOld'],['made_lot_of_itself','makeLotSelf'],['yield_date_in_future','future'],['work_order_unknown','changed'],['stock_sheet_of_another_site','sheet'],['work_order_start_out_of_range','makeStart']])
     assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
@@ -422,7 +422,7 @@ with sync_playwright() as p:
     # The goods are worth more now than what was approved: it is said, and the order lets go of that request.
     page.evaluate("world.refuse='YIELD_ABOVE_APPROVAL_HELD'")
     tap('ap.make.saveMade')
-    warns('ap.no.worth')
+    warns('ap.no.worthNow')
     offers('ap.make.saveMade',0)
     tap('ap.back')
     offers('ap.make.finish',1)

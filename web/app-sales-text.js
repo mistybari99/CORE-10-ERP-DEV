@@ -161,7 +161,7 @@ export default {
 "ap.desk.adjusted":["মজুত ঠিক করা হয়েছে।","Stock ঠিক করা হয়েছে।","The stock is corrected."],
 "ap.no.sheet":["এই কাগজ আগেই ব্যবহার হয়েছে, বা এটা অন্য কাজের। আরেকটা কাগজ নিন।","এই sheet আগেই ব্যবহার হয়েছে, বা এটা অন্য কাজের। আরেকটা sheet নিন।","This sheet is used already or belongs to other work. Take another one."],
 "ap.no.short":["এই জায়গায় এত মাল নেই।","এই place-এ এত মাল নেই।","There is not that much in this place."],
-"ap.no.worth":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."],
+"ap.no.worth":["মালের দাম এখন অনুমোদিত টাকার চেয়ে বেশি। বেশি টাকা দিয়ে আবার চান।","মালের দাম এখন approved amount-এর চেয়ে বেশি। বেশি amount দিয়ে আবার চান।","The goods are worth more now than was approved. Ask again with a higher amount."],
 "ap.no.moved":["গোনার পরে এখানে মাল নড়েছে। আবার গুনুন।","Count-এর পরে এখানে মাল নড়েছে। আবার count করুন।","Goods moved here after the count. Count again."],
 "ap.no.surplus":["খাতায় এই মাল একটুও নেই, তাই বাড়তিটার দাম জানা নেই। আগে মাল গ্রহণ হিসেবে তুলুন।","খাতায় এই মাল একটুও নেই, তাই বাড়তিটার দাম জানা নেই। আগে goods receipt হিসেবে তুলুন।","The books have none of these goods, so the extra has no price. Take it in as a receipt first."],
 "ap.no.counter":["যিনি গুনেছেন তিনি মজুত ঠিক করতে পারেন না। কাজটি অন্য কেউ করবেন।","যিনি count করেছেন তিনি stock ঠিক করতে পারেন না। কাজটি অন্য কেউ করবেন।","The person who counted cannot correct the stock. Someone else does it."],
@@ -886,5 +886,6 @@ export default {
 "ap.no.beforeTaken":["সময়টা উপকরণ নেওয়ার আগের।","সময়টা material নেওয়ার আগের।","The time is before the materials were taken."],
 "ap.no.backMuch":["যত নেওয়া হয়েছিল তার বেশি ফেরত দেওয়া হচ্ছে।",0,"More is put back than was taken."],
 "ap.no.makeLotOld":["তৈরির দিনেই লটের মেয়াদ শেষ দেখাচ্ছে। তারিখটা আবার দেখুন।","তৈরির দিনেই lot-এর expiry শেষ দেখাচ্ছে। Date-টা আবার দেখুন।","The lot is already past its date on the day it was made. Look at the date again."],
-"ap.no.makeLotSelf":["এই লটের নম্বর এই অর্ডারের উপকরণেই আছে। আরেকটা নম্বর দিন।","এই lot number এই order-এর material-এই আছে। আরেকটা number দিন।","This lot number belongs to materials of the same order. Use another number."]
+"ap.no.makeLotSelf":["এই লটের নম্বর এই অর্ডারের উপকরণেই আছে। আরেকটা নম্বর দিন।","এই lot number এই order-এর material-এই আছে। আরেকটা number দিন।","This lot number belongs to materials of the same order. Use another number."],
+"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."]
 };

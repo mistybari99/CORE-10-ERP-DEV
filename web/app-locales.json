@@ -12768,7 +12768,7 @@
   "ap.desk.adjusted": {"type": "label", "terms": [], "EN": "The stock is corrected.", "BN": "মজুত ঠিক করা হয়েছে।", "ENG_BNG": "Stock ঠিক করা হয়েছে।"},
   "ap.no.sheet": {"type": "label", "terms": [], "EN": "This sheet is used already or belongs to other work. Take another one.", "BN": "এই কাগজ আগেই ব্যবহার হয়েছে, বা এটা অন্য কাজের। আরেকটা কাগজ নিন।", "ENG_BNG": "এই sheet আগেই ব্যবহার হয়েছে, বা এটা অন্য কাজের। আরেকটা sheet নিন।"},
   "ap.no.short": {"type": "label", "terms": [], "EN": "There is not that much in this place.", "BN": "এই জায়গায় এত মাল নেই।", "ENG_BNG": "এই place-এ এত মাল নেই।"},
-  "ap.no.worth": {"type": "label", "terms": [], "EN": "The goods are worth more now than what was approved. Ask again.", "BN": "মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।", "ENG_BNG": "মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।"},
+  "ap.no.worth": {"type": "label", "terms": [], "EN": "The goods are worth more now than was approved. Ask again with a higher amount.", "BN": "মালের দাম এখন অনুমোদিত টাকার চেয়ে বেশি। বেশি টাকা দিয়ে আবার চান।", "ENG_BNG": "মালের দাম এখন approved amount-এর চেয়ে বেশি। বেশি amount দিয়ে আবার চান।"},
   "ap.no.moved": {"type": "label", "terms": [], "EN": "Goods moved here after the count. Count again.", "BN": "গোনার পরে এখানে মাল নড়েছে। আবার গুনুন।", "ENG_BNG": "Count-এর পরে এখানে মাল নড়েছে। আবার count করুন।"},
   "ap.no.surplus": {"type": "label", "terms": [], "EN": "The books have none of these goods, so the extra has no price. Take it in as a receipt first.", "BN": "খাতায় এই মাল একটুও নেই, তাই বাড়তিটার দাম জানা নেই। আগে মাল গ্রহণ হিসেবে তুলুন।", "ENG_BNG": "খাতায় এই মাল একটুও নেই, তাই বাড়তিটার দাম জানা নেই। আগে goods receipt হিসেবে তুলুন।"},
   "ap.no.counter": {"type": "label", "terms": [], "EN": "The person who counted cannot correct the stock. Someone else does it.", "BN": "যিনি গুনেছেন তিনি মজুত ঠিক করতে পারেন না। কাজটি অন্য কেউ করবেন।", "ENG_BNG": "যিনি count করেছেন তিনি stock ঠিক করতে পারেন না। কাজটি অন্য কেউ করবেন।"},
@@ -13776,6 +13776,7 @@
   "ap.no.beforeTaken": {"type": "label", "terms": [], "EN": "The time is before the materials were taken.", "BN": "সময়টা উপকরণ নেওয়ার আগের।", "ENG_BNG": "সময়টা material নেওয়ার আগের।"},
   "ap.no.backMuch": {"type": "label", "terms": [], "EN": "More is put back than was taken.", "BN": "যত নেওয়া হয়েছিল তার বেশি ফেরত দেওয়া হচ্ছে।", "ENG_BNG": "যত নেওয়া হয়েছিল তার বেশি ফেরত দেওয়া হচ্ছে।"},
   "ap.no.makeLotOld": {"type": "label", "terms": [], "EN": "The lot is already past its date on the day it was made. Look at the date again.", "BN": "তৈরির দিনেই লটের মেয়াদ শেষ দেখাচ্ছে। তারিখটা আবার দেখুন।", "ENG_BNG": "তৈরির দিনেই lot-এর expiry শেষ দেখাচ্ছে। Date-টা আবার দেখুন।"},
-  "ap.no.makeLotSelf": {"type": "label", "terms": [], "EN": "This lot number belongs to materials of the same order. Use another number.", "BN": "এই লটের নম্বর এই অর্ডারের উপকরণেই আছে। আরেকটা নম্বর দিন।", "ENG_BNG": "এই lot number এই order-এর material-এই আছে। আরেকটা number দিন।"}
+  "ap.no.makeLotSelf": {"type": "label", "terms": [], "EN": "This lot number belongs to materials of the same order. Use another number.", "BN": "এই লটের নম্বর এই অর্ডারের উপকরণেই আছে। আরেকটা নম্বর দিন।", "ENG_BNG": "এই lot number এই order-এর material-এই আছে। আরেকটা number দিন।"},
+  "ap.no.worthNow": {"type": "label", "terms": [], "EN": "The goods are worth more now than what was approved. Ask again.", "BN": "মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।", "ENG_BNG": "মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।"}
  }
 }

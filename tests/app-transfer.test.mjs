@@ -23,7 +23,7 @@ test('Sending and taking in are tasks of their own places, settling is a step in
 test('Every refusal of these commands is said in its own words',()=>{
   for (const [reason,word] of [['transfer_received_by_its_sender','sentIt'],['transfer_settled_by_a_handler','handled'],['transfer_already_received','tookIn'],['transfer_more_than_on_the_way','onWay'],
     ['transfer_not_received_yet','notYet'],['transfer_before_it_was_sent','beforeSent'],['transfer_before_its_receipt','beforeSent'],['TRANSFER_BETWEEN_BUSINESSES_HELD','business'],['transfer_destination_unknown','business'],
-    ['TRANSFER_SETTLEMENT_APPROVAL_HELD','approval'],['TRANSFER_ABOVE_APPROVAL_HELD','worth'],['transfer_already_dispatched','done'],['transfer_date_in_future','future'],['transfer_unknown','changed'],
+    ['TRANSFER_SETTLEMENT_APPROVAL_HELD','approval'],['TRANSFER_ABOVE_APPROVAL_HELD','worthNow'],['transfer_already_dispatched','done'],['transfer_date_in_future','future'],['transfer_unknown','changed'],
     ['TRANSFER_VALUATION_HELD','method'],['TRANSFER_ZERO_VALUE_HELD','rounding'],['stock_sheet_already_used','sheet'],['stock_negative_not_allowed','short']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
 test('Goods on the way have an asset account of their own',()=>{
