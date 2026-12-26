@@ -158,7 +158,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item','fin.open_item_allocation','inv.lot_expiry_correction','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.option_value','pol.settings_publication',
+const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item','fin.open_item_allocation','inv.lot_expiry_correction','inv.stock_lot','mfg.bom','mfg.bom_line','mfg.recipe_version','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.option_value','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -255,6 +255,7 @@ const WRITERS={
   'api._w3_advance_item/6':['fin.open_item'],                            // 144 W3: what a supplier holds of ours
   'api.register_bank_account/4':['pay.bank_account'],                    // 147 C-314
   'api.correct_lot_expiry/4':['inv.lot_expiry_correction'],                 // 194 K-171 (1): the expiry date of a lot, C-319
+  'api.publish_recipe_bom/4':['mfg.bom','mfg.bom_line','mfg.recipe_version'],   // 196 B5-1 (K-150): a recipe version and its list of materials, C-211
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
   'api.set_business_option/4':['pol.option_value'],                     // 165 K-162 (1): the options of a business
 };
@@ -366,6 +367,7 @@ const ADOPT={
   // 152 C-201: only the posting of a counted difference is approved; a vote of an involved person does not count
   'api.manage_cash_shift/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'cash_shift_same_person'/},
   'api.set_business_option/4':{via:'api._adopt_request'},           // 165 K-162 (1): a change that loosens a control, adopted by its requester (a change that does not needs no request)
+  'api.publish_recipe_bom/4':{via:'api._adopt_request'},            // 196 B5-1 (K-150 (7)): C-211, a recipe, adopted by its requester
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
