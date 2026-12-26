@@ -151,6 +151,14 @@ async function exercise(host) {
     await turn('opening','FINISH','approve_opening','owner');
     // who staged it does not post it, also when he holds the right
     await give('demo_clerk','ApproveOpening');assert.equal((await step('demo_clerk','opening')).state,'WAITING');
+    // K-191 (7): the plan gives the names of both accounts beside their numbers, and says so when there is none
+    const planned=async()=>(await read('owner','opening_plan',{batch_id})).rows.map(r=>[r.inventory_account_names,r.offset_account_names]);
+    assert.ok((await planned()).length>0&&(await planned()).flat().every(n=>n===null));
+    await give('demo_clerk','SetAccountName',leaf);
+    for(const r of new Set((await read('owner','opening_plan',{batch_id})).rows.flatMap(r=>[r.inventory_account,r.offset_account]))){
+      const [{id}]=await admin`SELECT id FROM fin.account WHERE tenant_id=${T} AND account_code=${r}`;
+      await done('demo_clerk','set_account_name',{account_id:id,names:{BN:'হিসাব '+r,EN:'Account '+r,ENG_BNG:'Hishab '+r},expected_revision:0},leaf);}
+    assert.ok((await read('owner','opening_plan',{batch_id})).rows.every(r=>r.inventory_account_names.EN==='Account '+r.inventory_account&&r.offset_account_names.EN==='Account '+r.offset_account));
     await done('owner','approve_opening',{batch_id,review_receipt_id:(await read('owner','opening_plan',{batch_id})).approval.review_id});
     assert.equal(await states(),'DONE DONE YOURS LATER:order LATER:receipt LATER:bill DONE');
     assert.deepEqual((await agree()).stock,[{currency:'BDT',value:'7860'}]);

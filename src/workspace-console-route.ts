@@ -18,7 +18,7 @@ import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
 import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
-import {LEDGER_OPS, balancedLines} from './ops-ledger.ts';
+import {LEDGER_OPS, balancedLines, validAccountNames} from './ops-ledger.ts';
 import {STOCK_OPS, validIssueLines, validCountLines,validTransferLines,validArrivalLines} from './ops-stock.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
@@ -101,6 +101,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   account_roles:{group:'B04',read:'account_roles',authority:['SetAccountRole'],ops:{set_account_role:['account_roles'],request_account_role_change:['account_roles']}},
+  account_names:{group:'B04',read:'account_names',authority:['SetAccountName'],ops:{set_account_name:['account_names']}},
   b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
   b04_open_items:{group:'B04',authority:['RecognizeReceivable','AllocateOpenItem','ReverseTenderAllocation'],ops:{b04_recognize_receivable:[],request_advance_use_approval:['supplier_payment_desk'],b04_allocate_open_item:[],b04_reverse_tender_allocation:[]}},
   b04_stock:{group:'B04',authority:['ReserveStock','ReleaseReservation','ReverseStockMovement','RecordDisposition'],ops:{b04_reserve_stock:[],b04_release_reservation:[],request_stock_reversal:['stock_movements'],b04_reverse_stock_movement:[],request_waste_approval:['stock_places'],b04_record_disposition:[]}},
@@ -233,6 +234,7 @@ function check(rule:Rule,v:unknown):boolean{
     case 'transfer_lines':return validTransferLines(v,isUuid);
     case 'arrival_lines':return validArrivalLines(v,isUuid);
     case 'price_lines':return validPriceLines(v,isUuid);
+    case 'account_names':return validAccountNames(v);
     case 'sale_lines':return validSaleLines(v,isUuid);
     case 'return_lines':return validReturnLines(v,isUuid);
     // a number of days, or null: no limit

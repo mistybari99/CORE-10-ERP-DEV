@@ -23,6 +23,12 @@ export function balancedLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return net===0n;
 }
 
+// The name of an account: always all three languages, each something a person can read. What makes a name a name is decided by the database (fin.account_name_text).
+export function validAccountNames(value:unknown):boolean {
+  if(value===null||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join()!=='BN,EN,ENG_BNG')return false;
+  return Object.values(value).every(n=>typeof n==='string'&&n.trim().length>0&&[...n].length<=200&&!n.includes('\0'));
+}
+
 // Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
 // its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
 export const ACCOUNT_ROLES=['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE',
@@ -45,6 +51,9 @@ export const LEDGER_OPS = {
   // E4 (124): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
   // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
   account_roles:R({entity_id:'uuid'}),
+  // K-189 (5), K-191 (7) (204, 211): an account has a number; here a person gives it a name in all three languages. expected_revision is 0 for the first name.
+  account_names:R({entity_id:'uuid'}),
+  set_account_name:{...C('SetAccountName',{account_id:'uuid',names:'account_names',expected_revision:'int'}),requiresReads:['account_names']},
   set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:ACCOUNT_ROLES,account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
     requiresReads:['account_roles']},
   // The first account of a role needs nobody else. A change of it, and a business's own account beside the entity's, is asked for here, approved
