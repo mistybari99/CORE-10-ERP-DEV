@@ -21,6 +21,8 @@ test('The total a person approves is exact, and the asked limit is never below i
 });
 test('Every refusal a page can meet has its own words, and an unknown one is still explained',()=>{
   assert.equal(refusalText('RECEIPT_ABOVE_ORDER_HELD'),'ap.no.above');
+  for (const [reason,word] of [['RECEIPT_BEFORE_COUNT_HELD','counted'],['STOCK_BEFORE_COUNT_HELD','beforeCount'],['STOCK_BACKDATED_HELD','earlierMonth'],['approval_reviewer_no_longer_authorized','voterLeft'],
+    ['receipt_lot_required','lotNeeded'],['receipt_lot_other_expiry','lotDate'],['receipt_lot_expired','lotExpired']]) assert.equal(refusalText(reason),'ap.no.'+word);
   assert.equal(refusalText('OPENING_METHOD_NOT_REGISTERED'),'ap.no.method');
   assert.equal(refusalText('something_new'),'ap.no.other');
   assert.equal(refusalText('something_new',key=>key==='ws.reason.something_new'),'ws.reason.something_new');
@@ -130,7 +132,7 @@ SCRIPT=r'''async(before)=>{
     request_purchase_approval:({valid_until,...order})=>(world.asked={request_id:REQ,mine:true,asked_at:at,valid_until,supplier_label:'Synthetic mill',entity_label:'Synthetic company',order},ok({approval_request_id:REQ,state:'SUBMITTED'})),
     b04_authorize_purchase:()=>world.approved?(world.given=true,ok({result_id:PO})):no(409,'not_approved','APPROVAL_INVALID'),
     open_delivery_note:()=>ok({intent_id:REQ}),register_delivery_note:()=>ok({artifact_id:NOTE}),
-    b04_record_receipt_evidence:()=>world.overOk?(world.above=null,ok)({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:({valid_until,...receipt})=>world.siteOnly?no(403,'forbidden'):(world.overOk=true,world.above={request_id:REQ,mine:true,asked_at:at,valid_until,state:'APPROVED',receipt},ok({approval_request_id:REQ})),
+    b04_record_receipt_evidence:()=>world.heldFor?no(world.heldFor==='RECEIPT_BEFORE_COUNT_HELD'?409:422,'held',world.heldFor):world.overOk?(world.above=null,ok)({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:({valid_until,...receipt})=>world.siteOnly?no(403,'forbidden'):(world.overOk=true,world.above={request_id:REQ,mine:true,asked_at:at,valid_until,state:'APPROVED',receipt},ok({approval_request_id:REQ})),
     request_stock_reversal:input=>(world.movement={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,reason:input.reason,evidence_id:input.evidence_id,review_id:null},ok({request_id:REQ})),
     b04_reverse_stock_movement:()=>(world.undone=true,ok({result_id:MOVE})),
     set_account_role:()=>(world.role=true,world.change=null,ok()),
@@ -362,6 +364,33 @@ with sync_playwright() as p:
         expect(app).to_contain_text(w('ap.desk.'+word))
         if not second: expect(app).not_to_contain_text(w('ap.desk.receiptSaved'))
         look(word)
+
+    # K-204: counted after they came. The page says why, asks another person, and asks once more when the approval of before is of no use.
+    before=len(sent('request_receipt_approval'))
+    tap('ap.desk.another')
+    page.locator('.ap-order').click()
+    page.locator('#noteNo').fill('DN-9')
+    page.locator('#got-0-qty').fill('4')
+    tap('ap.desk.reviewReceipt')
+    page.evaluate("world.heldFor='RECEIPT_BEFORE_COUNT_HELD'")
+    tap('ap.desk.saveReceipt')
+    for word in ('ap.no.counted','ap.desk.countedTitle','ap.desk.countedWhy'): expect(app).to_contain_text(w(word))
+    expect(app).not_to_contain_text(w('ap.desk.aboveTitle'))
+    main('ap.desk.ask')
+    look('receipt-counted')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    page.evaluate("world.heldFor='approval_reviewer_no_longer_authorized'")
+    tap('ap.desk.saveReceipt')
+    expect(app).to_contain_text(w('ap.no.voterLeft'))
+    tap('ap.desk.ask')
+    asks=sent('request_receipt_approval')[before:]
+    assert len(asks)==2 and asks[0]['key']!=asks[1]['key'],asks
+    assert [{k:v for k,v in x['input'].items() if k!='valid_until'} for x in asks]==[{k:v for k,v in sent('b04_record_receipt_evidence')[-1]['input'].items()}]*2,asks
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    page.evaluate("world.heldFor=null")
+    tap('ap.desk.saveReceipt')
+    expect(app).to_contain_text(w('ap.desk.receiptSaved'))
 
     # B30: the movement goes back once, with the reason the reviewers saw.
     page.goto(root+'/stock/B30')

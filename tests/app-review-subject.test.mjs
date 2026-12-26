@@ -27,7 +27,7 @@ START=r"""async ([catalog,lang])=>{
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
   const names=[N(E,'ENTITY','Synthetic Trading'),N(SUP,'PARTY','Synthetic mill'),N(FLOUR,'ITEM','T20 flour'),N(SUGAR,'ITEM','Sugar'),N(KG,'UNIT','kg'),N(PO,'ORDER','PO-000001',{supplier_label:'Synthetic mill',state:'ORDERED'}),
-    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310'),
+    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310',{names:{BN:'মজুত',EN:'Goods in stock',ENG_BNG:'Stock'}}),
     N(BANK,'BANK_ACCOUNT','main-bank'),N(BILL1,'BILL','INV-1',{supplier_label:'Synthetic mill',due_date:'2026-12-20',amount:'600',currency:'BDT'}),N(BILL2,'BILL',null,{supplier_label:'Older mill',due_date:'2026-12-22',amount:'90',currency:'BDT'}),
     N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'}),N(SOLD,'SALE','BK-7',{sold_at:at,site_label:'North',customer_label:'Rahim',amount:'24.5',currency:'BDT'}),
     N(SOLD1,'SALE_LINE','T20 cake',{line_no:1,sold:'5',unit:'kg',unit_price:'4.5'}),N(SOLD2,'SALE_LINE','Bun',{line_no:2,sold:'8',unit:'kg',unit_price:'3'}),
@@ -55,6 +55,10 @@ START=r"""async ([catalog,lang])=>{
   const KEPT='eeeeeeec-1111-4111-8111-111111111111', IN='eeeeeeed-1111-4111-8111-111111111111';
   names.push(N(IN,'PAYMENT',null,{customer_label:'Rahim',paid_at:at}));
   window.goesBack=owes=>{ names.push(N(KEPT,'CUSTOMER_ADVANCE','Rahim',{site_label:'North',taken_at:at,amount:'40',currency:'BDT',owes})); asked[15]=['RecordVerifiedRefund','40','BDT',{refund_id:KEPT,original_tender_id:IN,amount:'40',currency:'BDT'}]; };
+  // goods between two shops that did not arrive; it takes the place of 15 once more
+  const SHIP='eeeeeeee-1111-4111-8111-111111111111', PART='eeeeeeef-1111-4111-8111-111111111111';
+  names.push(N(SHIP,'TRANSFER','TO-1',{from_label:'Factory',to_label:'Showroom',sent_at:at}));
+  window.neverCame=()=>{ asked[15]=['SettleTransfer','320','BDT',{transfer_id:SHIP,settlement_kind:'LOST',lines:[{line_key:'1',source_line_id:PART,item_id:FLOUR,uom_id:KG,qty:'2'}],reason:'Fell from the van',actual_at:at,evidence_ids:[NOTE]}]; };
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -66,7 +70,7 @@ START=r"""async ([catalog,lang])=>{
       askedFor.push(input.request_id);
       if(world.fail) return {status:world.fail,body:{code:'not_authorized'}};
       const [action_key,amount,currency,document]=asked[parseInt(input.request_id[7],16)];
-      return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
+      return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names,...(world.seen?{counted_before:world.seen}:{})}};
     }
     if(op==='my_authority') return {status:200,body:{rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
     const row=n=>({id:REQ(n),action_key:asked[n][0],amount:asked[n][1],currency:asked[n][2],state:'SUBMITTED',valid_until:until,created_at:at});
@@ -120,13 +124,23 @@ with sync_playwright() as engine:
         assert w('ap.sale.slipNo') not in paper.inner_text(),'a note of goods is no slip'
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('receipt')
+        # Counted since (K-204): who agrees reads that the goods stand in the stock already, and when they were counted.
+        page.evaluate("world.seen=[{line_no:1,item_id:'44444444-4444-4444-8444-444444444444',counted_at:'2026-12-25T10:00:00Z'}]")
+        page.evaluate("location.hash='#/o/approvals/O06'")
+        show(1); show(2)
+        for text in (w('ap.desk.countedTitle'),w('ap.desk.countedWhy')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note] li')).to_have_count(1)
+        expect(paper.locator('[role=note] li')).to_contain_text(d('T20 flour'))
+        expect(paper.locator('[role=note] li')).to_contain_text(d('25'))
+        fits('receipt-counted')
+        page.evaluate("world.seen=null")
         # No document: said, with the amount that is known.
         show(3)
         expect(paper).to_contain_text(w('ap.desk.noPaper'))
         expect(paper).to_contain_text(d('1,250.5'))
         fits('nothing')
         show(4)
-        for text in (w('ap.role.INVENTORY'),d('1310'),w('ap.desk.roleAll')): expect(paper).to_contain_text(text)
+        for text in (w('ap.role.INVENTORY'),d('1310')+' · '+dict(BN='মজুত',EN='Goods in stock',ENG_BNG='Stock')[lang],w('ap.desk.roleAll')): expect(paper).to_contain_text(text)
         expect(paper.locator('[role=note]')).to_have_count(0)
         # Money out of the bank: from where, to whom, for which bills, and what stays with the supplier.
         show(6)
@@ -184,6 +198,13 @@ with sync_playwright() as engine:
         expect(paper.locator('[role=note]')).to_have_count(0)
         expect(paper.locator('a[href*="/review_approve/"]')).to_be_visible()
         fits('advance-back')
+        # Goods that were sent and never came: which shipment, what is said to have become of them, and that the amount is only the highest one.
+        page.evaluate("neverCame()")
+        show(1); show(15)
+        for text in (d('TO-1'),'Factory → Showroom',w('ap.move.kind.LOST')+' '+d('2'),d('T20 flour'),'Fell from the van',w('ap.move.when'),d('320'),w('ap.desk.worthWhy')): expect(paper).to_contain_text(text)
+        assert w('ap.desk.ordered') not in paper.inner_text(),'nothing was ordered'
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('transfer')
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

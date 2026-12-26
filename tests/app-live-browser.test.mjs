@@ -503,8 +503,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             banner = page.locator('#app [data-environment=DEMO]')
             expect(banner).to_have_text(mark)
             expect(banner).to_be_visible()
-            # The counter money page has the name of its task, as every page of the sale has.
-            keys = (['ap.read.'+op] if op=='b04_record_cash_tender' else [])+['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
+            # The counter money page and the pages for goods between shops have the name of their task, as every page of the sale has.
+            keys = (['ap.read.'+op] if op in ('b04_record_cash_tender','b04_dispatch_stock','b04_confirm_receipt') else [])+['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
             expected = next(words[key][lang] for key in keys if key in words)
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
