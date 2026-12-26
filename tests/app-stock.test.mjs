@@ -120,13 +120,12 @@ async function exercise(socketDir,database) {
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
         VALUES (${method},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     await new Promise(resolve=>setTimeout(resolve,1500));   // the item profiles take effect half a second after they are set
-    const move=async(direction,location_id,item_id,uom_id,qty,value)=>{
-      const occurrence=randomUUID();
-      await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+    const move=async(direction,location_id,item_id,uom_id,qty,value,occurrence=randomUUID(),slot='m1')=>{
+      if(slot==='m1')await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
         VALUES (${occurrence},${A.T},1,now(),now(),'inv.movement',${occurrence},${'0'.repeat(64)},${P.owner},now(),now(),'RECORDED')`;
       const request={direction,entity_id:entity,business_id:business,location_id,item_id,qty,uom_id,inventory_account_id:inventory,
         offset_account_id:direction==='RECEIPT'?received:cost,method_version_ref:method,...(direction==='RECEIPT'?{value}:{})};
-      const [{r}]=await admin`SELECT api._post_stock_movement(${A.T}::uuid,${occurrence}::uuid,'m1',${policy}::uuid,clock_timestamp(),${admin.json(request)}::jsonb,NULL::uuid) AS r`;
+      const [{r}]=await admin`SELECT api._post_stock_movement(${A.T}::uuid,${occurrence}::uuid,${slot},${policy}::uuid,clock_timestamp(),${admin.json(request)}::jsonb,NULL::uuid) AS r`;
       return r;
     };
 
@@ -264,12 +263,21 @@ async function exercise(socketDir,database) {
 
     // K-148. One average for the whole business: 100 for 5000 at the first site, 100 for 7000 at the second, then 100 issued at the first.
     // The first site holds nothing and its books stand at -1000: the read shows exactly that and says it is the business average.
-    const profile=(item_id,uom,over)=>H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id,expected_revision:0,
+    const profile=(item_id,uom,over,expected_revision=0)=>H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id,expected_revision,
       effective_from:new Date(Date.now()+200).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,
       can_rent:false,can_maintain:false,accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',
       negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})},${key('profile')})`);
     const salt=await item('Synthetic salt',kg);
-    await profile(salt,kg,{stock_cost_per_site:false});
+    for(const [op,input] of [['trial_balance',atFirst],['journals',entire]])assert.ok((await call('maker',op,input)).body.rows.every(r=>!('cost_basis' in r)),op);
+    await profile(salt,kg,{});
+    await new Promise(resolve=>setTimeout(resolve,400));
+    await profile(salt,kg,{stock_cost_per_site:false},1);
+    // another business of the same owner keeps one average for its flour; that says nothing about the flour here
+    const [{id:cousin}]=await admin`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+      SELECT gen_random_uuid(),tenant_id,1,now(),now(),'Synthetic cousin',profile_version_id,'ACTIVE','setup-cousin' FROM org.business WHERE id=${business} RETURNING id`;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO mdm.business_item_profile SELECT (jsonb_populate_record(p,jsonb_build_object('id',gen_random_uuid(),'business_id',${cousin}::text,'command_receipt_id',gen_random_uuid(),'stock_cost_per_site',false))).*
+        FROM mdm.business_item_profile p WHERE p.tenant_id=${A.T} AND p.business_id=${business} AND p.item_id=${flour}`;});
     // 501 more rows for paging, each item with one movement, all through the item and profile commands and the engine.
     const many=501;
     await H.as('owner',tx=>tx`SELECT count(*) FROM generate_series(1,${many}) n, LATERAL api.register_item(${S('owner')},${A.T}::uuid,
@@ -284,13 +292,23 @@ async function exercise(socketDir,database) {
         'can_rent',false,'can_maintain',false,'accounting_class','INVENTORY','tracking_mode','BULK','expiry_required',false,'valuation_method','MOVING_AVERAGE',
         'negative_stock_allowed',false,'stock_uom_id',${kg}::text,'purchase_uom_id',${kg}::text,'sales_uom_id',${kg}::text),'bulk-profile-'||i.n) r`);
     while((await admin`SELECT clock_timestamp()<=${live}::timestamptz AS early`)[0].early)await new Promise(resolve=>setTimeout(resolve,200));
-    await move('RECEIPT',shelf,salt,kg,'100','5000');
+    const together=randomUUID();   // one paper, two goods: salt, and flour that is valued per site
+    await move('RECEIPT',shelf,salt,kg,'100','5000',together);await move('RECEIPT',shelf,flour,kg,'1','60',together,'m2');
     await move('RECEIPT',other,salt,kg,'100','7000');
     await move('ISSUE',shelf,salt,kg,'100');
     const shared=await call('maker',valuation,entire);
     assert.deepEqual(rowOf(shared.body,'Synthetic salt').map(r=>[r.site_id,r.quantity,r.value,r.cost_basis]),[
       [first,'0','-1000.00000000','BUSINESS_AVERAGE'],[second,'100','7000.00000000','BUSINESS_AVERAGE']]);
     assert.ok(rowOf(shared.body,'Synthetic flour').every(r=>r.cost_basis==='SITE'));
+    // The books say the same (180): at one site what the goods are worth and what they cost, never what is owed for them; for the whole business nothing.
+    const books=async(op,input)=>{const r=await call('maker',op,input);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.rows.map(x=>[x.site_id,x.account_label,Number(x.debit),Number(x.credit),x.cost_basis]);};
+    const average='BUSINESS_AVERAGE',none=undefined;
+    assert.deepEqual([await books('trial_balance',atFirst),await books('trial_balance',{...entire,site_id:second}),await books('trial_balance',entire)],[
+      [[first,'1300',13510+5000,3250+6000,average],[first,'2100',0,13510+5000,none],[first,'5000',3250+6000,0,average]],
+      [[second,'1300',630+7000,0,average],[second,'2100',0,630+7000,none]],
+      [[null,'1300',26140,9250,none],[null,'2100',0,26140,none],[null,'5000',9250,0,none]]]);
+    const entries=(await books('journals',entire)).filter(x=>x[4]===average);
+    assert.deepEqual(entries.map(x=>[x[0],x[1],x[2],x[3]]).sort(),[[first,'1300',5000,0],[first,'1300',0,6000],[first,'5000',6000,0],[second,'1300',7000,0]].sort(),'only the lines of these goods, not of the flour beside them');
 
     await admin`WITH o AS (INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
         SELECT i.id,${A.T},1,now(),now(),'inv.movement',i.id,${'0'.repeat(64)},${P.owner},now(),now(),'RECORDED' FROM mdm.item i WHERE i.tenant_id=${A.T} AND i.name LIKE 'Bulk %' RETURNING id) SELECT count(*) FROM o`;
