@@ -10,7 +10,7 @@ import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {DEMO_KEY,demoWorkspace,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 if (process.argv.length===2) test('the first stock of a shop can be written down from the names and codes of one read',()=>{
-  assert.deepEqual(withPostgres('tests/app-opening-sheet.test.mjs',[]),{ok:true});
+  assert.deepEqual(withPostgres('tests/app-opening-sheet-read.test.mjs',[]),{ok:true});
 });
 else await exercise(process.argv[2]);
 

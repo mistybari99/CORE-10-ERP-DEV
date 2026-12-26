@@ -7,7 +7,7 @@
 --     document has no place for a lot, so they cannot be opened with it.
 --   * held: OPENING_METHOD_NOT_REGISTERED or ACCOUNT_ROLE_UNASSIGNED, the first thing that stands in the way; the codes are null while the accounts are missing.
 -- Who reads: whoever holds StageOpeningR1 at the legal entity of that business, and the Owner, who gets no right from it: can says which of the three commands the reader
--- may send. Without the live synthetic marker the read answers HELD. Tests: tests/app-opening-sheet.test.mjs.
+-- may send. Without the live synthetic marker the read answers HELD. Tests: tests/app-opening-sheet-read.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._entity_scope(uuid,uuid)') IS NULL OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL
        OR to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NULL OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL THEN
