@@ -460,13 +460,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "period_allocation_schedule_source_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "source_basis_id"
+     ],
+     "target": "fin.journal_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
    "forward_required": [],
-   "typed_no_fk": [
-    "source_basis_id"
-   ],
+   "typed_no_fk": [],
    "uniques": [
     [
      "tenant_id",
@@ -613,7 +623,7 @@
  "no_route": {},
  "built": {},
  "schemas_created": [],
- "fk_count": 26,
+ "fk_count": 27,
  "engines": {
   "_post_stock_movement": {
    "migration": "116",
