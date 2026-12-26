@@ -124,7 +124,9 @@ def exercise(info,browser,count):
         if key=='period_id': expect(option).to_contain_text('Synthetic Trading Ltd')
         pick.select_option(value=option.get_attribute('value'))
     for purpose in ('ops.other','ops.purchasing'):
-        p.fill('#ap-input-purpose_key',purpose)
+        # A purpose outside the list of names is written under "another value".
+        p.select_option('#ap-input-purpose_key','*')
+        p.fill('#ap-other-purpose_key',purpose)
         p.expected=purpose
         with p.expect_response(endpoint+'publish_budget') as response:
             p.locator('.ap-sheet button[type=submit]').click()

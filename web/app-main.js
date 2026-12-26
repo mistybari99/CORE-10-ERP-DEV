@@ -19,6 +19,7 @@ import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evi
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
+import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -1337,7 +1338,7 @@ export function mountApp(root, options = {}) {
   const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
   // #267. Each tenant report has its own authority and timestamp. Never sum
   // snapshots or substitute the device clock for a missing report time.
-  function boardReport(ws, op, input, keys, title, to) {
+  function boardReport(ws, op, input, keys, title, to, money = 'ap.empty') {
     const catalog=data.catalogs.get(ws.tenant_id);
     if (opState(catalog,op)!=='LIVE' || catalog.ops[op].kind!=='read') return null;
     const address=routeHash(parseRoute(location.hash));
@@ -1360,7 +1361,7 @@ export function mountApp(root, options = {}) {
         // Leave the business workflow, focus and expanded site choices in place.
         const pending=data.pendingBusinessReport;
         if (op==='business_board' && pending?.key===key && pending.node.isConnected) {
-          pending.node.replaceWith(boardReport(ws,op,input,keys,title,to));
+          pending.node.replaceWith(boardReport(ws,op,input,keys,title,to,money));
           data.pendingBusinessReport=null;
         } else draw();
       });
@@ -1380,7 +1381,7 @@ export function mountApp(root, options = {}) {
         const m=report.measures[k];
         return kpi('ap.kpi.'+k,m.available?{kind:'count',n:m.value}:{kind:'off'},{offKey:'ap.empty',to});
       }),input.site_id && kpi('ap.kpi.today',{kind:'off'},{offKey:'ap.empty'}),
-        kpi('ap.kpi.money',{kind:'off'},{offKey:'ap.empty'})));
+        money && kpi('ap.kpi.money',{kind:'off'},{offKey:money})));
   }
   function ownerBoard(r) {
     const page = [el('h2',{className:'ap-sr',text:t('ap.board.title')})];
@@ -1393,7 +1394,8 @@ export function mountApp(root, options = {}) {
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
     const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
       boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
-        displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'))).filter(Boolean);
+        displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'),undefined,
+        homeReady(data.catalogs.get(ws.tenant_id)) ? 'ap.home.inside' : undefined)).filter(Boolean);
     page.push(...reports,el('div',{className:'ap-overview'},el('h3',{text:t('ap.ds.overview')}),asOfRow()));
     const f = data.figures;
     // The server's own count stands alone. The list's count returns only when a company has no such answer.
@@ -2102,9 +2104,11 @@ export function mountApp(root, options = {}) {
     }
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
     const group = rows.find(x => x.group.toUpperCase() === r.hub)?.group;
-    const row = rows.find(x => x.id === r.screen && (x.group === group || r.hub === 'PACKS'));
+    // Center H-21.38 (4): the Businesses tab is the list of businesses, not a page with a link to it.
+    const screen = r.screen ?? (r.level === 'o' && r.hub === 'BUSINESS' && !b ? 'O02' : undefined);
+    const row = rows.find(x => x.id === screen && (x.group === group || r.hub === 'PACKS'));
     const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
-    const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home)];
+    const page = [appBar(r, title, row && r.screen && row.id !== 'O02' ? { ...home, hub: r.hub } : home)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, ...(r.hub === 'MORE' ? [account(),...shortcutLists(r)] : []), directory(r, b)];
     const {pins,recent}=shortcuts(r);
@@ -2140,7 +2144,7 @@ export function mountApp(root, options = {}) {
     const actions = [];
     const addOp = { B06:'register_item', B07:'register_item', B08:'publish_conversion', B09:'register_barcode',
       B10:'register_party', B11:'register_party', B12:'stage_opening', B13:'capture_occurrence',
-      O08:'add_member', O09:'register_role_key', O12:'enroll_device', S03:'configure_location' }[row.id];
+      O09:'register_role_key', S03:'configure_location' }[row.id];
     let firstToolbar;
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
@@ -2169,7 +2173,7 @@ export function mountApp(root, options = {}) {
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject'].includes(op));
+        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject','enroll_device'].includes(op));
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -2305,19 +2309,116 @@ export function mountApp(root, options = {}) {
     if (state.open) render();
     return panel;
   }
+  // Center H-21.38 (3) and (5): what the business has, owes and has ordered, and the way to work, step by step.
+  // Every number, state and turn is the server's; the page adds nothing up and guesses nobody's right.
+  const homeReady = catalog => opState(catalog,'business_home')==='LIVE' && catalog.ops.business_home.kind==='read';
+  const STEP_PAGES={price_rule:['B12','method_definitions'],opening:['B12'],order:['B17','purchase_orders'],receipt:['B18'],bill:['B19'],
+    payment:['B41','supplier_payment_desk'],books:['B42']};
+  const STEP_STATES=['DONE','YOURS','WAITING','LATER','HELD'];
+  function stepRoute(b,catalog,step) {
+    const page=(id,op)=>{
+      const row=MENU.find(x=>x.id===id), owner=id[0]==='O';
+      return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
+        tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
+    };
+    const op=step.state==='YOURS' && typeof step.op==='string' && opState(catalog,step.op)==='LIVE' ? step.op : null;
+    if (!op) return page(...STEP_PAGES[step.key]);
+    if (['reviews','review_approve'].includes(op)) return page('O06');
+    const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??
+      ['B','O'].map(level=>MENU.find(row=>row.id[0]===level && taskOps(catalog,row).includes(op))?.id).find(Boolean);
+    return id ? page(id,op) : page(...STEP_PAGES[step.key]);
+  }
+  const homeShape=(body,b)=>body?.business_id===b.id && publicationInstant(body.as_of)!==null && Array.isArray(body.steps) &&
+    body.steps.every(x=>Object.hasOwn(STEP_PAGES,x?.key) && STEP_STATES.includes(x.state)) &&
+    (body.figures===null || ['stock','owed'].every(k=>Array.isArray(body.figures?.[k])) && Array.isArray(body.figures.orders?.amounts));
+  function homePart(b) {
+    const ws=b.workspace, catalog=data.catalogs.get(ws.tenant_id), current=data;
+    if (!homeReady(catalog)) return null;
+    const homes=data.homes ??= new Map(), box=el('div',{className:'ap-home'});
+    const money=rows=>rows.map(x=>amountText(x[0],x[1],profile==='BN')).filter(Boolean).join(' + ');
+    function tile(name,value,notes,to) {
+      const body=[el('span',{className:'ap-kpi-label',text:t('ap.home.'+name)}),value && el('span',{className:'ap-home-n',text:value}),
+        ...notes.filter(Boolean).map(text=>el('span',{className:'ap-kpi-note',text}))];
+      return to ? link(to,'ap-kpi',body) : el('div',{className:'ap-kpi'},body);
+    }
+    const page=(id,op)=>({level:'b',business:b.id,hub:MENU.find(x=>x.id===id).group.toUpperCase(),screen:id,op:op && opState(catalog,op)==='LIVE'?op:undefined});
+    function figures(home) {
+      const {stock,owed,orders}=home.figures;
+      const ahead=owed.filter(x=>/[1-9]/.test(x.paid_ahead ?? ''));
+      const bills=owed.reduce((n,x)=>n+(Number.isSafeInteger(x.bills)?x.bills:0),0);
+      return el('div',{className:'ap-kpis'},
+        tile('stock',money(stock.map(x=>[x.value,x.currency])),[!stock.length && t('ap.home.stockNone')],page('B22')),
+        tile('owed',money(owed.map(x=>[x.owed,x.currency])),[!owed.length && t('ap.home.owedNone'),bills>0 && t('ap.home.bills',{n:bills}),
+          ahead.length>0 && t('ap.home.ahead',{amount:money(ahead.map(x=>[x.paid_ahead,x.currency]))})],page('B41','supplier_payment_desk')),
+        tile('orders',orders.open>0 ? num(orders.open) : '',[!orders.open && t('ap.home.ordersNone'),orders.open>0 && money(orders.amounts.map(x=>[x.total,x.currency])),
+          orders.part_received>0 && t('ap.home.part',{n:orders.part_received}),
+          home.entity_businesses>1 && t('ap.home.entity',{name:displayName(home.entity_label)})],page('B17','purchase_orders')),
+        opState(catalog,'sales')==='LIVE' ? tile('sales','',[t('ap.home.salesOpen')],page('B31')) : tile('sales','',[t('ap.empty')]));
+    }
+    function path(home) {
+      const next=home.steps.find(x=>x.state==='YOURS');
+      const name=key=>t('ap.home.step.'+key);
+      const list=el('ol',{className:'ap-path'},home.steps.map((step,i)=>{
+        const who=(Array.isArray(step.waits_on)?step.waits_on:[]).map(x=>label('ap.home.who.'+x,'')).filter(Boolean).join(', ');
+        const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
+          : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
+        const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
+        const why=step.state==='HELD' ? label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,'')) : '';
+        const give=step.give && Array.isArray(step.give.actions) && step.give.actions.length ? step.give : null;
+        const grant=give && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(give.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
+        return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
+          link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
+            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,why,starts].filter(Boolean).join(' · ')}))),
+          step.state==='YOURS' ? link(stepRoute(b,catalog,step),'ap-button'+(step===next?' ap-buy-send':''),t('ap.home.do')) : null,
+          give ? el('p',{className:'ap-note',text:t('ap.home.give',{who:label('ap.home.who.'+give.to,displayName(give.to))})}) : null,
+          grant ? el('button',{type:'button',className:'ap-button',text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,give)}) : null);
+      }));
+      const all=home.steps.every(x=>x.state==='DONE');
+      return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
+    }
+    function render() {
+      const home=homes.get(b.id);
+      if (!home || home.loading) { box.replaceChildren(el('p',{role:'status',text:t('ap.loading')})); return; }
+      if (home.failed!==undefined) { box.replaceChildren(failNote(home,true,'business_home')); return; }
+      const parts=[home.steps.length ? path(home) : null,home.figures ? figures(home) : null].filter(Boolean);
+      // With nothing left to do the money comes first.
+      if (home.steps.every(x=>x.state==='DONE')) parts.reverse();
+      box.replaceChildren(...parts);
+    }
+    if (!homes.has(b.id)) {
+      homes.set(b.id,{loading:true});
+      read(ws,'business_home',{business_id:b.id}).then(body=>homes.set(b.id,homeShape(body,b) ? body : {failed:200,code:'shape'}),
+        e=>homes.set(b.id,failureOf(e))).then(()=>{
+        if (current!==data || data.homes!==homes) return;
+        if (box.isConnected) render(); else draw();
+      });
+    }
+    render();
+    return box;
+  }
+  // The right named by the server is filled in; the person looks it over and sends it.
+  function openGrant(ws,op,give) {
+    const row=MENU.find(x=>x.id==='O08');
+    const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,values:{subject_id:give.to_id,action_key:give.actions[0],
+      place_id:give.place_id,effect:'ALLOW',delegable:'no'}}});
+    go(to);
+  }
   function businessBoard(r, b) {
     const workflow=profileWorkflow(b);
+    const home=homePart(b);
     const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
     return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
       b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
       b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
+      home,
       ...[boardReport(b.workspace,'business_board',{business_id:b.id},['sites','active_sites','locations'],
-        null,{level:'b',business:b.id,view:'sites'}) ?? [asOfRow(),
+        null,{level:'b',business:b.id,view:'sites'},home ? null : undefined) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
         kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
-        kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
+        home ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
       workflow,
       el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b, workflow)];
   }
@@ -2382,6 +2483,67 @@ export function mountApp(root, options = {}) {
     } catch { /* A failed authority read does not establish zero access. */ }
     return part;
   }
+  // A name this app made says what kind of device it is. A name a person typed stays as typed.
+  const deviceName = row => {
+    const kind=deviceNameKind(row.device_key);
+    return kind ? t('ap.device.kind.'+kind.replace('-','_')) : publicName(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
+  };
+  // Center H-21.38 (2): nobody can know a fingerprint. One button adds the device in hand; the page makes the rest.
+  function deviceCard(ws,catalog,part,self) {
+    const id=[ws.tenant_id,self.principal_id].join('/'), kept=data.handsets ??= new Map(), current=data;
+    if (!kept.has(id)) kept.set(id,{});
+    const state=kept.get(id);
+    const kind=deviceKind(), size=/phone$/.test(kind) ? 'phone' : /tablet$|ipad$/.test(kind) ? 'tablet' : /computer$/.test(kind) ? 'computer' : 'device';
+    const card=el('article',{className:'ap-card ap-this-device'});
+    const known=()=>state.saved && part.rows.find(x=>x.kind==='DEVICE' && x.principal_id===self.principal_id &&
+      x.device_key===state.saved.device_key && x.fingerprint_prefix && state.saved.fingerprint.startsWith(x.fingerprint_prefix));
+    const until=value=>t('ap.device.until',{date:formatDay(value,prof())});
+    const end=()=>new Date(part.serverNow()+365*864e5).toISOString();
+    async function add() {
+      if (state.busy || options.offline?.()) return;
+      state.busy=true; state.refused=null; render();
+      let reply;
+      try {
+        // A second press after no answer sends the same request again, never a second device.
+        const row=known();
+        if (row) state.input=null;
+        if (!state.input) {
+          if (!state.saved || row) state.saved=await makeDevice(id);
+          state.input={principal_id:self.principal_id,device_key:state.saved.device_key,
+            public_key_fingerprint:state.saved.fingerprint,valid_from:new Date(part.serverNow()).toISOString(),valid_to:end()};
+        }
+        const attempt={};
+        reply=await sendAttempt(attempt,(op,body)=>current===data ? session.post(op,body) : null,'enroll_device',ws,state.input,attempts);
+        if (attempt.done) {
+          state.input=null; state.busy=false;
+          if (current===data) { data.dirty=true; data.lists.clear(); draw(); }
+          return;
+        }
+        if (reply?.status>=400 && reply.status<500) state.input=null;
+        state.refused=reply?.status===403 ? t('ap.denied') : label('ws.reason.'+reply?.body?.reason,label('ws.err.'+reply?.body?.code,t('ws.err.unavailable')));
+      } catch { state.refused=t('ap.device.noKeys'); }
+      state.busy=false;
+      render();
+    }
+    function render() {
+      const row=known(), live=row?.state==='ACTIVE' && !(Date.parse(row.valid_to)<=part.serverNow?.());
+      const head=el('strong',{className:'ap-row-name',text:t('ap.device.kind.'+kind.replace('-','_'))});
+      const refused=state.refused ? el('p',{className:'ap-note',role:'alert',text:state.refused}) : null;
+      const body=!deviceKeysWork() || state.broken || !part.serverNow ? [el('p',{className:'ap-note',text:t('ap.device.noKeys')})]
+        : state.saved===undefined ? [el('p',{role:'status',text:t('ap.loading')})]
+        : live ? [el('p',{className:'ap-device-have',role:'status',text:t('ap.device.have.'+size)}),el('small',{text:until(row.valid_to)}),info([row.device_key,row.id,state.saved.fingerprint].join(' · '))]
+        : opState(catalog,'enroll_device')!=='LIVE' ? [el('p',{className:'ap-note',text:t('ap.denied')})]
+        : [el('p',{text:t('ap.device.how')}),el('small',{text:until(end())}),
+          el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!state.busy || !!options.offline?.(),text:t(state.busy ? 'ap.device.adding' : 'ap.device.add.'+size),onclick:add})];
+      card.replaceChildren(...[head,...body,refused].filter(Boolean));
+    }
+    if (state.saved===undefined && !state.looking && deviceKeysWork()) {
+      state.looking=true;
+      savedDevice(id).then(x=>{ state.saved=x ?? null; },()=>{ state.broken=true; }).finally(()=>{ if (card.isConnected) render(); else if (current===data) draw(); });
+    }
+    render();
+    return card;
+  }
   function recordPage(r, ws, place, inline = false) {
     const catalog = data.catalogs.get(ws.tenant_id);
     const fromModule = MENU.some(row => row.id === r.screen && row.ops[0] === r.op && row.id[0] === r.level.toUpperCase());
@@ -2409,13 +2571,18 @@ export function mountApp(root, options = {}) {
     }
     if (!part) {
       const signal=routeReads.signal;
+      let serverNow;
       cache.set(key, { loading: true, signal });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,undefined,signal)).then(answer => {
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,r.op!=='devices' ? undefined : date=>{
+        const at=Date.parse(date), received=performance.now();
+        if (Number.isFinite(at)) serverNow=()=>at+performance.now()-received;
+      },signal)).then(answer => {
         if (signal.aborted || data?.lists !== cache || cache.get(key)?.signal!==signal) return;
-        cache.set(key, { ...answer, at: new Date() });
+        cache.set(key, { ...answer, serverNow, at: new Date() });
         const current = parseRoute(location.hash);
         // B10 and B11 (and B06/B07) share a pending read across navigation.
-        const activeRead = current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
+        // The device in hand is added on the list of devices itself, so both addresses open that list.
+        const activeRead = current.op === 'enroll_device' ? 'devices' : current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
         if (activeRead === r.op) draw();
       });
     }
@@ -2439,6 +2606,7 @@ export function mountApp(root, options = {}) {
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
+    if (r.op==='devices') rows.sort((a,b)=>Number(b.kind==='SELF')-Number(a.kind==='SELF'));
     const safe = v => publicName(v);
     const equation = rule => {
       const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
@@ -2470,8 +2638,7 @@ export function mountApp(root, options = {}) {
         Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : ''].filter(Boolean).join(' · ');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
-      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
-        safe(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
+      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') : deviceName(row);
       if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
@@ -2809,12 +2976,12 @@ export function mountApp(root, options = {}) {
               .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='devices') {
-          const self = row.kind==='SELF';
-          const op = self ? 'enroll_device' : row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
+          if (row.kind==='SELF') return el('li',{className:'ap-device'},deviceCard(ws,catalog,part,row));
+          const op = row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
           return el('li',{className:'ap-device'},el('article',{className:'ap-card'},
             UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
             details(row),info([row.device_key,row.id,row.principal_id,row.fingerprint_prefix?.slice(0,12)].filter(Boolean).join(' · ')),
-            op && opState(catalog,op) ? link({...r,op,record:self ? undefined : row.id},'ap-button',opLabel(op)) : null));
+            op && opState(catalog,op) ? link({...r,op,record:row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='roles' && row.reviewer_role) {
           const op = row.kind==='ROLE' || row.holds_role===false ? 'assign_role' : row.holds_role===true ? 'revoke_role' : null;
@@ -3174,14 +3341,14 @@ export function mountApp(root, options = {}) {
     // A return from the index needs fresh grants and picker rows. Keep the input
     // and idempotent attempt, including any command still awaiting its receipt.
     const stale=cached?.signal?.aborted && !cached.attempt?.busy && !cached.attempt?.done;
-    const entry = stale ? null : cached;
+    const entry = stale || cached?.prefill ? null : cached;
     if (!entry) {
       const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
-      const pending = { loading:true, signal, attempt:cached?.attempt ?? {} };
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? { draft:cached.prefill } : {}) };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
-        : r.op === 'define_attribute' ? [...plan.reads,'status'] : [...plan.reads];
+        : r.op === 'define_attribute' ? [...plan.reads,'status',...(opState(catalog,'configuration')==='LIVE' ? ['configuration'] : [])] : [...plan.reads];
       if (masterOps.has(r.op)) reads.push('my_authority');
       void Promise.all(reads.map(async op => {
         if (op==='my_authority' && masterOps.has(r.op)) {
@@ -3329,7 +3496,7 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
@@ -3813,10 +3980,14 @@ export function mountApp(root, options = {}) {
     }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
+    if (state === 'LIVE' && b && r.op === 'enroll_device') return recordPage({...r,op:'devices',record:undefined},b.workspace,place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
       const marker = data.markers.get(b.workspace.tenant_id);
       const plan = actionPlan(r.op,spec,catalog,marker,b.workspace);
       if (plan) return commandForm(r,b,place,plan,spec,catalog,marker,bar);
+      // Center H-21.38 (1): a form that could only ask for an id nobody knows is not offered. The page says what is missing.
+      if (meta?.kind==='command' && ['add_member','grant_support'].includes(r.op)) return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},
+        bar,el('p',{className:'ap-note',role:'status',text:t('ap.key.needNames')}),info(r.op)))];
     }
     // Operation variants are authoritative. A design schema is for inspection only.
     const command = design ? r.op : spec?.action ?? entry?.action;
@@ -3982,7 +4153,8 @@ export function mountApp(root, options = {}) {
       data.lists.clear();
       data.listContext=contextKey;
     }
-    if (data) delete data.ledgerView;
+    // The home is read anew each time it is opened: a step may have been done in between.
+    if (data) { delete data.ledgerView; delete data.homes; }
     routeReads.abort();
     routeReads=new AbortController();
     pending.clear();
