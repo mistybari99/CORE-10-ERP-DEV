@@ -417,7 +417,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         stamp=outcome.value.request.post_data_json['input']['valid_from']
         assert 0 <= (datetime.fromisoformat(stamp.replace('Z','+00:00'))-parsedate_to_datetime(staff.value.headers['date'])).total_seconds()<60
         expect(page.locator('.ap-sheet [role=status]')).to_contain_text('হয়ে গেছে')
-        expect(page.locator('.ap-sheet .ap-card')).to_contain_text('এই গ্রান্ট বাতিল করুন')
+        expect(page.locator('.ap-sheet .ap-card')).to_contain_text('অধিকার ফিরিয়ে নেওয়া')
         assert 'RevokeAuthority' not in page.locator('.ap-sheet').inner_text()
         assert posts.count('grant_authority')==1
         for profile in ('BN','EN','ENG_BNG'):
