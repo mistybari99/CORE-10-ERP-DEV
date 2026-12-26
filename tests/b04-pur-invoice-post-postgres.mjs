@@ -139,7 +139,7 @@ await test('PIP-01',async(o,ok)=>{
     'MatchSupplierInvoice stays K-1 HELD at 073 and api.match_supplier_invoice is the 091 stub, byte for byte');
   o.unheld_pur=(await admin`SELECT c.oid::regclass::text t FROM pg_class c WHERE c.relnamespace='pur'::regnamespace AND c.relkind='r'
       AND NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.conname LIKE '%\_unadmitted')`).map(r=>r.t).sort();
-  ok(eq(o.unheld_pur,[...(E4?HELD4:[]),'pur.invoice_match','pur.invoice_match_line',...(await admin`SELECT to_regclass('pur.invoice_match_resolution') t`)[0].t?['pur.invoice_match_resolution']:[],'pur.invoice_receipt_allocation','pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),
+  ok(eq(o.unheld_pur,[...(E4?HELD4:[]),'pur.invoice_match','pur.invoice_match_line',...(await admin`SELECT to_regclass('pur.invoice_match_resolution') t`)[0].t?['pur.invoice_match_resolution']:[],...(await admin`SELECT to_regclass('pur.direct_note_withdrawal') t`)[0].t?['pur.direct_note_withdrawal']:[],'pur.invoice_receipt_allocation','pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),
     'of the pur.* tables only the three match tables (118) and the three 103 tables are without a physical hold');
   o.fin_holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${['fin.open_item','fin.open_item_allocation']}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t);
   ok(eq(o.fin_holds,[]),'fin.open_item (118) and fin.open_item_allocation (119) are opened');
