@@ -200,7 +200,7 @@ try {
     const equipment = (b, it, over = {}) => stock(b, it, {roles: ['EQUIPMENT'], can_stock: false, accounting_class: 'ASSET', can_maintain: true,
         stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc, ...over});
 
-    const OPEN = '212';   // the migration that opened the command (C-311)
+    const OPEN = '232';   // the migration that opened the command (C-311)
     const registry = async () => (await admin`SELECT state, handler, handler_migration FROM iam.grantable_action WHERE action_key=${ACT}`)[0];
     const history = async () => (await admin`SELECT from_state||':'||from_migration||'->'||to_state||':'||to_migration AS r FROM iam.grantable_action_history WHERE action_key=${ACT}`).map(x => x.r);
 

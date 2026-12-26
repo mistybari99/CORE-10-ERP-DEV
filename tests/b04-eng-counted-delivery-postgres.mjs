@@ -1,5 +1,5 @@
 // B04 engine, card K-194 (5)(6): nothing comes into the stock with a date before a settled count, a supplier's delivery is recorded all the same, and
-// what is older than such a count is not taken back after it (migration 211 PROVISIONAL), receipt key b04_cd_postgres. Center K-194, K-183 (9), H-20.3,
+// what is older than such a count is not taken back after it (migration 231 PROVISIONAL), receipt key b04_cd_postgres. Center K-194, K-183 (9), H-20.3,
 // H-21.34. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key cd).
 //   CD-01  structure: two private functions; the engine and the commands keep signature, owner and ACL.
 //   CD-02  the example: 10 arrive, are counted, and are written down after it: HELD without an approval; with one the books stay on the count.

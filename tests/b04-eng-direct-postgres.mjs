@@ -15,7 +15,7 @@
 //   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the first order takes no more goods. History is kept.
 //   ED-13  tenants.
 //   ED-14  what r1 leaves out (NOT_RUN).
-//   ED-15  goods kept by lot (215): the lot and its date are asked before the approval, are part of it, and come into the stock with the goods.
+//   ED-15  goods kept by lot (233): the lot and its date are asked before the approval, are part of it, and come into the stock with the goods.
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, method definition) are direct synthetic rows, disclosed here
 // (the b04-eng-receipt shape). Usage: node tests/b04-eng-direct-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
@@ -350,7 +350,7 @@ await test('ED-13',async(o,ok)=>{
   o.foreign_seller=await refusal(async()=>dplan(await R([D(I.sugar,1,10)],{sup:SUPB})));ok(o.foreign_seller==='23503:purchase_supplier_unknown','a seller of another tenant is unknown');
 });
 
-// ======================================================================== goods kept by lot (215)
+// ======================================================================== goods kept by lot (233)
 await test('ED-15',async(o,ok)=>{
   const now=Date.now(),day=k=>new Date(now+k*DAY).toISOString().slice(0,10),M=(lot_code,expiry_date,qty=1,over={})=>D(I.dated,qty,10,{...(lot_code&&{lot_code}),...(expiry_date&&{expiry_date}),...over});
   // asked before anybody approves, by the names of C-025; the number is the line's
@@ -369,7 +369,7 @@ await test('ED-15',async(o,ok)=>{
   // a lot that is known keeps its date; more of it joins it
   await refusedPlan(ok,o,'known_lot','23514:receipt_lot_other_expiry [1]',await R([M('A-1',day(30))]));
   const more=await nw(async()=>buy('shop',A,await ready([M('A-1',day(9),2)])));o.more=more.out;ok(more.out==='OK'&&!more.changed['inv.stock_lot'],'more of a known lot: no second lot');
-  // without lots nothing is new in what is approved, so an approval of before 215 still holds
+  // without lots nothing is new in what is approved, so an approval of before 233 still holds
   const p=await dplan(await R([D(I.salt,1,7)]));o.keys=Object.keys(p.lines[0]).sort().join();ok(!/lot|expiry/.test(o.keys),'a purchase without lots says nothing of lots');
 });
 
