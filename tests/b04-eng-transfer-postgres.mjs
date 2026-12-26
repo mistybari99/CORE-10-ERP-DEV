@@ -60,17 +60,17 @@ const site=async(X,who,Bz)=>{const SI=uuid(),SC=uuid(),d=await decideFor(admin,X
   await admin`INSERT INTO org.site (id,tenant_id,version,created_at,updated_at,business_id,site_code,name,site_kind,state,effective_from,actor_id,authority_decision_id,idempotency_key,payload_hash)
     VALUES (${SI},${X.T},1,now()-interval '10 minutes',now()-interval '10 minutes',${Bz.id},${'tf-'+SI.slice(0,8)},'Synthetic shop','SHOP','ACTIVE',now()-interval '10 minutes',${P[who]},${d},${'k-bc-'+SI.slice(0,8)},${'0'.repeat(64)})`;
   await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,site_id,valid_from,valid_to) VALUES (${SC},${X.T},'SITE',${Bz.E},${Bz.id},${SI},now()-interval '10 minutes',NULL)`;return {id:SI,scope:SC};};
-const location=async(X,who,SI)=>{const L=uuid(),O=uuid(),d=await decideFor(admin,X,P)(who,'CreateLocation');
+const location=async(X,who,SI,kind='STORE')=>{const L=uuid(),O=uuid(),d=await decideFor(admin,X,P)(who,'CreateLocation');
   await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${O},${X.T},1,now(),now(),'org.location',${O},${'0'.repeat(64)},${P.setter},now(),now(),'RECORDED')`;
   await admin`INSERT INTO org.location (id,tenant_id,version,created_at,updated_at,site_id,location_code,kind,state,parent_location_id,effective_from,actor_id,authority_decision_id,occurrence_id)
-    VALUES (${L},${X.T},1,now()-interval '10 minutes',now()-interval '10 minutes',${SI.id},${'L-'+L.slice(0,8)},'STORE','ACTIVE',NULL,now()-interval '10 minutes',${P[who]},${d},${O})`;return L;};
+    VALUES (${L},${X.T},1,now()-interval '10 minutes',now()-interval '10 minutes',${SI.id},${'L-'+L.slice(0,8)},${kind},'ACTIVE',NULL,now()-interval '10 minutes',${P[who]},${d},${O})`;return L;};
 const grantAt=(X,who,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${X.T},1,${X.vf},${X.vf},${X.m[who]},${action},${scope},NULL,NULL,${X.vf},NULL,NULL,'ALLOW')`;
 const BASE=['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RegisterStockSheetEvidence','RecordReceiptEvidence','IssueStock'];
 const EA=await entity(A),EA2=await entity(A),EB=await entity(B);
 const BA=await business(A,EA.E),BA2=await business(A,EA.E),BX=await business(A,EA2.E),BB=await business(B,EB.E);
 const SA=await site(A,'owner',BA),SA2=await site(A,'owner',BA),SB2=await site(A,'owner',BA2),SX=await site(A,'owner',BX),SB=await site(B,'other',BB);
-const LA=await location(A,'owner',SA),LAb=await location(A,'owner',SA),LA2=await location(A,'owner',SA2),LB2=await location(A,'owner',SB2),LX=await location(A,'owner',SX),LB=await location(B,'other',SB);
+const LA=await location(A,'owner',SA),LAb=await location(A,'owner',SA),LA2=await location(A,'owner',SA2),LB2=await location(A,'owner',SB2),LX=await location(A,'owner',SX),LB=await location(B,'other',SB),SAFE2=await location(A,'owner',SA2,'SAFE');
 for(const s of [SA,SA2,SB2,SX])for(const a of BASE)await grantAt(A,'head',a,s.scope);for(const a of BASE)await grantAt(B,'other',a,SB.scope);await grantAt(A,'shop','RecordCount',SA.scope);
 for(const a of ['RecordReceiptEvidence','RecordDisposition','ApproveCountAdjustment'])for(const k of ['head','clerk'])await A.grant(k,a);
 await A.grant('buyer','AuthorizePurchase');for(const k of ['other','owner'])await B.grant(k,'AuthorizePurchase');
@@ -333,7 +333,7 @@ await test('TF-08',async(o,ok)=>{
 await test('TF-09',async(o,ok)=>{
   const D='23514:dispatch_stock_request_invalid',C='23514:confirm_receipt_request_invalid',Z='23514:settle_transfer_request_invalid',base=async(x={})=>send(I.flour,1,x),M='55000:HELD: TRANSFER_MEMBER_HELD';
   await refused(ok,o,{other_business:[()=>base({to_location_id:LB2}),'55000:HELD: TRANSFER_BETWEEN_BUSINESSES_HELD'],other_entity:[()=>base({to_location_id:LX}),'55000:HELD: TRANSFER_BETWEEN_BUSINESSES_HELD'],other_tenant_place:[()=>base({to_location_id:LB}),'23503:transfer_destination_unknown'],
-    unknown_place:[()=>base({to_location_id:uuid()}),'23503:transfer_destination_unknown'],same_place:[()=>base({to_location_id:LA}),D],future:[()=>base({dispatched_at:iso(60_000)}),'23514:transfer_date_in_future'],too_much:[async()=>send(I.flour,100000),'23514:'],
+    unknown_place:[()=>base({to_location_id:uuid()}),'23503:transfer_destination_unknown'],same_place:[()=>base({to_location_id:LA}),D],into_a_safe:[()=>base({to_location_id:SAFE2}),'23514:stock_location_is_a_safe'],future:[()=>base({dispatched_at:iso(60_000)}),'23514:transfer_date_in_future'],too_much:[async()=>send(I.flour,100000),'23514:'],
     unknown_item:[async()=>send(uuid(),1),'23'],never_here:[async()=>send(I.sugar,1,{from_location_id:LAb}),'23514:'],serials:[()=>base({lines:[L(I.flour,1,{serial_ids:['s1']})]}),M],reservation:[()=>base({lines:[L(I.flour,1,{source_line_id:uuid()})]}),M],
     two_sheets:[async()=>base({evidence_ids:[await sheet('TRANSFER_OUT'),await sheet('TRANSFER_OUT')]}),M],wrong_kind:[async()=>base({evidence_ids:[await sheet('ISSUE')]}),'23514:stock_sheet_of_another_kind'],sheet_elsewhere:[async()=>base({evidence_ids:[await sheet('TRANSFER_OUT',PL.LA2)]}),'23503:stock_location_unknown'],no_sheet:[()=>base({evidence_ids:[uuid()]}),'23503:stock_sheet_unknown'],
     no_lines:[()=>base({lines:[]}),D],extra:[()=>base({price:'1'}),D],zero:[()=>send(I.flour,0),D],minus:[()=>send(I.flour,-1),D],twice_a_key:[()=>base({lines:[L(I.flour,1,{line_key:'q'}),L(I.flour,1,{line_key:'q'})]}),D],line_elsewhere:[()=>base({lines:[L(I.flour,1,{location_id:LAb})]}),D],
