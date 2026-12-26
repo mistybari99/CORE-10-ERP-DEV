@@ -1,4 +1,4 @@
-// Card K-185 (6), second way (lane L2, C10-PURCHASE), migration 175: ReclassifyOperatingExpense r1, an expense written on the wrong expense account goes to the right one; no money moves.
+// Card K-185 (6), second way (lane L2, C10-PURCHASE), migration 201: ReclassifyOperatingExpense r1, an expense written on the wrong expense account goes to the right one; no money moves.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The expense itself is in tests/b04-pay-expense-postgres.mjs, C-324 in tests/b04-pay-expense-back-postgres.mjs.
 //   PEA-01 structure   PEA-02 no live marker   PEA-03 the request   PEA-04 one move by hand, for every source   PEA-05 moved again, and back   PEA-06 taken back
 //   PEA-07 one key   PEA-08 authority, and a closed shop   PEA-09 refusals before the approval   PEA-10 the second person   PEA-11 at the same time   PEA-12 below the command

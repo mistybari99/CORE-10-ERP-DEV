@@ -1,4 +1,4 @@
-// K-182 (3) and K-185 (7) (lane L2, C10-PURCHASE), migration 174: a site is not closed while a cash difference there is not posted, and an expense of a shop that has closed is taken back
+// K-182 (3) and K-185 (7) (lane L2, C10-PURCHASE), migration 200: a site is not closed while a cash difference there is not posted, and an expense of a shop that has closed is taken back
 // with the right at its legal entity. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 // The running drawer is in tests/b04-pay-drawer-rules-postgres.mjs, the rest of C-324 in tests/b04-pay-expense-back-postgres.mjs.
 //   PCL-01 structure   PCL-02 a difference stops the closing until it is posted   PCL-03 which counts are meant   PCL-04 a paused business   PCL-05 at the same time

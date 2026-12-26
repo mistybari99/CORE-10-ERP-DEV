@@ -1,4 +1,4 @@
--- 173 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): four options of a business for purchase, payment and the drawer.
+-- 199 (lane L2, C10-PURCHASE): four options of a business for purchase, payment and the drawer.
 -- Sources: Center K-161 (5) (the second person of a new bank account), K-146 (4) and K-155 (4) (the limit of a cash difference), K-167 (9) (expenses of a paused shop), all
 -- ruled; K-162 (1), K-176 (the one store of options, 165); H-21.34 (a choice that can go either way is an option with a default; an integrity control never is).
 --
@@ -21,11 +21,11 @@
 -- Lock order: the idempotency key, then the option lock of the entity (165, shared), then every other lock. The bank account asked its option last (147); it is asked first here, and the
 --   refusal still comes last, so that a wrong request is not sent to a reviewer.
 -- K-3: replaces api._bank_account_needs_review and api.register_bank_account (147), api.manage_cash_shift (152) and api._operating_expense_plan (167), each checked by hash first; the bodies are the
---   present ones with the lines marked 173 only. Renumbering: the file name and the '173' in the option rows. Tests: tests/b04-pay-options-postgres.mjs (receipt key b04_pop_postgres).
+--   present ones with the lines marked 199 only. Renumbering: the file name and the '199' in the option rows. Tests: tests/b04-pay-options-postgres.mjs (receipt key b04_pop_postgres).
 
 DO $check$ DECLARE f record; BEGIN
     IF to_regprocedure('api._option_on(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._option_number(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '173 requires 165, the store of options' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '199 requires 165, the store of options' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('api._bank_account_needs_review(uuid,uuid)', '2fb8df147716589d768e113780faac103ca05619fad609a3924404bad7894f1c'),
         ('api.register_bank_account(text,uuid,jsonb,text)', 'b7ce12ae3e61de2976dba0a0b5b57390e9be23956ea98902b4de93c8f903f9ce'),
@@ -34,16 +34,16 @@ DO $check$ DECLARE f record; BEGIN
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '173: the installed body of % differs from the one it extends', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '199: the installed body of % differs from the one it extends', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the options
 INSERT INTO pol.option_definition (option_key, value_kind, default_value, none_allowed, loosens, place, handler_migration, purpose) VALUES
-    ('pay.bank_account_second_person','BOOL','true',false,'FALSE','ENTITY','173','A new bank account is checked by another person before it can be used (K-161 (5)).'),
-    ('pay.cash_opening_difference_limit','AMOUNT','0',false,'HIGHER','BOTH','173','How much an opening count may differ from the last closing count before the drawer waits for another person (K-155 (4)).'),
-    ('pay.cash_closing_difference_limit','AMOUNT',NULL,true,'HIGHER','BOTH','173','How much a closing count may differ from what the drawer must hold before the close waits for another person (K-146 (4)); none: it never waits.'),
-    ('pay.expense_of_paused_shop','BOOL','true',false,'TRUE','BOTH','173','A paused shop may have running costs such as rent and power (K-167 (9)).');
+    ('pay.bank_account_second_person','BOOL','true',false,'FALSE','ENTITY','199','A new bank account is checked by another person before it can be used (K-161 (5)).'),
+    ('pay.cash_opening_difference_limit','AMOUNT','0',false,'HIGHER','BOTH','199','How much an opening count may differ from the last closing count before the drawer waits for another person (K-155 (4)).'),
+    ('pay.cash_closing_difference_limit','AMOUNT',NULL,true,'HIGHER','BOTH','199','How much a closing count may differ from what the drawer must hold before the close waits for another person (K-146 (4)); none: it never waits.'),
+    ('pay.expense_of_paused_shop','BOOL','true',false,'TRUE','BOTH','199','A paused shop may have running costs such as rent and power (K-167 (9)).');
 
 -- ---------------------------------------------------------------- 2. the limit of a cash difference
 -- p_action OPEN or CLOSE. NULL: no limit. The business and legal entity of the shop now, else the last ones it had.
@@ -75,7 +75,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp A
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); uu text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
         q jsonb := p_request; ok boolean; h char(64); sc uuid; ent uuid; led uuid; w record; prior ops.command_receipt; acc record; at timestamptz; s bigint; res jsonb; k text;
-        bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); rv uuid; d pol.review_decision; r pol.action_request; /* 173 */ need boolean;
+        bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); rv uuid; d pol.review_decision; r pol.action_request; /* 199 */ need boolean;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -126,7 +126,7 @@ BEGIN
         IF d.decision <> 'APPROVE' THEN RAISE EXCEPTION 'review_not_an_approval' USING ERRCODE='23514'; END IF;
         IF r.state = 'ADOPTED' THEN RAISE EXCEPTION 'request_already_adopted' USING ERRCODE='23505'; END IF;
     END IF;
-    need := rv IS NULL AND api._bank_account_needs_review(p_tenant, ent);           -- 173: the option, before any lock another command waits for
+    need := rv IS NULL AND api._bank_account_needs_review(p_tenant, ent);           -- 199: the option, before any lock another command waits for
     -- the lock of the entity's account roles (124): an account becomes a bank's or a role's, never both
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.account_role:'||p_tenant::text||':'||ent::text, 0));
     at := clock_timestamp();
@@ -145,7 +145,7 @@ BEGIN
     -- the row first: its own guard judges the ledger account, and only a request that could be done is sent to a reviewer
     INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state,ledger_account_id)
       VALUES (bid,p_tenant,ent,q->>'account_alias',q->>'currency',q->>'masked_reference','ACTIVE',led);
-    IF need THEN   -- 173: asked above
+    IF need THEN   -- 199: asked above
         RAISE EXCEPTION 'HELD: BANK_ACCOUNT_NEEDS_REVIEW: a new bank account is checked by another person; re-entry the same request reviewed by another person (review_id)'
             USING ERRCODE='55000'; END IF;
     IF rv IS NOT NULL THEN   -- the adoption: the requester only, exactly the approved payload, once; it writes the receipt
@@ -171,7 +171,7 @@ RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replay
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); m jsonb; q jsonb; act text; h char(64); sh record; root uuid; w record; prior ops.command_receipt; plan jsonb; no uuid[]; reqid uuid; v record; e record;
-        st record; basis jsonb := '{}'; /* 173 */ lim numeric; out jsonb; at timestamptz; s bigint; res jsonb; sid uuid; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
+        st record; basis jsonb := '{}'; /* 199 */ lim numeric; out jsonb; at timestamptz; s bigint; res jsonb; sid uuid; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -217,7 +217,7 @@ BEGIN
         SELECT * INTO e FROM api._enforce_native_effect(p_subject, p_tenant, root, 'ManageCashShift', plan->>'amount', plan->>'currency', plan->>'effect_digest', reqid);
         PERFORM api._aud_context(p_tenant);
     ELSE
-        IF act IN ('OPEN','CLOSE') THEN lim := api._cash_difference_limit(p_tenant, sh.site_id, act); END IF;   -- 173: the option, before the locks of the drawer
+        IF act IN ('OPEN','CLOSE') THEN lim := api._cash_difference_limit(p_tenant, sh.site_id, act); END IF;   -- 199: the option, before the locks of the drawer
         PERFORM api._require_cash_sheet(p_tenant, (q->>'evidence_id')::uuid, 'ManageCashShift', q - 'evidence_id' || jsonb_build_object('cash_shift_id', m->'cash_shift_id'));
         IF act = 'OPEN' THEN
             IF w.actor_id <> (q->>'custodian_id')::uuid THEN RAISE EXCEPTION 'cash_shift_not_your_drawer' USING ERRCODE='23514'; END IF;
@@ -230,7 +230,7 @@ BEGIN
                 RAISE EXCEPTION 'cash_shift_account_changed' USING ERRCODE='23514'; END IF;
             PERFORM api._aud_context(p_tenant);
         ELSIF m->>'cash_shift_id' IS NOT NULL THEN basis := jsonb_build_object('cash_shift_id', m->>'cash_shift_id'); END IF;
-        IF lim IS NOT NULL THEN basis := basis || jsonb_build_object('difference_limit', trim_scale(lim)::text); END IF;   -- 173: written into the shift or its closing
+        IF lim IS NOT NULL THEN basis := basis || jsonb_build_object('difference_limit', trim_scale(lim)::text); END IF;   -- 199: written into the shift or its closing
     END IF;
     at := clock_timestamp();
     INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
@@ -271,7 +271,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = st.entity_id AND f.state <> 'CLOSED' AND (spent_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
         RAISE EXCEPTION 'expense_period_closed' USING ERRCODE='23514'; END IF;
 
-    -- 173, K-167 (9): the shop was paused when the money was spent; asked before the locks of the expense
+    -- 199, K-167 (9): the shop was paused when the money was spent; asked before the locks of the expense
     IF org.site_state(p_tenant, (q->>'site_id')::uuid, spent_at) = 'PAUSED' THEN
         PERFORM api._option_on(p_tenant, st.entity_id, st.business_id, 'pay.expense_of_paused_shop', clock_timestamp());   -- waits for a change; the time of the answer is taken after it
         IF NOT api._option_on(p_tenant, st.entity_id, st.business_id, 'pay.expense_of_paused_shop', clock_timestamp()) THEN

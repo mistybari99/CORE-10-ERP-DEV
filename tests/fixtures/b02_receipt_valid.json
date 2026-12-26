@@ -1785,7 +1785,40 @@
    "163_b04_eng_evidence_intent_class.sql",
    "164_b04_eng_default_request.sql",
    "165_b04_eng_business_option.sql",
-   "166_b04_eng_lots_fefo.sql"
+   "166_b04_eng_lots_fefo.sql",
+   "167_b04_pay_operating_expense.sql",
+   "168_b04_pay_on_account.sql",
+   "169_b04_pay_drawer_rules.sql",
+   "170_ui_operating_expense.sql",
+   "171_ui_payment_on_account.sql",
+   "172_b04_pay_expense_taken_back.sql",
+   "173_b04_demo_costs.sql",
+   "174_b05_com_account_roles.sql",
+   "175_b05_com_sales_settings.sql",
+   "176_b05_com_price_list.sql",
+   "177_b05_com_counter_sale.sql",
+   "178_b05_pay_cash_from_customer.sql",
+   "179_b05_ui_sales_reads.sql",
+   "180_b05_com_sale_taken_back.sql",
+   "181_b05_pay_cash_back_to_customer.sql",
+   "182_b05_ui_sales_taken_back.sql",
+   "183_b05_com_sale_below_cost.sql",
+   "184_b05_com_part_returned.sql",
+   "185_b05_pay_cash_back_for_part.sql",
+   "186_b05_ui_sales_partly_returned.sql",
+   "187_b05_com_return_slip.sql",
+   "188_b05_com_return_choices.sql",
+   "189_b05_com_customer_advance_choice.sql",
+   "190_b05_pay_customer_advance.sql",
+   "191_b05_pay_advance_given_back.sql",
+   "192_b05_ui_customer_advance.sql",
+   "193_b05_com_return_slip_number.sql",
+   "194_b04_eng_lot_date.sql",
+   "195_b04_eng_slip_withdraw.sql",
+   "196_b05_mfg_recipe_bom.sql",
+   "197_ui_business_home.sql",
+   "198_ui_expense_taken_back.sql",
+   "199_b04_pay_options.sql"
   ],
   "violations": [],
   "changed": {
@@ -2166,6 +2199,170 @@
     "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "167_b04_pay_operating_expense.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "168_b04_pay_on_account.sql": [
+    "api._manual_bank_tender_plan(p_tenant uuid, p_q jsonb)",
+    "api._manual_bank_tender_request(p_request jsonb)",
+    "api._payment_effects(p_tenant uuid, p_occurrence uuid, p_tender uuid)",
+    "api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb)",
+    "api._post_supplier_payment(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_tender jsonb, p_allocations jsonb, p_basis jsonb)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_manual_bank_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "169_b04_pay_drawer_rules.sql": [
+    "api._cash_difference_plan(p_tenant uuid, p_request jsonb)",
+    "api._cash_shift_position(p_tenant uuid, p_shift uuid)",
+    "api._post_cash_count_difference(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_policy_version uuid, p_request jsonb, p_basis jsonb)"
+   ],
+   "170_ui_operating_expense.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)"
+   ],
+   "171_ui_payment_on_account.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "172_b04_pay_expense_taken_back.sql": [
+    "api._open_item_position(p_tenant uuid, p_open_item uuid)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "173_b04_demo_costs.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "174_b05_com_account_roles.sql": [
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "175_b05_com_sales_settings.sql": [],
+   "176_b05_com_price_list.sql": [
+    "ops.bind_evidence_source()",
+    "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)"
+   ],
+   "177_b05_com_counter_sale.sql": [],
+   "178_b05_pay_cash_from_customer.sql": [
+    "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "179_b05_ui_sales_reads.sql": [],
+   "180_b05_com_sale_taken_back.sql": [
+    "api._order_unpaid(p_tenant uuid, p_open_item uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "181_b05_pay_cash_back_to_customer.sql": [
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_customer_cash_reversal()"
+   ],
+   "182_b05_ui_sales_taken_back.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "183_b05_com_sale_below_cost.sql": [
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)"
+   ],
+   "184_b05_com_part_returned.sql": [
+    "api._cancel_order_plan(p_tenant uuid, q jsonb)",
+    "api._order_unpaid(p_tenant uuid, p_open_item uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "fin.check_open_item_not_taken_back()"
+   ],
+   "185_b05_pay_cash_back_for_part.sql": [
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_cash_refund()"
+   ],
+   "186_b05_ui_sales_partly_returned.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_below_cost(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_as_of timestamp with time zone, p_page integer, p_snapshot text)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "187_b05_com_return_slip.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "188_b05_com_return_choices.sql": [
+    "api._accept_return_plan(p_tenant uuid, q jsonb)",
+    "api._cancel_order_plan(p_tenant uuid, q jsonb)",
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)"
+   ],
+   "189_b05_com_customer_advance_choice.sql": [
+    "api._open_item_position(p_tenant uuid, p_open_item uuid)",
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "190_b05_pay_customer_advance.sql": [
+    "api._cash_tender_request(p_request jsonb)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "com.sale_hands(p_tenant uuid, p_order uuid)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "191_b05_pay_advance_given_back.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "pay.check_customer_cash_reversal()"
+   ],
+   "192_b05_ui_customer_advance.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "193_b05_com_return_slip_number.sql": [
+    "api._return_paper_stands(p_tenant uuid, p_business uuid, p_site uuid, p_command text, q jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)"
+   ],
+   "194_b04_eng_lot_date.sql": [
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._issue_lot_split(p_tenant uuid, p_entity uuid, p_business uuid, p_item uuid, p_location uuid, p_qty numeric, p_lot uuid, p_act timestamp with time zone)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "195_b04_eng_slip_withdraw.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)"
+   ],
+   "196_b05_mfg_recipe_bom.sql": [
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "197_ui_business_home.sql": [],
+   "198_ui_expense_taken_back.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
+   ],
+   "199_b04_pay_options.sql": [
+    "api._bank_account_needs_review(p_tenant uuid, p_entity uuid)",
+    "api._operating_expense_plan(p_tenant uuid, p_q jsonb)",
+    "api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_bank_account(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -4399,8 +4596,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 144,
-   "screens": 35,
+   "ops": 178,
+   "screens": 41,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6127,7 +6324,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10229,7 +10426,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1607",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10682,7 +10879,8 @@
    "VM-07": "PASS",
    "VM-08": "PASS",
    "VM-09": "PASS",
-   "VM-10": "NOT_RUN"
+   "VM-10": "NOT_RUN",
+   "VM-11": "PASS"
   },
   "b04_ef_postgres": "pass",
   "b04_ef_not_run": {
@@ -11160,6 +11358,492 @@
    "EL-16": "PASS",
    "EL-17": "PASS",
    "EL-18": "NOT_RUN"
+  },
+  "b04_pex_postgres": "pass",
+  "b04_pex_not_run": {
+   "PEX-17": [
+    "a card for the reversal of an expense",
+    "a card for paying the owner back",
+    "B04 tax",
+    "K-162 (1) the store of options",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pex_cases": {
+   "PEX-01": "PASS",
+   "PEX-02": "PASS",
+   "PEX-03": "PASS",
+   "PEX-04": "PASS",
+   "PEX-05": "PASS",
+   "PEX-06": "PASS",
+   "PEX-07": "PASS",
+   "PEX-08": "PASS",
+   "PEX-09": "PASS",
+   "PEX-10": "PASS",
+   "PEX-11": "PASS",
+   "PEX-12": "PASS",
+   "PEX-13": "PASS",
+   "PEX-14": "PASS",
+   "PEX-15": "PASS",
+   "PEX-16": "PASS",
+   "PEX-17": "NOT_RUN"
+  },
+  "b04_poa_postgres": "pass",
+  "b04_poa_not_run": {
+   "POA-12": [
+    "a ruling on cash advances",
+    "H-21.2 (a) transfers between shops",
+    "C-027 refund (B06)",
+    "lane L3 screens",
+    "Operational Activation"
+   ]
+  },
+  "b04_poa_cases": {
+   "POA-01": "PASS",
+   "POA-02": "PASS",
+   "POA-03": "PASS",
+   "POA-04": "PASS",
+   "POA-05": "PASS",
+   "POA-06": "PASS",
+   "POA-07": "PASS",
+   "POA-08": "PASS",
+   "POA-09": "PASS",
+   "POA-10": "PASS",
+   "POA-11": "PASS",
+   "POA-12": "NOT_RUN"
+  },
+  "b04_pdr_postgres": "pass",
+  "b04_pdr_not_run": {
+   "PDR-12": [
+    "a card for the change of cashiers",
+    "K-162 (1) the store of options",
+    "a ruling on closing a site",
+    "lane L3 screens",
+    "Operational Activation"
+   ]
+  },
+  "b04_pdr_cases": {
+   "PDR-01": "PASS",
+   "PDR-02": "PASS",
+   "PDR-03": "PASS",
+   "PDR-04": "PASS",
+   "PDR-05": "PASS",
+   "PDR-06": "PASS",
+   "PDR-07": "PASS",
+   "PDR-08": "PASS",
+   "PDR-09": "PASS",
+   "PDR-10": "PASS",
+   "PDR-11": "PASS",
+   "PDR-12": "NOT_RUN"
+  },
+  "b04_peb_postgres": "pass",
+  "b04_peb_not_run": {
+   "PEB-15": [
+    "the bank's document of money that comes back",
+    "a ruling who may do it for a closed shop",
+    "a card for an entry between expense accounts",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_peb_cases": {
+   "PEB-01": "PASS",
+   "PEB-02": "PASS",
+   "PEB-03": "PASS",
+   "PEB-04": "PASS",
+   "PEB-05": "PASS",
+   "PEB-06": "PASS",
+   "PEB-07": "PASS",
+   "PEB-08": "PASS",
+   "PEB-09": "PASS",
+   "PEB-10": "PASS",
+   "PEB-11": "PASS",
+   "PEB-12": "PASS",
+   "PEB-13": "PASS",
+   "PEB-14": "PASS",
+   "PEB-15": "NOT_RUN"
+  },
+  "b04_ld_postgres": "pass",
+  "b04_ld_not_run": {
+   "LD-13": [
+    "the recall card",
+    "a later card of this lane",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_ld_cases": {
+   "LD-01": "PASS",
+   "LD-02": "PASS",
+   "LD-03": "PASS",
+   "LD-04": "PASS",
+   "LD-05": "PASS",
+   "LD-06": "PASS",
+   "LD-07": "PASS",
+   "LD-08": "PASS",
+   "LD-09": "PASS",
+   "LD-10": "PASS",
+   "LD-11": "PASS",
+   "LD-12": "PASS",
+   "LD-13": "NOT_RUN",
+   "LD-14": "PASS"
+  },
+  "b04_sw_postgres": "pass",
+  "b04_sw_not_run": {
+   "SW-10": [
+    "a ruling that asks for it",
+    "a ruling that asks for it",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_sw_cases": {
+   "SW-01": "PASS",
+   "SW-02": "PASS",
+   "SW-03": "PASS",
+   "SW-04": "PASS",
+   "SW-05": "PASS",
+   "SW-06": "PASS",
+   "SW-07": "PASS",
+   "SW-08": "PASS",
+   "SW-09": "PASS",
+   "SW-10": "NOT_RUN"
+  },
+  "b04_pop_postgres": "pass",
+  "b04_pop_not_run": {
+   "POP-10": [
+    "a screen of the options",
+    "a ruling on a limit for petty cash",
+    "Operational Activation"
+   ]
+  },
+  "b04_pop_cases": {
+   "POP-01": "PASS",
+   "POP-02": "PASS",
+   "POP-03": "PASS",
+   "POP-04": "PASS",
+   "POP-05": "PASS",
+   "POP-06": "PASS",
+   "POP-07": "PASS",
+   "POP-08": "PASS",
+   "POP-09": "PASS",
+   "POP-10": "NOT_RUN"
+  }
+ },
+ "b05_slices_postgres": {
+  "b05_sales_settings_postgres": "pass",
+  "b05_sales_settings_cases": {
+   "SS-01": "PASS",
+   "SS-02": "PASS",
+   "SS-03": "PASS",
+   "SS-04": "PASS",
+   "SS-05": "PASS",
+   "SS-06": "PASS",
+   "SS-07": "PASS",
+   "SS-08": "PASS",
+   "SS-09": "PASS",
+   "SS-10": "PASS",
+   "SS-11": "PASS",
+   "SS-12": "PASS"
+  },
+  "b05_price_list_postgres": "pass",
+  "b05_price_list_cases": {
+   "B5-5-INT-02": "PASS",
+   "B5-5-INT-03": "PASS",
+   "B5-5-INT-10": "PASS",
+   "B5-5-INT-11": "PASS",
+   "B5-5-INT-12": "PASS",
+   "B5-5-INT-13": "PASS",
+   "B5-5-INT-15": "PASS",
+   "B5-5-INT-16": "PASS",
+   "B5-5-INT-17": "PASS",
+   "PL-01": "PASS",
+   "PL-02": "PASS",
+   "PL-03": "PASS",
+   "PL-04": "PASS",
+   "PL-05": "PASS",
+   "PL-06": "PASS",
+   "PL-07": "PASS",
+   "PL-08": "PASS",
+   "PL-09": "PASS",
+   "PL-10": "PASS",
+   "PL-11": "PASS",
+   "PL-12": "PASS",
+   "PL-13": "PASS",
+   "PL-14": "PASS",
+   "PL-15": "PASS"
+  },
+  "b05_counter_sale_postgres": "pass",
+  "b05_counter_sale_cases": {
+   "B5-3-INT-01": "PASS",
+   "B5-3-INT-02": "PASS",
+   "B5-3-INT-03": "PASS",
+   "B5-3-INT-04": "PASS",
+   "B5-3-INT-05": "PASS",
+   "B5-3-INT-06": "PASS",
+   "B5-3-INT-07": "PASS",
+   "B5-3-INT-08": "PASS",
+   "B5-3-INT-09": "PASS",
+   "B5-3-INT-10": "PASS",
+   "B5-3-INT-11": "PASS",
+   "B5-3-INT-12": "PASS",
+   "B5-3-INT-13": "PASS",
+   "B5-3-INT-14": "PASS",
+   "B5-3-INT-15": "PASS",
+   "B5-3-INT-16": "PASS",
+   "B5-3-INT-17": "PASS",
+   "B5-3-INT-18": "PASS",
+   "CS-01": "PASS",
+   "CS-02": "PASS",
+   "CS-03": "PASS",
+   "CS-04": "PASS",
+   "CS-05": "PASS",
+   "CS-06": "PASS",
+   "CS-07": "PASS",
+   "CS-08": "PASS",
+   "CS-09": "PASS",
+   "CS-10": "PASS",
+   "CS-11": "PASS",
+   "CS-12": "PASS",
+   "CS-13": "PASS",
+   "CS-14": "PASS",
+   "CS-15": "PASS",
+   "CS-16": "PASS",
+   "CS-17": "PASS",
+   "CS-18": "PASS",
+   "CS-19": "PASS",
+   "CS-20": "PASS"
+  },
+  "b05_cash_tender_postgres": "pass",
+  "b05_cash_tender_cases": {
+   "CT-01": "PASS",
+   "CT-02": "PASS",
+   "CT-03": "PASS",
+   "CT-04": "PASS",
+   "CT-05": "PASS",
+   "CT-06": "PASS",
+   "CT-07": "PASS",
+   "CT-08": "PASS",
+   "CT-09": "PASS",
+   "CT-10": "PASS",
+   "CT-11": "PASS",
+   "CT-12": "PASS",
+   "CT-13": "PASS"
+  },
+  "b05_sales_reads_postgres": "pass",
+  "b05_sales_reads_cases": {
+   "SR-01": "PASS",
+   "SR-02": "PASS",
+   "SR-03": "PASS",
+   "SR-04": "PASS",
+   "SR-05": "PASS",
+   "SR-06": "PASS",
+   "SR-07": "PASS",
+   "SR-08": "PASS",
+   "SR-09": "PASS",
+   "SR-10": "PASS",
+   "SR-11": "PASS",
+   "SR-12": "PASS",
+   "SR-13": "PASS"
+  },
+  "b05_sale_return_postgres": "pass",
+  "b05_sale_return_cases": {
+   "B5-7-INT-01": "PASS",
+   "B5-7-INT-02": "PASS",
+   "B5-7-INT-03": "PASS",
+   "B5-7-INT-04": "PASS",
+   "B5-7-INT-05": "PASS",
+   "B5-7-INT-06": "PASS",
+   "B5-7-INT-10": "PASS",
+   "B5-7-INT-11": "PASS",
+   "B5-7-INT-12": "PASS",
+   "B5-7-INT-13": "PASS",
+   "B5-7-INT-14": "PASS",
+   "B5-7-INT-15": "PASS",
+   "B5-7-INT-16": "PASS",
+   "B5-7-INT-17": "PASS",
+   "B5-7-INT-18": "PASS",
+   "SR-01": "PASS",
+   "SR-02": "PASS",
+   "SR-03": "PASS",
+   "SR-04": "PASS",
+   "SR-05": "PASS",
+   "SR-06": "PASS",
+   "SR-07": "PASS",
+   "SR-08": "PASS",
+   "SR-09": "PASS",
+   "SR-10": "PASS",
+   "SR-11": "PASS",
+   "SR-12": "PASS",
+   "SR-13": "PASS",
+   "SR-14": "PASS",
+   "SR-15": "PASS"
+  },
+  "b05_cash_refund_postgres": "pass",
+  "b05_cash_refund_cases": {
+   "CR-01": "PASS",
+   "CR-02": "PASS",
+   "CR-03": "PASS",
+   "CR-04": "PASS",
+   "CR-05": "PASS",
+   "CR-06": "PASS",
+   "CR-07": "PASS",
+   "CR-08": "PASS",
+   "CR-09": "PASS",
+   "CR-10": "PASS",
+   "CR-11": "PASS",
+   "CR-12": "PASS",
+   "CR-13": "PASS"
+  },
+  "b05_return_reads_postgres": "pass",
+  "b05_return_reads_cases": {
+   "RR-01": "PASS",
+   "RR-02": "PASS",
+   "RR-03": "PASS",
+   "RR-04": "PASS",
+   "RR-05": "PASS",
+   "RR-06": "PASS",
+   "RR-07": "PASS",
+   "RR-08": "PASS",
+   "RR-09": "PASS"
+  },
+  "b05_below_cost_postgres": "pass",
+  "b05_below_cost_cases": {
+   "BC-01": "PASS",
+   "BC-02": "PASS",
+   "BC-03": "PASS",
+   "BC-04": "PASS",
+   "BC-05": "PASS",
+   "BC-06": "PASS",
+   "BC-07": "PASS",
+   "BC-08": "PASS",
+   "BC-09": "PASS",
+   "BC-10": "PASS",
+   "BC-11": "PASS"
+  },
+  "b05_part_return_postgres": "pass",
+  "b05_part_return_cases": {
+   "B5-8-INT-01": "PASS",
+   "B5-8-INT-02": "PASS",
+   "B5-8-INT-03": "PASS",
+   "B5-8-INT-04": "PASS",
+   "B5-8-INT-05": "PASS",
+   "B5-8-INT-06": "PASS",
+   "B5-8-INT-07": "PASS",
+   "B5-8-INT-10": "PASS",
+   "B5-8-INT-11": "PASS",
+   "B5-8-INT-12": "PASS",
+   "B5-8-INT-13": "PASS",
+   "B5-8-INT-14": "PASS",
+   "B5-8-INT-15": "PASS",
+   "B5-8-INT-16": "PASS",
+   "B5-8-INT-17": "PASS",
+   "B5-8-INT-18": "PASS",
+   "PB-01": "PASS",
+   "PB-02": "PASS",
+   "PB-03": "PASS",
+   "PB-04": "PASS",
+   "PB-05": "PASS",
+   "PB-06": "PASS",
+   "PB-07": "PASS",
+   "PB-08": "PASS",
+   "PB-09": "PASS",
+   "PB-10": "PASS",
+   "PB-11": "PASS",
+   "PB-12": "PASS",
+   "PB-13": "PASS",
+   "PB-14": "PASS",
+   "PB-15": "PASS",
+   "PB-16": "PASS",
+   "PB-17": "PASS",
+   "PB-18": "PASS"
+  },
+  "b05_part_return_reads_postgres": "pass",
+  "b05_part_return_reads_cases": {
+   "PR-01": "PASS",
+   "PR-02": "PASS",
+   "PR-03": "PASS",
+   "PR-04": "PASS",
+   "PR-05": "PASS",
+   "PR-06": "PASS",
+   "PR-07": "PASS",
+   "PR-08": "PASS",
+   "PR-09": "PASS"
+  },
+  "b05_return_choices_postgres": "pass",
+  "b05_return_choices_cases": {
+   "RC-01": "PASS",
+   "RC-02": "PASS",
+   "RC-03": "PASS",
+   "RC-04": "PASS",
+   "RC-05": "PASS",
+   "RC-06": "PASS",
+   "RC-07": "PASS",
+   "RC-08": "PASS",
+   "RC-09": "PASS",
+   "RC-10": "PASS",
+   "RC-11": "PASS",
+   "RC-12": "PASS",
+   "RC-13": "PASS",
+   "RC-14": "PASS",
+   "RC-15": "PASS"
+  },
+  "b05_customer_advance_postgres": "pass",
+  "b05_customer_advance_cases": {
+   "CA-01": "PASS",
+   "CA-02": "PASS",
+   "CA-03": "PASS",
+   "CA-04": "PASS",
+   "CA-05": "PASS",
+   "CA-06": "PASS",
+   "CA-07": "PASS",
+   "CA-08": "PASS",
+   "CA-09": "PASS",
+   "CA-10": "PASS",
+   "CA-11": "PASS",
+   "CA-12": "PASS",
+   "CA-13": "PASS"
+  },
+  "b05_customer_advance_reads_postgres": "pass",
+  "b05_customer_advance_reads_cases": {
+   "CR-01": "PASS",
+   "CR-02": "PASS",
+   "CR-03": "PASS",
+   "CR-04": "PASS",
+   "CR-05": "PASS",
+   "CR-06": "PASS",
+   "CR-07": "PASS",
+   "CR-08": "PASS",
+   "CR-09": "PASS",
+   "CR-10": "PASS"
+  },
+  "b05_recipe_postgres": "pass",
+  "b05_recipe_cases": {
+   "B5-1-INT-02": "PASS",
+   "B5-1-INT-03": "PASS",
+   "B5-1-INT-07": "PASS",
+   "B5-1-INT-10": "PASS",
+   "B5-1-INT-11": "PASS",
+   "B5-1-INT-12": "PASS",
+   "B5-1-INT-13": "PASS",
+   "B5-1-INT-15": "PASS",
+   "B5-1-INT-16": "PASS",
+   "B5-1-INT-17": "PASS",
+   "B5-1-RB-01": "PASS",
+   "B5-1-RB-02": "PASS",
+   "B5-1-RB-03": "PASS",
+   "B5-1-RB-04": "PASS",
+   "B5-1-RB-05": "PASS",
+   "B5-1-RB-06": "PASS",
+   "B5-1-RB-07": "PASS",
+   "B5-1-RB-08": "PASS",
+   "B5-1-RB-09": "PASS",
+   "B5-1-RB-10": "PASS",
+   "B5-1-RB-10b": "PASS",
+   "B5-1-RB-11": "PASS",
+   "B5-1-RB-12": "PASS",
+   "B5-1-RB-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
