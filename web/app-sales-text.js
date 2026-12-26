@@ -747,8 +747,6 @@ export default {
 "ap.no.drawer":["এই ড্রয়ার এখন খোলা নেই।","এই drawer এখন খোলা নেই।","This drawer is not open now."],
 "ap.no.drawerTime":["ওই সময়ের পরে এই ড্রয়ারে আরও কিছু লেখা হয়েছে। সময়টা দেখে নিন।","ওই সময়ের পরে এই drawer-এ আরও কিছু লেখা হয়েছে। সময়টা দেখে নিন।","Something was already written in this drawer after that time. Check the time."],
 "ap.no.drawerOpen":["এই শাখায় একটা ক্যাশ ড্রয়ার এখনো চলছে। আগে গুনে বন্ধ করুন।","এই শাখায় একটা cash drawer এখনো চলছে। আগে গুনে বন্ধ করুন।","A cash drawer is still running at this shop. Count and close it first."],
-"ap.no.cashOpen":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি। আগে সেটা মেটান, তারপর শাখা বন্ধ করুন।",0,"Money counted at this shop does not match the books yet. Put that right first, then close the shop."],
-"ap.no.cashPaused":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর ব্যবসা থামানো আছে। ব্যবসা আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর business থামানো আছে। Business আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","Money counted at this shop does not match the books yet, and the business is paused. Open the business again, put that right, then close the shop."],
 "ap.no.period":["ওই সময়ের হিসাব বন্ধ হয়ে গেছে।",0,"The accounts of that time are closed."],
 "ap.no.voucher":["ভাউচারের সঙ্গে মেলে না।","Voucher-এর সঙ্গে মেলে না।","This does not match the voucher."],
 "ap.move.lead":["এক শাখা থেকে আরেক শাখায় যাওয়া মাল। যা পৌঁছায়নি তা মেটানো পর্যন্ত এখানেই থাকে।","এক site থেকে আরেক site-এ যাওয়া মাল। যা পৌঁছায়নি তা settle হওয়া পর্যন্ত এখানেই থাকে।","Goods that go from one site to another. What did not arrive stays here until it is settled."],
@@ -870,5 +868,9 @@ export default {
 "ap.desk.askAgain":["যিনি অনুমোদন দিয়েছিলেন, তাঁর এখন আর সেই অধিকার নেই। তাই এটা আর চলবে না, আবার চান।","যিনি approve করেছিলেন, তাঁর এখন আর সেই right নেই। তাই এটা আর চলবে না, আবার চান।","Who approved this may no longer approve, so it does not count. Ask again."],
 "ap.desk.asked.ASK_AGAIN":["আবার চান",0,"Ask again"],
 "ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."],
-"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"]
+"ap.option.production.yield_tolerance_percent":["রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না","Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না","How far the materials may differ from the recipe without approval"],
+"ap.no.noValue":["খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন এন্ট্রি এখানে এখনো করা যায় না।","খাতায় এই মালের কোনো দাম নেই, বা এতে দাম ছাড়া মাল পড়ে থাকবে। এমন entry এখানে এখনো করা যায় না।","These goods have no value in the books, or this would leave goods without a value. Such an entry cannot be made here yet."],
+"ap.no.usedSince":["এই এন্ট্রির পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।","এই entry-র পরে মাল বেরিয়ে গেছে, তাই আগের দামে এটা আর ফেরানো যায় না।","Goods left after this entry, so it can no longer go back at its own price."],
+"ap.no.expiredLeft":["এখানে এই মালের যা আছে, তার মেয়াদ শেষ। তাই ব্যবহার, পাঠানো বা বিক্রি করা যাবে না। মেয়াদ শেষ মাল হিসেবে বাদ দিন।",0,"What is left of these goods here is past its date, so it cannot be used, sent or sold. Take it out as waste past its date."],
+"ap.no.costPaused":["এই শাখা থামানো আছে, আর ব্যবসার নিয়মে থামানো শাখায় নতুন খরচ লেখা যায় না। শাখা আবার চালু করুন, বা নিয়মটা বদলে নিন।",0,"This shop is paused, and by the rules of the business a paused shop records no new cost. Open the shop again, or have the rule changed."]
 };
