@@ -1045,5 +1045,7 @@ export default {
 "ap.chart.waits":["অনুমোদনের অপেক্ষায়","Approval-এর অপেক্ষায়","Waiting for approval"],
 "ap.no.lotFresh":["এই লটের মেয়াদ এখনো শেষ হয়নি, তাই মেয়াদ শেষ বলে বাদ দেওয়া যাবে না। নষ্ট বা পচা বেছে নিন। তারিখটাই ভুল হলে আগে লটের মেয়াদ ঠিক করুন।","Ei lot-er meyad ekhono shesh hoyni, tai meyad shesh bole bad deoya jabe na. Noshto ba pocha beche nin. Tarikh-tai bhul hole age lot-er meyad thik korun.","This lot is not past its date, so it cannot go out as expired. Choose damaged or spoiled. If the date itself is wrong, correct the date of the lot first."],
 "ap.lot.wasteWhich":["লটের পণ্য এখানে প্রতি লটে আলাদা করে আছে। যে লটটা নষ্ট, সেটাই বাছুন।","Lot-er ponno ekhane proti lot-e alada kore ache. Je lot-ta noshto, setai bachun.","Goods kept by lot stand here once for each lot. Choose the lot that is spoiled."],
-"ap.lot.until":["মেয়াদ {day} পর্যন্ত","meyad {day} porjonto","good until {day}",{"params":{"day":"text"}}]
+"ap.lot.until":["মেয়াদ {day} পর্যন্ত","meyad {day} porjonto","good until {day}",{"params":{"day":"text"}}],
+"ap.no.expiredLeft":["এখানে এই মালের যা আছে, তার মেয়াদ শেষ। তাই ব্যবহার, পাঠানো বা বিক্রি করা যাবে না। মেয়াদ শেষ মাল হিসেবে বাদ দিন।",0,"What is left of these goods here is past its date, so it cannot be used, sent or sold. Take it out as waste past its date."],
+"ap.no.costPaused":["এই শাখা থামানো আছে, আর ব্যবসার নিয়মে থামানো শাখায় নতুন খরচ লেখা যায় না। শাখা আবার চালু করুন, বা নিয়মটা বদলে নিন।",0,"This shop is paused, and by the rules of the business a paused shop records no new cost. Open the shop again, or have the rule changed."]
 };
