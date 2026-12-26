@@ -756,10 +756,12 @@ def admission_definitions(raw=False):
     return [(n, fam) for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql'))
             for fam in parse_admission(head_file(n), raw)]
 
-def admission_problems(defs, lifts):
+def admission_problems(defs, lifts, adds=None):
     """Q04 review round 1 S3. defs: admission_definitions(raw=True). From one definition to the next every family's hold and, from 066 on,
     the ELSE branch stay byte-equal, except that exactly the families lifts lists for a migration become the literal NULL there and stay
-    NULL; a family a replacement adds is never NULL; every listed lift happens."""
+    NULL; a family a replacement adds is never NULL, except exactly the families adds lists for that migration, which had no hold of their own
+    before (the ELSE branch refused them); every listed lift and add happens."""
+    adds, added = adds or {}, set()
     bad, lifted = ['%s: %s' % (m, p) for m, d in defs for p in d.get('#problems', ())], set()
     for (m0, a), (m1, b) in zip(defs, defs[1:]):
         for fam, text in a.items():
@@ -777,9 +779,12 @@ def admission_problems(defs, lifts):
                 lifted.add(fam)
             elif b[fam] != text:
                 bad.append('%s rewords the %s hold of %s' % (m1, fam, m0))
-        bad += ['%s adds %s admitted' % (m1, f) for f in b if f not in a and b[f] == 'NULL']
+        bad += ['%s adds %s admitted' % (m1, f) for f in b if f not in a and b[f] == 'NULL' and f not in adds.get(m1, ())]
+        new = {f for f in adds.get(m1, ()) if f not in a and b.get(f) == 'NULL'}
+        added |= new
+        lifted |= new
     missing = set().union(set(), *lifts.values()) - lifted
-    return bad + ['lift of %s never happens' % f for f in sorted(missing)]
+    return bad + ['lift of %s never happens' % f for f in sorted(missing)] + ['add of %s never happens' % f for f in sorted(set().union(set(), *adds.values()) - added)]
 
 # ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
 C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
@@ -1305,6 +1310,9 @@ class B03ExitScopedProofs(unittest.TestCase):
         sql = head_file('migrations/065_b03_e2_family_delta.sql')
         # the live hold of each family is its text in the latest definition of the single admission point (065, replaced by 066 HW2)
         texts = {k: v for k, v in admission_definitions()[-1][1].items() if k != 'ELSE'}
+        # the chart of accounts is no hold of 065: admitted from the first (Center K-189 (2); test_23 pins where), so it has no refusal text
+        self.assertEqual(admission_definitions(raw=True)[-1][1]['account_definition_ref'], 'NULL')
+        texts.pop('account_definition_ref')
         self.assertEqual(sorted(texts), sorted(['formula_ref', 'formula_version_ref', 'TRADE_SCAN_SCHEME', 'TRADE_MEASUREMENT_METHOD',
                                                 'UNIT_AND_ALIASES', 'UNIT_ROLE_AND_PACKAGE']))
         for code in ('VARIANT_BRANCH_HELD', 'SUPERSESSION_HELD'):
@@ -1472,7 +1480,10 @@ class B03ExitScopedProofs(unittest.TestCase):
         # each by the migration that adds its writer (080 HW4: C/299 pair and manifest r1; 081 HW5: METRIC_COVERAGE, C/192, C/75, C/74),
         # each to exactly THEN NULL, and stay lifted. Every other hold stays byte-equal.
         lifts = {'migrations/080_b03_hw4_tr_a_registration.sql': {'formula_version_ref'}, 'migrations/081_b03_hw5_tr_b_rpt.sql': {'formula_ref'}}
-        self.assertEqual(admission_problems(defs, lifts), [])
+        # Center K-189 (2), ruled 2026-12-25: a chart of accounts is handed in on screen. Exactly this family is new and admitted, in exactly
+        # this migration; its native consumer (084) reads and checks the whole document. No hold is lifted or reworded.
+        adds = {'migrations/204_b04_eng_chart_paper.sql': {'account_definition_ref'}}
+        self.assertEqual(admission_problems(defs, lifts, adds), [])
 
     def test_24_e2tr_record_carries_tr_items(self):
         rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
@@ -2194,6 +2205,16 @@ class B03TrIntegration(unittest.TestCase):
                         ('a lift not kept', defs + [('migrations/081_x.sql', dict(h, a="'x'"))]),
                         ('the lift missing', [defs[0], ('migrations/080_x.sql', dict(h))])):
             self.assertTrue(admission_problems(d, lifts), name)
+        # an admitted family that a ruling names: only that one, only there, and it stays admitted
+        new = [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', c='NULL'))]
+        adds = {'migrations/080_x.sql': {'c'}}
+        self.assertEqual(admission_problems(new, lifts, adds), [])
+        for name, d, x in (('another family', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', c='NULL', d='NULL'))], adds),
+                           ('another migration', new, {'migrations/081_x.sql': {'c'}}),
+                           ('the add missing', defs, adds),
+                           ('a hold is no new family', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', b='NULL'))], {'migrations/080_x.sql': {'b'}}),
+                           ('an add not kept', new + [('migrations/081_x.sql', dict(h, a='NULL', c="'x'"))], adds)):
+            self.assertTrue(admission_problems(d, lifts, x), name)
 
     def test_q04_07_admission_parse_sees_every_branch(self):
         # review round 2 S3-a/S3-b: a duplicate family, a branch whose key is not a bare literal and a redefinition spelled otherwise are seen
