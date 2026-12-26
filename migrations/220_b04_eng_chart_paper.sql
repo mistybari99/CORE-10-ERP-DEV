@@ -21,12 +21,12 @@
 
 DO $check$ BEGIN
     IF to_regprocedure('fin.chart_definition_violation(jsonb)') IS NULL OR to_regprocedure('api._ui_may_vote(text,uuid)') IS NULL OR to_regprocedure('api._ui_b04_json(bytea)') IS NULL THEN
-        RAISE EXCEPTION '207 requires 084, 102 and 154' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '220 requires 084, 102 and 154' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM pg_proc p WHERE p.pronamespace = 'api'::regnamespace AND p.proname = 'chart_definitions') THEN
-        RAISE EXCEPTION '207 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '220 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('pol.typed_definition_admission(text)'))
        IS DISTINCT FROM '93a7e41d38adc10eaad56d23ba0981c3a48503280c4e90d28d4319c5226b85cf' THEN
-        RAISE EXCEPTION '207 base differs from the reviewed body of pol.typed_definition_admission' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '220 base differs from the reviewed body of pol.typed_definition_admission' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the family is admitted

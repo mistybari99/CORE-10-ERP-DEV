@@ -34,9 +34,9 @@
 DO $check$ DECLARE f record; BEGIN
     IF to_regprocedure('api._production_policy(uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._value_share(numeric,numeric,numeric)') IS NULL
        OR to_regprocedure('api._approved_ceiling(uuid,uuid,text,uuid,text,text)') IS NULL OR to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '209 requires 133, 159, 166 and 200' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '222 requires 133, 159, 166 and 200' USING ERRCODE='55000'; END IF;
     IF to_regclass('inv.transfer_event') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'SettleTransfer') OR EXISTS (SELECT FROM inv.transfer) THEN
-        RAISE EXCEPTION '209 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '222 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('ops.stock_sheet_schema()', '4ebec19d02d10ad3cfa9edfcf9f948ab2b4e8b374184a4872beb905c257136d7'),
         ('ops.stock_sheet_violation(bytea)', '0b34a5a38eb1069dd2fbbe8a257ec73a1c20a924c539957a86bdb3148907eeca'),
@@ -44,12 +44,12 @@ DO $check$ DECLARE f record; BEGIN
         ('api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)', '5f50dd70b1ba718e24ad4a5934ac5fb8c9b7e622f280d5974bcc2fb9e5bce91f')
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '209 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '222 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
     IF (SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) FROM pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') m
          WHERE c.conrelid='fin.account_role_assignment'::regclass AND c.conname='ara_role_known') IS DISTINCT FROM
        ARRAY['CASH_ON_HAND','CASH_OVER_SHORT','COST_OF_GOODS','CUSTOMER_ADVANCE','CUSTOMER_RECEIVABLE','GOODS_RECEIVED_NOT_INVOICED','INVENTORY','OPENING_EQUITY','OWNER_SUSPENSE','SALES_DISCOUNT','SALES_REVENUE','STOCK_COUNT_DIFFERENCE','STOCK_WASTE','SUPPLIER_ADVANCE','SUPPLIER_PAYABLE','WORK_IN_PROGRESS'] THEN
-        RAISE EXCEPTION '209 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '222 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. three more kinds of stock sheet

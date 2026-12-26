@@ -23,10 +23,10 @@
 -- Renumbering: the file name. Tests: tests/b04-eng-before-count-postgres.mjs (receipt key b04_bc_postgres).
 
 DO $check$ BEGIN
-    IF to_regprocedure('api._stock_counted_after(uuid,uuid,timestamptz)') IS NOT NULL THEN RAISE EXCEPTION '206 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._stock_counted_after(uuid,uuid,timestamptz)') IS NOT NULL THEN RAISE EXCEPTION '219 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure('api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)'))
         IS DISTINCT FROM '953f1b38f56491e4630c24045cf24c5f10f155ce162613185cf7fba1f7adb35b' THEN
-        RAISE EXCEPTION '206 base differs from the reviewed body of api._post_stock_movement' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '219 base differs from the reviewed body of api._post_stock_movement' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- the live marker is read once per statement, not once per row (the form inv.stock_account has since 166); the rule is the same

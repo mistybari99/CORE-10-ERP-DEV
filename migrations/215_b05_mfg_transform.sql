@@ -26,9 +26,9 @@
 
 DO $check$ BEGIN
     IF to_regprocedure('api._link_lots(uuid,uuid,jsonb,jsonb,timestamptz,uuid,text)') IS NULL OR to_regprocedure('api._made_lot_rule(uuid,jsonb,integer,text,boolean,date,jsonb)') IS NULL
-       OR NOT ops.stock_sheet_schema()->'sheet_kinds' ? 'TRANSFORM' THEN RAISE EXCEPTION '202 requires 200 and 201' USING ERRCODE='55000'; END IF;
+       OR NOT ops.stock_sheet_schema()->'sheet_kinds' ? 'TRANSFORM' THEN RAISE EXCEPTION '215 requires 200 and 201' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.transformation') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'TransformLot') THEN
-        RAISE EXCEPTION '202 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '215 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage

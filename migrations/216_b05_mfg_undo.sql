@@ -25,10 +25,10 @@
 -- Renumbering: the file name and the '203' in the registry rows. Tests: tests/b05-undo-postgres.mjs.
 
 DO $check$ DECLARE f record; BEGIN
-    IF to_regclass('mfg.yield') IS NULL OR to_regclass('mfg.transformation') IS NULL THEN RAISE EXCEPTION '203 requires 201 and 202' USING ERRCODE='55000'; END IF;
+    IF to_regclass('mfg.yield') IS NULL OR to_regclass('mfg.transformation') IS NULL THEN RAISE EXCEPTION '216 requires 201 and 202' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.yield_reversal') IS NOT NULL OR to_regclass('mfg.work_order_cancellation') IS NOT NULL
        OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key IN ('CancelWorkOrder','ReverseYield')) THEN
-        RAISE EXCEPTION '203 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '216 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('api._work_order_state(uuid,uuid)', '367d0d57f3c5044703040b69d27fe724bc695893c27df122ceeb81e37effd39f'),
         ('api._require_open_order(text)', 'eb469a1c339a3debca5d87ebbc9af77677f2139548a813a53c8e00a1e95c068e'),
@@ -36,7 +36,7 @@ DO $check$ DECLARE f record; BEGIN
         ('pol.default_route_serves(uuid,uuid,text,jsonb)', 'f2fd8c0b0a6dff22c9f05be8c34d26ee2bb9bda3296b0729dd98cedf7bb0fdff')) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '203 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '216 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 

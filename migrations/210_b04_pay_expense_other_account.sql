@@ -22,7 +22,7 @@ DO $check$ BEGIN
             ('api._expense_reversal_plan(uuid,jsonb)','ccf298b82bfa2c2671892f41928eb0a82528407e0cd85aca87ab2eb6a0d203bf'),
             ('fin.guard_role_not_an_expense()','bce4f3f2bd2c67e3c023f511986d5443474ce728d7882364e621c2385d7c2c81')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '201 requires 167 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '210 requires 167 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage

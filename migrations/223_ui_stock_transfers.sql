@@ -11,16 +11,16 @@
 -- K-3: the five replaced bodies are checked by hash first. Renumbering: the file name, the '210' in the messages and 209 in the comments. Tests: tests/app-stock-transfer.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM '0f72cd0a36ff8f19b638e971ff20bf3909c6e4ba37ae0bb3d4a7919ce65afcb4' THEN
-        RAISE EXCEPTION '210 base differs from the reviewed body of api._ui_involved (198)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '223 base differs from the reviewed body of api._ui_involved (198)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM '5d52bddd5b23d19205064265f3df9f37788d3e5796442e4d15a4ea33d0015c4d' THEN
-        RAISE EXCEPTION '210 base differs from the reviewed body of api._ui_may_finish (198)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '223 base differs from the reviewed body of api._ui_may_finish (198)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '838dc11974137b8f7096a0bdb9c03136a0d732f1d3990059b1cb9ddd7235c412' THEN
-        RAISE EXCEPTION '210 base differs from the reviewed body of api._ui_names (198)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '223 base differs from the reviewed body of api._ui_names (198)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)')) IS DISTINCT FROM '15471613a377e1097e16883063073b741a0cc010612d561e0b9ae67d76548edd' THEN
-        RAISE EXCEPTION '210 base differs from the reviewed body of api.ui_b04_effect_basis (198)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '223 base differs from the reviewed body of api.ui_b04_effect_basis (198)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_stock_places(text,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM 'a1c6c07e33b1c6d9714a176fe0cff3bd1c69eee536b96848ff6bebf9af3db310' THEN
-        RAISE EXCEPTION '210 base differs from the reviewed body of api.ui_stock_places (161)' USING ERRCODE='55000'; END IF;
-    IF to_regprocedure('api._transfer_event_plan(uuid,jsonb,text,timestamptz)') IS NULL THEN RAISE EXCEPTION '210 requires 209' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '223 base differs from the reviewed body of api.ui_stock_places (161)' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._transfer_event_plan(uuid,jsonb,text,timestamptz)') IS NULL THEN RAISE EXCEPTION '223 requires 209' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api._ui_involved(p_tenant uuid, p_action text, p_document jsonb) RETURNS uuid[]

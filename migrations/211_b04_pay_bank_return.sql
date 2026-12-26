@@ -30,7 +30,7 @@ DO $check$ BEGIN
             ('api._expense_reversal_plan(uuid,jsonb)','67da2d606a9718ba5d1f929dabdfd1ccb5dfe65698e53195d25e9c6f90cc5d95'),
             ('api.reverse_operating_expense(text,uuid,jsonb,text)','042bfced19fa33e8033985f27936b2fe5fd5387d40ec30ccba64788407c132de')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '202 requires 187, 200 and 201: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '211 requires 187, 200 and 201: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid = 'pay.tender'::regclass AND c.conname = 'tender_facts_of_one_source') IS DISTINCT FROM '5c4927b11051f4364cb87266030d818338adbf56dfedbfad55ab1df9122b4a92' THEN
         RAISE EXCEPTION '202: the tender rule differs from the one it extends' USING ERRCODE='55000'; END IF;

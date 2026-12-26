@@ -33,17 +33,17 @@
 DO $check$ BEGIN
     IF to_regclass('mfg.bom_line') IS NULL OR to_regprocedure('api._makes_goods(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('api._lock_stock_pools(uuid,uuid,uuid,uuid,uuid[])') IS NULL
        OR to_regprocedure('api._default_approval_route(uuid)') IS NULL OR to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '200 requires 132, 159, 166, 194 and 196' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '213 requires 132, 159, 166, 194 and 196' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.work_order') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key IN ('ReleaseWorkOrder','ConsumeInputs','ReturnInputs')) THEN
-        RAISE EXCEPTION '200 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '213 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.stock_sheet_schema()'::regprocedure) IS DISTINCT FROM 'a40cba338e4e216e4b6768aa2faffeb643580c116c034231dc9242b044028eef'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.stock_sheet_violation(bytea)'::regprocedure) IS DISTINCT FROM '655f857a652b43a448929951e9f5aab5499354b14577d5cd2d2d8b440e8dca0f'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure) IS DISTINCT FROM 'cb48e2540e5d93ab9ecf79d891c7c46e23043b8e7673d11484d39831bfb94719' THEN
-        RAISE EXCEPTION '200 base differs from the reviewed 189 / 194 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '213 base differs from the reviewed 189 / 194 bodies' USING ERRCODE='55000'; END IF;
     IF (SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) FROM pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') m
          WHERE c.conrelid='fin.account_role_assignment'::regclass AND c.conname='ara_role_known') IS DISTINCT FROM
        ARRAY['CASH_ON_HAND','CASH_OVER_SHORT','COST_OF_GOODS','CUSTOMER_ADVANCE','CUSTOMER_RECEIVABLE','GOODS_RECEIVED_NOT_INVOICED','INVENTORY','OPENING_EQUITY','OWNER_SUSPENSE','SALES_DISCOUNT','SALES_REVENUE','STOCK_COUNT_DIFFERENCE','STOCK_WASTE','SUPPLIER_ADVANCE','SUPPLIER_PAYABLE'] THEN
-        RAISE EXCEPTION '200 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '213 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. four more kinds of stock sheet

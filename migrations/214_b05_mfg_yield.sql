@@ -30,11 +30,11 @@
 DO $check$ BEGIN
     IF to_regclass('mfg.input_return') IS NULL OR to_regprocedure('api._approved_ceiling(uuid,uuid,text,uuid,text,text)') IS NULL OR to_regprocedure('api._business_day(uuid,uuid,timestamptz)') IS NULL
        OR to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '201 requires 137, 159, 166 and 200' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '214 requires 137, 159, 166 and 200' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.yield') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'RecordYield') OR EXISTS (SELECT FROM inv.lot_genealogy_edge) THEN
-        RAISE EXCEPTION '201 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '214 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._work_order_state(uuid,uuid)'::regprocedure) IS DISTINCT FROM 'd4c7a416b1011bd442c8cc388a124e40021c9de93aff0f566338847652f51c21' THEN
-        RAISE EXCEPTION '201 base differs from the reviewed 200 body' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '214 base differs from the reviewed 200 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage

@@ -23,11 +23,11 @@
 
 DO $check$ BEGIN
     IF to_regprocedure('pol.approvers_current(uuid,uuid,timestamptz)') IS NOT NULL OR to_regprocedure('pol.require_current_approvers()') IS NOT NULL THEN
-        RAISE EXCEPTION '205 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '218 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc
          WHERE oid = to_regprocedure('pol.effect_approval_valid(uuid,uuid,text,uuid,text,text,text,uuid,uuid,integer,boolean,timestamptz)'))
        IS DISTINCT FROM 'bbfe0a14986663b75395da3637af8af87af94f814ef09420cb38287df05ffd21' THEN
-        RAISE EXCEPTION '205 expects the body of pol.effect_approval_valid from 132' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '218 expects the body of pol.effect_approval_valid from 132' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the rule

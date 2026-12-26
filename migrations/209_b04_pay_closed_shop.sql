@@ -21,7 +21,7 @@ DO $check$ BEGIN
             ('pay.guard_site_close_drawers()','223160618366262cf87ae0b6d347a7b9a5af93b43cb82d1266991d29f4facf51'),
             ('api.reverse_operating_expense(text,uuid,jsonb,text)','4b83ed4ef275931207294b235e8a75efb7b35567d1a19a9d6bae8da3fefd9ef2')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '200 requires 169 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '209 requires 169 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. a site closes

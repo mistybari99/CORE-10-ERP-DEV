@@ -17,14 +17,14 @@
 -- Tests: tests/b04-eng-chart-paper-postgres.mjs (receipt key b04_cp_postgres), CP-08 and CP-10 to CP-12.
 
 DO $check$ DECLARE f record; BEGIN
-    IF to_regprocedure('api.chart_definitions(text,uuid,uuid,uuid)') IS NULL THEN RAISE EXCEPTION '208 requires 207' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api.chart_definitions(text,uuid,uuid,uuid)') IS NULL THEN RAISE EXCEPTION '221 requires 207' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('pol.default_route_serves(uuid,uuid,text,jsonb)', '574cc78b9859621802bdae811339ea1f91f1bba2e0b9612de0aeadad8a0cd451'),
         ('fin._request_chart_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamptz,text)', '9a31b6168334300fd2fded2d04e865db141371ed2bdc19ecb5857493118c226f'),
         ('fin._register_chart_definition(text,uuid,uuid,text,uuid,timestamptz,timestamptz,text)', '3b73b2858511b77e2531cf8bcb173562c717d27b260e92c25d9e2ce93bf27607')
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '208 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '221 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 

@@ -24,7 +24,7 @@ DO $check$ BEGIN
             ('api._expense_reversal_plan(uuid,jsonb)','679882d3d250db2c2d1358cc3360431b48842462e384f0dad32108fdf9b8673e'),
             ('fin.check_expense_reversal()','4d3c5de62b9b9c0c2b165b95f64583fbd6b6e65ab9740388cbccea417f7085e0')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '203 requires 202: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '212 requires 202: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the request (pure: it reads no table)

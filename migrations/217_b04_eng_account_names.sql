@@ -23,9 +23,9 @@
 
 DO $check$ BEGIN
     IF to_regclass('fin.account') IS NULL OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL THEN
-        RAISE EXCEPTION '204 requires 084 and 114' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '217 requires 084 and 114' USING ERRCODE='55000'; END IF;
     IF to_regclass('fin.account_name') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key = 'SetAccountName') THEN
-        RAISE EXCEPTION '204 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '217 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. a name in the one form it is stored in; NULL when it is not one

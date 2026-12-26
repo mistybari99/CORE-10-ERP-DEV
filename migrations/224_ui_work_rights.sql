@@ -7,7 +7,7 @@
 -- K-3: the replaced body is checked by hash first. Renumbering: the file name, the '209' in the message and 207 in the comments. Tests: tests/app-places-and-parts.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_work_places(text,uuid)')) IS DISTINCT FROM '90ca5ea60f793d5fae8a6e222221774858df85cc246f9930828ce9c454ceaa13' THEN
-        RAISE EXCEPTION '209 base differs from the reviewed body of api._ui_work_places (207)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '224 base differs from the reviewed body of api._ui_work_places (207)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api._ui_work_places(p_subject text, p_tenant uuid) RETURNS uuid[]
