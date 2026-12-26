@@ -880,9 +880,11 @@ BEGIN
     pl := api._stock_sheet_place(p_tenant, (q->>'evidence_id')::uuid, 'TRANSFER_OUT', floc, act, at);
     biz := (pl->>'business_id')::uuid; ent := (pl->>'entity_id')::uuid;
     -- where it goes: an open place of the same business
-    SELECT l.site_id, x.business_id INTO toz FROM org.location l JOIN org.site x ON x.tenant_id = p_tenant AND x.id = l.site_id
+    SELECT l.site_id, l.kind, x.business_id INTO toz FROM org.location l JOIN org.site x ON x.tenant_id = p_tenant AND x.id = l.site_id
      WHERE l.tenant_id = p_tenant AND l.id = tloc AND l.state = 'ACTIVE' AND l.effective_from <= act;
     IF NOT FOUND THEN RAISE EXCEPTION 'transfer_destination_unknown' USING ERRCODE='23503'; END IF;
+    IF toz.kind = 'SAFE' THEN RAISE EXCEPTION 'stock_location_is_a_safe' USING ERRCODE='23514',   -- the rule of 206, asked before anything leaves
+        DETAIL='a safe holds cash and papers: goods sent there could never be received'; END IF;
     IF toz.business_id <> biz THEN
         RAISE EXCEPTION 'HELD: TRANSFER_BETWEEN_BUSINESSES_HELD: goods move only inside one business; re-entry the ruling on transfers between businesses (QG-006)' USING ERRCODE='55000'; END IF;
     IF org.site_state(p_tenant, toz.site_id, act) IS DISTINCT FROM 'ACTIVE' OR org.site_state(p_tenant, toz.site_id, at) IS DISTINCT FROM 'ACTIVE' THEN
