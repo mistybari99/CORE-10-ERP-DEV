@@ -2,6 +2,7 @@
 // Throwaway synthetic database only; everything a person does goes through the production route. Checked here, with the same approver losing the right and getting it back:
 //   * a running cost and its taking back (requests with an amount, the shared reader of ten lists), an account role, a bank account, an option, a budget, a period;
 //   * the list, 'my requests' and the approver's own page say the same; nothing can be finished; the command refuses, as before;
+//   * an approval without an amount whose time is over, by its own last moment and by the time of the default route, is 'ask again' too: the command refuses it;
 //   * asked again, the old one is gone; a request that was used keeps its state; one that ran out does not come back.
 // The home of a business, the rule of a method and the opening stock: tests/app-business-home.test.mjs. A movement taken back: tests/app-stock-sheet.test.mjs.
 import assert from 'node:assert/strict';
@@ -164,7 +165,12 @@ async function exercise(socketDir,database) {
       for(const x of ['rev1','rev2'])await reviewBy(x,id);const ok=await row();assert.deepEqual([ok.state,typeof ok.review_id],['APPROVED','string']);
       await may('rev1',false);const gone=await row();assert.deepEqual([gone.state,gone.review_id,await mine(who,id),await subject(who,id)],['ASK_AGAIN',null,'ASK_AGAIN','ASK_AGAIN']);
       await quiet(async()=>refused(finish(ok.review_id),422,'approval_reviewer_no_longer_authorized'));
-      await may('rev1',true);assert.equal((await row()).review_id,ok.review_id);return ok.review_id;};
+      await may('rev1',true);assert.equal((await row()).review_id,ok.review_id);
+      // FIXTURE: its last moment is moved into the past, and back
+      const until0=(await admin`SELECT valid_until::text u FROM pol.review_intent_binding WHERE tenant_id=${A.T} AND request_id=${id}`)[0].u,last=u=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+        await tx`UPDATE pol.review_intent_binding SET valid_until=${u}::text::timestamptz WHERE tenant_id=${A.T} AND request_id=${id}`;});
+      await last(now(-1000));const late=await row();assert.deepEqual([late.state,late.review_id,await mine(who,id),await subject(who,id)],['ASK_AGAIN',null,'ASK_AGAIN','ASK_AGAIN'],'its time is over');
+      await quiet(async()=>refused(finish(ok.review_id),422,'review_window_closed'));await last(until0);assert.equal((await row()).review_id,ok.review_id);return ok.review_id;};
     await A.grant('owner','SetAccountRole');
     const role2={entity_id:entity,role_key:'SUPPLIER_PAYABLE',account_id:(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,'2010','LIABILITY',NULL::text) AS id`)[0].id,expected_revision:1,effective_from:now(86400000)};
     const change=(await done('owner','request_account_role_change',{...role2,reason:'Synthetic: another account',valid_until:until()},A.R)).request_id;
@@ -173,7 +179,16 @@ async function exercise(socketDir,database) {
     await grantAt('owner','RegisterBankAccount',leaf);await A.grant('owner','RegisterBankAccount');
     const bank2={entity_id:entity,account_alias:'second-bank',currency:'XTS',masked_reference:'**** 0002',ledger_account_id:(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,'1030','ASSET',NULL::text) AS id`)[0].id};
     const newBank=(await done('owner','request_bank_account',{...bank2,reason:'Synthetic: a second bank',valid_until:until()},A.R)).request_id,register=review_id=>send('owner','register_bank_account',{...bank2,review_id},leaf);
-    const kept=await lost('owner',newBank,async()=>(await read('owner','bank_accounts',{entity_id:entity},leaf)).requests.find(r=>r.request_id===newBank),register);
+    const bankRow=async()=>(await read('owner','bank_accounts',{entity_id:entity},leaf)).requests.find(r=>r.request_id===newBank),kept=await lost('owner',newBank,async()=>(await read('owner','bank_accounts',{entity_id:entity},leaf)).requests.find(r=>r.request_id===newBank),register);
+    // FIXTURE: approved on the default route instead, now and longer ago than such an approval stands
+    {const [{p}]=await admin`SELECT DISTINCT policy_version_id p FROM pol.approval_stage_assignment WHERE tenant_id=${A.T} AND request_id=${newBank}`;
+      const [{id:route,mins}]=await admin`SELECT id, (parameters->>'expiry_minutes')::int mins FROM api._default_approval_route(${A.T}::uuid)`;
+      const as=(policy_version_id,default_route_id,later)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+        await tx`UPDATE pol.approval_stage_assignment SET policy_version_id=${policy_version_id}, default_route_id=${default_route_id} WHERE tenant_id=${A.T} AND request_id=${newBank}`;
+        await tx`UPDATE pol.review_decision SET reviewed_at=reviewed_at+${later}::int*interval '1 minute' WHERE tenant_id=${A.T} AND request_id=${newBank}`;});
+      await as(null,route,0);assert.equal((await bankRow()).state,'APPROVED');
+      await as(null,route,-mins);const late=await bankRow();assert.deepEqual([late.state,late.review_id],['ASK_AGAIN',null]);await quiet(async()=>assert.notEqual((await register(kept)).status,200));
+      await as(p,null,mins);assert.equal((await bankRow()).review_id,kept);}
     assert.equal((await register(kept)).status,200);await may('rev1',false);assert.equal(await subject('owner',newBank),'ADOPTED');await may('rev1',true);
 
     // a period, in the page of the books; its command needs the right at the legal entity too

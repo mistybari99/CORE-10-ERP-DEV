@@ -2,8 +2,8 @@
 -- Read only: no table, grant, hold or registry row changes here, and no rule. Whether an approval counts is decided by 205 at the moment a command uses it; this says it before anybody presses.
 --   THE GAP. After 205 an approval whose approver may no longer approve is refused. The lists that rest on an amount left such a request out, so it was gone without a word; the others still
 --   showed it as approved and gave its review_id, and the command then answered approval_reviewer_no_longer_authorized.
---   THE STATE 'ASK_AGAIN', in place of APPROVED: approved, not used, and somebody whose vote it needs may not approve now. Nothing can be finished with it (can_finish false, review_id null). The
---   way on is a new request. A right that comes back makes it APPROVED again (K-195 (3)). A request that was used keeps its state: what is done stays done.
+--   THE STATE 'ASK_AGAIN', in place of APPROVED: approved, not used, and somebody whose vote it needs may not approve now, or its time is over (the command then
+--   answers review_window_closed). Nothing can be finished with it (can_finish false, review_id null). The way on is a new request. A right that comes back makes it APPROVED again (K-195 (3)). A request that was used keeps its state: what is done stays done.
 --   * api._ui_request_state (new, private): that one question, for every read.
 --   * api._ui_open_requests: every list of the requests with an amount has it from here, for as long as the approval would have counted, and until somebody has asked again for the same.
 --   * the home of a business: an approval that no longer counts is no step that is done; the step is to ask, as before the request.
@@ -42,7 +42,12 @@ END $check$;
 CREATE FUNCTION api._ui_request_state(p_tenant uuid, p_request uuid, p_state text) RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT CASE WHEN p_state IS DISTINCT FROM 'APPROVED' THEN p_state
-                WHEN pol.approvers_current(p_tenant, p_request, clock_timestamp()) THEN p_state
+                WHEN pol.approvers_current(p_tenant, p_request, clock_timestamp())
+                 -- the two moments of api._adopt_request (164): the last one of the request itself, and how long an approval on the default route stands
+                 AND NOT EXISTS (SELECT FROM pol.review_intent_binding b WHERE b.tenant_id=p_tenant AND b.request_id=p_request AND b.intent_version='CR-B02-REQUEST-LIFECYCLE-E/v1' AND clock_timestamp()>=b.valid_until)
+                 AND NOT EXISTS (SELECT FROM pol.approval_stage_assignment g JOIN pol.default_approval_route o ON o.tenant_id=p_tenant AND o.id=g.default_route_id WHERE g.tenant_id=p_tenant AND g.request_id=p_request
+                      AND clock_timestamp() >= (SELECT max(d.reviewed_at) FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=p_request AND d.decision='APPROVE')
+                                               + make_interval(mins => (o.parameters->>'expiry_minutes')::integer)) THEN p_state
                 -- where a used approval is written down: the enforcement of an amount (035) and the five tables of 205
                 WHEN EXISTS (SELECT FROM pol.effect_enforcement e WHERE e.tenant_id=p_tenant AND e.approval_request_id=p_request)
                   OR EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=p_request AND (
