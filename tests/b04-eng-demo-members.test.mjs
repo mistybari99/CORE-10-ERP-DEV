@@ -13,7 +13,7 @@
 //   * every refusal, each with nothing written;
 //   * the four later rights of the Owner and the four accounts for costs (K-187, K-189): given once, OFF where a person switched it OFF, and what a shop
 //     may then name on a voucher;
-//   * the Owner's rights to take a running cost back (K-197), correct a lot's date, withdraw a slip and publish a recipe, and the thirteen selling rights that the clerk may hold without stopping the option (K-192).
+//   * the Owner's rights to take a running cost back (K-197), correct a lot's date, withdraw a slip and publish a recipe, and the fourteen selling rights that the clerk may hold without stopping the option (K-192).
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -243,14 +243,14 @@ async function exercise(host) {
     assert.deepEqual((await admin`SELECT c.result_projection->>'state' s,(c.result_projection->>'by_batch')::boolean b,c.actor_id=${OWNER} o,jsonb_array_length(c.result_projection->'grant_ids') n FROM ops.command_receipt c
       WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['ON',true,false,20],['ON',true,false,20],['OFF',false,true,151],['OFF',false,true,0],['ON',false,true,150],['ON',true,false,0]]);
 
-    // the Owner may give the clerk the three rights of the valuation method (K-160 (3)) and the thirteen of the counter sale (K-192 (2)(a)) on screen:
+    // the Owner may give the clerk the three rights of the valuation method (K-160 (3)) and the fourteen of the counter sale (K-192 (2)(a)) on screen:
     // the switch and every later release still work, and leave them alone
     const METHOD=['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'],given=[],
-      SELL=['CommitOrder','RecordCashTender','ManageCashShift','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice','RegisterParty','AllocateOpenItem','CancelOrder',
+      SELL=['CommitOrder','RecordCashTender','ManageCashShift','RecordCashHandover','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice','RegisterParty','AllocateOpenItem','CancelOrder',
         'AcceptReturn','RecordVerifiedRefund','RegisterSaleReturnEvidence'],MAY=[...METHOD,...SELL];
     for(const a of MAY)given.push(await give(T,member[P.clerk],a,R));
     for(const [req,n] of [[OFF,EACH*SCOPES],[ON,EACH*SCOPES]]){const r=await call('owner',req);assert.deepEqual([r.state,r.changed,r.grants],[req.state,true,n],'with the method and selling rights');
-      assert.equal((await admin`SELECT count(*)::int n FROM iam.authority_grant WHERE id=ANY(${given}::uuid[]) AND revoked_at IS NULL`)[0].n,16,'a person gave them');}
+      assert.equal((await admin`SELECT count(*)::int n FROM iam.authority_grant WHERE id=ANY(${given}::uuid[]) AND revoked_at IS NULL`)[0].n,MAY.length,'a person gave them');}
     await rightsAgain('ON, 0 grants written','rights, with a clerk who sells');
     assert.equal(await fact('clerk',T,R,'CommitOrder'),'ROOT_ALLOW_FACT');for(const a of ACTIONS.approver)assert.equal(await fact('clerk',T,R,a),'NO_CURRENT_GRANT','a clerk who sells does not approve');
     assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));

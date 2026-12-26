@@ -9,7 +9,7 @@
 --   2. TWO RIGHTS of the Owner that come with their commands: ReclassifyOperatingExpense (C-326, a cost moved to the right account, with another person's
 --      yes) and SetAccountName (C-325, a name for an account). While a command is not in the registry the option leaves its right out and works as before;
 --      the first ON after it is there gives it. The switch need not be replaced again for them: the train that brings the command runs ON.
---   3. THIRTEEN RIGHTS that the clerk MAY hold: those of the counter sale. This gives the clerk nothing; the Owner gives each one on screen, and may take
+--   3. FOURTEEN RIGHTS that the clerk MAY hold: those of the counter sale and of its drawer, cash handed over included (#490). This gives the clerk nothing; the Owner gives each one on screen, and may take
 --      it back there. Until now the option refused to go ON as soon as the clerk held one of them (DEMO_MEMBERS_BOTH_SIDES), and a release that runs ON
 --      again would have stopped. Any other extra right still stops it, by the same name.
 --
@@ -26,12 +26,12 @@ DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid=to_regprocedure('api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid[])'))
          IS DISTINCT FROM '4c4eb0c8e48d5d8d831e348e272f465c41251747493e89af9d4151e50fdf5d19' THEN
         RAISE EXCEPTION '201: the demo members switch is not the one of 173' USING ERRCODE='55000'; END IF;
-    IF (SELECT count(*) FROM iam.grantable_action g WHERE g.action_key IN ('ReverseOperatingExpense','CorrectLotExpiry','WithdrawPurchaseSlip','PublishRecipeBOM','CommitOrder','RecordCashTender','ManageCashShift','RegisterCashCountEvidence',
-          'SetSalesSettings','PreparePriceList','ApprovePrice','RegisterParty','AllocateOpenItem','CancelOrder','AcceptReturn','RecordVerifiedRefund','RegisterSaleReturnEvidence'))<>17 THEN
+    IF (SELECT count(*) FROM iam.grantable_action g WHERE g.action_key IN ('ReverseOperatingExpense','CorrectLotExpiry','WithdrawPurchaseSlip','PublishRecipeBOM','CommitOrder','RecordCashTender','ManageCashShift','RecordCashHandover','RegisterCashCountEvidence',
+          'SetSalesSettings','PreparePriceList','ApprovePrice','RegisterParty','AllocateOpenItem','CancelOrder','AcceptReturn','RecordVerifiedRefund','RegisterSaleReturnEvidence'))<>18 THEN
         RAISE EXCEPTION '201 requires the running cost taken back (172), the counter sale (175 to 193), the lot date, the slip and the recipe (194 to 196)' USING ERRCODE='55000'; END IF;
 END $check$;
 
--- ---------------------------------------------------------------- 1. the switch: the body of 173, four rights, two that come with their commands, and thirteen that may be held
+-- ---------------------------------------------------------------- 1. the switch: the body of 173, four rights, two that come with their commands, and fourteen that may be held
 CREATE OR REPLACE FUNCTION api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash char(64), p_reason text,
     p_people uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -53,7 +53,7 @@ DECLARE
     c_clerk constant text[] := ARRAY['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'];
     -- not given here: the Owner may give these to the clerk on screen (K-160 (3)); they are the clerk's side, the approver may not hold them
     c_clerk_may constant text[] := ARRAY['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence',
-        'CommitOrder','RecordCashTender','ManageCashShift','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice',   -- K-192 (2)(a): the counter
+        'CommitOrder','RecordCashTender','ManageCashShift','RecordCashHandover','RegisterCashCountEvidence','SetSalesSettings','PreparePriceList','ApprovePrice',   -- K-192 (2)(a): the counter
         'RegisterParty','AllocateOpenItem','CancelOrder','AcceptReturn','RecordVerifiedRefund','RegisterSaleReturnEvidence'];
     ctx0 text := current_setting('c10.aud_tenant', true); t sas.tenant; root uuid; at timestamptz; last jsonb; n bigint; missing text; people jsonb := '[]'; plat uuid[];
     who record; m uuid; given uuid[]; closed uuid[]; joined uuid[]; ended uuid[]; new_members uuid[] := '{}'; ids uuid[]; x uuid; s uuid; first boolean := true; changed boolean; res jsonb; a bigint;

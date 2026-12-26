@@ -126,8 +126,8 @@ async function exercise(host) {
 
     // ---- the list of people says who each one is; every other row says nothing in that column
     const staff=(await read('owner','staff')).rows,part=Object.fromEntries(staff.filter(r=>r.kind==='MEMBER').map(r=>[r.principal_id,r.part]));
-    const [{seed}]=await admin`SELECT id seed FROM iam.principal WHERE auth_subject='synthetic-seed/demo-bakery'`;      // member for the one minute of the seed (153)
-    assert.deepEqual(part,{[P.owner]:'OWNER',[P.demo_approver]:'APPROVER',[P.demo_clerk]:'CLERK',[P.registrar]:'REGISTRAR',[P.checker]:'CHECKER',[P.visitor]:'MEMBER',[seed]:'MEMBER'});
+    const seeds=await admin`SELECT id FROM iam.principal WHERE auth_subject IN ('synthetic-seed/demo-bakery','synthetic-seed/demo-sale-accounts')`;assert.equal(seeds.length,2);      // members for the one minute of their seed (153, 200)
+    assert.deepEqual(part,{[P.owner]:'OWNER',[P.demo_approver]:'APPROVER',[P.demo_clerk]:'CLERK',[P.registrar]:'REGISTRAR',[P.checker]:'CHECKER',[P.visitor]:'MEMBER',...Object.fromEntries(seeds.map(x=>[x.id,'MEMBER']))});
     assert.ok(staff.some(r=>r.kind!=='MEMBER')&&staff.every(r=>r.kind==='MEMBER'||r.part===null));
     await refused(call('demo_clerk','staff'),403);
     process.stdout.write(JSON.stringify({ok:true}));

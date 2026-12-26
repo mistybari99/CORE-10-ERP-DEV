@@ -2423,7 +2423,7 @@ export function deskPage(ctx) {
       if (!entity) return;
       state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       state.book=await ask('business_options',{entity_id:entity},state.scope);
-      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      heard(state.book.as_of);
       lists(state.book,'options','rows','requests');
     },
     view() {
@@ -2438,7 +2438,7 @@ export function deskPage(ctx) {
       const wish=(def,x,own)=>x.mode==='INHERIT' ? t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : says(def,x.mode==='NONE' ? null : x.value);
       // What was asked fits only while nobody changed the rule in between and its start is still to come.
       const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && openRequest(x));
-      const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>Date.now()+state.skew);
+      const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>clock());
       const head=[pick,asOfRow(new Date(state.book.as_of),reload)], def=all.find(x=>x.option_key===draft.option);
       const list=()=>{ state.draft={entity:draft.entity}; Object.assign(state,{error:null,once:{},done:null}); void work(()=>optionsPage.load()); };
       if (state.done) return done('ap.opt.saved',state.done,button('ap.screen.B58',list));
@@ -2484,7 +2484,7 @@ export function deskPage(ctx) {
           void work(async()=>{
             if (state.ask) {
               // Carried out before it starts, so the approval ends then; a week at most.
-              await send('request_business_option',once(JSON.stringify(input),()=>({...input,valid_until:new Date(Math.min(input.effective_from ? Date.parse(input.effective_from) : Infinity,Date.now()+604800000)).toISOString()})));
+              await send('request_business_option',once(JSON.stringify(input),()=>({...input,valid_until:new Date(Math.min(input.effective_from ? Date.parse(input.effective_from) : Infinity,clock()+604800000)).toISOString()})));
               Object.assign(state,{once:{},ask:false});
               return optionsPage.load();
             }
