@@ -6,8 +6,10 @@
 --   * Who may read what does not change: each function asks its authority first, as before, and a name says no more than the number beside it.
 --   * api.ui_account_names (new): the page where accounts get their names, for the Owner and whoever holds SetAccountName at the legal entity: each account with its names in force and before
 --     (mine: this person gave it), and what the books use it for (used_as, bank_accounts), so that nobody has to know the number.
+--   * api.ui_review_subject (237) has new_accounts, by the new private api._ui_new_accounts: which accounts a chart adds and what each is for, in the words of the paper that brought it (C10-REVIEW-2,
+--     8092352799: an approver read a number and a kind). It is there for the chart itself and for taking it into the books of a legal entity; NULL for every other request.
 --   * api.ui_b04_books (114) stays as it is: its rows are a fixed table with one label.
--- K-3: the six replaced bodies are checked by hash first. Renumbering: the file name, the '238' in the messages and 217 in the comments. Tests: tests/app-account-names.test.mjs.
+-- K-3: the seven replaced bodies are checked by hash first. Renumbering: the file name, the '238' in the messages and 217 in the comments. Tests: tests/app-account-names.test.mjs, tests/app-charts.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_account_roles(text,uuid,uuid,uuid)')) IS DISTINCT FROM '20e0ad0b975a4806abfa9daa18c3403149227998aed68b020b666fc427c668f0' THEN
         RAISE EXCEPTION '238 base differs from the reviewed body of api.ui_account_roles (139)' USING ERRCODE='55000'; END IF;
@@ -21,8 +23,44 @@ DO $check$ BEGIN
         RAISE EXCEPTION '238 base differs from the reviewed body of api.ui_opening_plan (126)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM 'dd66af2d16c4dcc7b4e11afdb386aa75e59d4a8095e623f7276c43c4732bc1ca' THEN
         RAISE EXCEPTION '238 base differs from the reviewed body of api._ui_names (236)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_review_subject(text,uuid,uuid,uuid)')) IS DISTINCT FROM '6b01581963ef96ef3260025edc896b563da25cab0a9db731a7c218f8c00f9ba6' THEN
+        RAISE EXCEPTION '238 base differs from the reviewed body of api.ui_review_subject (237)' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._account_names(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '238 requires 217' USING ERRCODE='55000'; END IF;
 END $check$;
+
+-- What a chart of accounts adds, for the approver: of a chart itself, the accounts the version before it does not have; of the chart of a legal entity, the accounts its books do not have. Each with
+-- what the paper said that brought it first ("purpose": one text for everything that paper added; NULL when it said nothing). NULL: the request is about something else.
+CREATE FUNCTION api._ui_new_accounts(p_tenant uuid, p_action text, p_payload jsonb, p_document jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
+DECLARE fam constant text := 'account_definition_ref'; ver constant text := '^(.+)/([1-9][0-9]{0,8})$'; paper uuid; vk text; ent uuid; root uuid := mdm._tenant_root(p_tenant); result jsonb;
+BEGIN
+    IF p_action = 'RegisterRuleDefinition' AND p_payload->>'family_key' = fam THEN
+        paper := (p_payload->>'definition_artifact_id')::uuid; vk := p_payload->>'version_key';
+    ELSIF p_action = 'PublishChartOfAccounts' THEN
+        ent := (p_document->>'entity_id')::uuid;
+        SELECT d.definition_artifact_id, d.version_key INTO paper, vk FROM pol.registered_definition d WHERE d.tenant_id = p_tenant AND d.scope_id = root AND d.family_key = fam AND d.id = (p_document->>'account_definition_ref')::uuid;
+    END IF;
+    IF paper IS NULL THEN RETURN NULL; END IF;
+    WITH older AS (
+        SELECT d.definition_artifact_id AS artifact, substring(d.version_key FROM '/([1-9][0-9]{0,8})$')::bigint AS n FROM pol.registered_definition d
+         WHERE d.tenant_id = p_tenant AND d.scope_id = root AND d.family_key = fam AND d.definition_artifact_id <> paper
+           AND substring(d.version_key FROM ver) = substring(vk FROM ver) AND substring(d.version_key FROM '/([1-9][0-9]{0,8})$')::bigint < substring(vk FROM '/([1-9][0-9]{0,8})$')::bigint),
+    papers AS (
+        SELECT x.artifact, x.n, a.doc, nullif(btrim(v.source_payload->>'source_description'), '') AS said
+          FROM (SELECT o.artifact, o.n FROM older o UNION ALL SELECT paper, 1000000000) x JOIN ops.evidence_artifact e ON e.tenant_id = p_tenant AND e.id = x.artifact
+          CROSS JOIN LATERAL (SELECT CASE WHEN encode(sha256(e.object_bytes), 'hex') = e.content_hash::text THEN api._ui_b04_json(e.object_bytes) END AS doc) a
+          LEFT JOIN ops.artifact_provenance v ON v.tenant_id = p_tenant AND v.artifact_id = x.artifact),
+    lines AS (
+        SELECT p.artifact, p.n, p.said, l.o, l.a FROM papers p CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.doc->'accounts') = 'array' THEN p.doc->'accounts' ELSE '[]'::jsonb END) WITH ORDINALITY l(a, o))
+    SELECT coalesce(jsonb_agg(jsonb_build_object('account_code', l.a->>'account_code', 'account_kind', l.a->>'account_kind', 'currency', l.a->>'currency', 'parent_code', l.a->>'parent_code',
+                 'purpose', (SELECT f.said FROM lines f WHERE f.a->>'account_code' = l.a->>'account_code' ORDER BY f.n LIMIT 1)) ORDER BY l.o), '[]'::jsonb) INTO result
+      FROM lines l WHERE l.artifact = paper
+       AND CASE WHEN ent IS NULL THEN NOT EXISTS (SELECT FROM lines b WHERE b.n = (SELECT max(o.n) FROM older o) AND b.a->>'account_code' = l.a->>'account_code')
+                ELSE NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.entity_id = ent AND c.account_code = l.a->>'account_code') END;
+    RETURN result;
+END $$;
+ALTER FUNCTION api._ui_new_accounts(uuid, text, jsonb, jsonb) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api._ui_new_accounts(uuid, text, jsonb, jsonb) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION api.ui_account_roles(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
@@ -590,6 +628,55 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     UNION ALL SELECT i.id, 'CASH_SHIFT', s.name, jsonb_build_object('opened_at', t.opened_at, 'closed_at', (SELECT e.actual_at FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = t.id AND e.kind = 'CLOSE'))
                 FROM ids i JOIN pay.cash_shift t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
 $$;
+
+CREATE OR REPLACE FUNCTION api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); reads boolean; me uuid; r record; doc jsonb; ids uuid[]; result jsonb;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
+    IF p_tenant IS NULL OR p_scope IS NULL OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id = p_tenant AND s.id = p_scope AND s.scope_kind = 'TENANT') THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
+    IF me IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    -- a catalog probe names no request; it proves membership and reads nothing
+    IF p_request IS NULL THEN PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN jsonb_build_object('request_id', NULL); END IF;
+    -- who may vote, and the Owner (K-169): reading gives no vote, that still needs ReviewAction
+    reads := api._ui_may_vote(p_subject, p_tenant) OR coalesce(api._ui_owner_reads(p_subject, p_tenant, p_scope), false);
+    PERFORM api._aud_context(p_tenant);
+    SELECT q.*, b.valid_until, x.document AS kept INTO r FROM pol.action_request q
+      LEFT JOIN pol.review_intent_binding b ON b.tenant_id = p_tenant AND b.request_id = q.id
+      LEFT JOIN pol.effect_subject x ON x.tenant_id = p_tenant AND x.request_id = q.id
+     WHERE q.tenant_id = p_tenant AND q.id = p_request AND q.scope_id = p_scope;
+    -- the same answer for no such request and for somebody else's
+    IF NOT FOUND OR NOT (r.requested_by = me OR reads) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    doc := coalesce(r.kept, CASE WHEN jsonb_typeof(r.payload->'requested_payload') = 'object' THEN r.payload->'requested_payload' END);
+    SELECT coalesce(array_agg((v #>> '{}')::uuid), '{}') INTO ids FROM jsonb_path_query(coalesce(doc, '{}'::jsonb), 'strict $.**') v
+     WHERE jsonb_typeof(v) = 'string' AND (v #>> '{}') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+    SELECT jsonb_build_object('request_id', r.id, 'action_key', r.action_key, 'state', r.state, 'mine', r.requested_by = me, 'asked_at', r.created_at, 'valid_until', r.valid_until,
+        -- the reader took part in this, so the command will not count their vote. Said before they vote: afterwards only a new request helps
+        'involved', me = ANY (api._ui_involved(p_tenant, r.action_key, r.kept)),
+        -- a change of an option (165): what the option is and what counts now where it is to change. NULL when the request names none, or without the live marker
+        'option', (SELECT jsonb_build_object('option_key', o.option_key, 'purpose', o.purpose, 'value_kind', o.value_kind, 'default_value', o.default_value, 'loosens', o.loosens,
+                          'currency', e.base_currency, 'value', f.value, 'source', f.source, 'as_of', statement_timestamp())
+                     FROM pol.option_definition o
+                     JOIN org.legal_entity e ON e.tenant_id = p_tenant AND e.id::text = lower(doc->>'entity_id')
+                     LEFT JOIN org.business b ON b.tenant_id = p_tenant AND b.id::text = lower(doc->>'business_id')
+                    CROSS JOIN LATERAL pol.option_in_force(p_tenant, e.id, b.id, o.option_key, statement_timestamp()) f
+                    WHERE r.action_key = 'SetBusinessOption' AND o.option_key = doc->>'option_key' AND (b.id IS NOT NULL OR doc->>'business_id' IS NULL)
+                      AND sas.live_synthetic_marker() IS NOT NULL),
+        'amount', r.payload->'amount', 'currency', r.payload->'currency',
+        -- null: the request was made without one (K-156 (4)), and the page says so
+        'document', doc,
+        -- which goods of a delivery a settled count already saw: the reader agrees to the paper and the price, the quantity stays as counted
+        'counted_before', api._ui_counted_before(p_tenant, r.action_key, r.kept),
+        -- which accounts this adds, and what for: the number and the kind alone do not say it
+        'new_accounts', api._ui_new_accounts(p_tenant, r.action_key, r.payload, doc),
+        'names', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'label', n.label) || coalesce(n.facts, '{}'::jsonb) ORDER BY n.kind, n.label, n.id), '[]'::jsonb) FROM api._ui_names(p_tenant, ids, reads) n)) INTO result;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN result;
+END $$;
 
 -- the page where accounts get their names: every account of one legal entity, its name in force and those before it, and what the books use it for, so that nobody has to know the
 -- number. For the Owner and whoever may name there

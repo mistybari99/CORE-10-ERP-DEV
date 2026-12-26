@@ -69,17 +69,19 @@ async function exercise(socketDir,database) {
     const refused=async(who,op,input)=>{const before=await H.census(),r=await send(who,op,input);assert.notEqual(r.status,200,op);assert.deepEqual(H.delta(before,await H.census()),{},op+' wrote something');return r;};
     const at=ms=>new Date(Date.now()+ms).toISOString(),until=()=>at(3600000);
 
-    const paper=async(version,accounts)=>{
+    const paper=async(version,accounts,purpose='SYNTHETIC chart of accounts (NOT OPERATIONAL)')=>{
       const bytes=Buffer.from(JSON.stringify({schema_version:'b04.chart_of_accounts.r1',chart_key:version.replace(/\/\d+$/,''),scope_id:A.R,accounts})),hash=sha(bytes);
       const {intent_id}=await done('keeper','open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('chart'),target_key:'account_definition_ref',version_key:version,target_digest:hash,expires_at:until()});
       await done('keeper','register_rule_definition_evidence',{intent_id,quarantine_id:randomUUID(),expected_content_hash:hash,captured_at:at(-1000),
-        source_description:'SYNTHETIC chart of accounts (NOT OPERATIONAL)',content_base64:bytes.toString('base64')});
+        source_description:purpose,content_base64:bytes.toString('base64')});
       const p=await row('keeper','PAPER',version);assert.deepEqual([p.state,p.digest,p.intent_id,p.mine],['READY',hash,intent_id,true]);return p;};
     const asks=(p,valid_until=until())=>({chart_key:p.chart_key,version_key:p.version_key,artifact_id:p.artifact_id,artifact_hash:p.digest,intent_id:p.intent_id,valid_until});
+    // what the approver reads before the vote: which accounts are new here, and what each is for
+    const adds=async(id,who='reviewer')=>{const r=await call(who,'review_subject',{request_id:id});assert.equal(r.status,200,JSON.stringify(r.body));return r.body.new_accounts?.map(n=>[n.account_code,n.account_kind,n.purpose])??null;};
     const card=async(who,id)=>(await read(who,'reviews')).find(r=>r.id===id);
     const decision=c=>({request_id:c.id,reason:'synthetic independent review',expected_request_version:Number(c.request_version),review_stage_key:c.stage_key,request_payload_hash:c.request_payload_hash,
       route_version_id:c.route_version_id,stage_assignment_id:c.stage_assignment_id});
-    const registered=async(p,codes)=>{
+    const registered=async(p,codes,fresh)=>{
       const ask=asks(p),k=key('ask');
       await refused('plain','request_chart_definition',ask);
       assert.notEqual((await refused('keeper','request_chart_definition',{...ask,artifact_hash:sha('another')})).status,200);
@@ -87,6 +89,7 @@ async function exercise(socketDir,database) {
       const pending=await row('reviewer','REQUEST',p.version_key,{artifact_id:p.artifact_id});
       assert.deepEqual([pending.state,pending.mine,pending.approval_id,pending.accounts.map(a=>a.account_code)],['SUBMITTED',false,null,codes],'the reviewer sees each account before the vote');
       assert.equal((await row('reviewer','REQUEST',p.version_key)).accounts,null,'and only of the paper asked for');
+      assert.deepEqual(await adds(pending.id),fresh);assert.deepEqual(await adds(pending.id,'keeper'),fresh);assert.equal((await call('plain','review_subject',{request_id:pending.id})).status,403);
       const c=await card('reviewer',pending.id);assert.ok(c,'it is in the queue of the reviewer');
       await refused('keeper','review_approve',decision(c));
       await done('reviewer','review_approve',decision(c));
@@ -96,10 +99,11 @@ async function exercise(socketDir,database) {
       await done('keeper','register_chart_definition',put);await new Promise(r=>setTimeout(r,1400));
       const chart=await row('keeper','CHART',p.version_key,{artifact_id:p.artifact_id});assert.deepEqual([chart.state,chart.account_count],['CURRENT',codes.length]);
       assert.equal((await row('keeper','REQUEST',p.version_key)).approval_id,null,'its review is used');return chart;};
-    const published=async(chart,codes)=>{
+    const published=async(chart,codes,fresh)=>{
       const books=await read('keeper','b04_books'),e=books.find(r=>r.kind==='ENTITY'&&r.id===entity),offered=books.find(r=>r.kind==='CHART'&&r.id===chart.id);assert.ok(e&&offered,'the books offer the chart that was registered');
       const plan={entity_id:entity,revision:Number(e.revision),account_definition_ref:offered.id,effective_from:'2026-01-0'+(Number(e.revision)+1)};
       const {request_id}=await done('keeper','b04_request_chart_approval',{...plan,reason:'Synthetic: the accounts of the bakery',valid_until:until()});
+      assert.deepEqual(await adds(request_id),fresh,'what the books of this company do not have yet');
       await done('reviewer','review_approve',decision(await card('reviewer',request_id)));
       const {review_id}=(await read('keeper','b04_books')).find(r=>r.kind==='APPROVAL'&&r.id===request_id);
       await done('keeper','b04_publish_chart_of_accounts',{...plan,review_id});
@@ -108,13 +112,13 @@ async function exercise(socketDir,database) {
     // 1. a workspace with nothing: no chart, and no next version of one
     assert.equal((await read('keeper')).length,0);
     const a=(account_code,account_kind,parent_code=null)=>({account_code,account_kind,currency:null,parent_code});
-    const first=await registered(await paper('bakery/1',[a('1000','ASSET'),a('4000','INCOME')]),['1000','4000']);
-    await published(first,['1000','4000']);
+    const first=await registered(await paper('bakery/1',[a('1000','ASSET'),a('4000','INCOME')],'কাল্পনিক: টাকা আর বিক্রি'),['1000','4000'],[['1000','ASSET','কাল্পনিক: টাকা আর বিক্রি'],['4000','INCOME','কাল্পনিক: টাকা আর বিক্রি']]);
+    await published(first,['1000','4000'],[['1000','ASSET','কাল্পনিক: টাকা আর বিক্রি'],['4000','INCOME','কাল্পনিক: টাকা আর বিক্রি']]);
 
     // 2. the next version starts from what the read says: its number, and the accounts of the last one
     const next=(await read('keeper')).find(r=>r.kind==='NEXT');assert.deepEqual([next.chart_key,next.version_key],['bakery','bakery/2']);
-    const second=await registered(await paper(next.version_key,[...first.accounts,a('5500','EXPENSE')]),['1000','4000','5500']);
-    await published(second,['1000','4000','5500']);
+    const second=await registered(await paper(next.version_key,[...first.accounts,a('5500','EXPENSE')],'  কাল্পনিক: দোকানের ভাড়া  '),['1000','4000','5500'],[['5500','EXPENSE','কাল্পনিক: দোকানের ভাড়া']]);
+    await published(second,['1000','4000','5500'],[['5500','EXPENSE','কাল্পনিক: দোকানের ভাড়া']]);
 
     // 3. an approval that stood too long: said by the read, refused by the command. FIXTURE: the vote is moved into the past, by as long as an approval on the default route stands
     const third=await paper('bakery/3',[...second.accounts,a('5600','EXPENSE')]);
@@ -128,6 +132,17 @@ async function exercise(socketDir,database) {
     // asked again for the same paper, and it goes on
     await done('keeper','request_chart_definition',asks(third));
     assert.deepEqual((await read('keeper')).filter(r=>r.kind==='REQUEST'&&r.version_key==='bakery/3').map(r=>r.state).sort(),['ASK_AGAIN','SUBMITTED']);
+
+    // a company that takes several versions at once reads of every account what its own paper said; another request says nothing about accounts
+    {
+      const again=(await read('keeper')).find(r=>r.kind==='REQUEST'&&r.version_key==='bakery/3'&&r.state==='SUBMITTED');await done('reviewer','review_approve',decision(await card('reviewer',again.id)));
+      await done('keeper','register_chart_definition',{approval_id:(await read('keeper')).find(r=>r.id===again.id).approval_id,effective_from:at(1200)});await new Promise(r=>setTimeout(r,1400));
+      const more=[...second.accounts,a('5600','EXPENSE'),a('5700','EXPENSE'),a('1100','ASSET')],fourth=await registered(await paper('bakery/4',more,'কাল্পনিক: বিদ্যুৎ, আর নতুন ড্রয়ার'),more.map(x=>x.account_code),
+        [['5700','EXPENSE','কাল্পনিক: বিদ্যুৎ, আর নতুন ড্রয়ার'],['1100','ASSET','কাল্পনিক: বিদ্যুৎ, আর নতুন ড্রয়ার']]);
+      await published(fourth,more.map(x=>x.account_code).sort(),[['5600','EXPENSE','SYNTHETIC chart of accounts (NOT OPERATIONAL)'],['5700','EXPENSE','কাল্পনিক: বিদ্যুৎ, আর নতুন ড্রয়ার'],['1100','ASSET','কাল্পনিক: বিদ্যুৎ, আর নতুন ড্রয়ার']]);
+      const other=await admin`SELECT id FROM pol.action_request WHERE tenant_id=${A.T} AND (action_key NOT IN ('RegisterRuleDefinition','PublishChartOfAccounts') OR (action_key='RegisterRuleDefinition' AND payload->>'family_key'<>'account_definition_ref')) LIMIT 1`;
+      if(other.length)assert.equal(await adds(other[0].id),null);
+    }
 
     // 4. who does not see it, and what is no question
     for(const who of ['plain','outsider'])for(const input of [{},{artifact_id:third.artifact_id}])assert.equal((await call(who,'charts',input)).status,403,who);

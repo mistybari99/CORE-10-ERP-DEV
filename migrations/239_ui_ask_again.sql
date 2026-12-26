@@ -7,7 +7,7 @@
 --   * api._ui_request_state (new, private): that one question, for every read.
 --   * api._ui_open_requests: every list of the requests with an amount has it from here, for as long as the approval would have counted, and until somebody has asked again for the same.
 --   * the home of a business: an approval that no longer counts is no step that is done; the step is to ask, as before the request.
---   * Replaced: api._ui_open_requests (154), api.ui_account_roles (238), api.ui_bank_accounts (238), api.ui_business_options (165), api.ui_stock_documents (237), api.ui_opening_plan (238), api.ui_method_definitions (231), api.ui_b04_books (114), api.ui_b04_treasury (207), api.ui_my_requests (078), api.ui_review_subject (237), api._ui_business_steps (197), api.chart_definitions (220), api.ui_lots (235), api.ui_recipes (233), api.ui_work_orders (230).
+--   * Replaced: api._ui_open_requests (154), api.ui_account_roles (238), api.ui_bank_accounts (238), api.ui_business_options (165), api.ui_stock_documents (237), api.ui_opening_plan (238), api.ui_method_definitions (231), api.ui_b04_books (114), api.ui_b04_treasury (207), api.ui_my_requests (078), api.ui_review_subject (238), api._ui_business_steps (197), api.chart_definitions (220), api.ui_lots (235), api.ui_recipes (233), api.ui_work_orders (230).
 -- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '239' in the messages and 218 in the comments. Tests: tests/app-ask-again.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_open_requests(text,uuid,text)')) IS DISTINCT FROM '9d9e8ec9c7d194bb897bdb0a06e817dd92892c8c64990eded0d7e86c36cca03f' THEN
@@ -30,8 +30,8 @@ DO $check$ BEGIN
         RAISE EXCEPTION '239 base differs from the reviewed body of api.ui_b04_treasury (207)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_my_requests(text,uuid,uuid)')) IS DISTINCT FROM '9210b26c8cbab1e3cb6622ade67515c614cc4b1525af8cd653040215b76244f2' THEN
         RAISE EXCEPTION '239 base differs from the reviewed body of api.ui_my_requests (078)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_review_subject(text,uuid,uuid,uuid)')) IS DISTINCT FROM '6b01581963ef96ef3260025edc896b563da25cab0a9db731a7c218f8c00f9ba6' THEN
-        RAISE EXCEPTION '239 base differs from the reviewed body of api.ui_review_subject (237)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_review_subject(text,uuid,uuid,uuid)')) IS DISTINCT FROM '75625daf967dc2260e44baec9fe29d1b17ffbf6f0665ee53e01cf04e9b8ee76a' THEN
+        RAISE EXCEPTION '239 base differs from the reviewed body of api.ui_review_subject (238)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_business_steps(uuid,uuid,uuid,uuid,boolean,jsonb)')) IS DISTINCT FROM '9bfd4ee8e9e4ecfc529c11850f95c99e7de78817646ae1513e581458566a1535' THEN
         RAISE EXCEPTION '239 base differs from the reviewed body of api._ui_business_steps (197)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.chart_definitions(text,uuid,uuid,uuid)')) IS DISTINCT FROM '111be9ca713a799a5123e20be11275989d7bbc9b8e4d4aa8a60fff63dd835d7f' THEN
@@ -766,6 +766,8 @@ BEGIN
         'document', doc,
         -- which goods of a delivery a settled count already saw: the reader agrees to the paper and the price, the quantity stays as counted
         'counted_before', api._ui_counted_before(p_tenant, r.action_key, r.kept),
+        -- which accounts this adds, and what for: the number and the kind alone do not say it
+        'new_accounts', api._ui_new_accounts(p_tenant, r.action_key, r.payload, doc),
         'names', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'label', n.label) || coalesce(n.facts, '{}'::jsonb) ORDER BY n.kind, n.label, n.id), '[]'::jsonb) FROM api._ui_names(p_tenant, ids, reads) n)) INTO result;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN result;
