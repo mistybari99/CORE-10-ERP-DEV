@@ -143,7 +143,7 @@ export const MENU = [
   ['S15', 'Offline', 'offline_replay', ''],
   ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
   ['PB1', 'Production', '', 'T01 T02 T05'],
-  ['PB2', 'Production', '', 'T01 T02 T05'],
+  ['PB2', 'Production', 'work_orders release_work_order', 'T01 T02 T05'],
   ['PB3', 'Production', '', 'T01 T02 T05'],
   ['PB4', 'Stock', '', 'T01 T02 T05'],
   ['PB5', 'Stock', '', 'T01 T02 T05'],
