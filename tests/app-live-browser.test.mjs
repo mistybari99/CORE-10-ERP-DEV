@@ -1015,7 +1015,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         # Goods from another shop: this person may not take them in, so the page names none and has nothing to press.
         page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S07/f/b04_confirm_receipt')
         expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
-        expect(page.locator('.ap-desk')).to_contain_text(labels['ap.denied'][lang])
+        expect(page.locator('.ap-desk')).to_contain_text(labels['ap.desk.noRight'][lang])
         expect(page.locator('.ap-desk .ap-order, .ap-desk .ap-buy-send, .ap-desk [type=submit]')).to_have_count(0)
         held='b04_move_stock_within_site'
         page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S09')

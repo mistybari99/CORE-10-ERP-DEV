@@ -2439,11 +2439,12 @@ export function mountApp(root, options = {}) {
       const name=key=>t('ap.home.step.'+key);
       const list=el('ol',{className:'ap-path'},home.steps.map((step,i)=>{
         const who=(Array.isArray(step.waits_on)?step.waits_on:[]).map(x=>label('ap.home.who.'+x,'')).filter(Boolean).join(', ');
-        const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
+        const alone=step.state==='WAITING' && step.task==='START' && !who;
+        const text=alone ? t('ap.home.startsSelf') : step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
           : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
         const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
         const role=step.task==='SWITCH_ON' && step.role_key ? label('ap.role.'+step.role_key,'') : '';
-        const job=!step.task || !['YOURS','WAITING'].includes(step.state) ? '' : role ? t('ap.home.role',{role})
+        const job=!step.task || alone || !['YOURS','WAITING'].includes(step.state) ? '' : role ? t('ap.home.role',{role})
           : (step.task==='SWITCH_ON' && label('ap.home.switch.'+step.op,'')) || label('ap.home.task.'+step.task,'');
         const free=step.optional===true && step.state!=='DONE' ? t('ap.home.optional') : '';
         const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
@@ -2473,11 +2474,29 @@ export function mountApp(root, options = {}) {
       if (home.steps.length>7 || home.steps.every(stepOver)) parts.reverse();
       box.replaceChildren(...parts);
     }
+    const fetched=()=>read(ws,'business_home',{business_id:b.id});
+    // What starts by itself in a few minutes is read again at its moment, counted by the server's clock. Another page forgets the home, so only an open one gets here.
+    (data.homeViews ??= new Map()).set(b.id,render);
+    function comeBack(home) {
+      const left=Math.min(...(home.steps ?? []).filter(x=>x.state==='WAITING' && x.task==='START').map(x=>Date.parse(x.starts_at)-Date.parse(home.as_of)));
+      if (!(left<=600000)) return;
+      setTimeout(()=>{
+        const mine=()=>current===data && data.homes===homes && homes.get(b.id)===home;
+        if (!mine()) return;
+        fetched().then(body=>{
+          if (!mine() || !homeShape(body,b)) return;
+          homes.set(b.id,body);
+          data.homeViews.get(b.id)();
+          comeBack(body);
+        },()=>{});
+      },Math.max(left+1500,5000));
+    }
     if (!homes.has(b.id)) {
       homes.set(b.id,{loading:true});
-      read(ws,'business_home',{business_id:b.id}).then(body=>homes.set(b.id,homeShape(body,b) ? body : {failed:200,code:'shape'}),
+      fetched().then(body=>homes.set(b.id,homeShape(body,b) ? body : {failed:200,code:'shape'}),
         e=>homes.set(b.id,failureOf(e))).then(()=>{
         if (current!==data || data.homes!==homes) return;
+        comeBack(homes.get(b.id));
         if (box.isConnected) render(); else draw();
       });
     }
@@ -3584,7 +3603,13 @@ export function mountApp(root, options = {}) {
             : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
               info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at,reloadSite)) : t('ap.empty')));
       }
-      if (entry.attempt.review) return wrap(decisionReceipt(entry.attempt.review));
+      // A decision is one step of somebody's work: it says who goes on, and leads to what else waits and to the home of the only business.
+      if (entry.attempt.review) {
+        const own=data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id), inbox=plan.context[0]==='reviews' ? 'O06' : 'O07';
+        return wrap([decisionReceipt(entry.attempt.review),r.op==='review_approve' && entry.attempt.review.request_status==='APPROVED' ? el('p',{className:'ap-note',text:t('ap.desk.askerMay')}) : null,
+          el('div',{className:'ap-review-actions'},link({level:'o',hub:'APPROVALS',screen:inbox},'ap-button',t('ap.screen.'+inbox)),
+            own.length===1 && homeReady(catalog) ? link({level:'b',business:own[0].id},'ap-button',t('ap.open.home')) : null)].filter(Boolean));
+      }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       return wrap(el('section',{className:'ap-card'},saved,
@@ -3982,7 +4007,10 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : deskOps[r.op] ? opLabel(r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    // A step of a page has no name of its own: the page's name stands there. Several rights given at once are a job, not an authority for a branch.
+    const stepTitle=op=>opLabel([op,...Object.keys(deskOps).filter(x=>deskOps[x]===deskOps[op])].find(x=>opLabel(x)!==t('ap.task')) ?? op);
+    const opened=b && data.actions.get([b.workspace.tenant_id,b.workspace.scope_id,routeHash(r)].join('/')), job=opened?.prefill?.job ?? opened?.attempt?.job;
+    const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : deskOps[r.op] ? stepTitle(r.op) : job ? t('ap.job.title') : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
@@ -4038,12 +4066,13 @@ export function mountApp(root, options = {}) {
       const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;
       if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
+      const own=r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id));
       return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
-        // The business of this page, or the only one of the company.
-        business:r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id)),
+        // The business of this page, or the only one of the company; its home says whose turn it is.
+        business:own,home:own && homeReady(catalog) ? {level:'b',business:own} : null,
         entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id).flatMap(x=>x.sites ?? []),
         attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
         open:(route,text)=>link(route,'ap-button',text),go:route=>{ location.hash=routeHash(route); }});
