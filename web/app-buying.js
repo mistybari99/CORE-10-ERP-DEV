@@ -922,6 +922,8 @@ export function deskPage(ctx) {
     if (attempt.result!=='ap.saved') throw {sent:true,reply};
     return reply.body.receipt;
   }
+  // The unit of a money field, written as the amounts beside it are.
+  const taka=currency=>currency==='BDT' ? '৳' : currency;
   const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,heard,ctx.signal);
   const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
   // The paper of a rule goes in as the server reads it: its place first, then the paper itself. The answer is its fingerprint, which nobody has to know.
@@ -1318,7 +1320,7 @@ export function deskPage(ctx) {
       field(id+'item',t('ws.field.item_id'),pick),g ? null : productFinder(ctx,pick,qty),
       g && unitsOf(g).length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',unitsOf(g).map(u=>[u.id,unitName(u.label)]),x.unit,value=>{ x.unit=value; })) : null,
       field(id+'qty',t('ws.field.qty')+(g && unitsOf(g).length===1 ? ' · '+unitName(g.base_unit) : ''),qty),
-      field(id+'price',t('ap.desk.price')+(currency ? ' · '+currency : ''),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })),more(x,id),
+      field(id+'price',t('ap.desk.price')+(currency ? ' · '+taka(currency) : ''),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })),more(x,id),
       lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
   }),lines.length<1000 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null];
   // What the server says now about the request this page waits for.
@@ -1720,7 +1722,7 @@ export function deskPage(ctx) {
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(row.item_label)}),
             el('small',{className:'ap-card-note',text:[t('ap.desk.notBilled')+' '+digits(decimalSum(got.map(z=>z.left)))+' '+unitName(got[0].base_unit),t('ap.desk.orderPrice')+' '+money(row.unit_price,order.currency)].join(' · ')}),
             field(id+'qty',t('ws.field.qty')+' · '+unitName(row.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); })),
-            field(id+'price',t('ap.desk.price')+' · '+order.currency,numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
+            field(id+'price',t('ap.desk.price')+' · '+taka(order.currency),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
         }),sum,el('small',{text:t('ap.desk.billTax')}),
         submit('ap.desk.reviewReceipt',()=>{
           const number=draft.number?.trim(), used=priced();
@@ -1843,7 +1845,11 @@ export function deskPage(ctx) {
           : [...desk.suppliers('ap.desk.payWhom','owed','ap.desk.nothingOwed'),
             state.book.suppliers?.length && state.book.shops?.length ? button('ap.desk.payAhead',()=>{ draft.ahead=true; draw(); }) : null,
             deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,again()]);
-      const head=el('h3',{className:'ap-h',text:desk.supplier()});
+      // Money that is there already is said before new money goes out: nobody pays the same bill twice (C10-REVIEW-2 on #518).
+      const held=state.book.advances, spare=[...new Set(held.map(a=>a.currency))].map(c=>[c,decimalSum(held.filter(a=>a.currency===c).map(a=>a.open))]).filter(([,open])=>whole(open));
+      const fits=held.some(a=>owed.some(b=>b.site_id===a.site_id && b.currency===a.currency && !a.not_for?.includes(b.open_item_id)));
+      const head=[el('h3',{className:'ap-h',text:desk.supplier()}),!spare.length ? null : el('p',{className:'ap-note'},t('ap.desk.hasAhead',{amount:spare.map(([c,open])=>money(open,c)).join(' + ')})+' ',
+        fits && deskReady(catalog,'b04_allocate_open_item') && on('b04_allocate_open_item') ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'b04_allocate_open_item',record:undefined},t('ap.read.b04_allocate_open_item')) : null)];
       if (!banks.length) return wrap(head,t('ap.desk.noBank'),ctx.open({...r,hub:'MONEY',screen:'B41',op:'bank_accounts',record:undefined},t('ap.read.bank_accounts')),desk.back());
       // What the bank's document says. It is registered once; a payment names it and repeats its facts.
       const paper=documents.find(x=>x.evidence_id===draft.doc);
@@ -1884,7 +1890,7 @@ export function deskPage(ctx) {
           ['ap.desk.paidAt',stamp(paper.actual_at)+' · '+t('ap.dhaka')]]) : [
           field('bank',t('ap.desk.bankFrom'),select('bank',banks.map(x=>[x.bank_account_id,bankName(x)]),draft.bank,id=>{ draft.bank=id; draw(); })),
           field('bankRef',t('ap.desk.bankRef'),el('input',{id:'bankRef',type:'text',maxlength:160,autocomplete:'off',value:draft.ref ?? '',oninput:e=>{ draft.ref=latinDigits(e.target.value.trim()); }}),t('ap.desk.refRule')),
-          field('amount',t('ap.desk.paidAmount')+' · '+currency,numeric('amount',draft.amount,value=>{ draft.amount=value; reckon(); })),
+          field('amount',t('ap.desk.paidAmount')+' · '+taka(currency),numeric('amount',draft.amount,value=>{ draft.amount=value; reckon(); })),
           field('paidAt',t('ap.desk.paidAt')+' · '+t('ap.dhaka'),el('input',{id:'paidAt',type:'datetime-local',required:true,value:draft.paidAt ?? '',oninput:e=>{ draft.paidAt=e.target.value; }}))],
         draft.ahead ? field('shop',t('ap.desk.aheadFor'),select('shop',state.book.shops.map(x=>[x.site_id,[publicName(x.site_label),publicName(x.business_label)].filter(Boolean).join(' · ')]),draft.shop,id=>{ draft.shop=id; }),t('ap.desk.aheadWhy'))
           : el('h3',{className:'ap-h',text:t('ap.desk.payBills')}),
@@ -1893,7 +1899,7 @@ export function deskPage(ctx) {
           const id='pay-'+i, input=numeric(id,split[x.open_item_id],value=>{ split[x.open_item_id]=value; reckon(); });
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:desk.bill(x)}),
             el('small',{className:'ap-card-note',text:[t('ap.desk.open')+' '+money(x.open,x.currency),x.due_date ? t('ap.desk.due')+' '+ctx.day(x.due_date) : ''].filter(Boolean).join(' · ')}),
-            field(id,t('ap.desk.payThis')+' · '+x.currency,input),button('ap.desk.payAll',()=>{ split[x.open_item_id]=x.open; draw(); }));
+            field(id,t('ap.desk.payThis')+' · '+taka(x.currency),input),button('ap.desk.payAll',()=>{ split[x.open_item_id]=x.open; draw(); }));
         }),rest,
         submit('ap.desk.reviewReceipt',()=>{
           const at=dhakaInstant(draft.paidAt ?? '');
@@ -1942,7 +1948,7 @@ export function deskPage(ctx) {
         !from ? null : !choices.length ? el('p',{className:'ap-note',text:t(all.length ? 'ap.no.payOther' : 'ap.desk.noShopBill')}) : [
           all.length>choices.length ? el('p',{className:'ap-card-note',text:t('ap.desk.someNotFor')}) : null,
           field('bill',t('ap.desk.bill'),select('bill',choices.map(x=>[x.open_item_id,desk.bill(x)+' · '+t('ap.desk.left')+' '+money(x.open,x.currency)]),draft.bill,id=>{ draft.bill=id; draw(); })),
-          field('amount',t('ap.desk.useAmount')+' · '+from.currency,numeric('amount',draft.amount,value=>{ draft.amount=value; })),until(),
+          field('amount',t('ap.desk.useAmount')+' · '+taka(from.currency),numeric('amount',draft.amount,value=>{ draft.amount=value; })),until(),
           submit('ap.desk.ask',()=>{
             if (!bill) return say('ap.choose');
             if (!validMoney(draft.amount)) return say('ap.desk.amountRule');
@@ -2170,7 +2176,7 @@ export function deskPage(ctx) {
         return wrap(el('h3',{className:'ap-h',text:t('ap.desk.newSlip')}),sites.length>1 && state.buyer ? siteField(sites) : null,
           field('supplier',t('ap.desk.supplier'),select('supplier',state.suppliers.map(x=>[x.id,displayName(x.label,'ap.desk.supplier')]),draft.supplier,id=>{ draft.supplier=id; })),
           field('slipNo',t('ap.desk.slipNo'),el('input',{id:'slipNo',type:'text',maxlength:160,autocomplete:'off',value:draft.slipNo ?? '',oninput:e=>{ draft.slipNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.slipRule')),
-          field('slipTotal',t('ap.desk.slipTotal')+(currency ? ' · '+currency : ''),numeric('slipTotal',draft.total,value=>{ draft.total=value; })),
+          field('slipTotal',t('ap.desk.slipTotal')+(currency ? ' · '+taka(currency) : ''),numeric('slipTotal',draft.total,value=>{ draft.total=value; })),
           submit('ap.desk.saveSlip',()=>{
             if (!sites.some(([id])=>id===site)) return say('ap.choose');
             if (!draft.supplier) return say('ap.desk.supplierRule');
@@ -2386,7 +2392,7 @@ export function deskPage(ctx) {
   // Nothing of the company and no place of one's own at the site: say that, and let the person choose another site.
   const nowhere=()=>wrap(ctx.sites.length ? siteChoice() : t('ap.sitesNone'),state.site ? el('p',{className:'ap-note',text:t('ap.desk.noPlace')}) : null,again());
   // The highest worth an approval covers. Left empty it is the worth of today, up to the next hundredth, when the page can tell it.
-  const ceiling=(worth,currency)=>field('limit',t('ap.desk.worth')+(currency ? ' · '+currency : ''),numeric('limit',draft.limit,value=>{ draft.limit=value; }),
+  const ceiling=(worth,currency)=>field('limit',t('ap.desk.worth')+(currency ? ' · '+taka(currency) : ''),numeric('limit',draft.limit,value=>{ draft.limit=value; }),
     [worth ? t('ap.desk.worthNow',{amount:money(worth,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '));
   const currencyHere=()=>ctx.entities.find(x=>x.id===ctx.entity)?.currency;
   // The approval covers exactly what was asked. It is sent again unchanged once others have agreed.
@@ -3023,6 +3029,9 @@ export function deskPage(ctx) {
       const taken=new Set(book.requests.filter(openRequest).map(q=>q.change?.sheet_id));
       book.sheets=book.sheets.filter(x=>!taken.has(x.sheet_id));
       state.siteScope=state.wide ? await scopeOf('SITE',site) : state.scope;
+      // The rule may be put in force already and wait for its minute. Whoever may not read the rules is told only that there is none.
+      const next=state.wide && !book.method && deskReady(catalog,'method_definitions') ? await ask('method_definitions',RULES.change.input).then(x=>ruleStep(x.rows,clock()).rule).catch(()=>null) : null;
+      state.starts=next?.state==='FUTURE' ? next.valid_from : null;
       // What was asked already is seen first: nobody asks for the same twice.
       if (!state.draft.mode && r.op==='transform_lot' && !changing.blocked() && !openRequests(book.requests,'change').length) state.draft.mode='write';
     },
@@ -3179,7 +3188,8 @@ export function deskPage(ctx) {
           q=>{ changing.reset({mode:'asked',request:q.request_id}); draw(); }),
         state.book.changes.length ? [el('h3',{className:'ap-h',text:t('ap.change.past')}),el('ul',{className:'ap-rows'},state.book.changes.map(changing.done))] : el('p',{text:t('ap.change.none')}),
         state.book.next_after ? button('ap.desk.more',()=>void work(changing.more)) : null,
-        state.wide && !why ? submit('ap.change.new',()=>{ changing.reset({mode:'write'}); draw(); }) : state.wide ? [el('p',{className:'ap-note',text:t(why)}),
+        state.wide && !why ? submit('ap.change.new',()=>{ changing.reset({mode:'write'}); draw(); }) : state.wide ? why==='ap.change.noRule' && state.starts
+          ? el('p',{className:'ap-note',text:t('ap.method.future',{time:stamp(state.starts)+' · '+t('ap.dhaka')})+' '+t('ap.home.startsSelf')}) : [el('p',{className:'ap-note',text:t(why)}),
           why==='ap.change.noRule' && deskReady(catalog,'method_definitions') ? ctx.open({level:'o',hub:'MONEY',screen:'O23',op:'method_definitions'},t('ap.read.method_definitions')) : null] : null,hand,again());
     }};
 
@@ -3770,7 +3780,7 @@ export function deskPage(ctx) {
       if (from==='CASH' && pick.drawers.length===1) draft.drawer=pick.drawers[0].custodian_id;
       const party=from==='PAYABLE' || pick.parties.length ? field('party',t(from==='PAYABLE' ? 'ap.cost.owedTo' : 'ap.cost.party'),el('select',{id:'party',onchange:e=>{ draft.party=e.target.value; }},
         el('option',{value:'',text:t(from==='PAYABLE' ? 'ap.choose' : 'ap.cost.partyNone')}),pick.parties.map(x=>el('option',{value:x.party_id,text:displayName(x.party_label,'ap.cost.party'),selected:draft.party===x.party_id})))) : null;
-      const amount=()=>field('amount',t(from==='BANK' ? 'ap.desk.paidAmount' : 'ap.cost.amount')+' · '+pick.currency,numeric('amount',draft.amount,value=>{ draft.amount=value; }));
+      const amount=()=>field('amount',t(from==='BANK' ? 'ap.desk.paidAmount' : 'ap.cost.amount')+' · '+taka(pick.currency),numeric('amount',draft.amount,value=>{ draft.amount=value; }));
       const source=missing ? el('p',{className:'ap-note'},t(missing),' ',missing==='ap.cost.noRole' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles'))
         : missing==='ap.cost.noDrawer' && deskReady(catalog,'b04_manage_cash_shift') ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null)
         : from==='CASH' ? pick.drawers.length>1 ? field('drawer',t('ap.cost.whose'),select('drawer',pick.drawers.map(x=>[x.custodian_id,t(x.mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(x.opened_at)})]),draft.drawer,id=>{ draft.drawer=id; }))
@@ -3882,7 +3892,7 @@ export function deskPage(ctx) {
       const number=def.value_kind!=='BOOL' && draft.mode==='VALUE';
       return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t(fits(asked,row) ? 'ap.desk.askAgain' : 'ap.no.changed')}) : null,
         choices.length>1 ? field('mode',t('ap.opt.asked'),select('mode',choices,draft.mode,x=>{ draft.mode=x; state.ask=false; draw(); })) : null,
-        number ? field('value',t(def.value_kind==='AMOUNT' ? 'ap.cost.amount' : 'ap.opt.limit')+(def.value_kind==='AMOUNT' ? ' · '+currency : def.value_kind==='PERCENT' ? ' · %' : ''),numeric('value',draft.value,x=>{ draft.value=x; })) : null,
+        number ? field('value',t(def.value_kind==='AMOUNT' ? 'ap.cost.amount' : 'ap.opt.limit')+(def.value_kind==='AMOUNT' ? ' · '+taka(currency) : def.value_kind==='PERCENT' ? ' · %' : ''),numeric('value',draft.value,x=>{ draft.value=x; })) : null,
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',oninput:e=>{ draft.from=e.target.value; }}),t('ap.opt.fromHint')),
         field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
         state.ask ? el('p',{className:'ap-note',role:'note',text:t('ap.no.optionLoose')}) : null,
@@ -4093,7 +4103,7 @@ export function deskPage(ctx) {
           g ? field(id+'qty',t('ws.field.qty')+' · '+unitName(x.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; tell(); })) : null,
           g ? field(id+'how',t('ap.open.how'),el('select',{id:id+'how',onchange:e=>{ x.how=e.target.value; draw(); }},
             ['one','all'].map(v=>el('option',{value:v,selected:(x.how ?? 'one')===v,text:t('ap.open.'+v,{unit:unitName(x.unit)})})))) : null,
-          g ? field(id+'price',t(x.how==='all' ? 'ap.open.all' : 'ap.open.one',{unit:unitName(x.unit)})+' · '+book.currency,numeric(id+'price',x.price,value=>{ x.price=value; tell(); })) : null,
+          g ? field(id+'price',t(x.how==='all' ? 'ap.open.all' : 'ap.open.one',{unit:unitName(x.unit)})+' · '+taka(book.currency),numeric(id+'price',x.price,value=>{ x.price=value; tell(); })) : null,
           worth,lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
         tell();
         return part;

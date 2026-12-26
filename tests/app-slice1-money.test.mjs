@@ -331,6 +331,7 @@ with sync_playwright() as p:
     tap('ap.desk.reviewReceipt')
     expect(note).to_contain_text(w('ap.choose'))
     page.locator('#bank').select_option(ids['BANK'])
+    expect(page.locator('.ap-desk')).not_to_contain_text(w('ap.desk.hasAhead').split('{amount}')[0].strip())    # nothing is held yet
     page.locator('#bankRef').fill('TXN-১')
     page.locator('#amount').fill('৭০০.৫')
     page.locator('#paidAt').fill('2099-01-01T10:00')
@@ -436,6 +437,16 @@ with sync_playwright() as p:
 
     # B21: the advance pays a later bill of the same site, once others approve it.
     page.evaluate('world.approved=false; world.keep=false')
+    # Before new money goes out the page says what the supplier holds already, and leads to its use.
+    page.goto(root+'/money/B41')
+    page.locator('#app a[href*="b04_record_manual_bank_tender"]').first.click()
+    page.get_by_role('button',name='Synthetic mill').click()
+    ahead=page.locator('.ap-desk .ap-note',has_text=w('ap.desk.hasAhead').split('{amount}')[0].strip())
+    expect(ahead).to_have_count(1); expect(ahead).to_contain_text('১০০.৫')
+    expect(page.locator('.ap-desk label[for=amount]')).to_contain_text('৳'); expect(page.locator('.ap-desk')).not_to_contain_text('· BDT')
+    look('pay-ahead')
+    ahead.get_by_role('link',name=w('ap.read.b04_allocate_open_item'),exact=True).click()
+    page.wait_for_function("/buying.B21.*b04_allocate_open_item$/.test(location.hash)")
     page.goto(root+'/buying/B21')
     page.locator('#app a[href*="b04_allocate_open_item"]').first.click()
     page.get_by_role('button',name='Synthetic mill').click()
