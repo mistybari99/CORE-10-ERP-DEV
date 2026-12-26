@@ -11804,7 +11804,8 @@
    "CA-09": "PASS",
    "CA-10": "PASS",
    "CA-11": "PASS",
-   "CA-12": "PASS"
+   "CA-12": "PASS",
+   "CA-13": "PASS"
   },
   "b05_customer_advance_reads_postgres": "pass",
   "b05_customer_advance_reads_cases": {
@@ -11816,7 +11817,8 @@
    "CR-06": "PASS",
    "CR-07": "PASS",
    "CR-08": "PASS",
-   "CR-09": "PASS"
+   "CR-09": "PASS",
+   "CR-10": "PASS"
   },
   "b05_recipe_postgres": "pass",
   "b05_recipe_cases": {
