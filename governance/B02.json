@@ -4049,7 +4049,8 @@
         "208": "B04-ENG-CHART-DEFAULT",
         "209": "B04-ENG-TRANSFER",
         "210": "UI-STOCK-TRANSFERS",
-        "211": "B04-ENG-COUNTED-DELIVERY"
+        "211": "B04-ENG-COUNTED-DELIVERY",
+        "212": "B04-ENG-PROFILE-OPEN"
       },
       "handover": {
         "pol.require_native_request": [

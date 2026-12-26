@@ -1830,7 +1830,8 @@
    "208_b04_eng_chart_default.sql",
    "209_b04_eng_transfer.sql",
    "210_ui_stock_transfers.sql",
-   "211_b04_eng_counted_delivery.sql"
+   "211_b04_eng_counted_delivery.sql",
+   "212_b04_eng_item_profile_open.sql"
   ],
   "violations": [],
   "changed": {
@@ -2428,7 +2429,8 @@
     "api.record_direct_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
-   ]
+   ],
+   "212_b04_eng_item_profile_open.sql": []
   }
  },
  "genesis_coordinator_postgres": {
