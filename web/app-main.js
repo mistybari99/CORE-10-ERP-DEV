@@ -394,6 +394,9 @@ function reportState(catalog, op) {
 }
 const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+// Why goods moved. Some sources go both ways, and each way has a word of its own; a source this app does not know yet says so instead of nothing.
+export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK'].includes(source) ? source
+  : ['TRANSFER','MAKING','MADE'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
 export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
       !Array.isArray(body?.rows) ||
@@ -1786,7 +1789,7 @@ export function mountApp(root, options = {}) {
     if (['sales','customer_dues','customer_payments'].includes(op)) return [['ADVANCE','ADVANCE_BACK','FROM_ADVANCE'].includes(row.kind) ? t('ap.sale.kind.'+row.kind) : '',codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
-      op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
+      op==='stock_movements' ? t('ap.desk.source.'+moveSource(row)) : '',
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
       row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
@@ -1795,7 +1798,7 @@ export function mountApp(root, options = {}) {
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
   }
   // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
   function receiptFigure(row) {

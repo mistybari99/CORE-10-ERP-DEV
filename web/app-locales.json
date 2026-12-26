@@ -13873,6 +13873,16 @@
   "ap.job.untilDay": {"type": "label", "terms": [], "params": {"time": "text"}, "EN": "Until {time}", "BN": "{time} পর্যন্ত", "ENG_BNG": "{time} পর্যন্ত"},
   "ap.job.barred": {"type": "label", "terms": [], "EN": "Barred", "BN": "বারণ আছে", "ENG_BNG": "বারণ আছে"},
   "ap.job.barredWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "{n} of these are barred for this person, so giving them changes nothing. Whoever barred them has to lift that first.", "BN": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই অধিকার দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।", "ENG_BNG": "এর মধ্যে {n}টা এই মানুষের জন্য বারণ করা আছে, তাই right দিলেও কাজ হবে না। আগে সেই বারণ তুলে নিতে হবে।"},
-  "ap.option.production.yield_tolerance_percent": {"type": "label", "terms": [], "EN": "How far the materials may differ from the recipe without approval", "BN": "রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না", "ENG_BNG": "Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না"}
+  "ap.option.production.yield_tolerance_percent": {"type": "label", "terms": [], "EN": "How far the materials may differ from the recipe without approval", "BN": "রেসিপির চেয়ে মাল যতটা কমবেশি লাগলে অনুমোদন লাগবে না", "ENG_BNG": "Recipe-র চেয়ে মাল যতটা কমবেশি লাগলে approval লাগবে না"},
+  "ap.desk.source.SALE": {"type": "label", "terms": [], "EN": "Sold", "BN": "বিক্রি", "ENG_BNG": "বিক্রি"},
+  "ap.desk.source.SALE_BACK": {"type": "label", "terms": [], "EN": "Back from a customer", "BN": "ক্রেতার ফেরত", "ENG_BNG": "Customer-এর ফেরত"},
+  "ap.desk.source.TRANSFER.OUT": {"type": "label", "terms": [], "EN": "Sent to another shop", "BN": "অন্য শাখায় পাঠানো", "ENG_BNG": "অন্য শাখায় পাঠানো"},
+  "ap.desk.source.TRANSFER.IN": {"type": "label", "terms": [], "EN": "Came from another shop", "BN": "অন্য শাখা থেকে আসা", "ENG_BNG": "অন্য শাখা থেকে আসা"},
+  "ap.desk.source.MAKING.OUT": {"type": "label", "terms": [], "EN": "Taken for making goods", "BN": "পণ্য বানাতে নেওয়া", "ENG_BNG": "পণ্য বানাতে নেওয়া"},
+  "ap.desk.source.MAKING.IN": {"type": "label", "terms": [], "EN": "Left over from making, put back", "BN": "বানানোর পরে বাঁচা মাল ফেরত", "ENG_BNG": "বানানোর পরে বাঁচা মাল ফেরত"},
+  "ap.desk.source.MADE.IN": {"type": "label", "terms": [], "EN": "Made here", "BN": "এখানে বানানো", "ENG_BNG": "এখানে বানানো"},
+  "ap.desk.source.MADE.OUT": {"type": "label", "terms": [], "EN": "Making taken back", "BN": "বানানো বাতিল", "ENG_BNG": "বানানো বাতিল"},
+  "ap.desk.source.OTHER": {"type": "label", "terms": [], "EN": "Another kind of entry", "BN": "অন্য ধরনের এন্ট্রি", "ENG_BNG": "অন্য ধরনের entry"},
+  "ap.desk.countedSince": {"type": "label", "terms": [], "EN": "Counted since", "BN": "এর পরে গোনা হয়েছে", "ENG_BNG": "এর পরে গোনা হয়েছে"}
  }
 }
