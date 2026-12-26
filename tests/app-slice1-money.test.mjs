@@ -5,6 +5,7 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {billAllocations,decimalLess,decimalSum,refusalText,validMoney} from '../web/app-buying.js';
 import {deskOps,stepOps} from '../web/app-actions.js';
+import {CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
 import {MENU,screenOps,taskOps,validReport} from '../web/app-main.js';
 
 test('A bill line takes the received goods oldest first, in the unit of the order, and never more than is left',()=>{
@@ -118,7 +119,7 @@ SCRIPT=r'''async(before)=>{
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
     if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
-      screens:Object.fromEntries(['b04_purchase','b04_tenders','b04_open_items'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}}};
+      screens:groups,explore:{ops:{}}}};
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
     const answer=answers[op]?.(input??{},scope_id) ?? {rows:[]};
@@ -129,6 +130,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')    # a colour is measured when it has settled
     page.set_default_timeout(10000)
+    page.add_init_script('window.groups='+os.environ['GROUPS'])    # each work in the group the server gives it, never all of them in one
     # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
     FAINT=r'''()=>{
       const pen=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});
@@ -331,6 +333,7 @@ with sync_playwright() as p:
     tap('ap.desk.reviewReceipt')
     expect(note).to_contain_text(w('ap.choose'))
     page.locator('#bank').select_option(ids['BANK'])
+    expect(page.locator('.ap-desk')).not_to_contain_text(w('ap.desk.hasAhead').split('{amount}')[0].strip())    # nothing is held yet
     page.locator('#bankRef').fill('TXN-১')
     page.locator('#amount').fill('৭০০.৫')
     page.locator('#paidAt').fill('2099-01-01T10:00')
@@ -436,6 +439,16 @@ with sync_playwright() as p:
 
     # B21: the advance pays a later bill of the same site, once others approve it.
     page.evaluate('world.approved=false; world.keep=false')
+    # Before new money goes out the page says what the supplier holds already, and leads to its use.
+    page.goto(root+'/money/B41')
+    page.locator('#app a[href*="b04_record_manual_bank_tender"]').first.click()
+    page.get_by_role('button',name='Synthetic mill').click()
+    ahead=page.locator('.ap-desk .ap-note',has_text=w('ap.desk.hasAhead').split('{amount}')[0].strip())
+    expect(ahead).to_have_count(1); expect(ahead).to_contain_text('১০০.৫')
+    expect(page.locator('.ap-desk label[for=amount]')).to_contain_text('৳'); expect(page.locator('.ap-desk')).not_to_contain_text('· BDT')
+    look('pay-ahead')
+    ahead.get_by_role('link',name=w('ap.read.b04_allocate_open_item'),exact=True).click()
+    page.wait_for_function("/buying.B21.*b04_allocate_open_item$/.test(location.hash)")
     page.goto(root+'/buying/B21')
     page.locator('#app a[href*="b04_allocate_open_item"]').first.click()
     page.get_by_role('button',name='Synthetic mill').click()
@@ -483,5 +496,5 @@ with sync_playwright() as p:
     look('payments-advance')
     assert not errors,errors
     browser.close()
-`],{stdio:['ignore','inherit','inherit']});
+`],{env:{...process.env,GROUPS:JSON.stringify(Object.fromEntries(['b04_purchase','b04_tenders','b04_open_items'].map(x=>[x,{ops:Object.keys(CONSOLE_SCREENS[x].ops),authority:CONSOLE_SCREENS[x].authority}])))},stdio:['ignore','inherit','inherit']});
 });
