@@ -14133,6 +14133,8 @@
   "ap.change.paperSaved": {"type": "label", "terms": [], "EN": "The sheet is saved. Whoever may change goods writes what is on it.", "BN": "কাগজ জমা হয়েছে। যাঁর মাল বদলের অধিকার আছে, তিনি এতে যা আছে লিখবেন।", "ENG_BNG": "Sheet save হয়েছে। যাঁর মাল change করার right আছে, তিনি এতে যা আছে লিখবেন।"},
   "ap.change.newLot": {"type": "label", "terms": [], "params": {"item": "text"}, "EN": "{item}, in a new lot", "BN": "{item}, নতুন লটে", "ENG_BNG": "{item}, নতুন lot-এ"},
   "ap.job.MAKER": {"type": "label", "terms": [], "EN": "Making goods from recipes", "BN": "রেসিপি দেখে মাল তৈরি", "ENG_BNG": "Recipe দেখে মাল তৈরি"},
-  "ap.job.SENDER": {"type": "label", "terms": [], "EN": "Sending goods to another shop", "BN": "অন্য শাখায় মাল পাঠানো", "ENG_BNG": "অন্য branch-এ মাল পাঠানো"}
+  "ap.job.SENDER": {"type": "label", "terms": [], "EN": "Sending goods to another shop", "BN": "অন্য শাখায় মাল পাঠানো", "ENG_BNG": "অন্য branch-এ মাল পাঠানো"},
+  "ap.job.notDemo": {"type": "label", "terms": [], "EN": "not in the demo", "BN": "ডেমোতে নয়", "ENG_BNG": "demo-তে নয়"},
+  "ap.job.notDemoWhy": {"type": "label", "terms": [], "params": {"jobs": "text"}, "EN": "In the demo this person cannot be given: {jobs}. It would stop the next change of the demo's people.", "BN": "ডেমোতে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে ডেমোর মানুষদের পরের বদল আটকে যায়।", "ENG_BNG": "Demo-তে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে demo-র মানুষদের পরের বদল আটকে যায়।"}
  }
 }
