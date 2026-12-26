@@ -338,7 +338,7 @@ export const APP_SCREENS = Object.freeze({
   business_options: group('B04', 'business_options', 'SetBusinessOption', {set_business_option: ['business_options'], request_business_option: ['business_options']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
   account_names: group('B04', 'account_names', 'SetAccountName', {set_account_name: ['account_names']}),
-  work_orders: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
+  production: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
     {release_work_order: ['work_orders'], consume_inputs: ['work_orders'], return_inputs: ['work_orders'], request_yield_approval: ['work_orders'], record_yield: ['work_orders'], request_work_order_cancellation: ['work_orders'], cancel_work_order: ['work_orders'], request_yield_reversal_approval: ['work_orders'], reverse_yield: ['work_orders']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
   b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts'],

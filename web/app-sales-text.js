@@ -887,5 +887,9 @@ export default {
 "ap.no.backMuch":["যত নেওয়া হয়েছিল তার বেশি ফেরত দেওয়া হচ্ছে।",0,"More is put back than was taken."],
 "ap.no.makeLotOld":["তৈরির দিনেই লটের মেয়াদ শেষ দেখাচ্ছে। তারিখটা আবার দেখুন।","তৈরির দিনেই lot-এর expiry শেষ দেখাচ্ছে। Date-টা আবার দেখুন।","The lot is already past its date on the day it was made. Look at the date again."],
 "ap.no.makeLotSelf":["এই লটের নম্বর এই অর্ডারের উপকরণেই আছে। আরেকটা নম্বর দিন।","এই lot number এই order-এর material-এই আছে। আরেকটা number দিন।","This lot number belongs to materials of the same order. Use another number."],
-"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."]
+"ap.no.worthNow":["মালের দাম এখন অনুমোদনের চেয়ে বেশি। আবার চান।","মালের দাম এখন approval-এর চেয়ে বেশি। আবার চান।","The goods are worth more now than what was approved. Ask again."],
+"ap.make.notHere":["রেসিপি আছে, তবে এই ব্যবসায় মালটা এখন বানানো বন্ধ। মালের নিজের পাতায় সেটা ঠিক করা হয়।","Recipe আছে, তবে এই business-এ মালটা এখন বানানো বন্ধ। Item-এর নিজের page-এ সেটা ঠিক করা হয়।","There is a recipe, but this business may not make these goods now. That is set where the goods are set up."],
+"ap.make.needsOther":["এটা রেসিপি মতো হয়নি বা কিছু নষ্ট হয়েছে, তাই দ্বিতীয় একজনের সম্মতি লাগবে। সেটা চাওয়ার অধিকার আপনার নেই। কাগজটা মালিককে দেখান, তিনি লিখতে পারবেন।","এটা recipe মতো হয়নি বা কিছু নষ্ট হয়েছে, তাই দ্বিতীয় একজনের approval লাগবে। সেটা চাওয়ার right আপনার নেই। কাগজটা owner-কে দেখান, তিনি লিখতে পারবেন।","This is not by the recipe, or something was spoiled, so a second person has to agree. You may not ask for that. Show the paper to the owner, who can write it."],
+"ap.make.potChanged":["চাওয়ার পরে এই অর্ডারের উপকরণ বদলেছে। আবার চান।","চাওয়ার পরে এই order-এর material বদলেছে। আবার চান।","What went into this order changed after this was asked. Ask again."],
+"ap.no.makeNoApproval":["এখন এটা রেসিপি মতোই আছে, তাই আর কারও সম্মতি লাগবে না। সংরক্ষণ করুন।","এখন এটা recipe মতোই আছে, তাই আর কারও approval লাগবে না। Save করুন।","It is by the recipe now, so nobody else has to agree. Save it."]
 };

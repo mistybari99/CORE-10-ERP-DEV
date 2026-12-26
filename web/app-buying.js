@@ -491,6 +491,7 @@ const REFUSALS={
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_reclassification_account_has_role expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
+  makeNoApproval:'yield_needs_no_approval',
   changed:'work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
   slipUsed:'purchase_slip_made_a_purchase',
   slipGone:'purchase_slip_already_withdrawn direct_purchase_note_withdrawn',
@@ -752,7 +753,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.work_orders,names:catalog.screens?.account_names,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,sheet:catalog.screens?.opening_staging}[page];
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,names:catalog.screens?.account_names,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -2383,7 +2384,7 @@ export function deskPage(ctx) {
       state.book={...state.book,orders:[...state.book.orders,...body.orders],next_after:body.next_after};
     },
     can:(act,op)=>state.book.may[act]===true && on(op),
-    lacks:role=>(state.book.missing_roles ?? []).includes(role),
+    lacks:role=>(state.book.missing_roles ?? []).some(x=>x.role_key===role),
     reset(more={}) { state.draft={site:draft.site,...more}; Object.assign(state,{review:null,needs:false,once:{},error:null}); },
     leave(more) { making.reset(more); void work(making.load); },
     go:(mode,word,x)=>button(word,()=>{ making.reset({mode,open:x?.work_order_id}); draw(); }),
@@ -2414,13 +2415,15 @@ export function deskPage(ctx) {
     },
 
     start() {
-      const back=making.back(), book=state.book, recipe=()=>book.recipes.find(x=>x.bom_version_id===draft.recipe);
+      const back=making.back(), book=state.book, recipe=()=>book.recipes.find(x=>x.bom_version_id===draft.recipe && x.can_make===true);
       if (book.switch_on===false) return wrap(el('p',{className:'ap-note',text:t('ap.make.off')}),back);
       if (making.lacks('WORK_IN_PROGRESS')) return wrap(el('p',{className:'ap-note',text:t('ap.make.noAccount')}),back);
-      if (!book.recipes.length) return wrap(el('p',{className:'ap-note',text:t('ap.make.noRecipe')}),back);
+      // A good this business may not make now keeps its recipe, and is not offered.
+      const able=book.recipes.filter(x=>x.can_make===true);
+      if (!able.length) return wrap(el('p',{className:'ap-note',text:t(book.recipes.length ? 'ap.make.notHere' : 'ap.make.noRecipe')}),back);
       const x=recipe();
       return wrap(el('p',{className:'ap-lead',text:t('ap.make.startLead')}),
-        field('recipe',t('ap.make.good'),select('recipe',book.recipes.map(x=>[x.bom_version_id,displayName(x.item_label)]),draft.recipe,id=>{ draft.recipe=id; draw(); })),
+        field('recipe',t('ap.make.good'),select('recipe',able.map(x=>[x.bom_version_id,displayName(x.item_label)]),draft.recipe,id=>{ draft.recipe=id; draw(); })),
         !x ? null : el('section',{className:'ap-card'},el('strong',{text:t('ap.make.recipeFor',{n:amountOf(x.base_output_qty,x.unit)})}),x.lines.map(l=>making.row(displayName(l.item_label),amountOf(l.base_qty,l.unit)))),
         !x ? null : field('plan',t('ap.make.plan')+' · '+unitName(x.unit),numeric('plan',draft.plan,value=>{ draft.plan=value; })),
         !x ? null : field('begin',t('ap.make.begin')+' · '+t('ap.dhaka'),moment('begin',0)),
@@ -2429,7 +2432,7 @@ export function deskPage(ctx) {
           if (!x) return say('ap.choose');
           if (!validRequestQuantity(draft.plan)) return say('ap.qtyRule');
           if (draft.beginSet && !instantOf('begin')) return say('ap.desk.fromRule');
-          const body=once(JSON.stringify([draft.recipe,draft.plan,draft.beginSet && draft.begin]),()=>({bom_version_id:x.bom_version_id,output_item_id:x.output_item_id,planned_qty:draft.plan,
+          const body=once(JSON.stringify([draft.recipe,draft.plan,draft.beginSet && draft.begin]),()=>({site_id:book.site_id,bom_version_id:x.bom_version_id,output_item_id:x.output_item_id,planned_qty:draft.plan,
             planned_start:draft.beginSet ? instantOf('begin') : new Date(clock()-2000).toISOString()}));
           void work(async()=>{
             state.done=await send('release_work_order',body,state.scope);
@@ -2521,11 +2524,14 @@ export function deskPage(ctx) {
     finish(x) {
       const back=making.back(x), said=qty=>![undefined,'','0'].includes(qty);
       if (state.review) return wrap(making.made(state.review,x),
-        state.needs ? [el('section',{className:'ap-card'},el('strong',{text:t('ap.make.needsTitle')}),el('p',{text:t('ap.make.needsWhy')})),until(),submit('ap.desk.ask',()=>{
+        state.needs ? !making.can('ask_finish','request_yield_approval') ? el('p',{className:'ap-note',role:'note',text:t('ap.make.needsOther')}) : [el('section',{className:'ap-card'},el('strong',{text:t('ap.make.needsTitle')}),el('p',{text:t('ap.make.needsWhy')})),until(),submit('ap.desk.ask',()=>{
           if (!later('until')) return say('ap.desk.untilRule');
           const body=once('ask '+later('until'),()=>({...state.review,sheet_id:draft.sheet,valid_until:later('until')}));
           void work(async()=>{
-            const receipt=await send('request_yield_approval',body);
+            let receipt;
+            // Somebody put the pot right meanwhile: nobody has to agree any more, and the entry is saved as it is.
+            try { receipt=await send('request_yield_approval',body); }
+            catch (error) { if (error?.reply?.body?.reason==='yield_needs_no_approval') state.needs=false; throw error; }
             making.reset({mode:'asked',open:x.work_order_id,request:receipt.approval_request_id});
             await making.load();
           });
@@ -2582,8 +2588,8 @@ export function deskPage(ctx) {
         }),making.back(x));
     },
     kind:q=>['yield','cancellation','reversal'].find(k=>q[k]),
-    // An approval nobody can use any more: the server said so in the list, or when it was used because the goods are worth more now. It holds the order no longer.
-    dead:q=>useless(q) ?? (state.spent?.has(q.request_id) ? 'ap.no.worthNow' : null),
+    // A request that is of no use any more, and why: the server looks at each one anew. It holds the order no longer.
+    dead:q=>useless(q) ?? (!q.stale ? null : q.stale==='YIELD_APPROVAL_HELD' ? 'ap.make.potChanged' : refusalText(q.stale,has)),
     // Exactly what was asked goes out again, without the names the list gave it.
     said(q) {
       const pick=(x,...keys)=>Object.fromEntries(keys.filter(k=>x[k]!=null).map(k=>[k,x[k]]));
@@ -2596,10 +2602,10 @@ export function deskPage(ctx) {
       const [op,word,finished]={yield:['record_yield','ap.make.saveMade','ap.make.madeSaved'],cancellation:['cancel_work_order','ap.make.cancel','ap.make.cancelSaved'],
         reversal:['reverse_yield','ap.make.undo','ap.make.undoSaved']}[kind];
       return wrap(kind==='yield' && x ? making.made(said,x) : el('section',{className:'ap-card'},el('strong',{text:making.title(q)}),facts([['ap.make.asks',t('ap.make.ask.'+kind)],['ws.field.reason',q[kind].reason]])),
-        making.dead(q) ? el('p',{className:'ap-note',role:'note',text:t(making.dead(q))}) : waiting(q,[button('ap.desk.checkApproval',()=>void work(making.load)),submit(word,()=>void work(async()=>{
+        making.dead(q) ? el('p',{className:'ap-note',role:'note',text:t(making.dead(q))}) : waiting(q,[q.can_finish===true ? button('ap.desk.checkApproval',()=>void work(making.load)) : submit('ap.desk.checkApproval',()=>void work(making.load)),q.can_finish!==true ? null : submit(word,()=>void work(async()=>{
           // Cancelling is a right of the workspace, the other two of the site.
           try { state.done=await send(op,said,kind==='cancellation' ? ws.scope_id : state.scope); }
-          catch (error) { if (refusalText(error?.reply?.body?.reason)==='ap.no.worthNow') (state.spent ??= new Set()).add(q.request_id); throw error; }
+          catch (error) { if (error?.reply?.status===409) await making.load(); throw error; }
           state.doneWord=finished;
           making.reset({mode:'list',open:q.work_order_id});
         }))]),el('small',{text:t('ap.desk.sameRequest')}),making.back(x));

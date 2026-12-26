@@ -44,7 +44,7 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,S,SS,KG,BAG,G,PCS]=[1,2,3,4,5,6,7,8,9].map(u), id=x=>'a'+String(x).repeat(7)+'-0000-4000-8000-000000000000', n=(p,i)=>p+String(i).padStart(7,'0')+'-0000-4000-8000-000000000000';
   const [CAKE,FLOUR,SUGAR,SHELF,COOL,BOM,INTENT,TIN]=[0,1,2,3,4,5,6,7].map(id);
   Object.assign(window,{ids:{T,E,B,S,SS,KG,BAG,CAKE,FLOUR,SUGAR,SHELF,COOL,BOM,INTENT},sent:[],asked:[],
-    world:{me:'owner',orders:[],sheets:[],used:[],made:0,asks:[],drop:null,refuse:null,on:true,lacks:[],recipe:true,lots:true}});
+    world:{me:'owner',orders:[],sheets:[],used:[],made:0,asks:[],drop:null,refuse:null,on:true,able:true,lacks:[],recipe:true,lots:true}});
   const at='2026-12-24T04:00:00Z',ok=(receipt={})=>({status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:INTENT,...receipt}}}),no=(status,code,reason)=>({status,body:{code,reason}});
   const flat=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v), same=(a,b)=>flat(a)===flat(b);
   const goods={[FLOUR]:{item_id:FLOUR,item_label:'Wheat flour',base_uom_id:KG,unit:'kg',precision:3,units:[{uom_id:KG,unit:'kg'},{uom_id:BAG,unit:'bag'}],per:0.5},
@@ -69,19 +69,19 @@ SCRIPT=r"""async(before)=>{
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'Factory WH-1',entity_id:E,business_id:B,site_id:S}]}),
     work_orders:(input,scope)=>scope!==SS?no(403,'forbidden'):input.after_work_order_id?{orders:world.old,next_after:null}:{as_of:at,business_id:B,site_id:S,next_after:world.old?CAKE:null,
-      may:{release:!cook(),take:true,give_back:true,finish:true,cancel:!cook(),undo:!cook()},switch_on:world.on,missing_roles:world.lacks,
-      recipes:world.recipe?[{bom_version_id:BOM,output_item_id:CAKE,item_label:'Plain cake',base_uom_id:KG,unit:'kg',precision:3,base_output_qty:'10',lines:[{item_id:FLOUR,item_label:'Wheat flour',base_qty:'5',unit:'kg'},{item_id:SUGAR,item_label:'White sugar',base_qty:'2.5',unit:'kg'}]}]:[],
+      may:{release:!cook(),take:true,give_back:true,finish:true,ask_finish:!cook(),cancel:!cook(),undo:!cook()},switch_on:world.on,missing_roles:world.lacks.map(role_key=>({business_id:B,business_label:'Bakery',role_key})),
+      recipes:world.recipe?[{bom_version_id:BOM,output_item_id:CAKE,item_label:'Plain cake',base_uom_id:KG,unit:'kg',precision:3,base_output_qty:'10',can_make:world.able,lines:[{item_id:FLOUR,item_label:'Wheat flour',base_qty:'5',unit:'kg'},{item_id:SUGAR,item_label:'White sugar',base_qty:'2.5',unit:'kg'}]}]:[],
       places:[{location_id:SHELF,location_code:'SHELF-1'},{location_id:COOL,location_code:'COOL-1'}],sheets:world.sheets.filter(x=>!world.used.includes(x.sheet_id)),
       orders:world.orders.map(o=>({work_order_id:o.id,work_order_no:o.no,state:state(o),output_item_id:CAKE,item_label:'Plain cake',base_uom_id:KG,unit:'kg',units:[{uom_id:KG,unit:'kg'}],precision:3,planned_qty:o.planned,planned_start:o.start,open_from:o.start,
         by_lot:world.lots,expiry_required:world.lots,materials:Object.values(goods).map(({per,...g})=>({...g,planned_qty:String(per*Number(o.planned)),used_qty:String(inPot(o,g.item_id))})),
         taken:o.taken.map(l=>({...l,base_qty:String(l.base_qty),returned_qty:String(l.returned_qty)})),made:o.made})),
-      requests:world.asks.filter(x=>['SUBMITTED','APPROVED'].includes(x.state)).map(x=>({request_id:x.request_id,review_id:x.review_id,state:x.state,mine:!cook(),can_finish:false,vote_not_counted:x.lost===true,asked_at:at,valid_until:x.valid_until,work_order_id:x.order,work_order_no:order(x.order).no,item_label:'Plain cake',
+      requests:world.asks.filter(x=>['SUBMITTED','APPROVED'].includes(x.state)).map(x=>({request_id:x.request_id,review_id:x.review_id,state:x.state,mine:!cook(),can_finish:!cook()&&x.state==='APPROVED'&&!x.lost&&!x.stale,stale:x.stale??null,vote_not_counted:x.lost===true,asked_at:at,valid_until:x.valid_until,work_order_id:x.order,work_order_no:order(x.order).no,item_label:'Plain cake',
         [x.kind]:x.kind==='yield'?{...x.said,output_lines:x.said.output_lines.map(label),waste_lines:x.said.waste_lines.map(label)}:x.said}))},
     open_stock_sheet:({expires_at,...said},scope)=>scope===SS?(world.intent=said,ok({intent_id:INTENT})):no(403,'forbidden'),
     register_stock_sheet:({intent_id,captured_at,...said},scope)=>scope!==SS?no(403,'forbidden'):!same(said,world.intent)?no(422,'invalid','evidence_intent_digest_mismatch'):(
       world.sheets.unshift({sheet_id:n('e',++world.made),site_id:S,registered_at:at,...said}),ok({artifact_id:n('e',world.made)})),
     release_work_order:(input,scope)=>act(scope===SS&&!cook(),()=>{
-      if (Object.keys(input).sort().join()!=='bom_version_id,output_item_id,planned_qty,planned_start'||input.bom_version_id!==BOM||input.output_item_id!==CAKE) return no(400,'invalid_request');
+      if (Object.keys(input).sort().join()!=='bom_version_id,output_item_id,planned_qty,planned_start,site_id'||input.site_id!==S||input.bom_version_id!==BOM||input.output_item_id!==CAKE) return no(400,'invalid_request');
       world.orders.unshift({id:n('c',world.orders.length+1),no:world.orders.length+1,planned:input.planned_qty,start:input.planned_start,taken:[],made:null});
       return ok({result_id:world.orders[0].id});
     }),
@@ -138,7 +138,7 @@ SCRIPT=r"""async(before)=>{
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
     if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
-      screens:{work_orders:{ops:Object.keys(commands),authority:Object.values(commands)}},explore:{ops:{}}}};
+      screens:{production:{ops:Object.keys(commands),authority:Object.values(commands)}},explore:{ops:{}}}};
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key}); else asked.push({op,input,scope_id});
     const known=commands[op] && (world.kept??={})[idempotency_key];
     const answer=known ? {status:200,body:{...known.body,status:'REPLAYED'}} : answers[op]?.(input??{},scope_id) ?? {rows:[]};
@@ -217,7 +217,9 @@ with sync_playwright() as p:
     says('ap.make.noAccount')
     go(place,'release_work_order',lacks=[],recipe=False)
     says('ap.make.noRecipe')
-    go(place,'work_orders',recipe=True)
+    go(place,'release_work_order',recipe=True,able=False)            # there is one, for a good this business may not make now
+    says('ap.make.notHere')
+    go(place,'work_orders',able=True)
     says('ap.make.none')
 
     # ------------------------------------------------ ten kilograms of cake
@@ -238,7 +240,7 @@ with sync_playwright() as p:
     says('ap.make.opened')
     first,second=sent('release_work_order')
     assert first==second and first['scope_id']==ids['SS'] and len(page.evaluate('world.orders'))==1,(first,second)
-    assert first['input']==dict(bom_version_id=ids['BOM'],output_item_id=ids['CAKE'],planned_qty='10',planned_start='2026-12-24T03:00:00.000Z'),first
+    assert first['input']==dict(site_id=ids['S'],bom_version_id=ids['BOM'],output_item_id=ids['CAKE'],planned_qty='10',planned_start='2026-12-24T03:00:00.000Z'),first
     tap('ap.make.toOrder')
     offers('ap.make.finish',0)                                       # nothing is in it yet
     offers('ap.make.cancel',1)
@@ -420,13 +422,22 @@ with sync_playwright() as p:
     approve()
     tap('ap.desk.checkApproval')
     # The goods are worth more now than what was approved: it is said, and the order lets go of that request.
-    page.evaluate("world.refuse='YIELD_ABOVE_APPROVAL_HELD'")
+    page.evaluate("Object.assign(world,{refuse:'YIELD_ABOVE_APPROVAL_HELD'});world.asks.at(-1).stale='YIELD_ABOVE_APPROVAL_HELD'")
     tap('ap.make.saveMade')
     warns('ap.no.worthNow')
     offers('ap.make.saveMade',0)
     tap('ap.back')
     offers('ap.make.finish',1)
-    go(place,'work_orders',refuse=None)
+    # Materials were taken or brought back after the approval: the same, in the words for it.
+    page.evaluate("Object.assign(world,{refuse:null});world.asks.at(-1).stale='YIELD_APPROVAL_HELD'")
+    tap('ap.back')
+    tap('ap.again')
+    page.locator('.ap-desk-asked .ap-order').click()
+    says('ap.make.potChanged')
+    offers('ap.make.saveMade',0)
+    look('finish-stale')
+    page.evaluate("world.asks.at(-1).stale=null")
+    go(place,'work_orders')
     page.locator('.ap-desk-asked .ap-order').click()
     tap('ap.make.saveMade')
     says('ap.make.madeSaved')
@@ -497,6 +508,23 @@ with sync_playwright() as p:
     page.evaluate("world.refuse='work_order_cancelled'")
     tap('ap.make.saveMade')
     warns('ap.no.makeEnded')
+    page.evaluate("world.refuse=null")
+    tap('ap.make.saveMade')
+    says('ap.make.needsOther')                                       # who bakes here may write it, and may not ask at the company
+    offers('ap.desk.ask',0)
+    look('finish-other')
+    go(place,'work_orders',me='owner')
+    page.locator('.ap-cards .ap-order').first.click()
+    tap('ap.make.finish')
+    page.locator('#bad').fill('50')
+    page.locator('#sheet').select_option(index=1)                    # the paper was kept, and nothing is written on it yet
+    tap('ap.desk.reviewReceipt')
+    tap('ap.make.saveMade')
+    page.locator('#until').fill('2031-01-01T10:00')
+    page.evaluate("world.refuse='yield_needs_no_approval'")
+    tap('ap.desk.ask')
+    warns('ap.no.makeNoApproval')
+    offers('ap.make.saveMade',1)
     page.evaluate("world.refuse=null")
 
     # ------------------------------------------------ a long list comes in parts
