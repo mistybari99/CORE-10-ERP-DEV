@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MENU, menuFor, screenState, parseRoute, routeHash } from '../web/app-main.js';
+import { MENU, menuFor, screenState, taskOps, parseRoute, routeHash } from '../web/app-main.js';
 import { APP_PLACEMENTS } from '../web/app-placements.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 import { createLanguage, PROFILE_IDS } from '../web/language.js';
@@ -25,7 +25,11 @@ test('S3 all Center entries have a translated group, title and address', () => {
 });
 test('S3 packs stay designs and explore never grants a task', () => {
   const bakery = menuFor('b', 'T01').find(x => x.id === 'PB5');
-  assert.equal(screenState({ ops: CONSOLE_OPS }, bakery), 'DESIGN');
+  // Sending and receiving goods is a task of the server from 224 on, and the pack leads to both. A trial (PB7) is still a design.
+  assert.equal(screenState({ ops: CONSOLE_OPS }, bakery), 'LIVE');
+  assert.equal(screenState({ explore: { ops: CONSOLE_OPS } }, bakery), 'BUILT');
+  for (const op of ['b04_dispatch_stock', 'b04_confirm_receipt']) assert.ok(taskOps({ ops: CONSOLE_OPS }, bakery).includes(op), op);
+  assert.equal(screenState({ ops: CONSOLE_OPS }, menuFor('b', 'T01').find(x => x.id === 'PB7')), 'DESIGN');
   assert.ok(!menuFor('b', 'T10').includes(bakery));
   assert.equal(menuFor('b', null, true).length, 31);
   const purchase = MENU.find(x => x.id === 'B15');

@@ -747,6 +747,8 @@ export default {
 "ap.no.drawer":["এই ড্রয়ার এখন খোলা নেই।","এই drawer এখন খোলা নেই।","This drawer is not open now."],
 "ap.no.drawerTime":["ওই সময়ের পরে এই ড্রয়ারে আরও কিছু লেখা হয়েছে। সময়টা দেখে নিন।","ওই সময়ের পরে এই drawer-এ আরও কিছু লেখা হয়েছে। সময়টা দেখে নিন।","Something was already written in this drawer after that time. Check the time."],
 "ap.no.drawerOpen":["এই শাখায় একটা ক্যাশ ড্রয়ার এখনো চলছে। আগে গুনে বন্ধ করুন।","এই শাখায় একটা cash drawer এখনো চলছে। আগে গুনে বন্ধ করুন।","A cash drawer is still running at this shop. Count and close it first."],
+"ap.no.cashOpen":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি। আগে সেটা মেটান, তারপর শাখা বন্ধ করুন।",0,"Money counted at this shop does not match the books yet. Put that right first, then close the shop."],
+"ap.no.cashPaused":["এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর ব্যবসা থামানো আছে। ব্যবসা আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","এই শাখার গোনা টাকা এখনো খাতার সাথে মেলেনি, আর business থামানো আছে। Business আবার চালু করে সেটা মেটান, তারপর শাখা বন্ধ করুন।","Money counted at this shop does not match the books yet, and the business is paused. Open the business again, put that right, then close the shop."],
 "ap.no.period":["ওই সময়ের হিসাব বন্ধ হয়ে গেছে।",0,"The accounts of that time are closed."],
 "ap.no.voucher":["ভাউচারের সঙ্গে মেলে না।","Voucher-এর সঙ্গে মেলে না।","This does not match the voucher."],
 "ap.move.lead":["এক শাখা থেকে আরেক শাখায় যাওয়া মাল। যা পৌঁছায়নি তা মেটানো পর্যন্ত এখানেই থাকে।","এক site থেকে আরেক site-এ যাওয়া মাল। যা পৌঁছায়নি তা settle হওয়া পর্যন্ত এখানেই থাকে।","Goods that go from one site to another. What did not arrive stays here until it is settled."],

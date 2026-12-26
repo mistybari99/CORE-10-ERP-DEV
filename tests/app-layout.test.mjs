@@ -128,6 +128,7 @@ with sync_playwright() as p:
                                  ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None),
                                  ('PB6','CommitOrder','cake'),('PB6','RecordDelivery',None),('PB6','AuthorizeRemedy',None),
                                  ('PB7','CompleteTrial',None)]:
+            if action in catalog['ops']: continue      # a task of the server has its own page: tests/app-transfer.test.mjs
             page.goto('https://screen.invalid/#/b/'+business+'/packs/'+code)
             page.click('a[href$="/f/'+action+'"]')
             page.wait_for_selector('.ap-sheet')

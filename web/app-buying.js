@@ -429,6 +429,8 @@ const REFUSALS={
   drawer:'expense_no_shift expense_shift_state expense_custodian_unknown',
   drawerTime:'expense_before_last_event',
   drawerOpen:'site_cash_drawer_running',
+  cashOpen:'site_cash_difference_unposted',
+  cashPaused:'site_cash_difference_business_paused',
   period:'expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
