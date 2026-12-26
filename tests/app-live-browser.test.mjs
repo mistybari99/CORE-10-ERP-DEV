@@ -336,7 +336,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         form.locator('#ap-input-entity_kind').select_option('mdm.item_variant')
         form.locator('#ap-input-attribute_key').fill('shelf_life_days')
         form.locator('#ap-input-value_type').select_option('DECIMAL')
-        form.locator('#ap-input-sensitivity').fill('internal')
+        form.locator('#ap-input-sensitivity').select_option('internal')
         form.locator('#ap-input-allowed_values').fill('10\n20')
         form.locator('#ap-start-now').check()
         with page.expect_response('**/workspace/define_attribute') as refusal:

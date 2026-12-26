@@ -328,7 +328,7 @@ with sync_playwright() as p:
             page.click('.ap-back')
             page.wait_for_selector('#language')
     page.fill('#ap-input-site_name','Test branch')
-    page.fill('#ap-input-site_kind','SHOP')
+    page.select_option('#ap-input-site_kind','SHOP')
     page.fill('#ap-input-site_code','test')
     page.fill('#ap-input-effective_from','2026-12-20T12:30')
     page.click('.ap-sheet [type=submit]')
@@ -345,7 +345,8 @@ with sync_playwright() as p:
     page.click('a[href$="/f/create_site"]')
     page.wait_for_selector('#ap-input-site_name')
     page.select_option('.ap-sheet select',index=1)
-    for field,value in [('site_name','Another branch'),('site_kind','SHOP'),('site_code','second'),('effective_from','2026-12-21T10:30')]:
+    page.select_option('#ap-input-site_kind','SHOP')
+    for field,value in [('site_name','Another branch'),('site_code','second'),('effective_from','2026-12-21T10:30')]:
         page.fill('#ap-input-'+field,value)
     page.evaluate('window.completeWrite=null')
     page.click('.ap-sheet [type=submit]')

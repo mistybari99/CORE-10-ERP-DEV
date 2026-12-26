@@ -5,8 +5,8 @@
 --     a drawer (K-168 (4)). The books' own checks (a closed month, an account that is not active) stay with the command.
 --   * api.ui_operating_expenses (172): 'take_back' per expense, and 'take_backs', the open requests. Who may take back reads the list too.
 --   * api._ui_involved (170): for this action who recorded the expense, who registered its voucher, whose drawer paid and whose gets the money.
---   * api._ui_may_finish (170): it is taken back at the shop of the expense.   * api.ui_b04_effect_basis (170): plus ReverseOperatingExpense.
---   * api._ui_names (171): an EXPENSE by its words, and the drawer of a request that names the expense and not the shop.
+--   * api._ui_may_finish (191): it is taken back at the shop of the expense.   * api.ui_b04_effect_basis (191): plus ReverseOperatingExpense.
+--   * api._ui_names (193): an EXPENSE by its words, and the drawer of a request that names the expense and not the shop.
 -- K-3: the five replaced bodies are checked by hash first. Renumbering: the file name and the '198' in the messages. Tests: tests/app-expense-back.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._expense_reversal_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '198 requires the expense taken back (172)' USING ERRCODE='55000'; END IF;

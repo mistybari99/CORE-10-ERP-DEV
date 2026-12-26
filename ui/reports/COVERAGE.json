@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "8b9ed66ff772b05f57249453fafd13f91db019007e8a02bc2392692632bb0d0a",
+ "source_sha256": "d1de90ddf81b9384855ae728a864f30b461064ec06e779584fa153a2100d9d5e",
  "inputs": 264,
- "app_places_sha256": "30cebc3f743b9c4ce6beecb1a3078da6ff3bd213cf3b15bd6f88aa1f107d7a7d",
+ "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 264,
-  "covered": 263,
+  "covered": 264,
   "held": 86,
   "gap_functions": 124
  },
@@ -4439,15 +4439,47 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B01",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_business_home",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.business_home",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.home.path",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.home.stock",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.home.owed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.home.orders",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.home.sales",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-shop-owner.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "provision_legal_entity",
