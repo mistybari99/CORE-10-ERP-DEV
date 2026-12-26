@@ -41,7 +41,7 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r"""async()=>{
+SCRIPT=r"""async(before)=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,B,S,S2,SS,SS2,KG,BAG]=[1,2,3,4,5,6,7,8,9].map(u), id=x=>'a'+String(x).repeat(7)+'-0000-4000-8000-000000000000';
@@ -102,6 +102,7 @@ SCRIPT=r"""async()=>{
     request_count_approval:({valid_until,approved_limit,...adjustment},scope)=>rootAct(scope,()=>(world.ask={request_id:REQ,mine:true,asked_at:at,valid_until,can_finish:false,approved_limit,currency:'BDT',sheet_no:'CT-1',
       site_id:S,site_label:'North WH-1',location_code:'SHELF-1',adjustment},ok({approval_request_id:REQ,currency:'BDT'}))),
     b04_approve_count_adjustment:(input,scope)=>rootAct(scope,()=>world.state==='APPROVED'&&same(input,world.ask?.adjustment)?(world.adjusted=true,world.ask=null,ok({result_id:REQ})):no(409,'held','COUNT_APPROVAL_HELD'))};
+  if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }      // what a reload keeps, before the page asks for anything
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
@@ -144,8 +145,7 @@ with sync_playwright() as p:
     def reopen():
         world,done=page.evaluate('[world,sent]')
         page.reload()
-        page.evaluate(SCRIPT)
-        page.evaluate('([w,s])=>{ Object.assign(world,w); sent.push(...s); }',[world,done])
+        page.evaluate(SCRIPT,[world,done])
     def go(where,op):
         page.goto(root+where)
         reopen()
