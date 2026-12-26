@@ -4001,7 +4001,17 @@
         "160": "B04-E6-COUNT",
         "161": "UI-E5E6-STOCK-SHEET",
         "162": "B04-DEMO-MEMBERS",
-        "163": "B04-ENG-EVIDENCE-CLASS"
+        "163": "B04-ENG-EVIDENCE-CLASS",
+        "164": "B04-ENG-DEFAULT-REQUEST",
+        "165": "B04-ENG-BUSINESS-OPTION",
+        "166": "B04-E7-LOTS-FEFO",
+        "167": "B04-W4-EXPENSE",
+        "168": "B04-W3-ON-ACCOUNT",
+        "169": "B04-W4-DRAWER-RULES",
+        "170": "UI-W4-EXPENSE",
+        "171": "UI-W3-ON-ACCOUNT",
+        "172": "B04-W4-EXPENSE-BACK",
+        "173": "B04-DEMO-COSTS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4172,6 +4182,11 @@
             "from": "B04-W4-CASH-COMMANDS",
             "to": "B04-E5-STOCK-SHEET",
             "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-EXPENSE",
+            "reason": "W4 (card #180, K-139, K-167): the stock sheet (B04-E5-STOCK-SHEET) merged first; this migration continues the same function in number order and admits exactly one more pair, EXPENSE_VOUCHER, only under a live synthetic isolation marker; every other one is unchanged"
           }
         ],
         "api.request_method_definition": [
@@ -4238,6 +4253,11 @@
             "from": "B04-W4-CASH-COMMANDS",
             "to": "B04-E5-STOCK-SHEET",
             "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-EXPENSE",
+            "reason": "W4 (card #180, K-139, K-167): the stock sheet (B04-E5-STOCK-SHEET) merged first; this migration continues the same function in number order and admits exactly one more pair, EXPENSE_VOUCHER, only under a live synthetic isolation marker; every other one is unchanged"
           }
         ],
         "api.capture_occurrence": {
@@ -4250,11 +4270,18 @@
           "to": "B04-K158-DEFAULT-APPROVAL",
           "reason": "Center K-158 (1) (2), ruled 2026-12-25: the request may stand on the default approval route, so its stage names that route. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api._post_native_journal": {
-          "from": "B04-E2-R2",
-          "to": "B04-K158-DEFAULT-APPROVAL",
-          "reason": "Center K-158 (1) (2), ruled 2026-12-25: a journal names the policy version or the default approval route it was approved under; lines, balance and slots are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api._post_native_journal": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-K158-DEFAULT-APPROVAL",
+            "reason": "Center K-158 (1) (2), ruled 2026-12-25: a journal names the policy version or the default approval route it was approved under; lines, balance and slots are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K158-DEFAULT-APPROVAL",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): one check of the journal engine is asked by key, with the same answer. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.cast_review": {
           "from": "E",
           "to": "B04-K158-DEFAULT-APPROVAL",
@@ -4295,22 +4322,111 @@
             "from": "UI-K138-DIRECT-PURCHASE",
             "to": "UI-E5E6-STOCK-SHEET",
             "reason": "E5 and E6 console wiring (H-21.4): continues the read of 157 in number order and adds the approval basis of a waste and of a count adjustment; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-E5E6-STOCK-SHEET",
+            "to": "UI-W4-EXPENSE",
+            "reason": "C-318 console wiring (K-139, K-167): continues the read of 161 in number order and adds the approval basis of a running cost; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
           }
         ],
-        "api.record_receipt_evidence": {
-          "from": "B04-E4-RECEIPT",
-          "to": "B04-K138-DIRECT-PURCHASE",
-          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api.record_receipt_evidence": [
+          {
+            "from": "B04-E4-RECEIPT",
+            "to": "B04-K138-DIRECT-PURCHASE",
+            "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K138-DIRECT-PURCHASE",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): a receipt makes the lot it brings in. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api._reversible_stock_sources": {
           "from": "B04-E4-RECEIPT",
           "to": "B04-E5-ISSUE-WASTE",
           "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged."
         },
-        "api._ui_names": {
+        "api._ui_names": [
+          {
+            "from": "UI-W2W3-SUPPLIER-MONEY",
+            "to": "UI-E5E6-STOCK-SHEET",
+            "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-E5E6-STOCK-SHEET",
+            "to": "UI-W3-ON-ACCOUNT",
+            "reason": "K-139: continues the helper of 161 in number order and names a running cost still owed by its words; every earlier name is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
+        "api.request_action": {
+          "from": "B04-K158-DEFAULT-APPROVAL",
+          "to": "B04-ENG-DEFAULT-REQUEST",
+          "reason": "K-165: the request without an amount falls back to the default route when no setting was ever adopted; the rest of the body is that of 132"
+        },
+        "api._goods_receipt_plan": {
+          "from": "B04-K138-DIRECT-PURCHASE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): lot code and expiry date of a received line. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._post_stock_movement": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the stock engine moves a lot and refuses goods kept by lot without one. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.approve_count_adjustment": {
+          "from": "B04-E6-COUNT",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): a difference is booked on the lot that was counted. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.issue_stock": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): goods leave by the earliest expiry date. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.record_disposition": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the lot of a waste. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.set_business_item_profile": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.set_account_role": {
+          "from": "B04-W4-CASH-COMMANDS",
+          "to": "B04-W4-EXPENSE",
+          "reason": "W4 (card #180, K-139, K-167): the cash count sheet (B04-W4-CASH-COMMANDS) merged first; this migration continues the same function in number order and admits exactly one more role, OWNER_SUSPENSE, only under a live synthetic isolation marker; every other one is unchanged"
+        },
+        "api.record_manual_bank_tender": {
+          "from": "B04-W3-BANK-TENDER",
+          "to": "B04-W3-ON-ACCOUNT",
+          "reason": "K-162 (2) and (3), ruled 2026-12-25: this migration continues the same function in number order (hash-checked), admits one more form, a payment on account to a named shop, and leaves out the votes of the bill's clerk and of the document's registrar"
+        },
+        "api.allocate_open_item": {
+          "from": "B04-W3-ADVANCE-USE",
+          "to": "B04-W3-ON-ACCOUNT",
+          "reason": "K-162 (2) and (3), ruled 2026-12-25: this migration continues the same function in number order (hash-checked), applies the same approver rule to the use of an advance; what it writes is unchanged"
+        },
+        "api._ui_may_finish": {
           "from": "UI-W2W3-SUPPLIER-MONEY",
-          "to": "UI-E5E6-STOCK-SHEET",
-          "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
+          "to": "UI-W4-EXPENSE",
+          "reason": "K-156 (3), K-167: continues the helper of 156 in number order and adds that a running cost is recorded at the shop of its voucher; every earlier action is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.ui_review_subject": {
+          "from": "UI-OWNER-READS-REQUESTS",
+          "to": "UI-W4-EXPENSE",
+          "reason": "K-162 (3), K-167 (5): continues the read of 154 in number order and adds whether the reader's own vote would not count; every earlier field is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.ui_supplier_report": {
+          "from": "UI-W3-ON-ACCOUNT",
+          "to": "B04-W4-EXPENSE-BACK",
+          "reason": "W4 (K-167 (8), K-185): this migration continues the same function in number order (hash-checked); such an expense is listed no more, except in a report as of an earlier moment"
+        },
+        "api.ui_supplier_payment_desk": {
+          "from": "UI-W3-ON-ACCOUNT",
+          "to": "B04-W4-EXPENSE-BACK",
+          "reason": "W4 (K-167 (8), K-185): this migration continues the same function in number order (hash-checked); such an expense is listed no more"
         }
       },
       "may_replace": {
@@ -4635,6 +4751,65 @@
         ],
         "B04-DEMO-MEMBERS": [
           "sas.trust_lineage_ref"
+        ],
+        "B04-ENG-DEFAULT-REQUEST": [
+          "api._adopt_request",
+          "api._prove_scoped",
+          "api.request_action",
+          "pol.default_route_serves"
+        ],
+        "B04-E7-LOTS-FEFO": [
+          "api._count_adjustment_plan",
+          "api._disposition_plan",
+          "api._disposition_request",
+          "api._goods_receipt_plan",
+          "api._goods_receipt_request",
+          "api._issue_stock_request",
+          "api._post_native_journal",
+          "api._post_stock_movement",
+          "api.approve_count_adjustment",
+          "api.issue_stock",
+          "api.record_disposition",
+          "api.record_receipt_evidence",
+          "api.set_business_item_profile"
+        ],
+        "B04-W4-EXPENSE": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact",
+          "api.set_account_role"
+        ],
+        "B04-W3-ON-ACCOUNT": [
+          "api._manual_bank_tender_plan",
+          "api._manual_bank_tender_request",
+          "api._payment_effects",
+          "api._plan_supplier_payment",
+          "api._post_supplier_payment",
+          "api.allocate_open_item",
+          "api.record_manual_bank_tender"
+        ],
+        "B04-W4-DRAWER-RULES": [
+          "api._cash_difference_plan",
+          "api._cash_shift_position",
+          "api._post_cash_count_difference"
+        ],
+        "UI-W4-EXPENSE": [
+          "api._ui_may_finish",
+          "api.ui_b04_effect_basis",
+          "api.ui_review_subject"
+        ],
+        "UI-W3-ON-ACCOUNT": [
+          "api._ui_names",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B04-W4-EXPENSE-BACK": [
+          "api._open_item_position",
+          "api.ui_operating_expenses",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B04-DEMO-COSTS": [
+          "api._switch_demo_members"
         ]
       },
       "lane_number_map": {

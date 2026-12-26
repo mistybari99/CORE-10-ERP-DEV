@@ -13,6 +13,7 @@ const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
+const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
 const SHIFT='ManageCashShift',HAND='RecordCashHandover',DOC='RegisterCashCountEvidence',NO='C1E01:enforcement_held:APPROVAL_INVALID';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','salma','boss','setter','buyer','shop','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({shift:await H.routePolicy(o.a,SHIFT)})});
 const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA}=F;
@@ -69,7 +70,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok((t.match(/'[A-Z_]+'/g)??[]).length===10,'ten roles');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the eleven roles');
 });
 
 // ======================================================================== the count sheet
@@ -207,7 +208,7 @@ await test('PCC-10',async(o,ok)=>{
 await test('PCC-11',async(o,ok)=>{
   const id=await closedWith('salma',-2),d=await ofClose(id),r=(l,over,want)=>refused(o,ok,l,()=>F.shift('boss',A,{...d,...over}),want);
   await r('an unknown shift',{cash_shift_id:uuid()},'23503:cash_shift_none');await r('somebody else\'s shift',{custodian_id:P.karim},'23503:cash_shift_none');const wrong=async(k,over)=>{const x=await why(()=>F.shift('boss',A,{...d,...over}));o[k]=x;ok(x===`23514:cash_difference_other_count [${k}]`,'another '+k+' than the count\'s | '+x);};
-  await wrong('evidence_id',{evidence_id:(await admin`SELECT evidence_id id FROM pay.cash_shift WHERE id=${id}`)[0].id});await wrong('actual_at',{actual_at:iso(-5000)});await wrong('currency',{currency:'XTT'});
+  await wrong('evidence_id',{evidence_id:await F.sheet('boss',SHIFT,{site_id:MAIN.id,custodian_id:P.salma,action:'CLOSE',actual_at:iso(-5000),currency:'XTS',counted_amount:'1'})});await wrong('actual_at',{actual_at:iso(-5000)});await wrong('currency',{currency:'XTT'});
   const run=await act('karim','OPEN','karim',550);await r('a drawer that is still running',{cash_shift_id:run.result_id,custodian_id:P.karim},'23514:cash_shift_state');await act('karim','CLOSE','karim','550.0000001');await refused(o,ok,'a difference of seven places',['boss',await ofClose(run.result_id)],'23514:cash_difference_not_enforceable');
   const far=await closedWith('karim',-1,{s:BRANCH});await r('a drawer of another shop on this shop\'s sheet',{cash_shift_id:far,custodian_id:P.karim},'23503:cash_shift_none');
   await approve('boss',d);ok((await F.shift('boss',A,d)).replayed===false,'the sound posting');
