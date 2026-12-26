@@ -123,7 +123,7 @@ def journey(browser,info,sql):
     assert len(barred)==1 and all(w('ap.job.approves') in x for x in barred),barred
     job.locator('#job-kind').select_option('SELLER')
     rights=job.locator('[data-right]')
-    expect(rights).to_have_count(15)
+    expect(rights).to_have_count(16)
     assert not re.search('[A-Za-z]{5,}',rights.first.locator('xpath=..').inner_text()),rights.first.locator('xpath=..').inner_text()
     # What the clerk has already is said, and not given again.
     expect(job.locator('.ap-buy-send')).to_be_visible()
@@ -144,7 +144,7 @@ def journey(browser,info,sql):
     expect(job.locator('[role=alert]')).to_be_in_viewport(); expect(job.locator('.ap-buy-send')).to_be_in_viewport()
     expect(job.locator('[role=alert]')).to_contain_text(w('ws.err.unavailable'))
     given=job.locator('.ap-chip').count()
-    assert had<given<15,(had,given)
+    assert had<given<16,(had,given)
     expect(job.locator('.ap-buy-send')).to_have_text(re.compile('^'+w('ap.job.giveRest').split('{n}')[0]))
     shot(page,'job-stopped')
     keys=[]
@@ -153,10 +153,10 @@ def journey(browser,info,sql):
     job.locator('.ap-buy-send').click()
     expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
     assert keys[0]==cut[0]['idempotency_key'],(keys,cut)
-    expect(job.locator('.ap-chip')).to_have_count(15)
-    assert len(sent)==15-had and len({(x['action_key'],x.get('place_id')) for x in sent})==len(sent),(had,sent)
+    expect(job.locator('.ap-chip')).to_have_count(16)
+    assert len(sent)==16-had and len({(x['action_key'],x.get('place_id')) for x in sent})==len(sent),(had,sent)
     assert all(x['subject_id']==info['clerk'] and x['effect']=='ALLOW' and x['delegable'] is False for x in sent),sent
-    assert sorted(x['action_key'] for x in sent if 'place_id' not in x)==['AcceptReturn','CancelOrder','RegisterParty'],sent
+    assert sorted(x['action_key'] for x in sent if 'place_id' not in x)==['AcceptReturn','CancelOrder','ManageCashShift','RegisterParty'],sent
     shot(page,'job-done')
     # Again from the start: the server says that all of it is held, and there is nothing to press.
     job.get_by_role('button',name=w('ap.back'),exact=True).click()

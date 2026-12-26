@@ -13,9 +13,10 @@ import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {JOBS} from '../web/app-actions.js';
 
 if (process.argv.length===2 && CONSOLE_OPS.work_orders) {
-  test('Bread is made, taken back and made again on the screens of five people, and the stock follows',()=>{
+  test('Bread is made, taken back and made again on the screens of six people, and the stock follows',()=>{
     execFileSync('python3',['-c',String.raw`
 import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
@@ -218,9 +219,33 @@ def journey(browser,info,server):
     says(page,w('ap.make.ended'))
     shot(page,'make-list')
     page.close()
+
+    # Somebody who was given the job of making goods, and nothing else, does all of it: opens the order, takes the materials, writes what came out and asks about the loaf that broke.
+    page=at('worker','release_work_order')
+    page.locator('#recipe').select_option(info['bread'])
+    page.locator('#plan').fill('১০')
+    tap(page,'ap.make.open')
+    tap(page,'ap.make.toOrder')
+    tap(page,'ap.make.take')
+    number(page,'USE-3')
+    tap(page,'ap.make.fill')
+    tap(page,'ap.desk.reviewReceipt')
+    tap(page,'ap.make.saveTake')
+    tap(page,'ap.make.toOrder')
+    tap(page,'ap.make.finish')
+    page.locator('#good').fill('৯')
+    page.locator('#bad').fill('১')
+    number(page,'OUT-4')
+    tap(page,'ap.desk.reviewReceipt')
+    tap(page,'ap.make.saveMade')
+    tap(page,'ap.desk.ask')
+    agree(page,'RecordYield')
+    tap(page,'ap.make.saveMade')
+    says(page,w('ap.make.madeSaved'))
+    page.close()
     page=person('maker')
     page.goto(origin+'/#/b/'+business+'/stock/B22')
-    for name,quantity in {'Synthetic bread':'১৯','Synthetic flour':'৯০','Synthetic curd':'৩','Synthetic milk':'২৯'}.items():
+    for name,quantity in {'Synthetic bread':'২৮','Synthetic flour':'৮৫','Synthetic curd':'৩','Synthetic milk':'২৯'}.items():
         expect(rows(page).filter(has_text=name)).to_contain_text(quantity)
     page.close()
     assert not errors,errors
@@ -253,7 +278,7 @@ with tempfile.TemporaryDirectory(prefix='core10-bake-') as tmp:
 // Only the disposable, socket-only database created above.
 async function serve(socketDir,database) {
   let server;
-  const members=['maker','owner','head','cook','baker','lead',...ROUTE_MEMBERS];
+  const members=['maker','owner','head','cook','baker','lead','worker',...ROUTE_MEMBERS];
   const H=await uiHarness('ml',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,trust,P,S}=H;
   try {
@@ -322,6 +347,8 @@ async function serve(socketDir,database) {
     for(const who of ['head','cook','baker','lead'])for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])await grantAt(who,action,one.scope);
     for(const [who,...actions] of [['head','ReleaseWorkOrder'],['cook','ConsumeInputs','ReturnInputs'],['baker','RecordYield'],['lead','RecordYield','ReverseYield']])for(const action of actions)await grantAt(who,action,one.scope);
     for(const [who,...actions] of [['head','CancelWorkOrder'],['lead','RecordYield','ReverseYield'],['owner','PublishRecipeBOM']])for(const action of actions)await A.grant(who,action);
+    for(const action of JOBS.MAKER.SITE.split(' '))await grantAt('worker',action,one.scope);
+    for(const action of JOBS.MAKER.TENANT.split(' '))await A.grant('worker',action);
     await grantAt('owner','PublishRecipeBOM',bakery.scope);
     for(const action of ['PublishRecipeBOM','CancelWorkOrder'])await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
@@ -357,7 +384,7 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for (const who of ['maker','owner','head','cook','baker','lead']) users[who]={token:await H.token(who),subject:S(who)};
+    for (const who of ['maker','owner','head','cook','baker','lead','worker']) users[who]={token:await H.token(who),subject:S(who)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business:bakery.id,one:one.id,bread,curd,making:account['1360'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       await agree(message.replace('approve ',''));

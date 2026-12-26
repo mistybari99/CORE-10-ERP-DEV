@@ -12,6 +12,7 @@ import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {JOBS} from '../web/app-actions.js';
 
 if (process.argv.length===2 && CONSOLE_OPS.stock_transfers) {
   test('Ten are sent, eight arrive and two come back, on the screens of three people, and the stock of both shops follows',()=>{
@@ -225,8 +226,9 @@ async function serve(socketDir,database) {
     for(const [role_key,code] of [['INVENTORY','1300'],['COST_OF_GOODS','5100'],['STOCK_WASTE','5200']])
       await done('owner','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
     // the sender sends from ONE, the taker receives at TWO, the lead settles; each keeps their own papers
-    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['sender',one],['taker',two],['lead',one],['lead',two]])await grantAt(who,action,s.scope);
-    await grantAt('sender','DispatchStock',one.scope);await grantAt('taker','ConfirmReceipt',two.scope);
+    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['taker',two],['lead',one],['lead',two]])await grantAt(who,action,s.scope);
+    for(const action of JOBS.SENDER.SITE.split(' '))await grantAt('sender',action,one.scope);      // the job as the page gives it, and nothing else
+    await grantAt('taker','ConfirmReceipt',two.scope);
     for(const s of [one,two])await grantAt('lead','SettleTransfer',s.scope);await A.grant('lead','SettleTransfer');
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
