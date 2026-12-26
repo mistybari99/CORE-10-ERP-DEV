@@ -3603,7 +3603,13 @@ export function mountApp(root, options = {}) {
             : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
               info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at,reloadSite)) : t('ap.empty')));
       }
-      if (entry.attempt.review) return wrap(decisionReceipt(entry.attempt.review));
+      // A decision is one step of somebody's work: it says who goes on, and leads to what else waits and to the home of the only business.
+      if (entry.attempt.review) {
+        const own=data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id), inbox=plan.context[0]==='reviews' ? 'O06' : 'O07';
+        return wrap([decisionReceipt(entry.attempt.review),r.op==='review_approve' && entry.attempt.review.request_status==='APPROVED' ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : null,
+          el('div',{className:'ap-review-actions'},link({level:'o',hub:'APPROVALS',screen:inbox},'ap-button',t('ap.screen.'+inbox)),
+            own.length===1 && homeReady(catalog) ? link({level:'b',business:own[0].id},'ap-button',t('ap.open.home')) : null)].filter(Boolean));
+      }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       return wrap(el('section',{className:'ap-card'},saved,

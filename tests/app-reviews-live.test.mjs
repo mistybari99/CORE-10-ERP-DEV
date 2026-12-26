@@ -16,7 +16,7 @@ def exercise(info,browser,count):
     budget=info['b04']['pending']
     base=origin+'/#/o/approvals/O06/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
-    words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+    words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
 
     def open_page(actor,lang):
         user=info['users'][actor]
@@ -140,6 +140,9 @@ def exercise(info,browser,count):
         p.select_option('#ap-form-language',lang)
         for key in ('APPROVE','COMMITTED','PENDING'):
             expect(done).to_contain_text(words['ws.value.'+key][lang])
+        # One of two has agreed: nobody can finish the work yet, and the page does not say so.
+        expect(p.locator('.ap-sheet')).not_to_contain_text(words['ap.desk.askerFinishes'][lang])
+        expect(p.locator('.ap-sheet .ap-review-actions > a[href="#/o/approvals/O06"]')).to_have_count(1)
         layout(p,lang,'decision')
     assert p.posts.count('review_approve')==1
     with p.expect_response(endpoint+'reviews'):
