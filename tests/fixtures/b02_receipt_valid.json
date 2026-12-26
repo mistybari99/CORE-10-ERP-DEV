@@ -1829,7 +1829,8 @@
    "207_b04_eng_chart_paper.sql",
    "208_b04_eng_chart_default.sql",
    "209_b04_eng_transfer.sql",
-   "210_ui_stock_transfers.sql"
+   "210_ui_stock_transfers.sql",
+   "211_b04_eng_counted_delivery.sql"
   ],
   "violations": [],
   "changed": {
@@ -2419,6 +2420,14 @@
     "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "api.ui_stock_places(p_subject text, p_tenant uuid, p_scope uuid, p_location uuid, p_after uuid)"
+   ],
+   "211_b04_eng_counted_delivery.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.record_direct_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
    ]
   }
  },
@@ -11676,6 +11685,28 @@
    "TF-13": "PASS",
    "TF-14": "PASS",
    "TF-15": "NOT_RUN"
+  },
+  "b04_cd_postgres": "pass",
+  "b04_cd_not_run": {
+   "CD-13": [
+    "a ruling in K_Corrections on K-204",
+    "the card that takes such a delivery back whole"
+   ]
+  },
+  "b04_cd_cases": {
+   "CD-01": "PASS",
+   "CD-02": "PASS",
+   "CD-03": "PASS",
+   "CD-04": "PASS",
+   "CD-05": "PASS",
+   "CD-06": "PASS",
+   "CD-07": "PASS",
+   "CD-08": "PASS",
+   "CD-09": "PASS",
+   "CD-10": "PASS",
+   "CD-11": "PASS",
+   "CD-12": "PASS",
+   "CD-13": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
