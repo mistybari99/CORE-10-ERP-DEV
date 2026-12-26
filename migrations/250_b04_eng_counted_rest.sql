@@ -18,7 +18,7 @@
 --     * the request names the moment of the count (counted_at, new, only here), so whoever approves reads it. Without it, or after another count: HELD, and the answer says the moment.
 --     * the review, the right, the one reversal per movement, the evidence and the audit are those of C-210; no new command, right, number or table.
 -- WHAT STAYS HELD: the way out of a counted line alone; a yield taken back (C-323) after a count, because a second yield may not be dated before that; an issue, waste, an opening, a
---   transfer or a transformation of before a count; a movement into a period that was reported.
+--   transfer or a transformation of before a count; a movement into a period that was reported; a delivery that a supplier's bill is matched with (143: it goes back through a return).
 -- THE ENGINE takes the new ways only by name: 'mfg.yield_counted:n' only for exactly the line 'mfg.yield_output_line:n' of the same entry, and the reversal of a counted line only
 --   when 'inv.reversal_counted' put the same quantity on the same stock in the same entry.
 -- K-3: replaces seven functions, all checked by hash first; signature, owner and ACL stay. No table, column, right, action or role.
