@@ -395,6 +395,7 @@ with sync_playwright() as p:
     show(dict(home,as_of='2026-12-24T06:00:00.000Z',steps=[dict(soon[0],starts_at='2027-02-24T06:00:00.000Z'),*soon[1:]]))
     before=page.evaluate("asked.filter(x=>x[0]==='business_home').length"); page.wait_for_timeout(6000)
     assert page.evaluate("asked.filter(x=>x[0]==='business_home').length")==before
+    every('business-home-starts')
     # An answer that is not this shape, or none, is said to be unread. No zero is made of it.
     for bad in (dict(status=403,body=dict(code='forbidden')),dict(home,steps=[dict(key='other',state='DONE')]),dict(home,as_of=None)):
         show(bad); expect(app.locator('.ap-home [role=alert]')).to_be_visible(); expect(app.locator('.ap-home .ap-kpi')).to_have_count(0)
