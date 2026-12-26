@@ -1,4 +1,4 @@
-// K-182 (3) and K-185 (7) (lane L2, C10-PURCHASE), migration 174: a site is not closed while a cash difference there is not posted, and an expense of a shop that has closed is taken back
+// K-182 (3) and K-185 (7) (lane L2, C10-PURCHASE), migration 200: a site is not closed while a cash difference there is not posted, and an expense of a shop that has closed is taken back
 // with the right at its legal entity. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 // The running drawer is in tests/b04-pay-drawer-rules-postgres.mjs, the rest of C-324 in tests/b04-pay-expense-back-postgres.mjs.
 //   PCL-01 structure   PCL-02 a difference stops the closing until it is posted   PCL-03 which counts are meant   PCL-04 a paused business   PCL-05 at the same time
@@ -114,7 +114,7 @@ await test('PCL-06',async(o,ok)=>{
   const rent=Number(await F.balance(ACC.RENT)),x=await nw(async()=>back('head',await agreed('head',of(E.own)))),r=x.value??x.result;o.own=x.out;ok(x.out==='OK'&&rent-Number(await F.balance(ACC.RENT))===40,'the owner\'s pocket: taken back with the right at the legal entity | '+x.out);
   const [z]=await admin`SELECT command_receipt_id FROM (SELECT c.id AS command_receipt_id FROM ops.command_receipt c JOIN fin.expense_reversal v ON v.occurrence_id=c.occurrence_id WHERE v.expense_voucher_id=${E.own.expense_voucher_id}) q`,sc=await scopeOf(z);ok(sc.c===EA.L&&sc.a===EA.L,'receipt and audit row name the legal entity\'s scope');
   await back('head',await agreed('head',of(E.bill)));ok((await F.position(A,E.bill.open_item_id)).state==='TAKEN_BACK','what was owed is owed no more');
-  o.bank=await why(()=>back('head',of(E.bank)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','what the bank paid waits for the bank\'s own document (197) | '+o.bank);
+  o.bank=await why(()=>back('head',of(E.bank)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','what the bank paid waits for the bank\'s own document (202) | '+o.bank);
   await refused(o,ok,'twice',()=>back('head',of(E.own)),'23505:expense_reversal_already');
 });
 

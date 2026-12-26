@@ -89,7 +89,7 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r'''async()=>{
+SCRIPT=r'''async(before)=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,ES,B,S,SS,SUP,ITEM,KG]=[1,2,3,4,5,6,7,8,9].map(u);
@@ -137,6 +137,7 @@ SCRIPT=r'''async()=>{
     request_account_role_change:({reason,valid_until,...input})=>(world.change={business_id:null,...input,account_code:'1310',request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null},ok({request_id:REQ})),
     request_opening_approval:()=>(world.opening={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null},ok({approval_request_id:REQ})),
     approve_opening:()=>(world.posted=true,ok())};
+  if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }      // what a reload keeps, before the page asks for anything
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
@@ -177,8 +178,7 @@ with sync_playwright() as p:
     def reopen():
         world,done=page.evaluate('[world,sent]')
         page.reload()
-        page.evaluate(SCRIPT)
-        page.evaluate('([w,s])=>{ Object.assign(world,w); sent.push(...s); }',[world,done])
+        page.evaluate(SCRIPT,[world,done])
     def look(name):
         for lang in ('EN','ENG_BNG','BN'):
             page.evaluate('l=>front.setProfile(l)',lang)
@@ -463,6 +463,9 @@ with sync_playwright() as p:
     tap('ap.again')
     expect(page.locator('.ap-desk li[aria-current=step]')).to_contain_text(w('ap.method.paper'))
     page.evaluate('delete world.noRule')
+    # Every opening list has the same name. Its day and its size tell it from the others.
+    page.goto(root+'/opening/B12/f/openings')
+    expect(app).to_contain_text(w('ap.desk.rows').replace('{n}','১'))
     page.goto(root+'/opening/B12')
     page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
     expect(app).to_contain_text('৳১,২৫০.৫')

@@ -119,6 +119,8 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await page('clerk',one.scope)).choices.missing_roles,[]);
     // a drawer is opened and counted: 500 in it. The page names the drawer and never what it holds
     const sha=t=>createHash('sha256').update(t).digest('hex');
+    // A drawer cannot be opened before its shop, and a shop cannot be opened in the past: let the shop be older than the first drawer's date, also on a fast machine.
+    await new Promise(resolve=>setTimeout(resolve,600));
     const count={site_id:one.id,custodian_id:P.till,action:'OPEN',actual_at:now(-300),currency:'XTS',counted_amount:'500'};
     const sheet=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',request:count});
     const [{intent_id:ci}]=await H.as('till',tx=>tx`SELECT * FROM api.open_evidence_intent(${S('till')},${A.T}::uuid,${tx.json({scope_id:one.scope,intent_kind:'CASH_COUNT',intent_key:'cc-1',target_key:'cash_count',version_key:'c201-r1',target_digest:sha(sheet),expires_at:until()})}::jsonb,${key('ci')})`);
@@ -191,7 +193,7 @@ async function exercise(socketDir,database) {
     const after=await page();assert.deepEqual([after.vouchers,after.requests],[[],[]],'one voucher, one expense; both requests leave the list');
     const row=({recorded_at,journal_id,actual_at,...r})=>{assert.ok(recorded_at&&journal_id&&actual_at);return r;};
     const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
-      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,taken_back:null};
+      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
     assert.deepEqual(after.rows.map(row),[cash]);assert.deepEqual((await page('maker',businessScope)).rows.map(row),[{...cash,mine:false}]);
     assert.deepEqual([(await page('clerk',one.scope)).rows,(await page('manager2',two.scope)).rows],[[],[]]);
     await quiet(async()=>{await refused(ask('manager',cost),409,'expense_voucher_used');await refused(ask('manager',{...cost,voucher_id:voucher}),409,'expense_voucher_used');});

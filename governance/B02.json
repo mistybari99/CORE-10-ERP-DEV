@@ -4004,7 +4004,40 @@
         "163": "B04-ENG-EVIDENCE-CLASS",
         "164": "B04-ENG-DEFAULT-REQUEST",
         "165": "B04-ENG-BUSINESS-OPTION",
-        "166": "B04-E7-LOTS-FEFO"
+        "166": "B04-E7-LOTS-FEFO",
+        "167": "B04-W4-EXPENSE",
+        "168": "B04-W3-ON-ACCOUNT",
+        "169": "B04-W4-DRAWER-RULES",
+        "170": "UI-W4-EXPENSE",
+        "171": "UI-W3-ON-ACCOUNT",
+        "172": "B04-W4-EXPENSE-BACK",
+        "173": "B04-DEMO-COSTS",
+        "174": "B05-SALE-ROLES",
+        "175": "B05-SALES-SETTINGS",
+        "176": "B05-5-PRICE-LIST",
+        "177": "B05-3-COUNTER-SALE",
+        "178": "B05-CASH-TENDER",
+        "179": "UI-R4-SALES",
+        "180": "B05-7-SALE-TAKEN-BACK",
+        "181": "B05-CASH-REFUND",
+        "182": "UI-R4-TAKEN-BACK",
+        "183": "B05-SALE-BELOW-COST",
+        "184": "B05-8-PART-RETURNED",
+        "185": "B05-CASH-BACK-FOR-PART",
+        "186": "UI-R4-PART-RETURNED",
+        "187": "B05-RETURN-SLIP",
+        "188": "B05-RETURN-CHOICES",
+        "189": "B05-ADVANCE-CHOICE",
+        "190": "B05-CUSTOMER-ADVANCE",
+        "191": "B05-ADVANCE-GIVEN-BACK",
+        "192": "UI-R4-ADVANCE",
+        "193": "B05-RETURN-SLIP-NUMBER",
+        "194": "B04-ENG-LOT-DATE",
+        "195": "B04-ENG-SLIP-WITHDRAW",
+        "196": "B05-1-RECIPE",
+        "197": "UI-BUSINESS-HOME",
+        "198": "UI-W4-EXPENSE-BACK",
+        "199": "B04-W4-OPTIONS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4135,16 +4168,30 @@
           "to": "TR-001",
           "reason": "G-TR-01, MC04 TR-AUTH-SCOPE-r1. C/300 pins the current chain in the existing server evidence bytes."
         },
-        "ops.bind_evidence_source": {
-          "from": "HW5",
-          "to": "HW6",
-          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
-        },
-        "ops.evidence_result_hash": {
-          "from": "HW5",
-          "to": "HW6",
-          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
-        },
+        "ops.bind_evidence_source": [
+          {
+            "from": "HW5",
+            "to": "HW6",
+            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
+          },
+          {
+            "from": "HW6",
+            "to": "B05-5-PRICE-LIST",
+            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
+          }
+        ],
+        "ops.evidence_result_hash": [
+          {
+            "from": "HW5",
+            "to": "HW6",
+            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
+          },
+          {
+            "from": "HW6",
+            "to": "B05-5-PRICE-LIST",
+            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
+          }
+        ],
         "api.open_evidence_intent": [
           {
             "from": "HW1",
@@ -4175,6 +4222,16 @@
             "from": "B04-W4-CASH-COMMANDS",
             "to": "B04-E5-STOCK-SHEET",
             "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-EXPENSE",
+            "reason": "W4 (card #180, K-139, K-167): the stock sheet (B04-E5-STOCK-SHEET) merged first; this migration continues the same function in number order and admits exactly one more pair, EXPENSE_VOUCHER, only under a live synthetic isolation marker; every other one is unchanged"
+          },
+          {
+            "from": "B04-W4-EXPENSE",
+            "to": "B05-RETURN-SLIP",
+            "reason": "L2-sale (K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the slip of a return is one more kind of paper; every earlier kind is unchanged"
           }
         ],
         "api.request_method_definition": [
@@ -4241,6 +4298,16 @@
             "from": "B04-W4-CASH-COMMANDS",
             "to": "B04-E5-STOCK-SHEET",
             "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-EXPENSE",
+            "reason": "W4 (card #180, K-139, K-167): the stock sheet (B04-E5-STOCK-SHEET) merged first; this migration continues the same function in number order and admits exactly one more pair, EXPENSE_VOUCHER, only under a live synthetic isolation marker; every other one is unchanged"
+          },
+          {
+            "from": "B04-W4-EXPENSE",
+            "to": "B05-RETURN-SLIP",
+            "reason": "L2-sale (K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the slip of a return is one more kind of paper; every earlier kind is unchanged"
           }
         ],
         "api.capture_occurrence": {
@@ -4305,6 +4372,36 @@
             "from": "UI-K138-DIRECT-PURCHASE",
             "to": "UI-E5E6-STOCK-SHEET",
             "reason": "E5 and E6 console wiring (H-21.4): continues the read of 157 in number order and adds the approval basis of a waste and of a count adjustment; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-E5E6-STOCK-SHEET",
+            "to": "UI-W4-EXPENSE",
+            "reason": "C-318 console wiring (K-139, K-167): continues the read of 161 in number order and adds the approval basis of a running cost; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE",
+            "to": "B05-7-SALE-TAKEN-BACK",
+            "reason": "L2-sale (C-268, K-170): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of a sale taken back is added; the basis of every earlier action is unchanged"
+          },
+          {
+            "from": "B05-7-SALE-TAKEN-BACK",
+            "to": "B05-8-PART-RETURNED",
+            "reason": "L2-sale (C-043, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of goods coming back is added; the basis of every earlier action is unchanged"
+          },
+          {
+            "from": "B05-8-PART-RETURNED",
+            "to": "B05-RETURN-CHOICES",
+            "reason": "L2-sale (K-170 (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; no approval is asked for a return after the last day the business has chosen; the basis of every earlier action is unchanged"
+          },
+          {
+            "from": "B05-RETURN-CHOICES",
+            "to": "B05-ADVANCE-GIVEN-BACK",
+            "reason": "L2-sale (C-262): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of an advance given back is added; the basis of every earlier action is unchanged"
+          },
+          {
+            "from": "B05-ADVANCE-GIVEN-BACK",
+            "to": "UI-W4-EXPENSE-BACK",
+            "reason": "K-167 (8): continues the read of 191 in number order and adds the approval basis of an expense taken back; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4324,26 +4421,72 @@
           "to": "B04-E5-ISSUE-WASTE",
           "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged."
         },
-        "api._ui_names": {
-          "from": "UI-W2W3-SUPPLIER-MONEY",
-          "to": "UI-E5E6-STOCK-SHEET",
-          "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
-        },
+        "api._ui_names": [
+          {
+            "from": "UI-W2W3-SUPPLIER-MONEY",
+            "to": "UI-E5E6-STOCK-SHEET",
+            "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-E5E6-STOCK-SHEET",
+            "to": "UI-W3-ON-ACCOUNT",
+            "reason": "K-139: continues the helper of 161 in number order and names a running cost still owed by its words; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W3-ON-ACCOUNT",
+            "to": "UI-R4-TAKEN-BACK",
+            "reason": "L2-sale (K-156, K-170 (8)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; a sale is named by its number, for the review page; every earlier name is unchanged"
+          },
+          {
+            "from": "UI-R4-TAKEN-BACK",
+            "to": "UI-R4-PART-RETURNED",
+            "reason": "L2-sale (R4, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a sale that came back in part"
+          },
+          {
+            "from": "UI-R4-PART-RETURNED",
+            "to": "UI-R4-ADVANCE",
+            "reason": "L2-sale (R4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a customer's advance"
+          },
+          {
+            "from": "UI-R4-ADVANCE",
+            "to": "B05-RETURN-SLIP-NUMBER",
+            "reason": "L2-sale (K-181, K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the number on a slip proves one return of a shop, and is named to who approves; everything else is unchanged"
+          },
+          {
+            "from": "B05-RETURN-SLIP-NUMBER",
+            "to": "UI-W4-EXPENSE-BACK",
+            "reason": "K-167 (8): continues the helper of 193 in number order and names an expense by its words and the drawer of a request that names the expense; every earlier name is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
         "api.request_action": {
           "from": "B04-K158-DEFAULT-APPROVAL",
           "to": "B04-ENG-DEFAULT-REQUEST",
           "reason": "K-165: the request without an amount falls back to the default route when no setting was ever adopted; the rest of the body is that of 132"
         },
-        "api._goods_receipt_plan": {
-          "from": "B04-K138-DIRECT-PURCHASE",
-          "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): lot code and expiry date of a received line. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
-        "api._post_stock_movement": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): the stock engine moves a lot and refuses goods kept by lot without one. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api._goods_receipt_plan": [
+          {
+            "from": "B04-K138-DIRECT-PURCHASE",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): lot code and expiry date of a received line. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B04-ENG-LOT-DATE",
+            "reason": "Center K-171 (1) (2) (ruled 2026-12-25): a further delivery is compared with the date in force of the lot. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "api._post_stock_movement": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): the stock engine moves a lot and refuses goods kept by lot without one. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B04-ENG-LOT-DATE",
+            "reason": "Center K-171 (1) (2) (ruled 2026-12-25): waste and count differences of an item set aside go through. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.approve_count_adjustment": {
           "from": "B04-E6-COUNT",
           "to": "B04-E7-LOTS-FEFO",
@@ -4359,10 +4502,253 @@
           "to": "B04-E7-LOTS-FEFO",
           "reason": "Center K-153 (ruled 2026-12-25): the lot of a waste. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.set_business_item_profile": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        "api.set_business_item_profile": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B05-1-RECIPE",
+            "reason": "Center K-150 (5) (ruled 2026-12-24): can_manufacture is accepted once the business has switched production on. Everything else in the function is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "api.set_account_role": [
+          {
+            "from": "B04-W4-CASH-COMMANDS",
+            "to": "B04-W4-EXPENSE",
+            "reason": "W4 (card #180, K-139, K-167): the cash count sheet (B04-W4-CASH-COMMANDS) merged first; this migration continues the same function in number order and admits exactly one more role, OWNER_SUSPENSE, only under a live synthetic isolation marker; every other one is unchanged"
+          },
+          {
+            "from": "B04-W4-EXPENSE",
+            "to": "B05-SALE-ROLES",
+            "reason": "L2-sale (K-149, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the three roles of a sale are added, SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE; every other role is unchanged"
+          },
+          {
+            "from": "B05-SALE-ROLES",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (K-149, H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the role CUSTOMER_ADVANCE is added, a liability with an account of its own; every other role is unchanged"
+          }
+        ],
+        "api.record_manual_bank_tender": {
+          "from": "B04-W3-BANK-TENDER",
+          "to": "B04-W3-ON-ACCOUNT",
+          "reason": "K-162 (2) and (3), ruled 2026-12-25: this migration continues the same function in number order (hash-checked), admits one more form, a payment on account to a named shop, and leaves out the votes of the bill's clerk and of the document's registrar"
+        },
+        "api.allocate_open_item": [
+          {
+            "from": "B04-W3-ADVANCE-USE",
+            "to": "B04-W3-ON-ACCOUNT",
+            "reason": "K-162 (2) and (3), ruled 2026-12-25: this migration continues the same function in number order (hash-checked), applies the same approver rule to the use of an advance; what it writes is unchanged"
+          },
+          {
+            "from": "B04-W3-ON-ACCOUNT",
+            "to": "B05-CUSTOMER-ADVANCE",
+            "reason": "L2-sale (C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; a customer's advance pays that customer's bill at the same shop; the supplier's branch is unchanged"
+          }
+        ],
+        "api._ui_may_finish": [
+          {
+            "from": "UI-W2W3-SUPPLIER-MONEY",
+            "to": "UI-W4-EXPENSE",
+            "reason": "K-156 (3), K-167: continues the helper of 156 in number order and adds that a running cost is recorded at the shop of its voucher; every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE",
+            "to": "UI-R4-TAKEN-BACK",
+            "reason": "L2-sale (K-156, K-170 (8)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; a sale is taken back by who holds CancelOrder at its shop; the answer for every earlier action is unchanged"
+          },
+          {
+            "from": "UI-R4-TAKEN-BACK",
+            "to": "UI-R4-PART-RETURNED",
+            "reason": "L2-sale (R4, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a sale that came back in part"
+          },
+          {
+            "from": "UI-R4-PART-RETURNED",
+            "to": "B05-ADVANCE-GIVEN-BACK",
+            "reason": "L2-sale (K-156, C-262): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; who may finish an advance given back; the answer for every earlier action is unchanged"
+          },
+          {
+            "from": "B05-ADVANCE-GIVEN-BACK",
+            "to": "UI-W4-EXPENSE-BACK",
+            "reason": "K-167 (8): continues the helper of 191 in number order and adds that an expense is taken back at its shop; every earlier action is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
+        "api.ui_review_subject": {
+          "from": "UI-OWNER-READS-REQUESTS",
+          "to": "UI-W4-EXPENSE",
+          "reason": "K-162 (3), K-167 (5): continues the read of 154 in number order and adds whether the reader's own vote would not count; every earlier field is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.ui_supplier_report": [
+          {
+            "from": "UI-W3-ON-ACCOUNT",
+            "to": "B04-W4-EXPENSE-BACK",
+            "reason": "W4 (K-167 (8), K-185): this migration continues the same function in number order (hash-checked); such an expense is listed no more, except in a report as of an earlier moment"
+          },
+          {
+            "from": "B04-W4-EXPENSE-BACK",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          }
+        ],
+        "api.ui_supplier_payment_desk": [
+          {
+            "from": "UI-W3-ON-ACCOUNT",
+            "to": "B04-W4-EXPENSE-BACK",
+            "reason": "W4 (K-167 (8), K-185): this migration continues the same function in number order (hash-checked); such an expense is listed no more"
+          },
+          {
+            "from": "B04-W4-EXPENSE-BACK",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          }
+        ],
+        "pay.check_w3_allocation_tender": [
+          {
+            "from": "B04-W3-ADVANCE-USE",
+            "to": "B05-CASH-TENDER",
+            "reason": "L2-sale (C-260, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money that comes in may pay a customer's bill; the rule of money that goes out is unchanged"
+          },
+          {
+            "from": "B05-CASH-TENDER",
+            "to": "B05-CUSTOMER-ADVANCE",
+            "reason": "L2-sale (C-260, C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money a customer leaves beyond the bill, by its exact amount; cash without an advance is as before"
+          }
+        ],
+        "api._order_unpaid": {
+          "from": "B05-7-SALE-TAKEN-BACK",
+          "to": "B05-8-PART-RETURNED",
+          "reason": "L2-sale (C-043, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; what came back is off the bill"
+        },
+        "api.record_verified_refund": [
+          {
+            "from": "B05-CASH-REFUND",
+            "to": "B05-CASH-BACK-FOR-PART",
+            "reason": "L2-sale (C-269, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; cash given back for a part of a sale is added; cash for a whole sale taken back is unchanged"
+          },
+          {
+            "from": "B05-CASH-BACK-FOR-PART",
+            "to": "B05-ADVANCE-GIVEN-BACK",
+            "reason": "L2-sale (C-262): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the rest of a customer's advance is given back whole after another person approved it; every earlier refund is unchanged"
+          }
+        ],
+        "api.ui_sale": [
+          {
+            "from": "UI-R4-TAKEN-BACK",
+            "to": "UI-R4-PART-RETURNED",
+            "reason": "L2-sale (R4, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a sale that came back in part"
+          },
+          {
+            "from": "UI-R4-PART-RETURNED",
+            "to": "B05-RETURN-CHOICES",
+            "reason": "L2-sale (K-170 (3), (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; two choices of the business for a return, a slip and a number of days, are added; both are off until somebody chooses"
+          },
+          {
+            "from": "B05-RETURN-CHOICES",
+            "to": "UI-R4-ADVANCE",
+            "reason": "L2-sale (R4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a customer's advance"
+          },
+          {
+            "from": "UI-R4-ADVANCE",
+            "to": "B05-RETURN-SLIP-NUMBER",
+            "reason": "L2-sale (K-181, K-170 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the number on a slip proves one return of a shop, and is named to who approves; everything else is unchanged"
+          }
+        ],
+        "api.ui_sales_counter": [
+          {
+            "from": "UI-R4-TAKEN-BACK",
+            "to": "UI-R4-PART-RETURNED",
+            "reason": "L2-sale (R4, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a sale that came back in part"
+          },
+          {
+            "from": "UI-R4-PART-RETURNED",
+            "to": "UI-R4-ADVANCE",
+            "reason": "L2-sale (R4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a customer's advance"
+          }
+        ],
+        "api.ui_sales_report": [
+          {
+            "from": "UI-R4-TAKEN-BACK",
+            "to": "UI-R4-PART-RETURNED",
+            "reason": "L2-sale (R4, K-175): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a sale that came back in part"
+          },
+          {
+            "from": "UI-R4-PART-RETURNED",
+            "to": "UI-R4-ADVANCE",
+            "reason": "L2-sale (R4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the sales reads know a customer's advance"
+          }
+        ],
+        "api._cancel_order_plan": {
+          "from": "B05-8-PART-RETURNED",
+          "to": "B05-RETURN-CHOICES",
+          "reason": "L2-sale (K-170 (3), (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; two choices of the business for a return, a slip and a number of days, are added; both are off until somebody chooses"
+        },
+        "api.sales_settings": [
+          {
+            "from": "B05-SALE-BELOW-COST",
+            "to": "B05-RETURN-CHOICES",
+            "reason": "L2-sale (K-170 (3), (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; two choices of the business for a return, a slip and a number of days, are added; both are off until somebody chooses"
+          },
+          {
+            "from": "B05-RETURN-CHOICES",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          }
+        ],
+        "api.set_sales_settings": [
+          {
+            "from": "B05-SALE-BELOW-COST",
+            "to": "B05-RETURN-CHOICES",
+            "reason": "L2-sale (K-170 (3), (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; two choices of the business for a return, a slip and a number of days, are added; both are off until somebody chooses"
+          },
+          {
+            "from": "B05-RETURN-CHOICES",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          }
+        ],
+        "api.ui_sales_setup": [
+          {
+            "from": "B05-SALE-BELOW-COST",
+            "to": "B05-RETURN-CHOICES",
+            "reason": "L2-sale (K-170 (3), (5)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; two choices of the business for a return, a slip and a number of days, are added; both are off until somebody chooses"
+          },
+          {
+            "from": "B05-RETURN-CHOICES",
+            "to": "B05-ADVANCE-CHOICE",
+            "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          }
+        ],
+        "api._open_item_position": {
+          "from": "B04-W4-EXPENSE-BACK",
+          "to": "B05-ADVANCE-CHOICE",
+          "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+        },
+        "api.record_cash_tender": {
+          "from": "B05-CASH-TENDER",
+          "to": "B05-CUSTOMER-ADVANCE",
+          "reason": "L2-sale (C-260, C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money a customer leaves beyond the bill, by its exact amount; cash without an advance is as before"
+        },
+        "pay.check_customer_cash_reversal": {
+          "from": "B05-CASH-REFUND",
+          "to": "B05-ADVANCE-GIVEN-BACK",
+          "reason": "L2-sale (C-262): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the rest of a customer's advance is given back whole after another person approved it; every earlier refund is unchanged"
+        },
+        "api._disposition_plan": {
+          "from": "B04-E7-LOTS-FEFO",
+          "to": "B04-ENG-LOT-DATE",
+          "reason": "Center K-171 (1) (2) (ruled 2026-12-25): the date in force of a lot, and waste of an item set aside. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.ui_operating_expenses": {
+          "from": "B04-W4-EXPENSE-BACK",
+          "to": "UI-W4-EXPENSE-BACK",
+          "reason": "K-167 (8): continues the read of 172 in number order and adds whether an expense can be taken back and the open requests for it; every earlier field is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.manage_cash_shift": {
+          "from": "B04-W4-CASH-COMMANDS",
+          "to": "B04-W4-OPTIONS",
+          "reason": "W4 (K-188): this migration continues the same function in number order (hash-checked); the two limits of a cash difference come from the business's own options, and without one every answer is as before"
         }
       },
       "may_replace": {
@@ -4708,6 +5094,166 @@
           "api.record_disposition",
           "api.record_receipt_evidence",
           "api.set_business_item_profile"
+        ],
+        "B04-W4-EXPENSE": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact",
+          "api.set_account_role"
+        ],
+        "B04-W3-ON-ACCOUNT": [
+          "api._manual_bank_tender_plan",
+          "api._manual_bank_tender_request",
+          "api._payment_effects",
+          "api._plan_supplier_payment",
+          "api._post_supplier_payment",
+          "api.allocate_open_item",
+          "api.record_manual_bank_tender"
+        ],
+        "B04-W4-DRAWER-RULES": [
+          "api._cash_difference_plan",
+          "api._cash_shift_position",
+          "api._post_cash_count_difference"
+        ],
+        "UI-W4-EXPENSE": [
+          "api._ui_may_finish",
+          "api.ui_b04_effect_basis",
+          "api.ui_review_subject"
+        ],
+        "UI-W3-ON-ACCOUNT": [
+          "api._ui_names",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B04-W4-EXPENSE-BACK": [
+          "api._open_item_position",
+          "api.ui_operating_expenses",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B04-DEMO-COSTS": [
+          "api._switch_demo_members"
+        ],
+        "B05-SALE-ROLES": [
+          "api.set_account_role"
+        ],
+        "B05-5-PRICE-LIST": [
+          "ops.bind_evidence_source",
+          "ops.evidence_result_hash"
+        ],
+        "B05-CASH-TENDER": [
+          "api.record_cash_tender",
+          "pay.check_w3_allocation_tender"
+        ],
+        "B05-7-SALE-TAKEN-BACK": [
+          "api._order_unpaid",
+          "api.ui_b04_effect_basis"
+        ],
+        "B05-CASH-REFUND": [
+          "api.record_verified_refund",
+          "pay.check_customer_cash_reversal"
+        ],
+        "UI-R4-TAKEN-BACK": [
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_sale",
+          "api.ui_sales_counter",
+          "api.ui_sales_report"
+        ],
+        "B05-SALE-BELOW-COST": [
+          "api.sales_settings",
+          "api.set_sales_settings",
+          "api.ui_sales_setup"
+        ],
+        "B05-8-PART-RETURNED": [
+          "api._cancel_order_plan",
+          "api._order_unpaid",
+          "api.ui_b04_effect_basis",
+          "fin.check_open_item_not_taken_back"
+        ],
+        "B05-CASH-BACK-FOR-PART": [
+          "api.record_verified_refund",
+          "pay.check_cash_refund"
+        ],
+        "UI-R4-PART-RETURNED": [
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_below_cost",
+          "api.ui_sale",
+          "api.ui_sales_counter",
+          "api.ui_sales_report"
+        ],
+        "B05-RETURN-SLIP": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B05-RETURN-CHOICES": [
+          "api._accept_return_plan",
+          "api._cancel_order_plan",
+          "api.sales_settings",
+          "api.set_sales_settings",
+          "api.ui_b04_effect_basis",
+          "api.ui_sale",
+          "api.ui_sales_setup"
+        ],
+        "B05-ADVANCE-CHOICE": [
+          "api._open_item_position",
+          "api.sales_settings",
+          "api.set_account_role",
+          "api.set_sales_settings",
+          "api.ui_sales_setup",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B05-CUSTOMER-ADVANCE": [
+          "api._cash_tender_request",
+          "api.allocate_open_item",
+          "api.record_cash_tender",
+          "com.sale_hands",
+          "pay.check_w3_allocation_tender"
+        ],
+        "B05-ADVANCE-GIVEN-BACK": [
+          "api._ui_may_finish",
+          "api.record_verified_refund",
+          "api.ui_b04_effect_basis",
+          "pay.check_customer_cash_reversal"
+        ],
+        "UI-R4-ADVANCE": [
+          "api._ui_names",
+          "api.ui_sale",
+          "api.ui_sales_counter",
+          "api.ui_sales_report"
+        ],
+        "B05-RETURN-SLIP-NUMBER": [
+          "api._return_paper_stands",
+          "api._ui_names",
+          "api.ui_sale"
+        ],
+        "B04-ENG-LOT-DATE": [
+          "api._disposition_plan",
+          "api._goods_receipt_plan",
+          "api._issue_lot_split",
+          "api._post_stock_movement",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
+        ],
+        "B04-ENG-SLIP-WITHDRAW": [
+          "api._direct_purchase_plan"
+        ],
+        "B05-1-RECIPE": [
+          "api.set_business_item_profile"
+        ],
+        "UI-W4-EXPENSE-BACK": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_operating_expenses"
+        ],
+        "B04-W4-OPTIONS": [
+          "api._bank_account_needs_review",
+          "api._operating_expense_plan",
+          "api.manage_cash_shift",
+          "api.register_bank_account"
         ]
       },
       "lane_number_map": {

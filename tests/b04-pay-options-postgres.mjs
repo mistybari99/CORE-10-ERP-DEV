@@ -1,4 +1,4 @@
-// Card K-162 (1) (lane L2, C10-PURCHASE): the options of a business that purchase, payment and the drawer read (migration 173): the second person of a new bank account,
+// Card K-162 (1) (lane L2, C10-PURCHASE): the options of a business that purchase, payment and the drawer read (migration 199): the second person of a new bank account,
 // the limits of a cash difference, the expenses of a paused shop. The store and its command (169) have their own suite, tests/b04-eng-option-postgres.mjs.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 //   POP-01 structure   POP-02 nobody set anything: as before   POP-03 a new bank account   POP-04 the limit when a drawer opens   POP-05 the limit when it closes
@@ -64,7 +64,7 @@ const locks=async(E=EA.E)=>(await admin`SELECT count(*) FILTER (WHERE granted AN
 // ======================================================================== structure
 await test('POP-01',async(o,ok)=>{
   o.options=(await admin`SELECT option_key k, value_kind v, default_value d, none_allowed n, loosens l, place p, handler_migration h FROM pol.option_definition WHERE option_key LIKE 'pay.%' ORDER BY 1`).map(r=>[r.k,r.v,r.d,r.n,r.l,r.p,r.h]);
-  ok(JSON.stringify(o.options)===JSON.stringify([[SECOND,'BOOL','true',false,'FALSE','ENTITY','173'],[CLOSING,'AMOUNT',null,true,'HIGHER','BOTH','173'],[OPENING,'AMOUNT','0',false,'HIGHER','BOTH','173'],[PAUSED,'BOOL','true',false,'TRUE','BOTH','173']]),'four options, each with its default and the direction that loosens');
+  ok(JSON.stringify(o.options)===JSON.stringify([[SECOND,'BOOL','true',false,'FALSE','ENTITY','199'],[CLOSING,'AMOUNT',null,true,'HIGHER','BOTH','199'],[OPENING,'AMOUNT','0',false,'HIGHER','BOTH','199'],[PAUSED,'BOOL','true',false,'TRUE','BOTH','199']]),'four options, each with its default and the direction that loosens');
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.provolatile::text vol, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_definer',p.oid,'EXECUTE') own,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   for(const s of ['api.register_bank_account(text,uuid,jsonb,text)','api.manage_cash_shift(text,uuid,jsonb,text)']){const c=await fn(s);ok(c.def&&c.owner==='c10_definer'&&c.cfg==='{"search_path=pg_catalog, pg_temp"}'&&c.app&&!c.reader&&!c.pub,s+': definer-owned, pinned search_path, EXECUTE for the application writer only');}

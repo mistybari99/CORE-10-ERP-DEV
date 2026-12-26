@@ -435,3 +435,10 @@ test('UI-R11 a bill, a payment and the use of an advance forward exactly their f
     [{allocations:[]},{allocations:[{open_item_id:U,amount:'0'}]},{allocations:[{open_item_id:U,amount:'1'},{open_item_id:U,amount:'1'}]},{amount:22},{evidence_id:undefined},{direction:'INFLOW'}]);
   await passes('b04_allocate_open_item',{open_item_id:U,tender_id:U,amount:'5',currency:'XTS'},[{amount:'x'},{tender_id:undefined},{allocation_kind:'X'}]);
 });
+
+test('UI-R12 money from a customer and a step of the drawer forward exactly their fields; malformed ones never reach the database',async()=>{
+  await passes('b04_record_cash_tender',{cash_shift_id:U,order_id:U,amount:'16.50',currency:'XTS',actual_at:'2026-12-24T10:00:00Z'},
+    [{amount:16.5},{amount:'1,650'},{currency:undefined},{order_id:'x'},{cash_shift_id:undefined},{actual_at:'today'},{customer_id:U}]);
+  const step={site_id:U,custodian_id:U,action:'CLOSE',actual_at:'2026-12-24T10:00:00Z',counted_amount:'0',currency:'XTS',sheet_id:U};
+  await passes('b04_manage_cash_shift',step,[{action:'POST_DIFFERENCE'},{action:'close'},{counted_amount:'many'},{sheet_id:undefined},{custodian_id:'x'},{difference:'1'}]);
+});

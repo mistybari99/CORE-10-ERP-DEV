@@ -1,4 +1,4 @@
-// Card K-185 (6), second way (lane L2, C10-PURCHASE), migration 175: ReclassifyOperatingExpense r1, an expense written on the wrong expense account goes to the right one; no money moves.
+// Card K-185 (6), second way (lane L2, C10-PURCHASE), migration 201: ReclassifyOperatingExpense r1, an expense written on the wrong expense account goes to the right one; no money moves.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The expense itself is in tests/b04-pay-expense-postgres.mjs, C-324 in tests/b04-pay-expense-back-postgres.mjs.
 //   PEA-01 structure   PEA-02 no live marker   PEA-03 the request   PEA-04 one move by hand, for every source   PEA-05 moved again, and back   PEA-06 taken back
 //   PEA-07 one key   PEA-08 authority, and a closed shop   PEA-09 refusals before the approval   PEA-10 the second person   PEA-11 at the same time   PEA-12 below the command
@@ -128,7 +128,7 @@ await test('PEA-06',async(o,ok)=>{
   await refused(o,ok,'taken back while it stands on another account',()=>back('boss',q),'23514:expense_reversal_moved');o.plan=await why(()=>bplan(of(e)));ok(o.plan==='23514:expense_reversal_moved','said before the approval is asked | '+o.plan);await moved('boss',to(e,ACC.RENT));
   ok((await back('boss',q)).replayed===false&&await F.balance(ACC.RENT)===r0&&await F.balance(ACC.OWN)===w0,'put back first: then it is taken back whole');
   await refused(o,ok,'moved after it was taken back',()=>move('boss',to(e,ACC.POWER)),'23514:expense_reclassification_taken_back');E.GONE=e;
-  o.bank=await why(()=>bplan(of(E.BANK)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','taking back what the bank paid waits for the bank\'s own document (197) | '+o.bank);
+  o.bank=await why(()=>bplan(of(E.BANK)));ok(o.bank==='23514:expense_reversal_request_invalid [bank_evidence_id]','taking back what the bank paid waits for the bank\'s own document (202) | '+o.bank);
 });
 
 // ======================================================================== one key
