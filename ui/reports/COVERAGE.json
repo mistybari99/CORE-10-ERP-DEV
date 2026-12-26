@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d",
- "inputs": 312,
+ "source_sha256": "c4ef1794fb9ce06c0d673a49ff32950ab8284ec86428a38e69149cbbebc18511",
+ "inputs": 313,
  "app_places_sha256": "b9ca09124f738448e25c6f81cdb77a4844e5a1bf954bdff74e4e65f16ba9c99f",
  "viewports": [
   320,
@@ -24,7 +24,7 @@
   "ops": 305,
   "covered": 282,
   "held": 83,
-  "gap_functions": 122
+  "gap_functions": 123
  },
  "ops": [
   {
@@ -15027,6 +15027,10 @@
   {
    "function": "api.stock_transfers",
    "migration": "224_b04_eng_transfer.sql"
+  },
+  {
+   "function": "api.publish_unit",
+   "migration": "247_b04_eng_publish_unit.sql"
   }
  ]
 }
