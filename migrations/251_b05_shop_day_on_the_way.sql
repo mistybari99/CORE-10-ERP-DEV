@@ -1,4 +1,4 @@
--- 250 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the day of a shop also tells of goods on the way.
+-- 251 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the day of a shop also tells of goods on the way.
 -- Sources: Center H-21.39 (1) and (2) ('what is still open'), K-202 (3)(4), W-14, H-16.21 (3). Reads only: no command, no right, no table.
 -- Replaces one function, checked by hash first (K-3): api.ui_shop_day (229). Two lines are added to it, nothing it told before changes:
 --   GOODS_TO_TAKE_IN    sent to this shop, nobody here has taken it in yet
@@ -8,9 +8,9 @@
 -- Tests: tests/b05-shop-day-postgres.mjs SD-13 (receipt key b05_shop_day_postgres).
 
 DO $check$ BEGIN
-    IF to_regclass('inv.transfer_event') IS NULL THEN RAISE EXCEPTION '250 requires goods between two places' USING ERRCODE='55000'; END IF;
+    IF to_regclass('inv.transfer_event') IS NULL THEN RAISE EXCEPTION '251 requires goods between two places' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_shop_day(text,uuid,uuid,uuid,uuid,date)')) IS DISTINCT FROM '12ed067dfe6a356024ecbe5c41f8affc6222e4b477abe77ddcef35f90bf29c9c' THEN
-        RAISE EXCEPTION '250 base differs from the reviewed body of api.ui_shop_day (229)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '251 base differs from the reviewed body of api.ui_shop_day (229)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date DEFAULT NULL) RETURNS jsonb
