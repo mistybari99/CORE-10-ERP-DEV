@@ -9668,6 +9668,7 @@
    "BN": "পণ্য গ্রহণের ফর্ম",
    "ENG_BNG": "Goods গ্রহণের Form"
   },
+  "ap.noRecord": {"type": "label", "terms": [], "EN": "This work needs a written record first. No page makes one yet, so it cannot be finished here now.", "BN": "এই কাজের আগে একটা লেখা রেকর্ড লাগে। সেটা বানানোর পাতা এখনো নেই, তাই কাজটা এখন এখানে শেষ করা যাবে না।", "ENG_BNG": "এই কাজের আগে একটা লেখা record লাগে। সেটা বানানোর page এখনো নেই, তাই কাজটা এখন এখানে শেষ করা যাবে না।"},
   "ap.noPicker": {
    "type": "label",
    "terms": [],
@@ -11395,9 +11396,9 @@
   "ap.read.stage_opening_r1": {
    "type": "label",
    "terms": [],
-   "BN": "শুরুর হিসাব যাচাই করুন",
-   "EN": "Check opening data",
-   "ENG_BNG": "Opening data যাচাই করুন"
+   "BN": "তৈরি ফাইল থেকে শুরুর মজুত তুলুন",
+   "EN": "Load opening stock from a prepared file",
+   "ENG_BNG": "তৈরি file থেকে opening stock তুলুন"
   },
   "ap.stageValid": {
    "type": "label",
@@ -12822,6 +12823,24 @@
   "ap.desk.unknown": {"type": "label", "terms": [], "EN": "No reply yet. Press again with the same details; it will not be done twice.", "BN": "উত্তর পাওয়া যায়নি। একই তথ্য দিয়ে আবার চাপুন, কাজটি দুবার হবে না।", "ENG_BNG": "Reply আসেনি। একই তথ্য দিয়ে আবার চাপুন, দুবার হবে না।"},
   "ap.desk.batch": {"type": "label", "terms": [], "EN": "Opening stock list", "BN": "শুরুর মজুতের তালিকা", "ENG_BNG": "Opening stock list"},
   "ap.desk.rows": {"type": "label", "terms": [], "EN": "{n} rows", "BN": "{n}টি সারি", "ENG_BNG": "{n}টি row", "params": {"n": "text"}},
+  "ap.read.opening_sheet": {"type": "label", "terms": [], "EN": "Write the opening stock", "BN": "শুরুর মজুত লিখুন", "ENG_BNG": "Opening stock লিখুন"},
+  "ap.open.lead": {"type": "label", "terms": [], "EN": "Write what is on hand today, one product at a time: what it is, how much, and what it is worth. The app does the rest.", "BN": "আজ হাতে যে মাল আছে, তা একটা একটা করে লিখুন: কী মাল, কত, আর কত দামের। বাকি হিসাব অ্যাপ করবে।", "ENG_BNG": "আজ হাতে যে stock আছে, তা একটা একটা করে লিখুন: কী মাল, কত, আর কত দামের। বাকি হিসাব app করবে।"},
+  "ap.open.how": {"type": "label", "terms": [], "EN": "How do you write the price", "BN": "দাম কীভাবে লিখবেন", "ENG_BNG": "দাম কীভাবে লিখবেন"},
+  "ap.open.one": {"type": "label", "terms": [], "EN": "Price of one {unit}", "BN": "প্রতি {unit} কত", "ENG_BNG": "প্রতি {unit} কত", "params": {"unit": "text"}},
+  "ap.open.all": {"type": "label", "terms": [], "EN": "Worth of all of it", "BN": "সব মিলিয়ে কত", "ENG_BNG": "সব মিলিয়ে কত"},
+  "ap.open.line": {"type": "label", "terms": [], "EN": "Item {n}: {what}", "BN": "আইটেম {n}: {what}", "ENG_BNG": "Item {n}: {what}", "params": {"n": "text", "what": "text"}},
+  "ap.open.pick": {"type": "label", "terms": [], "EN": "Choose the place and the product from the list.", "BN": "কোথায় আছে আর কী মাল, তালিকা থেকে বাছুন।", "ENG_BNG": "কোথায় আছে আর কী মাল, list থেকে বাছুন।"},
+  "ap.open.priceRule": {"type": "label", "terms": [], "EN": "Enter a price above zero.", "BN": "শূন্যের বেশি দাম লিখুন।", "ENG_BNG": "শূন্যের বেশি দাম লিখুন।"},
+  "ap.open.sumRule": {"type": "label", "terms": [], "EN": "This price does not give a whole sum. Choose \"Worth of all of it\" and write the sum.", "BN": "এই দামে মোট টাকা মেলে না। \"সব মিলিয়ে কত\" বেছে মোট টাকাটা লিখুন।", "ENG_BNG": "এই দামে মোট টাকা মেলে না। \"সব মিলিয়ে কত\" বেছে মোট টাকাটা লিখুন।"},
+  "ap.open.twice": {"type": "label", "terms": [], "EN": "The same product at the same place is already on the list. Write them together.", "BN": "একই জায়গার একই মাল আগেই লেখা আছে। একসাথে লিখুন।", "ENG_BNG": "একই জায়গার একই মাল আগেই লেখা আছে। একসাথে লিখুন।"},
+  "ap.open.check": {"type": "label", "terms": [], "EN": "Sending does not put it into stock yet. Other people check it first.", "BN": "জমা দিলেই মজুতে ওঠে না। আগে অন্যরা মিলিয়ে দেখবেন।", "ENG_BNG": "জমা দিলেই stock-এ ওঠে না। আগে অন্যরা মিলিয়ে দেখবেন।"},
+  "ap.open.save": {"type": "label", "terms": [], "EN": "Send the list", "BN": "তালিকা জমা দিন", "ENG_BNG": "List জমা দিন"},
+  "ap.open.saved": {"type": "label", "terms": [], "EN": "The opening stock list is in.", "BN": "শুরুর মজুতের তালিকা জমা হয়েছে।", "ENG_BNG": "Opening stock-এর list জমা হয়েছে।"},
+  "ap.open.next": {"type": "label", "terms": [], "EN": "Another person now checks the list and asks for approval. After that the goods go into stock.", "BN": "এবার আরেকজন তালিকাটা মিলিয়ে অনুমোদন চাইবেন। অনুমোদনের পর মাল মজুতে উঠবে।", "ENG_BNG": "এবার আরেকজন list মিলিয়ে approval চাইবেন। Approval-এর পর মাল stock-এ উঠবে।"},
+  "ap.open.home": {"type": "label", "terms": [], "EN": "See whose turn it is", "BN": "এখন কার পালা দেখুন", "ENG_BNG": "এখন কার পালা দেখুন"},
+  "ap.open.noGoods": {"type": "label", "terms": [], "EN": "This business has no product it keeps in stock yet. Add products first.", "BN": "এই ব্যবসায় মজুত রাখার কোনো পণ্য এখনো নেই। আগে পণ্য যোগ করুন।", "ENG_BNG": "এই business-এ stock রাখার কোনো product এখনো নেই। আগে product যোগ করুন।"},
+  "ap.open.allOpen": {"type": "label", "terms": [], "EN": "The stock of every product has already started here. New goods go through the goods receipt.", "BN": "সব পণ্যের মজুত এখানে আগেই শুরু হয়েছে। নতুন মাল এলে মাল গ্রহণে লিখুন।", "ENG_BNG": "সব product-এর stock এখানে আগেই শুরু হয়েছে। নতুন মাল এলে goods receipt-এ লিখুন।"},
+  "ap.open.noRight": {"type": "label", "terms": [], "EN": "You do not have the right to write this list. The Owner can give it.", "BN": "তালিকা লেখার অধিকার আপনার নেই। মালিক দিতে পারেন।", "ENG_BNG": "List লেখার right আপনার নেই। Owner দিতে পারেন।"},
   "ap.desk.noBatch": {"type": "label", "terms": [], "EN": "No opening stock list has been staged yet.", "BN": "শুরুর মজুতের কোনো তালিকা এখনো তোলা হয়নি।", "ENG_BNG": "Opening stock-এর কোনো list এখনো তোলা হয়নি।"},
   "ap.desk.entity": {"type": "label", "terms": [], "EN": "Company", "BN": "কোম্পানি", "ENG_BNG": "Company"},
   "ap.desk.openingPosted": {"type": "label", "terms": [], "EN": "Opening stock posted: {time}", "BN": "শুরুর মজুত খাতায় উঠেছে: {time}", "ENG_BNG": "Opening stock post হয়েছে: {time}", "params": {"time": "text"}},

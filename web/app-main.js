@@ -2322,7 +2322,9 @@ export function mountApp(root, options = {}) {
       return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
         tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
     };
-    const op=step.state==='YOURS' && !step.give && typeof step.op==='string' && opState(catalog,step.op)==='LIVE' ? step.op : null;
+    // A list of opening stock is written by hand. The page for a prepared file stays in the menu.
+    const wanted=step.op==='stage_opening_r1' && opState(catalog,'opening_sheet')==='LIVE' ? 'opening_sheet' : step.op;
+    const op=step.state==='YOURS' && !step.give && typeof wanted==='string' && opState(catalog,wanted)==='LIVE' ? wanted : null;
     if (!op) return page(...STEP_PAGES[step.key]);
     if (['reviews','review_approve'].includes(op)) return page('O06');
     const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??

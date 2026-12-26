@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "20d33bb8d52018a3ebc35bd38a5f5953dfa7ba7f12d929d1181a886342af3cf3",
- "inputs": 270,
- "app_places_sha256": "d92c1ba41d64aa43a082dc4ea7482e427d65f5e1f2c18268b72f8387f8824215",
+ "source_sha256": "1ae322a146ac5633cf74870bb95a3c659b11b1efc16d6f4cce37f7a86b89e8bc",
+ "inputs": 273,
+ "app_places_sha256": "f4e98293ca4ce03555b45c2be98edd651a47e3d5f34c90505331355557af5fcd",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 268,
-  "covered": 268,
-  "held": 86,
-  "gap_functions": 122
+  "ops": 271,
+  "covered": 271,
+  "held": 85,
+  "gap_functions": 121
  },
  "ops": [
   {
@@ -4477,6 +4477,72 @@
    ],
    "tests": [
     "tests/app-shop-owner.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "opening_sheet",
+   "route": "POST /api/v1/workspace/opening_sheet",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_opening_sheet",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.opening_sheet",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.open.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.store",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.open.how",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.open.one",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.open.all",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.total",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.open.save",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-opening-sheet.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -10969,40 +11035,6 @@
    "covered": true
   },
   {
-   "op": "b04_record_cash_handover",
-   "route": "POST /api/v1/workspace/b04_record_cash_handover",
-   "kind": "command",
-   "outcome": "HELD",
-   "action": "RecordCashHandover",
-   "held_reason": "CASH_CUSTODY_NOT_ADMITTED",
-   "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "b04_tenders",
-     "as": "action"
-    }
-   ],
-   "fields": [],
-   "database_function": null,
-   "demo_gate": null,
-   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ws.op.b04_record_cash_handover",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
-   ],
-   "screenshots": [],
-   "covered": true
-  },
-  {
    "op": "b04_record_cash_tender",
    "route": "POST /api/v1/workspace/b04_record_cash_tender",
    "kind": "command",
@@ -12357,6 +12389,160 @@
    "covered": true
   },
   {
+   "op": "open_handover_sheet",
+   "route": "POST /api/v1/workspace/open_handover_sheet",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_handover_sheet",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.hand",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handWho",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handAmount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handCheck",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.sure.HAND",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.HAND",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_handover_sheet",
+   "route": "POST /api/v1/workspace/register_handover_sheet",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterCashCountEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_handover_sheet",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.hand",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handWho",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handAmount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handCheck",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.sure.HAND",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.HAND",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_cash_handover",
+   "route": "POST /api/v1/workspace/b04_record_cash_handover",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordCashHandover",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.record_cash_handover",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_record_cash_handover",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_authorize_refund",
    "route": "POST /api/v1/workspace/b04_authorize_refund",
    "kind": "command",
@@ -13479,10 +13665,6 @@
   {
    "function": "api.register_non_invoice_supplier_credit_basis",
    "migration": "091_b04_pur_procure_to_pay.sql"
-  },
-  {
-   "function": "api.record_cash_handover",
-   "migration": "092_b04_pay_tenders.sql"
   },
   {
    "function": "api.record_verified_capture",

@@ -106,6 +106,8 @@ export const APP_PLACEMENTS = Object.freeze([
     withdraw_purchase_slip: 'ap.read.withdraw_purchase_slip ap.slip.out ap.slip.do ap.slip.why ap.desk.slipNo ws.field.reason',
     request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
     b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
+  ...at('task', 'app-buying.js', 'app-opening-sheet', 'B12', {
+    opening_sheet: 'ap.read.opening_sheet ap.open.lead ap.desk.store ws.field.item_id ws.field.qty ap.open.how ap.open.one ap.open.all ap.desk.total ap.open.save'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
     stock_places: 'ap.read.stock_places ap.desk.store ap.desk.sheet',
     b04_issue_stock: 'ap.read.b04_issue_stock ap.desk.saveUse ap.desk.sheetNo ap.desk.usedAt ap.desk.store ap.site ws.field.item_id ws.field.qty'}),

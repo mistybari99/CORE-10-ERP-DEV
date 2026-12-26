@@ -49,7 +49,7 @@ SCRIPT=r"""async(before)=>{
     staff:()=>[{kind:'MEMBER',id:Q,principal_id:Q,state:'ACTIVE'},{kind:'ACTION',action_key:'AuthorizePurchase',state:'SUPPORTED'}],
     grant_places:()=>[{kind:'PLACE',scope_id:S,scope_kind:'SITE',label:'North shop',entity_id:E,business_id:B,site_id:S}],
     configuration:()=>[{id:Q,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:3},{id:D,scope_id:T,entity_kind:'mdm.item_variant',attribute_key:'shelf_life_days',version:2}]};
-  const app=window.front=mountApp(document.querySelector('#app'));
+  const app=window.front=mountApp(document.querySelector('#app'),{offline:()=>!!world.offline});
   await app.setProfile(before?.lang ?? 'BN');
   const post=async(op,{input,scope_id,idempotency_key})=>{
     const date=new Date().toUTCString();
@@ -122,6 +122,13 @@ with sync_playwright() as p:
     expect(app.locator('a[href$="/f/enroll_device"]')).to_have_count(0)
     expect(app.locator('.ap-this-device input,.ap-this-device select,.ap-this-device textarea')).to_have_count(0)
     every('device-add')
+    # The line went away after the button was drawn: a press then starts nothing.
+    page.evaluate("world.offline=true")
+    add.click()
+    page.wait_for_timeout(200)
+    assert page.evaluate('sent.length')==0
+    expect(app.locator('.ap-this-device [role=alert]')).to_have_count(0)
+    page.evaluate("world.offline=false")
     # Refused: the reason is said, and the next press asks anew.
     page.evaluate("world.refuse='device_request_invalid'")
     add.click()
@@ -157,6 +164,10 @@ with sync_playwright() as p:
     page.reload()
     page.evaluate(SCRIPT,dict(devices=devices))
     expect(have).to_be_visible()
+    # Its year is over: it is not said to be added, though nobody ended it.
+    page.reload()
+    page.evaluate(SCRIPT,dict(devices=[dict(devices[0],valid_to='2026-01-01T00:00:00Z')]))
+    expect(add).to_be_visible(); expect(have).to_have_count(0)
     devices[0].update(state='REVOKED',revoked_at=devices[0]['valid_from'])
     page.reload()
     page.evaluate(SCRIPT,dict(devices=devices))
@@ -259,6 +270,8 @@ with sync_playwright() as p:
     expect(path.nth(0)).to_contain_text(said('ap.home.state.DONE'))
     expect(path.nth(1)).to_contain_text(said('ap.home.WAITING',who=said('ap.home.who.APPROVER')+', '+said('ap.home.who.OWNER')))
     expect(path.nth(2)).to_have_attribute('aria-current','step')
+    do=path.get_by_role('link',name=said('ap.home.do'),exact=True)      # only where it is this person's turn
+    expect(do).to_have_count(1); expect(path.nth(2).get_by_role('link',name=said('ap.home.do'),exact=True)).to_have_count(1)
     expect(path.nth(3)).to_contain_text(said('ap.home.LATER',step=said('ap.home.step.order')))
     expect(path.nth(4)).to_contain_text(said('ap.home.state.HELD'))
     assert 'nobody_knows_this' not in app.inner_text()

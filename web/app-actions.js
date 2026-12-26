@@ -348,6 +348,11 @@ export function actionSheet(ctx) {
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
         control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
         if (type !== 'multi') extra = selectedInfo(control,entries);
+        // No screen writes such a record yet, so without one the work cannot be done here. Said at once, not after the rest is filled in.
+        if (kind==='EVIDENCE' && !optional && !entries.length) {
+          incomplete=true;
+          extra=el('p',{role:'alert',text:t('ap.noRecord')});
+        }
         // An item link is a request for that exact record, never a fallback to the first item.
         if (barcode && name==='item_id' && route.record) {
           if (entries.filter(row=>row.id===route.record).length===1) {
@@ -761,7 +766,7 @@ export function productFinder({el,t,latinDigits},select,quantity,codes) {
 
 // Slice 1 (H-21.32): opening stock, account roles, purchase order, goods receipt, reversal. One page serves every step of a task.
 // The value says which page; web/app-buying.js draws it. The reads and commands a page needs are listed once, in deskNeeds.
-export const deskOps=Object.freeze({opening_plan:'opening',request_opening_approval:'opening',approve_opening:'opening',
+export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening',request_opening_approval:'opening',approve_opening:'opening',
   account_roles:'roles',set_account_role:'roles',request_account_role_change:'roles',
   purchase_orders:'orders',request_purchase_approval:'orders',b04_authorize_purchase:'orders',
   open_delivery_note:'receive',register_delivery_note:'receive',request_receipt_approval:'receive',b04_record_receipt_evidence:'receive',
@@ -791,7 +796,7 @@ const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['accou
   counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
-export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
+export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
   advance:['B21'],market:['B17','S07'],use:['S10'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
   method:['B12','O23'],cost:['B41','S13'],options:['B58'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
