@@ -140,7 +140,7 @@ await test('PCL-08',async(o,ok)=>{
 
 // ======================================================================== what a drawer paid
 await test('PCL-09',async(o,ok)=>{
-  await refused(o,ok,'the money has no drawer to go back into',()=>back('head',of(E.cash,{custodian_id:P.karim})),'23503:expense_reversal_no_shift');
+  await refused(o,ok,'the money has no drawer to go back into, when no other shop is named (198)',()=>back('head',of(E.cash,{custodian_id:P.karim})),'23503:expense_reversal_no_shift');
   await act('karim','OPEN','karim',100,MAIN);await refused(o,ok,'nor into a drawer of another shop',()=>back('head',of(E.cash,{custodian_id:P.karim})),'23503:expense_reversal_no_shift');await act('boss','CLOSE','karim',100,MAIN);
 });
 
@@ -157,7 +157,7 @@ await test('PCL-11',async(o,ok)=>{
       (SELECT trim_scale(sum(v.amount))::text FROM fin.expense_voucher v WHERE NOT EXISTS (SELECT FROM fin.expense_reversal r WHERE r.expense_voucher_id=v.id)) stands`;
   ok(z.net==='0'&&z.closed===9&&z.loose===0,'all books balance; no closed shop has a difference outside them');ok(await F.balance(ACC.RENT)===z.stands,'the expense account holds exactly the vouchers that stand | '+z.stands);
 });
-notRun('PCL-12','Not built in r1: cash of a closed shop that comes back (its drawers are gone); closing a shop while other money matters of it are open (unpaid bills, stock on the shelf); a list of the differences that stop the closing; a list of the expenses of a closed shop for whoever has only the right at the legal entity; the difference of a shop whose scope was replaced.',
-  ['a ruling where the cash of a closed shop goes','a card for the money matters of a shop that closes','a screen card of C10-CONNECT','Operational Activation']);
+notRun('PCL-12','Not built in r1: closing a shop while other money matters of it are open (unpaid bills, stock on the shelf); a list of the differences that stop the closing; a list of the expenses of a closed shop for whoever has only the right at the legal entity; the difference of a shop whose scope was replaced.',
+  ['a card for the money matters of a shop that closes','a screen card of C10-CONNECT','Operational Activation']);
 
 await finish('b04_pcl_postgres');
