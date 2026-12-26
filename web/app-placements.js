@@ -224,7 +224,7 @@ export const APP_FIELD_WORDS = Object.freeze({
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase', {
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase WithdrawPurchaseSlip', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
     b04_resolve_invoice_match: ['supplier_invoices'],

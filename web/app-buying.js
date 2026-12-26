@@ -1663,6 +1663,7 @@ export function deskPage(ctx) {
       // A slip typed wrongly, before it bought anything. Nothing moves, so nobody else is asked; the reason stays readable and the number is free again.
       const wrong=draft.out ? state.book.slips.find(x=>x.slip_id===draft.out && x.can_withdraw===true) : null;
       if (wrong && on('withdraw_purchase_slip')) return wrap(el('div',{className:'ap-card'},facts(slipFacts(wrong))),el('p',{className:'ap-lead',text:t('ap.slip.why')}),
+        openRequests(state.book.requests,'purchase').some(x=>x.purchase.slip_id===wrong.slip_id) ? el('p',{className:'ap-note',text:t('ap.slip.asked')}) : null,
         field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,autocomplete:'off',value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
         submit('ap.slip.do',()=>{
           const reason=draft.reason?.trim();

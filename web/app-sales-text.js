@@ -388,6 +388,7 @@ export default {
 "ap.slip.out":["ভুল হলে বাদ দিন",0,"Take out"],
 "ap.slip.do":["এই রসিদ বাদ দিন","এই slip বাদ দিন","Take out this slip"],
 "ap.slip.why":["ভুল লেখা রসিদের জন্য। এতে মাল বা টাকা নড়ে না। এটা আর ফেরানো যায় না: ঠিক রসিদ নতুন করে তুলুন, নম্বরটা আবার ব্যবহার করা যাবে।","ভুল লেখা slip-এর জন্য। এতে মাল বা টাকা নড়ে না। এটা আর ফেরানো যায় না: ঠিক slip নতুন করে তুলুন, number-টা আবার ব্যবহার করা যাবে।","For a slip that was typed wrongly. No goods and no money move. It cannot be undone: type the right slip again, its number is free."],
+"ap.slip.asked":["এই কেনার অনুমোদন চাওয়া আছে। রসিদ বাদ দিলে সেই অনুরোধও বাতিল হবে।","এই কেনার approval চাওয়া আছে। Slip বাদ দিলে সেই request-ও বাতিল হবে।","Approval was asked for this purchase. When the slip goes, that request goes with it."],
 "ap.slip.done":["রসিদ বাদ দেওয়া হয়েছে।","Slip বাদ দেওয়া হয়েছে।","The slip is taken out."],
 "ap.slip.gone":["বাদ দেওয়া রসিদ","বাদ দেওয়া slip","Slips taken out"],
 "ap.no.slipUsed":["এই রসিদে মাল কেনা হয়ে গেছে, তাই এটা থাকবে।","এই slip-এ মাল কেনা হয়ে গেছে, তাই এটা থাকবে।","Goods were already bought with this slip, so it stays."],
