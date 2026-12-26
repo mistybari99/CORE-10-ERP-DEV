@@ -704,6 +704,10 @@ export function deskPage(ctx) {
     state.loading=false;
     if (active()) draw();
   }
+  // The server's time, by its last answer. A paper from a phone whose clock runs minutes ahead would be refused, for it may not come from the future. The
+  // answer says whole seconds, so this never runs ahead of the server.
+  const heard=at=>{ const time=Date.parse(at); if (time) state.skew=time-Date.now(); };
+  const clock=()=>Date.now()+(state.skew ?? 0);
   // The same confirmed step keeps its key and its times until the server answers, so sending again never does it twice.
   const once=(name,make)=>state.once[name] ??= make();
   async function send(op,input,scope_id=ws.scope_id) {
@@ -713,7 +717,7 @@ export function deskPage(ctx) {
     if (attempt.result!=='ap.saved') throw {sent:true,reply};
     return reply.body.receipt;
   }
-  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,undefined,ctx.signal);
+  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,heard,ctx.signal);
   const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
   const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
@@ -725,24 +729,24 @@ export function deskPage(ctx) {
     input.value=code(text);
     input.setSelectionRange(at,at);
   }});
-  const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(Date.now()+fallback),
+  const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(clock()+fallback),
     oninput:e=>{ draft[id]=e.target.value; draft[id+'Set']=true; }});
   const until=()=>field('until',t('ws.field.valid_until')+' · '+t('ap.dhaka'),moment('until',86400000));
   const instantOf=id=>{
     const at=dhakaInstant(draft[id] ?? '');
     return at ? at.toISOString() : null;
   };
-  const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>Date.now() ? at : null; };
+  const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>clock() ? at : null; };
   const submit=(text,run)=>el('button',{type:'button',className:'ap-button ap-buy-send',text:t(text),disabled:offline(),onclick:run});
   const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
   const done=(word,receipt,...rest)=>(state.told=true,wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
     receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest));
   // Who decides next. The request and its two reviewers live in the approvals list.
   // An approval has an end. After it the server still says APPROVED but refuses the work, so the page looks at the end itself.
-  const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=Date.now()+(state.skew ?? 0);
+  const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=clock();
   // The place the server keeps for a document lasts one hour. After it a new one is opened, or every further try would be refused.
   const placeFor=step=>{
-    if (step.expires && Date.parse(step.expires)<=Date.now()+5000) { delete step.intent; delete step.expires; }
+    if (step.expires && Date.parse(step.expires)<=clock()+5000) { delete step.intent; delete step.expires; }
     return step;
   };
   const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
@@ -822,7 +826,7 @@ export function deskPage(ctx) {
       if (!entity) return;
       state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       state.book=await ask('account_roles',{entity_id:entity},state.scope);
-      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      heard(state.book.as_of);
       if (!Array.isArray(state.book.rows) || !Array.isArray(state.book.accounts) || !Array.isArray(state.book.businesses)) throw Error();
     },
     view() {
@@ -850,7 +854,7 @@ export function deskPage(ctx) {
       // Changing an account that is already there needs other people. The request and its approval stay on this page.
       const change=!!(now || draft.forBusiness && row(draft.role,null));
       const asked=(state.book.requests ?? []).find(x=>x.role_key===draft.role && (x.business_id ?? null)===(draft.forBusiness || null));
-      const inTime=asked && Date.parse(asked.effective_from)>Date.now()+state.skew;
+      const inTime=asked && Date.parse(asked.effective_from)>clock();
       const who=field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
         el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
         businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id}))));
@@ -876,7 +880,7 @@ export function deskPage(ctx) {
         change ? field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})) : null,
         choices.length && (!change || on('request_account_role_change')) ? submit(change ? 'ap.desk.ask' : 'ap.desk.save',()=>{
           if (!draft.account) return say('ap.choose');
-          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(Date.now()+state.skew-1000).toISOString()) : later('from');
+          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(clock()-1000).toISOString()) : later('from');
           if (!from) return say('ap.desk.fromRule');
           const input={entity_id:state.entity,...(draft.forBusiness?{business_id:draft.forBusiness}:{}),role_key:draft.role,
             account_id:draft.account==='default'?null:draft.account,expected_revision:Number(now?.revision ?? 0),effective_from:from};
@@ -885,7 +889,7 @@ export function deskPage(ctx) {
             if (!reason) return say('ap.desk.changeReason');
             // The change has to be carried out before it starts, so the approval ends then; a week at most.
             const body=once(JSON.stringify([input,reason]),()=>({...input,reason,
-              valid_until:new Date(Math.min(Date.parse(from),Date.now()+604800000)).toISOString()}));
+              valid_until:new Date(Math.min(Date.parse(from),clock()+604800000)).toISOString()}));
             return void work(async()=>{ await send('request_account_role_change',body); state.once={}; Object.assign(draft,{reason:'',account:''}); await roles.load(); });
           }
           void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
@@ -1096,8 +1100,8 @@ export function deskPage(ctx) {
       if (!places.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
       const build=()=>{
         // The field has minutes only. Untouched it means now: a cut minute would lie before an order given seconds ago.
-        const at=draft.actualSet ? instantOf('actual') : new Date(Date.now()-2000).toISOString();
-        if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
+        const at=draft.actualSet ? instantOf('actual') : new Date(clock()-2000).toISOString();
+        if (!at || Date.parse(at)>clock()) return say('ap.no.future');
         if (!draft.note && !validNoteNumber(draft.noteNo)) return say('ap.desk.noteRule');
         const used=draft.lines.filter(x=>x.qty);
         if (!used.length) return say('ap.desk.qtyNone');
@@ -1112,8 +1116,8 @@ export function deskPage(ctx) {
         if (draft.note) return draft.note;
         const note_no=draft.noteNo, stampNote=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
         placeFor(stampNote);
-        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(Date.now()+3600000).toISOString()},state.scope)).intent_id;
-        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(Date.now()-5000).toISOString()},state.scope);
+        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(clock()+3600000).toISOString()},state.scope)).intent_id;
+        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(clock()-5000).toISOString()},state.scope);
         return draft.note=artifact_id;
       };
       if (state.review) {
@@ -1367,8 +1371,8 @@ export function deskPage(ctx) {
   // The bank's document, kept by the server once. The step remembers its place, so a second press after a lost answer names the same one.
   async function keepAdvice(step,known,scope) {
     placeFor(step);
-    step.intent ??= (await send('open_bank_advice',{...known,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-    return (await send('register_bank_advice',{...known,intent_id:step.intent,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope)).artifact_id;
+    step.intent ??= (await send('open_bank_advice',{...known,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+    return (await send('register_bank_advice',{...known,intent_id:step.intent,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope)).artifact_id;
   }
   const bank={
     async load() {
@@ -1522,7 +1526,7 @@ export function deskPage(ctx) {
             if (!validNoteNumber(draft.ref)) return say('ap.desk.refRule');
             if (!validMoney(draft.amount)) return say('ap.desk.amountRule');
             if (!at) return say('ap.desk.paidAtRule');
-            if (at.getTime()>Date.now()) return say('ap.no.future');
+            if (at.getTime()>clock()) return say('ap.no.future');
           }
           const known=paper ? factsOf(paper) : {bank_account_id:draft.bank,external_ref:draft.ref,amount:draft.amount,currency,actual_at:at.toISOString()};
           const used=mine.filter(x=>split[x.open_item_id]);
@@ -1666,8 +1670,8 @@ export function deskPage(ctx) {
             if (!total) return say('ap.no.rounding');
             if (whole(total)!==whole(slip.total)) return say('ap.no.slipTotal');
             // The field has minutes only. Untouched it means now.
-            const at=draft.boughtSet ? instantOf('bought') : new Date(Date.now()-2000).toISOString();
-            if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
+            const at=draft.boughtSet ? instantOf('bought') : new Date(clock()-2000).toISOString();
+            if (!at || Date.parse(at)>clock()) return say('ap.no.future');
             if (!later('until')) return say('ap.desk.untilRule');
             const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place}));
             const body=once(JSON.stringify([slip.slip_id,goods,draft.boughtSet && at,later('until')]),()=>({supplier_id:slip.supplier_id,slip_id:slip.slip_id,bought_at:at,lines:goods,valid_until:later('until')}));
@@ -1700,8 +1704,8 @@ export function deskPage(ctx) {
               const scope=await scopeOf('SITE',site);
               if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
               const step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
-              step.intent ??= (await send('open_purchase_slip',{...said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-              const {artifact_id}=await send('register_purchase_slip',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope);
+              step.intent ??= (await send('open_purchase_slip',{...said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+              const {artifact_id}=await send('register_purchase_slip',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope);
               // Who buys goes on with this slip. Who only took it in is told that it is saved.
               state.draft=state.buyer ? {slip:artifact_id} : {saved:true,site};
               state.once={};
@@ -1748,9 +1752,9 @@ export function deskPage(ctx) {
       if (known) return known.sheet_id;
       const said={sheet_kind:kind,sheet_no:draft.sheetNo}, id=JSON.stringify([site,said]);
       const step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
-      step.intent ??= (await send('open_stock_sheet',{...said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-      const {artifact_id}=await send('register_stock_sheet',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope);
-      state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date().toISOString()});
+      step.intent ??= (await send('open_stock_sheet',{...said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+      const {artifact_id}=await send('register_stock_sheet',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(clock()-5000).toISOString()},scope);
+      state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date(clock()).toISOString()});
       return draft.sheet=artifact_id;
     }};
   // The goods the server knows at one place, all pages of it.
@@ -1770,8 +1774,8 @@ export function deskPage(ctx) {
   const amountOf=(qty,unit)=>digits(qty)+' '+unitName(unit);
   const momentOf=(id,from)=>{
     // The field has minutes only. Untouched it means now, or the moment the page gives.
-    const at=draft[id+'Set'] ? instantOf(id) : new Date(from ?? Date.now()-2000).toISOString();
-    return at && Date.parse(at)<=Date.now() ? at : null;
+    const at=draft[id+'Set'] ? instantOf(id) : new Date(from ?? clock()-2000).toISOString();
+    return at && Date.parse(at)<=clock() ? at : null;
   };
   // Work at one site, asked and read at that site: who counts there must not be told what the books hold, whatever else they may do.
   const floor={
@@ -1844,7 +1848,7 @@ export function deskPage(ctx) {
       if (!on('b04_record_count')) return wrap(t('ap.denied'));
       if (!state.shelf?.length) return wrap(floor.head(),again());
       // The count begins when the goods are shown. Whatever moves from then on makes the server ask for a new one.
-      draft.from ??= Date.now()-2000;
+      draft.from ??= clock()-2000;
       const seen=draft.seen ??= {}, entry=x=>seen[x.account_id] ??= {unit:x.base_uom_id};
       const filled=state.shelf.filter(x=>seen[x.account_id]?.qty), blank=state.shelf.length-filled.length;
       const unitOf=x=>x.units.find(u=>u.uom_id===entry(x).unit)?.unit;
@@ -1859,7 +1863,7 @@ export function deskPage(ctx) {
             if (/COUNT_STOCK_MOVED/.test(error?.reply?.body?.reason)) {
               state.review=null;
               for (const x of ['seen','counted','countedSet']) delete draft[x];
-              draft.from=Date.now();
+              draft.from=clock();
             }
             throw error;
           }
@@ -2070,8 +2074,8 @@ export function deskPage(ctx) {
   const RIGHTS={paper:['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'],proof:['RecordEvidence'],ask:['RegisterRuleDefinition'],start:['RegisterRuleDefinition']};
   const method={
     async load() {
-      const {rows}=await ctx.read(ws,'method_definitions',{},date=>{ const at=Date.parse(date); if (at) state.skew=at-Date.now(); },ctx.signal);
-      state.now=ruleStep(rows,Date.now()+(state.skew ?? 0));
+      const {rows}=await ask('method_definitions');
+      state.now=ruleStep(rows,clock());
       const needs=RIGHTS[state.now.step], own=state.now.step==='start' || state.now.step==='answer';
       state.may=!needs || !on('request_method_definition') || catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
         : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
@@ -2082,7 +2086,7 @@ export function deskPage(ctx) {
     },
     view() {
       const {schema,paper,proof,last,yes,request,rule,release,has:did,step}=state.now;
-      const time=at=>stamp(at)+' · '+t('ap.dhaka'), server=ms=>new Date(Date.now()+(state.skew ?? 0)+ms).toISOString();
+      const time=at=>stamp(at)+' · '+t('ap.dhaka'), server=ms=>new Date(clock()+ms).toISOString();
       const again=button('ap.again',()=>void work(()=>method.load()));
       const head=[el('p',{className:'ap-lead',text:t('ap.method.lead')}),facts([['ap.method.rule',t('ap.method.average')]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
@@ -2300,8 +2304,8 @@ export function deskPage(ctx) {
                 try { step.said.bank_evidence_id ??= bankDoc?.bank_evidence_id ?? (advice.kept ??= await keepAdvice(advice.step,advice.facts,await scopeOf('ENTITY',entity) ?? ws.scope_id)); }
                 catch (error) { if (error?.reply?.status===403) error.word='ap.cost.bankWho'; throw error; }
               }
-              step.intent ??= (await send('open_expense_voucher',{...step.said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
-              const {artifact_id}=await send('register_expense_voucher',{intent_id:step.intent,...step.said,captured_at:step.at ??= new Date(Date.now()-1000).toISOString()},scope);
+              step.intent ??= (await send('open_expense_voucher',{...step.said,expires_at:step.expires ??= new Date(clock()+3600000).toISOString()},scope)).intent_id;
+              const {artifact_id}=await send('register_expense_voucher',{intent_id:step.intent,...step.said,captured_at:step.at ??= new Date(clock()-1000).toISOString()},scope);
               state.draft={site:draft.site,voucher:artifact_id,kept:true};
               state.once={};
               await cost.load();
@@ -2323,9 +2327,9 @@ export function deskPage(ctx) {
     goods:place=>state.book.goods.filter(x=>x.units?.length && !x.opened?.includes(place?.site_id)),
     // Written once for one list. After a lost answer the same paper, times and names go again, so nothing is stored twice.
     async keep(rows) {
-      const {book}=state, id=JSON.stringify(rows), scope=book.scope_id, moment=ms=>new Date(Date.now()+ms).toISOString().replace(/\.\d+Z$/,'Z');
+      const {book}=state, id=JSON.stringify(rows), scope=book.scope_id, moment=ms=>new Date(clock()+ms).toISOString().replace(/\.\d+Z$/,'Z');
       const step=placeFor(state.once.sheet?.id===id ? state.once.sheet : state.once.sheet={id,name:crypto.randomUUID(),shelf:crypto.randomUUID(),form:crypto.randomUUID(),
-        at:new Date(Date.now()-2000).toISOString(),taken:moment(-2000)});
+        at:new Date(clock()).toISOString(),taken:moment(0)});
       const bytes=new TextEncoder().encode(JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock, written by hand (NOT OPERATIONAL)',
         header:SHEET_COLUMNS.map(([column,kind])=>({column,kind})),rows}));
       const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');

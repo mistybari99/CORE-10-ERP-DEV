@@ -12828,7 +12828,7 @@
   "ap.open.how": {"type": "label", "terms": [], "EN": "How do you write the price", "BN": "দাম কীভাবে লিখবেন", "ENG_BNG": "দাম কীভাবে লিখবেন"},
   "ap.open.one": {"type": "label", "terms": [], "EN": "Price of one {unit}", "BN": "প্রতি {unit} কত", "ENG_BNG": "প্রতি {unit} কত", "params": {"unit": "text"}},
   "ap.open.all": {"type": "label", "terms": [], "EN": "Worth of all of it", "BN": "সব মিলিয়ে কত", "ENG_BNG": "সব মিলিয়ে কত"},
-  "ap.open.line": {"type": "label", "terms": [], "EN": "Product {n}: {what}", "BN": "পণ্য {n}: {what}", "ENG_BNG": "Product {n}: {what}", "params": {"n": "text", "what": "text"}},
+  "ap.open.line": {"type": "label", "terms": [], "EN": "Item {n}: {what}", "BN": "আইটেম {n}: {what}", "ENG_BNG": "Item {n}: {what}", "params": {"n": "text", "what": "text"}},
   "ap.open.pick": {"type": "label", "terms": [], "EN": "Choose the place and the product from the list.", "BN": "কোথায় আছে আর কী মাল, তালিকা থেকে বাছুন।", "ENG_BNG": "কোথায় আছে আর কী মাল, list থেকে বাছুন।"},
   "ap.open.priceRule": {"type": "label", "terms": [], "EN": "Enter a price above zero.", "BN": "শূন্যের বেশি দাম লিখুন।", "ENG_BNG": "শূন্যের বেশি দাম লিখুন।"},
   "ap.open.sumRule": {"type": "label", "terms": [], "EN": "This price does not give a whole sum. Choose \"Worth of all of it\" and write the sum.", "BN": "এই দামে মোট টাকা মেলে না। \"সব মিলিয়ে কত\" বেছে মোট টাকাটা লিখুন।", "ENG_BNG": "এই দামে মোট টাকা মেলে না। \"সব মিলিয়ে কত\" বেছে মোট টাকাটা লিখুন।"},

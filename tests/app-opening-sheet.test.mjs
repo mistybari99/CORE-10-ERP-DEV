@@ -1,8 +1,15 @@
 // Center H-21.38 (1), (5), (6): the first stock is written by hand. A person says which product, where, how much and what it is worth; the
 // app makes the paper, its digest and the three commands. No code, file or digest is ever asked for. Synthetic data only.
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
 import test from 'node:test';
 
+test('the working pages take the time from the server, not from the phone',()=>{
+  const page=readFileSync(new URL('../web/app-buying.js',import.meta.url),'utf8');
+  assert.equal(page.split('Date.now()').length-1,2,'only heard() and clock() read the clock of the device');
+  assert.ok(!page.includes('new Date()'));
+});
 test('a person writes the opening stock line by line; the app makes the paper once, sends it once, and says who is next',()=>{
   execFileSync('python3',['-c',String.raw`
 import base64,hashlib,json,os,re
@@ -16,8 +23,10 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r"""async([lang,closed])=>{
+SCRIPT=r"""async([lang,closed,fast])=>{
   const {mountApp}=await import('/app-main.js');
+  const real=Date;      // the server's clock; the phone's may run ahead of it
+  if (fast) window.Date=class extends real { constructor(...a) { a.length?super(...a):super(real.now()+fast); } static now() { return real.now()+fast; } };
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,B,S,S2,L,L2,F,G]=[1,2,3,4,5,6,7,8,9].map(u);
   const goods=[{item_id:F,item_code:'RM-FLOUR',item_label:'Demo flour',units:[{code:'kg',decimals:3},{code:'bag',decimals:0}],opened:[]},
@@ -37,17 +46,18 @@ SCRIPT=r"""async([lang,closed])=>{
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile(lang);
   const post=async(op,{input,scope_id,idempotency_key})=>{
-    const date=new Date().toUTCString();
+    const date=new real().toUTCString();
     if (op==='catalog') return {status:200,date,body:{configuration_settings:[],ops:{...Object.fromEntries(reads.filter(x=>!world.closed.includes(x)).map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),
       ...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',action,outcome:'SUPPORTED'}]))},
       screens:{business:{ops:['pause_site'],authority:['PauseSite']},openings:{ops:['request_opening_approval','approve_opening'],authority:['ApproveOpening']},evidence:{ops:['open_evidence_intent'],authority:['OpenEvidenceIntent']},
         opening_evidence:{ops:['register_opening_source_evidence'],authority:['RegisterOpeningSourceEvidence']},opening_staging:{ops:['stage_opening_r1'],authority:['StageOpeningR1']}},explore:{ops:{}}}};
-    if (op==='opening_sheet') return world.sheet.status ? {date,...world.sheet} : {status:200,date,body:{as_of:new Date().toISOString(),business_id:input.business_id,...world.sheet}};
-    if (op==='business_home') return {status:200,date,body:{as_of:new Date().toISOString(),business_id:input.business_id,figures:null,
+    if (op==='opening_sheet') return world.sheet.status ? {date,...world.sheet} : {status:200,date,body:{as_of:new real().toISOString(),business_id:input.business_id,...world.sheet}};
+    if (op==='business_home') return {status:200,date,body:{as_of:new real().toISOString(),business_id:input.business_id,figures:null,
       steps:[{no:2,key:'opening',state:'YOURS',task:'STAGE',op:'stage_opening_r1',waits_on:[]}]}};
     if (op==='opening_plan') return {status:200,date,body:{state:'READY',batch_id:input.batch_id,entity_label:'Synthetic company',as_of:world.batches.find(x=>x.id===input.batch_id).as_of,currency:'BDT',total:'9720',staged_by_me:true,approval:null,rows:[]}};
     if (commands[op]) {
       sent.push({op,input,scope_id,key:idempotency_key});
+      if (Date.parse(input.captured_at ?? input.as_of)>real.now()) return {status:422,date,body:{code:'invalid',reason:'evidence_artifact_capture_time_invalid'}};
       if (world.refuse?.[0]===op) { const reason=world.refuse[1]; world.refuse=null; return {status:409,date,body:{code:'held',reason}}; }
       if (op==='stage_opening_r1') world.batches.push({kind:'BATCH',id:u(world.batches.length+1),as_of:input.as_of,state:'VALIDATED',row_count:2});
       if (world.lose===op) { world.lose=null; throw Error('connection lost'); }
@@ -59,13 +69,13 @@ SCRIPT=r"""async([lang,closed])=>{
 }"""
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    def seat(lang,width=390,closed=()):
+    def seat(lang,width=390,closed=(),fast=0):
         page=browser.new_context(viewport=dict(width=width,height=844),reduced_motion='reduce',device_scale_factor=2 if shots else 1).new_page()
         page.set_default_timeout(10000)
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.route('**/*',serve)
         page.goto(root+'/o')
-        page.evaluate(SCRIPT,[lang,list(closed)])
+        page.evaluate(SCRIPT,[lang,list(closed),fast])
         return page
     errors=[]
     root='https://screen.invalid/#'
@@ -123,6 +133,12 @@ with sync_playwright() as p:
     expect(f(1,'item').locator('option')).to_have_count(2)
     expect(f(1,'item')).to_have_value('')
     f(1,'place').select_option(ids['L']); f(1,'item').select_option(ids['F'])
+    # Another product starts with its own unit, and there is no total while a line has no price.
+    f(1,'unit').select_option('bag'); f(1,'item').select_option(ids['G'])
+    expect(f(1,'unit')).to_have_count(0)
+    expect(form.locator('label[for="open-1-qty"]')).to_contain_text(words['ap.unit.kg'][language] if 'ap.unit.kg' in words else 'কেজি')
+    expect(form.locator('.ap-desk-sum')).to_contain_text('—')
+    f(1,'item').select_option(ids['F'])
     f(1,'qty').fill('2'); f(1,'price').fill('5')
     send.click()
     expect(page.get_by_role('alert')).to_contain_text(said('ap.open.twice'))
@@ -205,14 +221,15 @@ with sync_playwright() as p:
     # One place: it is not asked for. Accounts missing without a reason: not shown as a page to fill in.
     world(goods=keep['goods'],places=keep['places'][:1]); expect(f(0,'place')).to_have_count(0); expect(f(0,'item')).to_be_visible()
     world(accounts=None); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)
-    world(accounts=keep['accounts'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.denied'))
+    world(accounts=keep['accounts'],business_id=ids['S']); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)      # the answer is about another business
+    world(business_id=ids['B'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.denied'))
 
     # Pausing a shop asks for a stored record. Without any the form says so at once and cannot be sent.
     go('#/b/'+ids['B']+'/s/'+ids['S']+'/setup/S04/f/pause_site')
     pause=page.locator('form.ap-form')
     expect(pause).to_contain_text(said('ap.noRecord'))
     expect(pause.locator('button[type=submit]')).to_be_disabled()
-    page.evaluate(SCRIPT.replace('papers:[],',"papers:[{kind:'EVIDENCE',id:G,label:'Synthetic count',state:'ACCEPTED',created_at:'2026-12-01T00:00:00Z'}],"),['BN',[]])
+    page.evaluate(SCRIPT.replace('papers:[],',"papers:[{kind:'EVIDENCE',id:G,label:'Synthetic count',state:'ACCEPTED',created_at:'2026-12-01T00:00:00Z'}],"),['BN',[],0])
     expect(pause.locator('button[type=submit]')).to_be_enabled()
     expect(pause).not_to_contain_text(said('ap.noRecord'))
     # Without this read the page for a prepared file is offered, as before.
@@ -220,8 +237,8 @@ with sync_playwright() as p:
     go('#/b/'+ids['B']+'/opening/B12/f/opening_plan')
     expect(form.get_by_role('link',name=said('ap.read.stage_opening_r1'))).to_be_visible()
     expect(form.get_by_role('link',name=said('ap.read.opening_sheet'))).to_have_count(0)
-    for lang in ('ENG_BNG','EN'):
-        page=seat(lang); language=lang; form=page.locator('.ap-desk'); f=lambda i,name: page.locator(f'#open-{i}-{name}')
+    for lang,fast in (('ENG_BNG',0),('EN',240000)):
+        page=seat(lang,fast=fast); language=lang; form=page.locator('.ap-desk'); f=lambda i,name: page.locator(f'#open-{i}-{name}')
         go('#/b/'+ids['B']+'/opening/B12/f/opening_plan')
         form.get_by_role('link',name=said('ap.read.opening_sheet')).click()
         f(0,'place').select_option(ids['L']); f(0,'item').select_option(ids['F']); f(0,'unit').select_option('bag')
@@ -231,6 +248,8 @@ with sync_playwright() as p:
         expect(form).to_contain_text(said('ap.open.check'))
         if lang=='EN': assert not re.search('[\u0980-\u09e5]',form.inner_text().replace('৳','')),form.inner_text()
         fits()
+        page.locator('.ap-buy-send').click()
+        expect(form).to_contain_text(said('ap.open.saved'))
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit',env:process.env});

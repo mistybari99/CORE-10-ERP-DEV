@@ -22,6 +22,7 @@ if (process.argv.length===2 && NEEDED.every(op=>CONSOLE_OPS[op])) {
     execFileSync('python3',['-c',String.raw`
 import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
+from email.utils import formatdate
 from playwright.sync_api import sync_playwright,expect
 sys.path.insert(0,'ui/tests')
 import run_pg
@@ -44,6 +45,8 @@ def journey(browser,info,server):
         page.on('pageerror',lambda e:errors.append(role+': '+str(e)))
         page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
         page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        # Every phone here runs three minutes ahead. The papers must still carry the server's time, or the server refuses them.
+        page.add_init_script("(D=>{ window.trueNow=()=>D.now(); window.Date=class extends D{ constructor(...a){ a.length?super(...a):super(D.now()+180000); } static now(){ return D.now()+180000; } }; })(Date)")
         page.goto(origin+'/#/o')
         return page
     def shot(page,name):
@@ -67,7 +70,7 @@ def journey(browser,info,server):
             answer=route.fetch(); body=answer.json(); body['ops']['opening_sheet']=dict(kind='read',outcome='SUPPORTED')
             route.fulfill(response=answer,json=body)
         page.route(api+'catalog',catalog)
-        page.route(api+'opening_sheet',lambda route:route.fulfill(json=info['opening']))
+        page.route(api+'opening_sheet',lambda route:route.fulfill(json=info['opening'],headers=dict(date=formatdate(usegmt=True))))
         page.reload()
     page.goto(origin+'/#/b/'+business+'/opening/B12/f/opening_sheet')
     page.locator('#open-0-item').select_option(info['item'])
@@ -220,7 +223,7 @@ def journey(browser,info,server):
 
     # B19: a bill with another price is kept, and a second person sets it aside. Two bills that agree are in the books.
     page=person('clerk')
-    today=page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,10)")
+    today=page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,10)")
     def bill(number,qty,price,answer):
         page.goto(origin+'/#/o')
         page.goto(origin+'/#/b/'+business+'/buying/B19/f/b04_match_supplier_invoice')
@@ -274,13 +277,13 @@ def journey(browser,info,server):
 
     # B41: 460.5 left the bank: 360 for the first bill, the rest is an advance.
     page=person('payer')
-    page.wait_for_timeout(max(0,60000-page.evaluate('Date.now()%60000'))+500)      # the paper says the minute, and the bill comes first
+    page.wait_for_timeout(max(0,60000-page.evaluate('trueNow()%60000'))+500)      # the paper says the minute, and the bill comes first
     page.goto(origin+'/#/b/'+business+'/money/B41/f/b04_record_manual_bank_tender')
     page.get_by_role('button',name='Synthetic mill').click()
     page.locator('#bank').select_option(index=1)
     page.locator('#bankRef').fill('TXN-1')
     page.locator('#amount').fill('460.5')
-    page.locator('#paidAt').fill(page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,16)"))
+    page.locator('#paidAt').fill(page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,16)"))
     first=page.locator('.ap-desk fieldset').filter(has_text='INV-১')
     first.get_by_role('button',name=w('ap.desk.payAll')).click()
     tap(page,'ap.desk.reviewReceipt')
@@ -372,7 +375,7 @@ def journey(browser,info,server):
         page.locator('#bank').select_option(index=1)
         page.locator('#bankRef').fill('TXN-2')
         page.locator('#amount').fill('30')
-        page.locator('#paidAt').fill(page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,16)"))
+        page.locator('#paidAt').fill(page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,16)"))
         page.locator('#shop').select_option(info['site'])
         tap(page,'ap.desk.reviewReceipt')
         tap(page,'ap.desk.ask')

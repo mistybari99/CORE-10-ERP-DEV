@@ -194,7 +194,7 @@ export default {
 "ap.open.how":["দাম কীভাবে লিখবেন",0,"How do you write the price"],
 "ap.open.one":["প্রতি {unit} কত",0,"Price of one {unit}",{"params":{"unit":"text"}}],
 "ap.open.all":["সব মিলিয়ে কত",0,"Worth of all of it"],
-"ap.open.line":["পণ্য {n}: {what}",2,"Product {n}: {what}",{"params":{"n":"text","what":"text"}}],
+"ap.open.line":["আইটেম {n}: {what}",2,"Item {n}: {what}",{"params":{"n":"text","what":"text"}}],
 "ap.open.pick":["কোথায় আছে আর কী মাল, তালিকা থেকে বাছুন।","কোথায় আছে আর কী মাল, list থেকে বাছুন।","Choose the place and the product from the list."],
 "ap.open.priceRule":["শূন্যের বেশি দাম লিখুন।",0,"Enter a price above zero."],
 "ap.open.sumRule":["এই দামে মোট টাকা মেলে না। \"সব মিলিয়ে কত\" বেছে মোট টাকাটা লিখুন।",0,"This price does not give a whole sum. Choose \"Worth of all of it\" and write the sum."],
