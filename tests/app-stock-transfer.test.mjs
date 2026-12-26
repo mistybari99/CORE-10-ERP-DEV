@@ -157,6 +157,9 @@ async function exercise(socketDir,database) {
     const F=items['Synthetic flour'],G=items['Synthetic sugar'],goods=(item_id,qty,uom_id=kg)=>({item_id,uom_id,qty}),arrived=(l,qty,uom_id=kg)=>({source_line_id:l.source_line_id,item_id:l.item_id,uom_id,qty});
 
     // ======================================================================== before anything was sent: places, papers and what the books need
+    // a safe is a place for cash: no goods go in or out of it (K-205 (2)). FIXTURE: a copy of the store under another name and kind
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.location SELECT (jsonb_populate_record(l,jsonb_build_object('id',${randomUUID()}::text,'location_code','SAFE-1','kind','SAFE'))).* FROM org.location l WHERE l.id=${one.place}`;});
     const empty=await list('sender');
     assert.deepEqual([empty.transfers,empty.next_after,empty.sheets,empty.more_sheets,empty.requests,empty.missing_roles],[[],null,[],false,[],[{business_id:bakery.id,business_label:'Synthetic bakery',role_key:'GOODS_IN_TRANSIT'}]]);
     const spot=(s,code)=>({location_id:s.place,location_code:'STORE-'+code,location_kind:'STORE',site_id:s.id,site_label:'Synthetic '+code,business_id:bakery.id});

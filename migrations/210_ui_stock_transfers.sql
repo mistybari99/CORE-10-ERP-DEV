@@ -451,7 +451,8 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     WITH page AS MATERIALIZED (
         SELECT t.* FROM inv.transfer t WHERE t.tenant_id=p_tenant AND (place.site_id IS NULL OR place.site_id IN (t.from_site_id, t.to_site_id)) AND (place.business_id IS NULL OR t.business_id=place.business_id)
-           AND (p_after IS NULL OR (t.created_at, t.id)<(edge.created_at, edge.id)) AND (p_show IS NULL OR EXISTS (SELECT FROM api._transfer_parts(p_tenant, t.id) p WHERE p.done_qty<p.base_qty))
+           AND (p_after IS NULL OR (t.created_at, t.id)<(edge.created_at, edge.id)) AND (p_show IS NULL OR EXISTS (SELECT FROM inv.transfer_line l WHERE l.tenant_id=p_tenant AND l.parent_id=t.id
+                  AND l.base_qty>coalesce((SELECT sum(x.base_qty) FROM inv.transfer_event_line x WHERE x.tenant_id=p_tenant AND x.transfer_line_id=l.id), 0)))
          ORDER BY t.created_at DESC, t.id DESC LIMIT 101),
     shown AS MATERIALIZED (SELECT p.*, row_number() OVER (ORDER BY p.created_at DESC, p.id DESC) AS n, o.actor_id AS sender FROM page p JOIN ops.occurrence o ON o.tenant_id=p_tenant AND o.id=p.occurrence_id),
     parts AS MATERIALIZED (SELECT t.id AS transfer_id, p.* FROM shown t CROSS JOIN LATERAL api._transfer_parts(p_tenant, t.id) p WHERE t.n<=100),
@@ -474,7 +475,7 @@ BEGIN
     spots AS MATERIALIZED (
         SELECT o.id, o.location_code AS code, s.id AS site_id, s.name, jsonb_build_object('location_id', o.id, 'location_code', o.location_code, 'location_kind', o.kind, 'site_id', s.id, 'site_label', s.name, 'business_id', s.business_id) AS doc
           FROM org.location o JOIN org.site s ON s.tenant_id=p_tenant AND s.id=o.site_id
-         WHERE o.tenant_id=p_tenant AND o.state='ACTIVE' AND o.effective_from<=at AND org.site_state(p_tenant, s.id, at)='ACTIVE' AND (place.business_id IS NULL OR s.business_id=place.business_id)),
+         WHERE o.tenant_id=p_tenant AND o.state='ACTIVE' AND o.kind<>'SAFE' AND o.effective_from<=at AND org.site_state(p_tenant, s.id, at)='ACTIVE' AND (place.business_id IS NULL OR s.business_id=place.business_id)),
     sheets AS MATERIALIZED (
         SELECT v.artifact_id, s.id AS site_id, s.name, f.created_at, d.doc FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
           JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id JOIN org.site s ON s.tenant_id=p_tenant AND s.id=g.site_id CROSS JOIN LATERAL (SELECT convert_from(f.object_bytes, 'UTF8')::jsonb AS doc) d
