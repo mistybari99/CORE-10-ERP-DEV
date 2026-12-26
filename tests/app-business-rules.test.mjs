@@ -248,6 +248,18 @@ with sync_playwright() as p:
     expect(button('ap.desk.changeNow')).to_have_count(0)
     main('ap.desk.save')
 
+    # Nobody changed the rule, but the day it was to start on has passed: that approval is of no use either.
+    page.evaluate("Object.assign(world.asks[0].asked,{expected_revision:world.own['pay.cash_closing_difference_limit/'+ids.B].revision,effective_from:'2030-01-01T04:00:00Z'})")
+    fresh()
+    change(CLOSE)
+    expect(button('ap.desk.changeNow')).to_have_count(1)
+    page.evaluate("world.asks[0].asked.effective_from='2026-12-24T11:00:00Z'")
+    fresh()
+    change(CLOSE)
+    says('ap.no.changed')
+    expect(button('ap.desk.changeNow')).to_have_count(0)
+    main('ap.desk.save')
+
     # For the whole company, yes or no, from a later day.
     page.evaluate('world.asks=[]')
     fresh()
@@ -260,6 +272,20 @@ with sync_playwright() as p:
     says('ap.opt.saved')
     whole=sent('set_business_option')[-1]['input']
     assert whole==dict(entity_id=ids['E'],option_key=PAUSED,mode='VALUE',value='false',reason='Synthetic: no costs',expected_revision=0,effective_from='2035-06-01T04:00:00.000Z'),whole
+    # Looser from a near day: the approval that is asked for ends when the change starts, not a week from now.
+    fresh()
+    change(PAUSED)
+    pick('mode','true')
+    near=page.evaluate("new Date(Date.now()+2*86400000+6*3600000).toISOString().slice(0,16)")      # the clock of Dhaka
+    page.locator('#from').fill(near)
+    page.locator('#reason').fill('Synthetic: one shop')
+    tap('ap.desk.save')
+    main('ap.desk.ask')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    soon=sent('request_business_option')[-1]['input']
+    assert soon['business_id']==ids['B'] and soon['effective_from']==soon['valid_until'],soon
+    page.evaluate('world.asks=[]')
     # Only the company has this one.
     fresh()
     change(BANK)
@@ -284,11 +310,11 @@ with sync_playwright() as p:
 
     # Who decides reads the rule, what counts today and what is asked instead.
     page.evaluate("""()=>{ world.subject={document:{entity_id:ids.E,business_id:ids.B,option_key:'pay.cash_opening_difference_limit',mode:'VALUE',value:'25',reason:'Synthetic: small change',expected_revision:0},
-      option:{option_key:'pay.cash_opening_difference_limit',purpose:'Synthetic (K-000)',value_kind:'AMOUNT',default_value:'0',loosens:'HIGHER',currency:'BDT',value:'0',source:'DEFAULT',as_of:'2026-12-24T10:00:00Z'}}; }""")
+      option:{option_key:'pay.cash_opening_difference_limit',purpose:'Synthetic (K-000)',value_kind:'AMOUNT',default_value:'0',loosens:'HIGHER',currency:'BDT',value:'5',source:'BUSINESS',as_of:'2026-12-24T10:00:00Z'}}; }""")
     subject=lambda n:(page.evaluate("h=>{ location.hash=h; }",'/o'),page.evaluate("h=>{ location.hash=h; }",'/o/approvals/O06/'+ids['T']+'/f/review_subject/'+n))
     subject(ids['REQ'])
     paper=page.locator('.ap-subject')
-    for text in (w('ap.option.'+OPEN),'Bakery','৳০ · '+w('ap.opt.fromStart'),'৳২৫','Synthetic: small change'): expect(paper).to_contain_text(text)
+    for text in (w('ap.option.'+OPEN),'Bakery','৳৫ · '+w('ap.opt.fromBusiness'),'৳২৫','Synthetic: small change'): expect(paper).to_contain_text(text)
     expect(paper).not_to_contain_text(w('ap.desk.unnamed'))
     look('subject')
     # A rule without a name is not passed over in silence.
