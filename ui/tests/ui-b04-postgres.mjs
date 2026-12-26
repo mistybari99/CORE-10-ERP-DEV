@@ -106,6 +106,7 @@ try{
     ok(r2.status===200&&r2.body.receipt?.request_status==='APPROVED','second approval: APPROVED');
     const ap=await approvalRow(id);o.approval=ap;
     ok(ap?.state==='APPROVED'&&ap.used===false&&ap.mine===true&&!!ap.review_id&&ap.action_key==='PublishBudget','listed: approved, unused, mine');
+    ok(ap.entity_id===E&&ap.period_id===PJ&&ap.purpose_key==='ops.synthetic'&&ap.party_id===null,'and what it is for');
     const pub={entity_id:E,period_id:PJ,purpose_key:'ops.synthetic',approved_amount:'500',review_id:ap.review_id};
     const p=await cmd('owner','publish_budget',pub);o.publish=p.body;BUDGET=p.body.receipt?.budget_envelope_id;
     ok(p.status===200&&p.body.status==='COMMITTED'&&p.body.receipt?.version==='1'&&p.body.receipt?.state==='ACTIVE','version 1 ACTIVE');
@@ -127,6 +128,7 @@ try{
     const a=await cmd('owner','request_reserve_approval',{...ask,valid_until:iso(Date.now()+DAY)});o.ask=a.body;
     const id=a.body.receipt?.approval_request_id;ok(a.status===200&&a.body.receipt?.amount==='300','approval asked: 300');
     o.reviews=await reviewBoth(id);ok((await approvalRow(id))?.state==='APPROVED','approved by both');
+    const for_=await approvalRow(id);ok(for_.entity_id===E&&for_.budget_envelope_id===BUDGET&&new Date(for_.expires_at).toISOString()===until,'and which budget, until when');
     const r=await cmd('owner','reserve_headroom',ask);o.reserve=r.body;const C=r.body.receipt?.commitment_id;
     ok(r.status===200&&r.body.status==='COMMITTED'&&!!C,'reserved');
     const t=await rows('owner','treasury');
@@ -150,6 +152,7 @@ try{
     const a=await cmd('owner','request_credit_approval',{...ask,valid_until:iso(Date.now()+DAY)});o.ask=a.body;const id=a.body.receipt?.approval_request_id;
     ok(a.status===200&&a.body.receipt?.amount==='2000','approval asked: 2000 XTS');
     await reviewBoth(id);const ap=await approvalRow(id);ok(ap?.state==='APPROVED','approved by both');
+    ok(ap?.party_id===PID&&new Date(ap.valid_from).toISOString()===ask.valid_from&&ap.valid_to===null&&ap.entity_id===null,'and for whom, from when');
     const p=await cmd('owner','publish_credit_policy',{...ask,review_id:ap?.review_id});o.publish=p.body;
     ok(p.status===200&&p.body.status==='COMMITTED'&&p.body.receipt?.version==='1'&&p.body.receipt?.state==='ACTIVE','credit limit version 1 ACTIVE');
     const cr=(await rows('owner','treasury')).find(r=>r.kind==='CREDIT'&&r.party_id===PID);o.listed=cr;

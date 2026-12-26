@@ -50,6 +50,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   hierarchy:R(),
   // H-21.38: the home of one business: its figures (the Owner), and the seven steps from the first rule to the books with whose turn it is.
   business_home:R({business_id:'uuid'}),
+  // H-21.38: what a shop's first stock is written down with: open places, goods with units, the two account codes; the page writes the codes, a person chooses names.
+  opening_sheet:R({business_id:'uuid'}),
   ...ORGANIZATION_OPS,
   ...MEMBERSHIP_OPS,
   ...TREASURY_OPS,
