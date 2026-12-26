@@ -4092,7 +4092,8 @@
         "251": "B05-SHOP-DAY-ROADS",
         "252": "B04-ENG-RECIPE-DEFAULT",
         "253": "B04-ENG-REVERSAL-DEFAULT",
-        "254": "B04-ENG-PUBLISH-UNIT"
+        "254": "B04-ENG-PUBLISH-UNIT",
+        "255": "B04-ENG-COUNTED-REST"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4507,6 +4508,11 @@
             "from": "UI-TRANSFORMATIONS",
             "to": "UI-PAYMENT-OFF-BILL",
             "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PAYMENT-OFF-BILL",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (6)): a yield whose goods were counted before asks for its approval also when the recipe was followed."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4655,6 +4661,11 @@
             "from": "B04-ENG-TRANSFER",
             "to": "B04-ENG-COUNTED-DELIVERY",
             "reason": "231 (Center K-194 (5)(6)) widens the block of 219: what comes in with a date up to a settled count is refused as well, and a movement older than such a count is not taken back; the counted line of a delivery goes in and out as a pair. Everything 224 decided stays"
+          },
+          {
+            "from": "B04-ENG-COUNTED-DELIVERY",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (6)(7)): the counted lines of 231 also for the lines of a yield (mfg.yield_output_line in, mfg.yield_counted out for exactly its line), and the reversal of a delivery line beside exactly its counted goods (inv.reversal_counted) in the same entry. Everything else is the body of 231."
           }
         ],
         "api.approve_count_adjustment": {
@@ -5264,11 +5275,18 @@
           "to": "UI-MARKET-LOTS",
           "reason": "K-171: goods kept by lot bought at the market from the page; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
-        "api.reverse_stock_movement": {
-          "from": "B04-E8-REVERSAL",
-          "to": "B04-ENG-REVERSAL-DEFAULT",
-          "reason": "253 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
-        }
+        "api.reverse_stock_movement": [
+          {
+            "from": "B04-E8-REVERSAL",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "253 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
+          },
+          {
+            "from": "B04-ENG-REVERSAL-DEFAULT",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (7)): an optional member counted_at in the approved request; a delivery line of before a settled count is taken back beside its counted goods. Without the member everything is as in 253."
+          }
+        ]
       },
       "may_replace": {
         "D": [
@@ -5984,6 +6002,15 @@
         "B04-ENG-REVERSAL-DEFAULT": [
           "api.reverse_stock_movement",
           "pol.default_route_serves"
+        ],
+        "B04-ENG-COUNTED-REST": [
+          "api._post_stock_movement",
+          "api._record_yield_plan",
+          "api._ui_counted_before",
+          "api._ui_production_refusal",
+          "api.record_yield",
+          "api.reverse_stock_movement",
+          "api.ui_b04_effect_basis"
         ]
       },
       "lane_number_map": {
