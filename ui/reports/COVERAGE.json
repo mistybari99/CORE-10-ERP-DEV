@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "8bab1e2381e2c846b391c98f82c957d1de6975f9758874d68e0ff7ec5d18a8c0",
  "inputs": 316,
- "app_places_sha256": "f6546e75985b35f5eab45124b5059c43e44cc3dc28b05efdc1c9ac183031980c",
+ "app_places_sha256": "5e814f5907a75c68cac87897c2c5eba83525a3c3f092a7afb1fbb15e85b034dc",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 310,
-  "covered": 305,
+  "covered": 310,
   "held": 82,
   "gap_functions": 120
  },
@@ -7813,15 +7813,43 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_paid_bills",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.paid_bills",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-off-bill.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_payment_off_bill_approval",
@@ -7831,19 +7859,59 @@
    "action": "ReverseTenderAllocation",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_payment_off_bill_approval"
+     "message": "ap.read.request_payment_off_bill_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.stays",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bill",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.off.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-off-bill.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_reverse_tender_allocation",
@@ -10123,15 +10191,47 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_transformations",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.transformations",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.none",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.past",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_transform_approval",
@@ -10141,19 +10241,83 @@
    "action": "TransformLot",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_transform_approval"
+     "message": "ap.read.request_transform_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.writeLead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.expiry",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.toPlace",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "transform_lot",
@@ -10163,19 +10327,79 @@
    "action": "TransformLot",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:PB3",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.transform_lot",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.transform_lot"
+     "message": "ap.read.transform_lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.new",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.in",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.out",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.lost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.expiry",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.toPlace",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.change",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.change.save",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-change-goods.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_approve_supplier_qualification",
