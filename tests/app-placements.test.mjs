@@ -34,6 +34,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   commit_order:'CommitOrder',request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund',use_customer_advance:'AllocateOpenItem',request_advance_refund_approval:'RecordVerifiedRefund',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',set_sales_settings:'SetSalesSettings',open_return_slip:'OpenEvidenceIntent',register_return_slip:'RegisterSaleReturnEvidence',open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',
   open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',request_operating_expense_approval:'RecordOperatingExpense',
   b04_record_operating_expense:'RecordOperatingExpense',
+  b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
