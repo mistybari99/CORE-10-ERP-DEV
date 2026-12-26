@@ -6,7 +6,8 @@ import {R, C, type OpSpec} from './ops-spec.ts';
 // Every command needs that read: without it nobody can name the rows it takes.
 const M=(action:string,fields:OpSpec['fields']):OpSpec=>({...C(action,fields),requiresReads:['method_definitions']});
 export const METHOD_OPS = {
-  method_definitions:R(),
+  // no action: the valuation of the stock; PublishRecipeBOM: the method of recipes (196, K-209 (4))
+  method_definitions:R({action_key:'key?'}),
   record_release_evidence:M('RecordEvidence',{release_id:'uuid',environment:'key',artifact_id:'uuid',artifact_hash:'hash',test_key:'key',result:['PASS','FAIL']}),
   review_capability_registration:M('ReviewCapabilityRegistration',{registration_digest:'hash',decision:['APPROVE','REJECT'],reason:'text',valid_until:'instant'}),
   // no method registered here depends on another capability: the writer's dependency list is empty and is not offered
