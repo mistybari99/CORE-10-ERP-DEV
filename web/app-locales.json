@@ -14087,6 +14087,8 @@
   "ap.make.whichMade": {"type": "label", "terms": [], "EN": "What was written down", "BN": "যা লেখা হয়েছিল", "ENG_BNG": "যা লেখা হয়েছিল"},
   "ap.make.askedWhy": {"type": "label", "terms": [], "EN": "What came out does not follow the recipe, or something was spoiled. Compare what was taken with what was needed.", "BN": "যা তৈরি হয়েছে তা রেসিপি মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।", "ENG_BNG": "যা তৈরি হয়েছে তা recipe মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।"},
   "ap.job.MAKER": {"type": "label", "terms": [], "EN": "Making goods from recipes", "BN": "রেসিপি দেখে মাল তৈরি", "ENG_BNG": "Recipe দেখে মাল তৈরি"},
-  "ap.job.SENDER": {"type": "label", "terms": [], "EN": "Sending goods to another shop", "BN": "অন্য শাখায় মাল পাঠানো", "ENG_BNG": "অন্য branch-এ মাল পাঠানো"}
+  "ap.job.SENDER": {"type": "label", "terms": [], "EN": "Sending goods to another shop", "BN": "অন্য শাখায় মাল পাঠানো", "ENG_BNG": "অন্য branch-এ মাল পাঠানো"},
+  "ap.job.notDemo": {"type": "label", "terms": [], "EN": "not in the demo", "BN": "ডেমোতে নয়", "ENG_BNG": "demo-তে নয়"},
+  "ap.job.notDemoWhy": {"type": "label", "terms": [], "params": {"jobs": "text"}, "EN": "In the demo this person cannot be given: {jobs}. It would stop the next change of the demo's people.", "BN": "ডেমোতে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে ডেমোর মানুষদের পরের বদল আটকে যায়।", "ENG_BNG": "Demo-তে এই মানুষকে দেওয়া যায় না: {jobs}। দিলে demo-র মানুষদের পরের বদল আটকে যায়।"}
  }
 }

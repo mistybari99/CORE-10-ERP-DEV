@@ -686,6 +686,10 @@ export const JOBS=Object.freeze({
   // Whoever sent goods may not take them in (W-03), so somebody at the other shop gets this. The page writes the paper and the receipt in one press: both rights belong to it.
   RECEIVER:Object.freeze({SITE:'SwitchContext ConfirmReceipt OpenEvidenceIntent RegisterStockSheetEvidence'}),
 });
+// In the demo each of the five people keeps to one side. The server refuses the next change of the demo's people (DEMO_MEMBERS_BOTH_SIDES, 226) while one of them
+// holds a right outside these jobs, so the page does not give it. Who has no such part, in the demo or anywhere else, may get every job.
+const PART_JOBS=Object.freeze({APPROVER:[],CLERK:['SELLER','PRICES','RECEIVER'],REGISTRAR:['PRICES'],CHECKER:['PRICES']});
+export const mayHaveJob=(part,job)=>!Object.hasOwn(PART_JOBS,part ?? '') || PART_JOBS[part].includes(job);
 // The rights of a job that this server can give, at the places of the chosen shop.
 const openRights=data=>new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
 // A job stands in the list once the server can give the right it is about, the first after the way in.
@@ -702,8 +706,10 @@ export function jobSheet(ctx) {
   if (!serverNow || !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
-  // Who approves in the demo cannot also sell: the server then holds the next change of the demo's people.
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
+  // Another person is chosen after the job: a job that is not for this one is taken off again.
+  if (person && job.kind && !mayHaveJob(person.part,job.kind)) job.kind='';
+  const shown=jobsOf(data), closed=person ? shown.filter(k=>!mayHaveJob(person.part,k)) : [];
   const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
   job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
   // What this person holds there already is not given twice, unless it ends before the day that is chosen: then it is given for longer. The last day may differ by hours.
@@ -728,7 +734,7 @@ export function jobSheet(ctx) {
     if (job.serial!==mine || state.job!==job) return;
     Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
-  const rightsNow=()=>job.who && job.kind && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
+  const rightsNow=()=>job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
   async function give() {
     const until=ctx.dhakaInstant(job.until);
     if (!until || +until<=Date.parse(serverNow())) { job.error={word:'ap.job.untilRule'}; return redraw(); }
@@ -749,7 +755,8 @@ export function jobSheet(ctx) {
   const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
   return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
-    pick('job-kind','ap.job.kind',jobsOf(data).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
+    pick('job-kind','ap.job.kind',shown.map(k=>[k,t('ap.job.'+k)+(closed.includes(k) ? ' · '+t('ap.job.notDemo') : ''),closed.includes(k)]),job.kind,v=>{ job.kind=v; }),
+    closed.length ? el('p',{className:'ap-card-note ap-job-closed',text:t('ap.job.notDemoWhy',{jobs:closed.map(k=>t('ap.job.'+k)).join(', ')})}) : null,
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
