@@ -651,6 +651,11 @@ export function ruleStep(rows,now) {
     step:rule ? null : schema.state==='DRIFT' ? 'drift' : RULE_STEPS.find(x=>!has[x])};
 }
 
+// The paper of an opening list: its columns, their kinds and what each says to the server (119).
+const SHEET_COLUMNS=[['site','KEY','stock.site_code'],['place','KEY','stock.location_code'],['item','KEY','stock.item_code'],['unit','KEY','stock.uom_code'],
+  ['quantity','DECIMAL','stock.qty'],['value','DECIMAL','stock.value'],['stock_account','KEY','stock.inventory_account_code'],['offset_account','KEY','stock.offset_account_code']];
+const SHEET_STEPS=['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'];
+
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -669,7 +674,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    method:catalog.screens?.method_definitions}[page];
+    method:catalog.screens?.method_definitions,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
@@ -765,7 +770,8 @@ export function deskPage(ctx) {
     async load() {
       const batches=(await ask('openings')).rows.filter(x=>x?.kind==='BATCH' && uuid.test(x.id));
       state.batches=batches;
-      const id=draft.batch ?? (batches.length===1 ? batches[0].id : null);
+      // The list written last is the one at hand. The older ones stay in the choice.
+      const id=draft.batch ?? batches.toSorted((a,b)=>Date.parse(b.as_of)-Date.parse(a.as_of))[0]?.id;
       state.plan=id && batches.some(x=>x.id===id) ? await ask('opening_plan',{batch_id:id}) : null;
       if (state.plan && !['READY','NOT_READY','POSTED'].includes(state.plan.state)) throw Error();
       if (state.plan) draft.batch=id;
@@ -774,7 +780,8 @@ export function deskPage(ctx) {
     view() {
       const choose=field('batch',t('ap.desk.batch'),select('batch',state.batches.map((x,i)=>[x.id,[num(i+1),stamp(x.as_of),t('ap.desk.rows',{n:num(x.row_count)})].join(' · ')]),
         draft.batch,id=>{ draft.batch=id; void work(()=>opening.load()); }));
-      if (!state.batches.length) return wrap(t('ap.desk.noBatch'),ctx.open({...r,op:'stage_opening_r1',record:undefined},t('ap.read.stage_opening_r1')));
+      const write=r.business && deskReady(catalog,'opening_sheet') ? 'opening_sheet' : 'stage_opening_r1', start=ctx.open({...r,op:write,record:undefined},t('ap.read.'+write));
+      if (!state.batches.length) return wrap(t('ap.desk.noBatch'),start);
       const plan=state.plan;
       if (!plan) return wrap(choose);
       const head=[choose,facts([['ap.desk.entity',publicName(plan.entity_label)],['ap.stageAsOf',stamp(plan.as_of)+' · '+t('ap.dhaka')]])];
@@ -2302,7 +2309,98 @@ export function deskPage(ctx) {
           })].flat(),back);
     }};
 
-  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost};
+  // ------------------------------------------------------------------ B12: the goods on hand on the first day, written by hand (H-21.38)
+  // The codes come from the server (opening_sheet) and never reach the screen. The page writes them into the paper that 105 and 106 take.
+  const sheetTotal=x=>x.how==='all' ? (validMoney(x.price) ? x.price : null)
+    : validRequestQuantity(x.qty) && validPrice(x.price) ? orderTotal([{qty:x.qty,unit_price:x.price}]) : null;
+  const sheet={
+    async load() {
+      const book=lists(await ask('opening_sheet',{business_id:r.business}),'places','goods','can');
+      if (book.business_id!==r.business || !uuid.test(book.scope_id) || !(book.held ? refusalText(book.held,has) : book.accounts?.stock && book.accounts.offset)) throw Error();
+      Object.assign(state,{ready:true,book});
+    },
+    // Only what has not started here yet: the server opens the stock of one product at one place once.
+    goods:place=>state.book.goods.filter(x=>x.units?.length && !x.opened?.includes(place?.site_id)),
+    // Written once for one list. After a lost answer the same paper, times and names go again, so nothing is stored twice.
+    async keep(rows) {
+      const {book}=state, id=JSON.stringify(rows), scope=book.scope_id, moment=ms=>new Date(Date.now()+ms).toISOString().replace(/\.\d+Z$/,'Z');
+      const step=placeFor(state.once.sheet?.id===id ? state.once.sheet : state.once.sheet={id,name:crypto.randomUUID(),shelf:crypto.randomUUID(),form:crypto.randomUUID(),
+        at:new Date(Date.now()-2000).toISOString(),taken:moment(-2000)});
+      const bytes=new TextEncoder().encode(JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock, written by hand (NOT OPERATIONAL)',
+        header:SHEET_COLUMNS.map(([column,kind])=>({column,kind})),rows}));
+      const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+      step.intent ??= (await send('open_evidence_intent',{intent_kind:'OPENING_IMPORT',intent_key:'opening-sheet-'+step.name,target_key:'opening_batch',version_key:'c21-r1',
+        target_digest:hash,expires_at:step.expires ??= moment(3600000)},scope)).intent_id;
+      step.paper ??= (await send('register_opening_source_evidence',{intent_id:step.intent,quarantine_id:step.shelf,expected_content_hash:hash,captured_at:step.taken,
+        source_description:'Opening stock written by hand',content_base64:btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''))},scope)).artifact_id;
+      return send('stage_opening_r1',{artifact_id:step.paper,source_hash:hash,as_of:step.at,template_version_id:step.form,source_timezone:'Asia/Dhaka',
+        blank_policy:'REJECT_REQUIRED_BLANK',mappings:SHEET_COLUMNS.map(([source_column,,target_key])=>({source_column,target_key,required:true}))},scope);
+    },
+    view() {
+      // Who writes the list may not be allowed to read its plan. The home of the business says whose turn it is.
+      if (state.done) return done('ap.open.saved',state.done,el('p',{text:t('ap.open.next')}),ctx.open({level:'b',business:r.business},t('ap.open.home')));
+      const {book}=state, places=book.places, back=button('ap.again',()=>void work(()=>sheet.load()));
+      const lead=[el('p',{className:'ap-lead',text:t('ap.open.lead')}),facts([['ap.desk.entity',publicName(book.entity_label)]])];
+      const stop=(word,...links)=>wrap(...lead,el('p',{className:'ap-note',role:'note',text:t(word)}),...links,back);
+      if (book.held) return stop(refusalText(book.held,has),
+        book.held==='OPENING_METHOD_NOT_REGISTERED' && deskReady(catalog,'method_definitions') ? ctx.open({...r,op:'method_definitions',record:undefined},t('ap.read.method_definitions')) : null,
+        book.held==='ACCOUNT_ROLE_UNASSIGNED' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles')) : null);
+      if (!places.length) return stop('ap.desk.noStore',ctx.open({level:'b',business:r.business,hub:'BUSINESS',screen:'B03'},t('ap.screen.B03')));
+      if (!places.some(p=>sheet.goods(p).length)) return stop(book.goods.length ? 'ap.open.allOpen' : 'ap.open.noGoods',ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')));
+      if (!SHEET_STEPS.every(op=>catalog.ops[op]?.outcome==='SUPPORTED' && book.can.includes(op))) return stop('ap.open.noRight');
+      const placeOf=x=>places.length===1 ? places[0] : places.find(p=>p.location_id===x.place);
+      const goodOf=x=>sheet.goods(placeOf(x)).find(g=>g.item_id===x.item), unitOf=x=>goodOf(x)?.units.find(u=>u.code===x.unit);
+      const placeName=p=>[publicName(p.site_label),publicName(p.location_code)].filter(Boolean).join(' · ');
+      const lines=draft.lines ??= [{}];
+      const sum=()=>{ const all=lines.map(sheetTotal); return all.every(Boolean) ? decimalSum(all) : null; };
+      if (state.review) return wrap(el('section',{className:'ap-card'},lines.map((x,i)=>el('div',{className:'ap-buy-summary'},
+            el('strong',{text:num(i+1)+' · '+displayName(goodOf(x)?.item_label)}),
+            el('span',{text:digits(x.qty)+' '+unitName(x.unit)+' · '+money(sheetTotal(x),book.currency)}),el('small',{className:'ap-card-note',text:placeName(placeOf(x))}))),
+          facts([['ap.desk.total',money(sum(),book.currency)]])),el('p',{className:'ap-note',text:t('ap.open.check')}),
+        submit('ap.open.save',()=>void work(async()=>{
+          state.done=await sheet.keep(state.review);
+          Object.assign(state,{review:null,draft:{},once:{}});
+        })),button('ap.buy.change',()=>{ Object.assign(state,{review:null,error:null}); draw(); }));
+      const total=el('p',{className:'ap-desk-sum',role:'status'});
+      const retotal=()=>{ const all=sum(); total.replaceChildren(t('ap.desk.total')+' ',el('strong',{text:all ? money(all,book.currency) : '—'})); };
+      const form=lines.map((x,i)=>{
+        const id='open-'+i+'-', goods=sheet.goods(placeOf(x)), g=goodOf(x), worth=el('p',{className:'ap-card-note',role:'status'});
+        // One price or one sum: whichever stands on the person's own paper.
+        const tell=()=>{ const all=x.how==='all' ? null : sheetTotal(x); worth.textContent=all ? t('ap.desk.total')+' '+money(all,book.currency) : ''; retotal(); };
+        const pick=select(id+'item',goods.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goodOf(x)?.units[0].code; draw(); });
+        const part=el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+          places.length>1 ? field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,placeName(p)]),x.place,value=>{ x.place=value; if (!goodOf(x)) delete x.item; draw(); })) : null,
+          placeOf(x) ? field(id+'item',t('ws.field.item_id'),pick) : null,
+          g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',g.units.map(u=>[u.code,unitName(u.code)]),x.unit,value=>{ x.unit=value; draw(); })) : null,
+          g ? field(id+'qty',t('ws.field.qty')+' · '+unitName(x.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; tell(); })) : null,
+          g ? field(id+'how',t('ap.open.how'),el('select',{id:id+'how',onchange:e=>{ x.how=e.target.value; draw(); }},
+            ['one','all'].map(v=>el('option',{value:v,selected:(x.how ?? 'one')===v,text:t('ap.open.'+v,{unit:unitName(x.unit)})})))) : null,
+          g ? field(id+'price',t(x.how==='all' ? 'ap.open.all' : 'ap.open.one',{unit:unitName(x.unit)})+' · '+book.currency,numeric(id+'price',x.price,value=>{ x.price=value; tell(); })) : null,
+          worth,lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+        tell();
+        return part;
+      });
+      return wrap(...lead,form,lines.length<1000 ? button('ap.addItem',()=>{ lines.push({place:lines.at(-1).place}); draw(); }) : null,total,
+        submit('ap.desk.reviewReceipt',()=>{
+          for (const [i,x] of lines.entries()) {
+            const at=(word,params)=>say('ap.open.line',{n:num(i+1),what:t(word,params)});
+            if (!unitOf(x)) return at('ap.open.pick');
+            if (!validRequestQuantity(x.qty)) return at('ap.qtyRule');
+            if (!validRequestQuantity(x.qty,unitOf(x).decimals)) return at('ap.unitScale',{n:unitOf(x).decimals});
+            if (!sheetTotal(x)) return at('ap.open.priceRule');
+            // The books keep six places of money. A price that does not end there is written as one sum instead.
+            if (!validMoney(sheetTotal(x))) return at('ap.open.sumRule');
+            if (lines.some((y,j)=>j<i && y.item===x.item && placeOf(y)===placeOf(x))) return at('ap.open.twice');
+          }
+          Object.assign(state,{error:null,review:lines.map(x=>{
+            const p=placeOf(x);
+            return [p.site_code,p.location_code,goodOf(x).item_code,x.unit,x.qty,sheetTotal(x),book.accounts.stock,book.accounts.offset];
+          })});
+          draw();
+        }),back);
+    }};
+
+  const PAGES={sheet,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

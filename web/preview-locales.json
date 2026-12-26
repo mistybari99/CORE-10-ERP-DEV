@@ -45,7 +45,7 @@
  "ws.op.open_evidence_intent": {"BN":"প্রমাণের অনুরোধ খুলুন","ENG_BNG":"Evidence request খুলুন","EN":"Open evidence request"},
  "ws.op.register_rule_definition_evidence": {"BN":"নিয়মের নথি জমা দিন","ENG_BNG":"Rule document জমা দিন","EN":"Submit rule document"},
  "ws.op.register_opening_source_evidence": {"BN":"শুরুর হিসাবের নথি জমা দিন","ENG_BNG":"Opening document জমা দিন","EN":"Submit opening document"},
- "ws.op.stage_opening_r1": {"BN":"শুরুর হিসাব যাচাই করুন","ENG_BNG":"Opening data যাচাই করুন","EN":"Check opening data"},
+ "ws.op.stage_opening_r1": {"BN":"তৈরি ফাইল থেকে শুরুর মজুত তুলুন","ENG_BNG":"তৈরি file থেকে opening stock তুলুন","EN":"Load opening stock from a prepared file"},
  "ws.field.as_of": {"BN":"যে সময়ে দেখবেন","ENG_BNG":"যে সময়ে Check করবেন","EN":"Check at"},
  "ws.op.register_party": {"BN":"প্রতিষ্ঠান যোগ করুন","ENG_BNG":"Add Organisation","EN":"Add an organisation"},
  "ws.field.party_name": {"BN":"নাম","ENG_BNG":"Name","EN":"Name"},
