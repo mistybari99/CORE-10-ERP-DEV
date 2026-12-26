@@ -1024,19 +1024,19 @@ export function deskPage(ctx) {
       if (state.draft.item) {
         state.one={...read.business,makes,item:read.business.items[0]};
         if (!state.one.item) throw Error();
-        if (!state.draft.said) goods.fill();
+        goods.fill();
       } else state.book={...read.business,makes};
       state.ready=true;
     },
     // The answers of the settings that count last: what starts later is the newest word.
     fill() {
       const {item}=state.one, was=item.next ?? item.now, service=item.item_kind==='SERVICE', has=x=>was?.roles.includes(x) ?? false;
-      Object.assign(state.draft,{said:true,what:was?.accounting_class ?? (service ? 'EXPENSE' : ''),tool:has('EQUIPMENT'),from:'',stop:false,
+      Object.assign(state.draft,{what:was?.accounting_class ?? (service ? 'EXPENSE' : ''),tool:has('EQUIPMENT'),from:'',stop:false,
         uses:{buy:!!was?.can_buy,sell:!!was?.can_sell,make:!!was?.can_manufacture,used:has('RAW_MATERIAL'),pack:has('PACKAGING'),rent:!!was?.can_rent,maintain:!!was?.can_maintain},
         // Sellable but not sold at the moment stays so: the page never drops what it cannot show.
         sellable:has('SELLABLE'),kept:!was ? '' : was.tracking_mode==='LOT' ? was.expiry_required ? 'EXPIRY' : 'LOT' : was.tracking_mode,
         // Few people have a view on averages, so the engine's own default stands there until somebody changes it.
-        cost:!was || !was.can_stock || was.stock_cost_per_site ? 'costSite' : 'costAll',bought:was?.purchase_uom_id ?? item.base_uom_id,sold:was?.sales_uom_id ?? item.base_uom_id});
+        cost:!was || was.stock_cost_per_site ? 'costSite' : 'costAll',bought:was?.purchase_uom_id ?? item.base_uom_id,sold:was?.sales_uom_id ?? item.base_uom_id});
     },
     uses:s=>[s.can_buy && 'buy',s.can_sell && 'sell',s.can_manufacture && 'make',s.roles.includes('RAW_MATERIAL') && 'used',s.roles.includes('PACKAGING') && 'pack',s.can_rent && 'rent',s.can_maintain && 'maintain'].filter(Boolean),
     tell:s=>s.state==='SUSPENDED' ? t('ap.goods.aside') : [t('ap.goods.'+s.accounting_class),...goods.uses(s).map(x=>t('ap.goods.'+x))].join(' · '),

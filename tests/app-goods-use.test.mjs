@@ -31,9 +31,9 @@ def serve(route):
 SCRIPT=r"""async(before)=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
-  const [T,E,B,BS,FLOUR,BREAD,OVEN,REQ,KG]=[1,2,3,4,5,6,7,8,9].map(u), BAG=u('a'), PC=u('b'), HELP=u('c'), at=()=>new Date().toISOString();
-  Object.assign(window,{ids:{T,E,B,BS,FLOUR,BREAD,OVEN,REQ,KG,BAG,PC,HELP},sent:[],asked:[],world:{may:true,makes:false,moved:[],refuse:null,all:{}}});
-  const list=[[BREAD,'Bread','GOODS',PC],[FLOUR,'Flour','GOODS',KG],[HELP,'Home delivery','SERVICE',PC],[OVEN,'Oven','GOODS',PC]], units={[FLOUR]:[{uom_id:KG,unit:'kg',precision:3},{uom_id:BAG,unit:'bag',precision:0}]};
+  const [T,E,B,BS,FLOUR,BREAD,OVEN,REQ,KG]=[1,2,3,4,5,6,7,8,9].map(u), BAG=u('a'), PC=u('b'), HELP=u('c'), CARTON=u('e'), at=()=>new Date().toISOString();
+  Object.assign(window,{ids:{T,E,B,BS,FLOUR,BREAD,OVEN,REQ,KG,BAG,PC,HELP,CARTON},sent:[],asked:[],world:{may:true,makes:false,moved:[],refuse:null,all:{}}});
+  const list=[[BREAD,'Bread','GOODS',PC],[CARTON,'Carton','GOODS',PC],[FLOUR,'Flour','GOODS',KG],[HELP,'Home delivery','SERVICE',PC],[OVEN,'Oven','GOODS',PC]], units={[FLOUR]:[{uom_id:KG,unit:'kg',precision:3},{uom_id:BAG,unit:'bag',precision:0}]};
   const row=([item_id,item_label,item_kind,base_uom_id])=>{
     const all=world.all[item_id] ?? [], last=all.at(-1), live=all.filter(x=>Date.parse(x.effective_from)<=Date.now()).at(-1) ?? null;
     return {item_id,item_label,item_kind,base_uom_id,units:units[item_id] ?? [{uom_id:PC,unit:'pc',precision:0}],revision:all.length,starts_after:last?.effective_from ?? null,now:live,next:last && last!==live ? last : null,
@@ -138,9 +138,9 @@ with sync_playwright() as p:
 
     # The list says what each item is for, and which nobody has said anything about.
     go('item_settings')
-    expect(page.locator('.ap-report-row')).to_have_count(4)
+    expect(page.locator('.ap-report-row')).to_have_count(5)
     expect(row('Flour')).to_contain_text(w('ap.goods.unsaid'))
-    expect(page.locator('#find')).to_have_count(0)                  # four items need no search
+    expect(page.locator('#find')).to_have_count(0)                  # five items need no search
     look('list')
 
     # Flour: bought by the bag, used in making. Nothing is guessed for the person, and what is missing is asked for.
@@ -214,6 +214,28 @@ with sync_playwright() as p:
     expect(row('Home delivery')).to_contain_text(w('ap.goods.sell'))
     q=sent('set_item_settings')[-1]['input']
     assert (q['roles'],q['accounting_class'],q['can_stock'])==(['SELLABLE'],'EXPENSE',False),q
+
+    # A carton: somebody first takes it for equipment, then for stock, then says it is used up at once. What was ticked for the first two does not go along.
+    open_('Carton')
+    pick('what','ASSET')
+    use('maintain').check()
+    use('rent').check()
+    pick('what','INVENTORY')
+    pick('kept','EXPIRY')
+    pick('what','EXPENSE')
+    use('pack').check()
+    tap('ap.desk.save')
+    expect(row('Carton')).to_contain_text(w('ap.goods.pack'))
+    q=sent('set_item_settings')[-1]['input']
+    assert (q['roles'],q['can_rent'],q['can_maintain'],q['tracking_mode'],q['expiry_required'],q['stock_cost_per_site'])==(['PACKAGING'],False,False,'BULK',False,False),q
+    # Set elsewhere as one that may be sold but is not at the moment: the page has no box for that, and does not drop it.
+    page.evaluate("world.all[ids.CARTON][0].roles=['SELLABLE','PACKAGING']")
+    page.wait_for_timeout(50)
+    open_('Carton')
+    use('buy').check()
+    tap('ap.desk.save')
+    expect(row('Carton')).to_contain_text(w('ap.goods.buy'))
+    assert sent('set_item_settings')[-1]['input']['roles']==['SELLABLE','PACKAGING']
 
     # A change begins with what counts now and starts after it. What cannot be changed any more is told, not asked.
     page.evaluate('world.moved=[ids.FLOUR]')
@@ -291,8 +313,8 @@ with sync_playwright() as p:
         expect(page.locator('.ap-report-row')).to_have_count(11)
     expect(page.locator('#find')).to_be_focused()
     page.locator('#find').fill('')
-    page.get_by_role('button',name=w('ap.moreRows').replace('{n}','৯'),exact=True).click()
-    expect(page.locator('.ap-report-row')).to_have_count(34)
+    page.get_by_role('button',name=w('ap.moreRows').replace('{n}','১০'),exact=True).click()
+    expect(page.locator('.ap-report-row')).to_have_count(35)
 
     # Who may only read sees what is set and nothing to press.
     page.evaluate('Object.assign(world,{may:false,many:false})')
