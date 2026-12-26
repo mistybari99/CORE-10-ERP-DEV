@@ -3,7 +3,7 @@
 // one cost per site), K-148 (ruled 2026-12-24: ON is the default), K-143 (a) and (c), and the findings of C10-REVIEW on #407 due before the first command. Center H-20.3, H-21.2(a), H-21.5,
 // K-141. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ep).
 //   EP-01  structure: the column (NOT NULL, no default: the writer states it; only with can_stock); the two helpers private (definer only); the engine and
-//          C-311 keep their signature, owner, ACL and pinned search_path; C-311 stays K-1 HELD (nothing promoted); no hold changed.
+//          C-311 keep their signature, owner, ACL and pinned search_path; C-311 opened once, by 212 and not by 118.
 //   EP-02  OFF, set by the business: two sites of one business share one average: 100 at 50 at site 1, 100 at 70 at site 2, an issue of 50 at site 1
 //          is valued 3000 (60 each); the pool is 150 worth 9000.
 //   EP-03  ON, the default (the profile does not name it): the same movements of another item: the issue of 50 at site 1 is valued 2500 (site 1's own 50 each); site 1 keeps 50 worth
@@ -77,8 +77,8 @@ await test('EP-01',async(o,ok)=>{
   ok(e?.def&&e.owner==='c10_definer'&&e.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!e.app&&!e.reader&&!e.pub,'the stock engine: still private, definer-owned, pinned search_path');
   const w=await fn('api.set_business_item_profile(text,uuid,jsonb,text)');o.command=w;
   ok(w?.def&&w.owner==='c10_definer'&&w.cfg==='{"search_path=pg_catalog, pg_temp"}'&&w.app&&!w.reader&&!w.pub,'C-311: same owner, ACL and pinned search_path');
-  o.k1=(await admin`SELECT g.state||':'||g.handler||':'||(SELECT count(*) FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) k FROM iam.grantable_action g WHERE g.action_key='SetBusinessItemProfile'`)[0].k;
-  ok(o.k1==='HELD:set_business_item_profile:0','C-311 stays K-1 HELD: nothing is promoted by 118');
+  o.k1=(await admin`SELECT g.state||':'||g.handler||':'||(SELECT string_agg(h.from_migration||'->'||h.to_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) k FROM iam.grantable_action g WHERE g.action_key='SetBusinessItemProfile'`)[0].k;
+  ok(o.k1==='SUPPORTED:set_business_item_profile:115->211','C-311: opened once, by 212 and not by 118');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guards of 116 are in place');
 });
@@ -131,7 +131,7 @@ const conv=(tx,n,d,item)=>tx`SELECT * FROM api.publish_conversion(${S('setter')}
   effective_from:new Date(Date.now()-1000).toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`;
 await as('setter',tx=>conv(tx,'1','1000'));
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   SELECT gen_random_uuid(),${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',s,NULL,NULL,${A.vf},NULL,NULL,'ALLOW' FROM unnest(${[BA.scope,BB.scope]}::uuid[]) s`;
 const body=(item,rev,over={})=>({business_id:BA.id,item_id:item,expected_revision:rev,effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,
