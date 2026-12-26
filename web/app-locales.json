@@ -9668,6 +9668,7 @@
    "BN": "পণ্য গ্রহণের ফর্ম",
    "ENG_BNG": "Goods গ্রহণের Form"
   },
+  "ap.noRecord": {"type": "label", "terms": [], "EN": "This work needs a written record first. No page makes one yet, so it cannot be finished here now.", "BN": "এই কাজের আগে একটা লেখা রেকর্ড লাগে। সেটা বানানোর পাতা এখনো নেই, তাই কাজটা এখন এখানে শেষ করা যাবে না।", "ENG_BNG": "এই কাজের আগে একটা লেখা record লাগে। সেটা বানানোর page এখনো নেই, তাই কাজটা এখন এখানে শেষ করা যাবে না।"},
   "ap.noPicker": {
    "type": "label",
    "terms": [],

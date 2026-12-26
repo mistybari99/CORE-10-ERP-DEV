@@ -2369,7 +2369,7 @@ export function deskPage(ctx) {
         const tell=()=>{ const all=x.how==='all' ? null : sheetTotal(x); worth.textContent=all ? t('ap.desk.total')+' '+money(all,book.currency) : ''; retotal(); };
         const pick=select(id+'item',goods.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goodOf(x)?.units[0].code; draw(); });
         const part=el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
-          places.length>1 ? field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,placeName(p)]),x.place,value=>{ x.place=value; if (!goodOf(x)) delete x.item; draw(); })) : null,
+          places.length>1 ? field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,placeName(p)]),x.place,value=>{ x.place=value; draw(); })) : null,
           placeOf(x) ? field(id+'item',t('ws.field.item_id'),pick) : null,
           g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',g.units.map(u=>[u.code,unitName(u.code)]),x.unit,value=>{ x.unit=value; draw(); })) : null,
           g ? field(id+'qty',t('ws.field.qty')+' · '+unitName(x.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; tell(); })) : null,

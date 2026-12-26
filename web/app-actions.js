@@ -348,6 +348,11 @@ export function actionSheet(ctx) {
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
         control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
         if (type !== 'multi') extra = selectedInfo(control,entries);
+        // No screen writes such a record yet, so without one the work cannot be done here. Said at once, not after the rest is filled in.
+        if (kind==='EVIDENCE' && !optional && !entries.length) {
+          incomplete=true;
+          extra=el('p',{role:'alert',text:t('ap.noRecord')});
+        }
         // An item link is a request for that exact record, never a fallback to the first item.
         if (barcode && name==='item_id' && route.record) {
           if (entries.filter(row=>row.id===route.record).length===1) {

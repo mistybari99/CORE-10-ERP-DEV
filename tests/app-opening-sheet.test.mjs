@@ -24,12 +24,12 @@ SCRIPT=r"""async([lang,closed])=>{
     {item_id:G,item_code:'RM-SUGAR',item_label:'Demo sugar',units:[{code:'kg',decimals:3}],opened:[S2]}];
   const places=[{location_id:L,location_code:'STORE-1',site_id:S,site_code:'NORTH-01',site_label:'North shop'},{location_id:L2,location_code:'STORE-9',site_id:S2,site_code:'SOUTH-02',site_label:'South shop'}];
   const steps=['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'];
-  Object.assign(window,{ids:{T,E,B,S,S2,L,L2,F,G},sent:[],world:{closed,lose:null,refuse:null,batches:[],
+  Object.assign(window,{ids:{T,E,B,S,S2,L,L2,F,G},sent:[],world:{closed,papers:[],lose:null,refuse:null,batches:[],
     sheet:{business_label:'Demo bakery',entity_label:'Synthetic company',currency:'BDT',scope_id:E,can:steps,held:null,accounts:{stock:'1300',offset:'3100'},places,goods}}});
   const reads=['hierarchy','status','my_authority','opening_sheet','openings','opening_plan','method_definitions','account_roles','opening_staging','evidence_places','business_home'];
-  const commands={open_evidence_intent:'OpenEvidenceIntent',register_opening_source_evidence:'RegisterOpeningSourceEvidence',stage_opening_r1:'StageOpeningR1',request_opening_approval:'ApproveOpening',approve_opening:'ApproveOpening'};
+  const commands={pause_site:'PauseSite',open_evidence_intent:'OpenEvidenceIntent',register_opening_source_evidence:'RegisterOpeningSourceEvidence',stage_opening_r1:'StageOpeningR1',request_opening_approval:'ApproveOpening',approve_opening:'ApproveOpening'};
   const answers={
-    hierarchy:()=>[{kind:'ENTITY',id:E,label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Demo bakery',state:'ACTIVE',subkind:'T01'},
+    hierarchy:()=>[...world.papers,{kind:'ENTITY',id:E,label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Demo bakery',state:'ACTIVE',subkind:'T01'},
       {kind:'SITE',id:S,parent_id:B,label:'North shop',code:'NORTH-01',subkind:'SHOP',state:'ACTIVE'},{kind:'SITE',id:S2,parent_id:B,label:'South shop',code:'SOUTH-02',subkind:'SHOP',state:'ACTIVE'}],
     status:()=>[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}],
     my_authority:input=>(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null})),
@@ -40,7 +40,7 @@ SCRIPT=r"""async([lang,closed])=>{
     const date=new Date().toUTCString();
     if (op==='catalog') return {status:200,date,body:{configuration_settings:[],ops:{...Object.fromEntries(reads.filter(x=>!world.closed.includes(x)).map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),
       ...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',action,outcome:'SUPPORTED'}]))},
-      screens:{openings:{ops:['request_opening_approval','approve_opening'],authority:['ApproveOpening']},evidence:{ops:['open_evidence_intent'],authority:['OpenEvidenceIntent']},
+      screens:{business:{ops:['pause_site'],authority:['PauseSite']},openings:{ops:['request_opening_approval','approve_opening'],authority:['ApproveOpening']},evidence:{ops:['open_evidence_intent'],authority:['OpenEvidenceIntent']},
         opening_evidence:{ops:['register_opening_source_evidence'],authority:['RegisterOpeningSourceEvidence']},opening_staging:{ops:['stage_opening_r1'],authority:['StageOpeningR1']}},explore:{ops:{}}}};
     if (op==='opening_sheet') return world.sheet.status ? {date,...world.sheet} : {status:200,date,body:{as_of:new Date().toISOString(),business_id:input.business_id,...world.sheet}};
     if (op==='business_home') return {status:200,date,body:{as_of:new Date().toISOString(),business_id:input.business_id,figures:null,
@@ -207,6 +207,14 @@ with sync_playwright() as p:
     world(accounts=None); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)
     world(accounts=keep['accounts'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.denied'))
 
+    # Pausing a shop asks for a stored record. Without any the form says so at once and cannot be sent.
+    go('#/b/'+ids['B']+'/s/'+ids['S']+'/setup/S04/f/pause_site')
+    pause=page.locator('form.ap-form')
+    expect(pause).to_contain_text(said('ap.noRecord'))
+    expect(pause.locator('button[type=submit]')).to_be_disabled()
+    page.evaluate(SCRIPT.replace('papers:[],',"papers:[{kind:'EVIDENCE',id:G,label:'Synthetic count',state:'ACCEPTED',created_at:'2026-12-01T00:00:00Z'}],"),['BN',[]])
+    expect(pause.locator('button[type=submit]')).to_be_enabled()
+    expect(pause).not_to_contain_text(said('ap.noRecord'))
     # Without this read the page for a prepared file is offered, as before.
     page=seat('EN',1280,['opening_sheet']); language='EN'; app=page.locator('#app'); form=page.locator('.ap-desk')
     go('#/b/'+ids['B']+'/opening/B12/f/opening_plan')
