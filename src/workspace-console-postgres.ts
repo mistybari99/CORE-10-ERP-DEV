@@ -149,6 +149,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   my_requests:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_my_requests(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
+  business_home:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_business_home(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS r`).r,
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
   manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer,NULL::uuid,NULL::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,NULL::uuid,${(i.page as number|undefined)??0}::integer,${(i.purchase_request_id as string|undefined)??null}::uuid,${(i.after_request_id as string|undefined)??null}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
@@ -452,7 +453,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],business_home:['api.ui_business_home'],
   request_opening_approval:['api.request_effect_review','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],review_subject:['api.ui_review_subject'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],

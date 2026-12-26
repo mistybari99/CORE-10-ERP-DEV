@@ -268,7 +268,7 @@ const ROLE={
   LOOKUP:['api._approved_ceiling/6','api._approved_request/7'],
   // 138 (K-156 (5)): shows which approved requests the 056 gate would still take. It decides nothing: private, writes nothing, and every caller is
   // a console read that writes nothing and calls no writer and no gateway of its own (checked below)
-  LISTER:['api._ui_open_requests/3'],
+  LISTER:['api._ui_open_effects/2','api._ui_open_requests/3'],
   OPEN_CORE:['api._open_request/10'],
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
@@ -307,7 +307,7 @@ const ROLE={
   COUNT:['api.record_count/4'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api._ui_vote_void/4','api.resource_policy/1','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_b04_treasury/3','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5',
+  READ:['api._ui_business_steps/6','api._ui_vote_void/4','api.resource_policy/1','api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_b04_treasury/3','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
@@ -376,7 +376,7 @@ const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_in
 // these three run as their caller (SECURITY INVOKER) and leave the live marker to it, or to the caller of that caller; every other writer refuses outside a live marker itself
 const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13','api._w3_advance_item/6'];
 const PRIMITIVE_CALLERS={
-  'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
+  'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_effects/2','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
@@ -629,8 +629,8 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.PLATFORM_CONSUMER)chk(f==='api.register_capability/9'?/rv\.reviewer_id\s*=\s*a\.actor_id/.test(body(f)):calls(f,'api._require_platform_review'),f,'consumes a review of another person');
   for(const f of ROLE.PLATFORM_REVIEW_AHEAD)chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'records a review only (independence is checked where it is consumed)');
   o.review_ahead_consumers={'sas.platform_command_review':callersOf('sas.independent_platform_approval'),'pol.capability_registration_review':FNS.filter(x=>/FROM\s+pol\.capability_registration_review/.test(x.body)&&!x.writes.has('pol.capability_registration_review')).map(x=>x.fn)};
-  chk(eq(o.review_ahead_consumers['pol.capability_registration_review'],['api.register_capability/9','api.ui_method_definitions/3'])&&ROLE.READ.includes('api.ui_method_definitions/3'),
-    'pol.capability_registration_review','its only consumer is register_capability (reviewer <> actor); 133 has the one read that shows these rows, pinned READ (writes nothing)');
+  chk(eq(o.review_ahead_consumers['pol.capability_registration_review'],['api._ui_business_steps/6','api.register_capability/9','api.ui_method_definitions/3'])&&['api._ui_business_steps/6','api.ui_method_definitions/3'].every(f=>ROLE.READ.includes(f)),
+    'pol.capability_registration_review','its only consumer is register_capability (reviewer <> actor); 133 has the read that shows these rows and the home of a business asks only whether one is there, both pinned READ (write nothing)');
   chk(/r\.requested_by\s*=\s*a\.actor_id\s+THEN\s+RAISE\s+EXCEPTION\s+'review_by_requester'/.test(body('api.review_resource_policy/4')),'api.review_resource_policy/4','requester refusal');
   chk(/q\s*:=\s*GREATEST\(p_required_reviewer_count,\s*coalesce\(cur\.required_reviewer_count,\s*0\)\)/.test(body('api.request_resource_policy/8')),'api.request_resource_policy/8','quorum floor: at least the count in force');
   chk(/n\s*<\s*r\.required_reviewer_count[^;]*THEN\s+RAISE\s+EXCEPTION\s+'resource_policy_not_approved'/.test(body('api.apply_resource_policy/2'))&&/r\.requested_by\s*<>\s*a\.actor_id/.test(body('api.apply_resource_policy/2')),'api.apply_resource_policy/2','quorum of approvals, requester applies');
