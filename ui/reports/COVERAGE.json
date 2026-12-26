@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "7d323a9d2ba7133f369287686df7434180bc08d3e6e21bc3286946d92660f1b4",
- "inputs": 274,
- "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
+ "source_sha256": "432a009b7ff312b6b8dd14f703080b60e53a6de4caf3065d3f50e43b3947a4db",
+ "inputs": 308,
+ "app_places_sha256": "7d9744765bcfb6f379d10c5e32010443c9117bbc391cc062e9b2ebfeb4248d3e",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 271,
+  "ops": 300,
   "covered": 271,
-  "held": 85,
-  "gap_functions": 121
+  "held": 83,
+  "gap_functions": 123
  },
  "ops": [
   {
@@ -359,6 +359,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -531,6 +532,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py"
    ],
@@ -1318,6 +1320,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02c-postgres.mjs",
     "ui/tests/ui_b02c_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -1945,6 +1948,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
@@ -2240,6 +2244,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "tests/ui-workspace-client.test.mjs",
@@ -2247,6 +2252,68 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "item_settings",
+   "route": "POST /api/v1/workspace/item_settings",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_item_settings",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_item_settings",
+   "route": "POST /api/v1/workspace/set_item_settings",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessItemProfile",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_business_item_profile",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_item_settings"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_item_aside",
+   "route": "POST /api/v1/workspace/set_item_aside",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetBusinessItemProfile",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_business_item_profile",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_item_aside"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "register_item_variant",
@@ -2619,6 +2686,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b03a_browser.py",
@@ -2664,6 +2732,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -3869,6 +3938,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02d-postgres.mjs",
     "ui/tests/ui-b02i-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
@@ -3976,6 +4046,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02d-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
@@ -4623,6 +4694,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4728,6 +4800,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4895,6 +4968,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4974,6 +5048,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -5251,6 +5326,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02f-postgres.mjs",
     "ui/tests/ui_b02f_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -6613,6 +6689,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6650,6 +6727,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6724,6 +6802,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6761,6 +6840,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04s1_browser.py",
@@ -6808,6 +6888,46 @@
    "covered": true
   },
   {
+   "op": "account_names",
+   "route": "POST /api/v1/workspace/account_names",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_account_names",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "set_account_name",
+   "route": "POST /api/v1/workspace/set_account_name",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetAccountName",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.set_account_name",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.set_account_name"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "set_account_role",
    "route": "POST /api/v1/workspace/set_account_role",
    "kind": "command",
@@ -6848,6 +6968,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-slice1-screens.test.mjs"
    ],
    "screenshots": [],
@@ -7092,6 +7213,68 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "charts",
+   "route": "POST /api/v1/workspace/charts",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.chart_definitions",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_chart_definition",
+   "route": "POST /api/v1/workspace/request_chart_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_chart_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_chart_definition",
+   "route": "POST /api/v1/workspace/register_chart_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_chart_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_register_chart_definition",
@@ -7673,6 +7856,68 @@
    "covered": true
   },
   {
+   "op": "lots",
+   "route": "POST /api/v1/workspace/lots",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_lots",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_lot_expiry",
+   "route": "POST /api/v1/workspace/request_lot_expiry",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CorrectLotExpiry",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_lot_expiry"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "correct_lot_expiry",
+   "route": "POST /api/v1/workspace/correct_lot_expiry",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CorrectLotExpiry",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.correct_lot_expiry",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.correct_lot_expiry"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "open_stock_sheet",
    "route": "POST /api/v1/workspace/open_stock_sheet",
    "kind": "command",
@@ -8044,46 +8289,30 @@
    "covered": true
   },
   {
-   "op": "b04_confirm_receipt",
-   "route": "POST /api/v1/workspace/b04_confirm_receipt",
-   "kind": "command",
-   "outcome": "HELD",
-   "action": "ConfirmReceipt",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
-   "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "b04_transfer",
-     "as": "action"
-    }
-   ],
+   "op": "stock_transfers",
+   "route": "POST /api/v1/workspace/stock_transfers",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
    "fields": [],
-   "database_function": null,
+   "database_function": "api.ui_stock_transfers",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ws.op.b04_confirm_receipt",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_dispatch_stock",
    "route": "POST /api/v1/workspace/b04_dispatch_stock",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "DispatchStock",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -8092,24 +8321,96 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.dispatch_stock",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_dispatch_stock",
      "all_profiles": true
-    },
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_confirm_receipt",
+   "route": "POST /api/v1/workspace/b04_confirm_receipt",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConfirmReceipt",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
     {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.confirm_receipt",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_confirm_receipt",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "request_transfer_settlement_approval",
+   "route": "POST /api/v1/workspace/request_transfer_settlement_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_transfer_settlement_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_settle_transfer",
+   "route": "POST /api/v1/workspace/b04_settle_transfer",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.settle_transfer",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_settle_transfer"
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_issue_stock",
@@ -8512,6 +8813,284 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "recipes",
+   "route": "POST /api/v1/workspace/recipes",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_recipes",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_recipe",
+   "route": "POST /api/v1/workspace/request_recipe",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishRecipeBOM",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_recipe"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "publish_recipe",
+   "route": "POST /api/v1/workspace/publish_recipe",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishRecipeBOM",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.publish_recipe_bom",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.publish_recipe"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "work_orders",
+   "route": "POST /api/v1/workspace/work_orders",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_work_orders",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "release_work_order",
+   "route": "POST /api/v1/workspace/release_work_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReleaseWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.release_work_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.release_work_order"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "consume_inputs",
+   "route": "POST /api/v1/workspace/consume_inputs",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConsumeInputs",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.consume_inputs",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.consume_inputs"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "return_inputs",
+   "route": "POST /api/v1/workspace/return_inputs",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReturnInputs",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.return_inputs",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.return_inputs"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "record_yield",
+   "route": "POST /api/v1/workspace/record_yield",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.record_yield",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.record_yield"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_yield_approval",
+   "route": "POST /api/v1/workspace/request_yield_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_yield_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_work_order_cancellation",
+   "route": "POST /api/v1/workspace/request_work_order_cancellation",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_work_order_cancellation"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "cancel_work_order",
+   "route": "POST /api/v1/workspace/cancel_work_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelWorkOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.cancel_work_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.cancel_work_order"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_yield_reversal_approval",
+   "route": "POST /api/v1/workspace/request_yield_reversal_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_yield_reversal_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "reverse_yield",
+   "route": "POST /api/v1/workspace/reverse_yield",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseYield",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.reverse_yield",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.reverse_yield"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_approve_supplier_qualification",
@@ -12389,6 +12968,52 @@
    "covered": true
   },
   {
+   "op": "request_cash_difference_approval",
+   "route": "POST /api/v1/workspace/request_cash_difference_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_cash_difference_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_post_cash_difference",
+   "route": "POST /api/v1/workspace/b04_post_cash_difference",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.manage_cash_shift",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_post_cash_difference"
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "open_handover_sheet",
    "route": "POST /api/v1/workspace/open_handover_sheet",
    "kind": "command",
@@ -13591,14 +14216,6 @@
    "migration": "088_b04_inv_stock_core.sql"
   },
   {
-   "function": "api.confirm_receipt",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
-   "function": "api.dispatch_stock",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
    "function": "api.move_stock_within_site",
    "migration": "089_b04_inv_transfer_count.sql"
   },
@@ -13783,10 +14400,6 @@
    "migration": "107_h21_demo_marker.sql"
   },
   {
-   "function": "api.set_business_item_profile",
-   "migration": "115_b03_business_item_profile.sql"
-  },
-  {
    "function": "api.set_demo_members",
    "migration": "162_b04_demo_members.sql"
   },
@@ -13803,10 +14416,6 @@
    "migration": "176_b05_com_price_list.sql"
   },
   {
-   "function": "api.correct_lot_expiry",
-   "migration": "194_b04_eng_lot_date.sql"
-  },
-  {
    "function": "api.lot_expiry_dates",
    "migration": "194_b04_eng_lot_date.sql"
   },
@@ -13815,12 +14424,36 @@
    "migration": "195_b04_eng_slip_withdraw.sql"
   },
   {
-   "function": "api.publish_recipe_bom",
+   "function": "api.recipe_bom_versions",
    "migration": "196_b05_mfg_recipe_bom.sql"
   },
   {
-   "function": "api.recipe_bom_versions",
-   "migration": "196_b05_mfg_recipe_bom.sql"
+   "function": "api.reclassify_operating_expense",
+   "migration": "210_b04_pay_expense_other_account.sql"
+  },
+  {
+   "function": "api.work_orders",
+   "migration": "214_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.transform_lot",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.transformations",
+   "migration": "215_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.work_order_undoings",
+   "migration": "216_b05_mfg_undo.sql"
+  },
+  {
+   "function": "api.account_names",
+   "migration": "217_b04_eng_account_names.sql"
+  },
+  {
+   "function": "api.stock_transfers",
+   "migration": "222_b04_eng_transfer.sql"
   }
  ]
 }
