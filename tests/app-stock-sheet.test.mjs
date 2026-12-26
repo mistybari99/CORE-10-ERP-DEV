@@ -328,19 +328,30 @@ async function exercise(socketDir,database) {
 
     // ======================================================================== the movements (B30); an issue is taken back
     const moves=async()=>(await read('head','stock_movements',here)).rows,moved=await moves();
-    assert.deepEqual(moved.slice(0,5).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.sheet_no,r.waste_kind,r.reason,r.can_reverse]).sort(),[
-      ['flour','OUT','25','COUNT','CT-1',null,both.reason,false],['flour','OUT','25','ISSUE','IS-1',null,null,true],['salt','IN','0.25','COUNT','CT-1',null,both.reason,false],
-      ['sugar','OUT','1.5','WASTE','WS-1','DAMAGED',waste.reason,true],['sugar','OUT','2.5','ISSUE','IS-1',null,null,true]]);
+    assert.deepEqual(moved.slice(0,5).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.sheet_no,r.waste_kind,r.reason,r.can_reverse,r.counted_after]).sort(),[
+      ['flour','OUT','25','COUNT','CT-1',null,both.reason,false,true],['flour','OUT','25','ISSUE','IS-1',null,null,false,true],['salt','IN','0.25','COUNT','CT-1',null,both.reason,false,true],
+      ['sugar','OUT','1.5','WASTE','WS-1','DAMAGED',waste.reason,false,true],['sugar','OUT','2.5','ISSUE','IS-1',null,null,false,true]],'the shelf was counted after all of these');
     assert.deepEqual(moved.slice(0,5).map(r=>r.evidence_id===({'IS-1':issueSheet,'WS-1':wasteSheet,'CT-1':first.sheet_id})[r.sheet_no]),Array(5).fill(true));
     // goods that move after a count make it stale: the difference is refused and has to be counted again
-    const again=await count('counter','CT-3',[saw('sugar','5')]),{result_id:count3}=await done('counter','b04_record_count',again,one.scope);
+    const undoing=m=>({movement_id:m.movement_id,reason:'Synthetic: not used',evidence_id:m.evidence_id}),agreed=async q=>{await approve((await done('head','request_stock_reversal',{...q,valid_until:until()})).request_id);
+      return {...q,review_id:(await moves()).find(r=>r.movement_id===q.movement_id).request.review_id};};
+    const older=await agreed(undoing(moved.find(r=>r.source==='ISSUE'&&r.item_label==='Synthetic sugar')));
+    await quiet(async()=>refused(send('head','b04_reverse_stock_movement',older),409,'STOCK_BEFORE_COUNT_HELD'));
+    // what was used after the count can still be taken back, also while a newer count waits for its difference
+    const laterSheet=await sheet('keeper','ISSUE','IS-2');await done('keeper','b04_issue_stock',{...use,sheet_id:laterSheet,actual_at:now(),lines:[{line_key:'a',item_id:sugar,uom_id:kg,qty:'0.5'}]},one.scope);
+    assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'5.5'});await new Promise(resolve=>setTimeout(resolve,50));
+    const again=await count('counter','CT-3',[saw('sugar','4.5')]),{result_id:count3}=await done('counter','b04_record_count',again,one.scope);
     const line3=async()=>(await read('head','stock_counts',{count_id:count3})).rows[0];assert.equal((await line3()).moved_since,false);
     const third={count_id:count3,discrepancy_ids:[(await line3()).discrepancy_id],reason:'Synthetic: one short'};
     await approve((await done('head','request_count_approval',limited(third,'500'))).approval_request_id);
-    const target=moved.find(r=>r.source==='ISSUE'&&r.item_label==='Synthetic sugar'),undo={movement_id:target.movement_id,reason:'Synthetic: not used',evidence_id:target.evidence_id};
-    await approve((await done('head','request_stock_reversal',{...undo,valid_until:until()})).request_id);
-    await done('head','b04_reverse_stock_movement',{...undo,review_id:(await moves()).find(r=>r.movement_id===target.movement_id).request.review_id});
-    assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'8.5'});
+    const target=(await moves())[0];assert.deepEqual([target.sheet_no,target.can_reverse,target.counted_after],['IS-2',true,false],'a count whose difference is open stops nothing');
+    const last=await agreed(undoing(target));
+    // K-195 (5): who approved may not approve any more. FIXTURE: the right is ended by hand, and put back
+    const right=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${A.T} AND action_key='ReviewAction' AND membership_id=${A.m.rev2}`;});
+    const stands=async()=>{const {state,review_id}=(await moves()).find(r=>r.movement_id===target.movement_id).request;return [state,typeof review_id];};
+    assert.deepEqual(await stands(),['APPROVED','string']);await right(new Date());assert.deepEqual(await stands(),['ASK_AGAIN','object']);await right(null);assert.deepEqual(await stands(),['APPROVED','string']);
+    await done('head','b04_reverse_stock_movement',last);
+    assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'6'});
     assert.equal((await line3()).moved_since,true);
     await quiet(async()=>refused(send('head','b04_approve_count_adjustment',third),409,'COUNT_STOCK_MOVED'));
     assert.deepEqual((await read('head','stock_places',{})).sheets.map(x=>[x.sheet_id,x.sheet_no]),[[farSheet,'CT-9']],'only the sheet no command has used');
