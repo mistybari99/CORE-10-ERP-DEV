@@ -142,6 +142,12 @@ export const APP_PLACEMENTS = Object.freeze([
     business_options: 'ap.read.business_options ap.opt.lead ap.opt.today ap.opt.fromBusiness ap.opt.fromCompany ap.opt.fromStart',
     set_business_option: 'ap.read.set_business_option ap.opt.rule ap.opt.today ap.desk.changeNow ap.desk.change ap.desk.save ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from',
     request_business_option: 'ap.read.request_business_option ap.opt.rule ap.opt.today ap.desk.ask ap.no.optionLoose ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-hand-pay', 'B41 S13', {
+    supplier_cash: 'ap.read.supplier_cash ap.hand.lead ap.hand.owed ap.desk.owed ap.hand.past',
+    open_supplier_voucher: 'ap.read.open_supplier_voucher ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.cost.saveVoucher',
+    register_supplier_voucher: 'ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.cost.saveVoucher',
+    request_supplier_cash_approval: 'ap.read.request_supplier_cash_approval ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ws.field.valid_until ap.desk.ask',
+    pay_supplier_in_cash: 'ap.read.pay_supplier_in_cash ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.desk.payNow'}),
   ...at('task', 'app-buying.js', 'app-running-cost', 'B41 S13', {
     operating_expenses: 'ap.read.operating_expenses ap.cost.lead ap.cost.recorded ap.cost.none',
     open_expense_voucher: 'ap.read.open_expense_voucher ap.read.register_expense_voucher ap.cost.new ap.site ap.cost.what ap.cost.account ap.cost.amount ap.cost.at ap.cost.from ap.cost.party ap.cost.whose ap.desk.bankFrom ap.desk.bankRef ap.desk.bankPaper ap.desk.due',
@@ -331,6 +337,9 @@ export const APP_FIELD_WORDS = Object.freeze({
     party_id: 'ap.cost.party', custodian_id: 'ap.cost.whose', bank_account_id: 'ap.desk.bankFrom', external_ref: 'ap.desk.bankRef', bank_evidence_id: 'ap.desk.bankPaper', due_date: 'ap.desk.due',
     intent_id: 'ap.read.register_expense_voucher', expires_at: 'ap.read.register_expense_voucher', captured_at: 'ap.read.register_expense_voucher', voucher_id: 'ap.read.register_expense_voucher'})])),
   ...Object.fromEntries(['request_expense_reversal_approval', 'b04_reverse_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', reason: 'ws.field.reason', custodian_id: 'ap.cost.backTo', bank_evidence_id: 'ap.cost.returnPaper'})])),
+  ...Object.fromEntries(['open_supplier_voucher', 'register_supplier_voucher', 'request_supplier_cash_approval', 'pay_supplier_in_cash'].map(op => [op, Object.freeze({
+    site_id: 'ap.site', custodian_id: 'ap.cost.whose', party_id: 'ap.desk.supplier', amount: 'ap.hand.amount', currency: 'ap.hand.amount', actual_at: 'ap.hand.at', allocations: 'ap.desk.payThis',
+    intent_id: 'ap.read.register_supplier_voucher', expires_at: 'ap.read.register_supplier_voucher', captured_at: 'ap.read.register_supplier_voucher', voucher_id: 'ap.read.register_supplier_voucher'})])),
   ...Object.fromEntries(['open_bank_return_advice', 'register_bank_return_advice'].map(op => [op, Object.freeze({bank_account_id: 'ap.cost.returnTo', external_ref: 'ap.desk.bankRef', amount: 'ap.cost.cameBack', currency: 'ap.cost.cameBack',
     actual_at: 'ap.cost.cameAt', expires_at: 'ap.cost.keepReturn', intent_id: 'ap.cost.keepReturn', captured_at: 'ap.cost.keepReturn'})])),
   ...Object.fromEntries(['request_expense_move_approval', 'b04_reclassify_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', expense_account_id: 'ap.cost.moveTo', reason: 'ws.field.reason'})])),
@@ -368,6 +377,7 @@ export const APP_SCREENS = Object.freeze({
     request_operating_expense_approval: ['operating_expenses'], b04_record_operating_expense: [],
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
+  supplier_cash: group('B04', 'supplier_cash', 'PaySupplierInCash', {open_supplier_voucher: ['supplier_cash'], register_supplier_voucher: ['supplier_cash'], request_supplier_cash_approval: ['supplier_cash'], pay_supplier_in_cash: ['supplier_cash']}),
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),

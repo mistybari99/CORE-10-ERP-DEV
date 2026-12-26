@@ -42,6 +42,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   release_work_order:'ReleaseWorkOrder',consume_inputs:'ConsumeInputs',return_inputs:'ReturnInputs',request_yield_approval:'RecordYield',record_yield:'RecordYield',
   request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
   request_transform_approval:'TransformLot',transform_lot:'TransformLot',
+  open_supplier_voucher:'OpenEvidenceIntent',register_supplier_voucher:'RegisterExpenseEvidence',request_supplier_cash_approval:'PaySupplierInCash',pay_supplier_in_cash:'PaySupplierInCash',
   request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
   request_cash_difference_approval:'ManageCashShift',b04_post_cash_difference:'ManageCashShift',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
