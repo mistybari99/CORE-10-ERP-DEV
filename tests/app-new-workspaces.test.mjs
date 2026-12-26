@@ -264,7 +264,7 @@ async function tenEightTwo(H,W,sender,other,{item,value:[sent,came,open],end}) {
   const transfer_id=uuid(),out={transfer_id,from_location_id:from.place,to_location_id:to.place,lines:[line('10')],dispatched_at:now(-50),evidence_ids:[await sheet(sender,from,'TRANSFER_OUT')]},k1=key('out');
   const one=await call('dispatch_stock',sender,out,k1),same=await call('dispatch_stock',sender,out,k1);assert.deepEqual([same.result_id,same.replayed],[one.result_id,true]);
   assert.deepEqual([await goods(),await book('91'),await book(inventory)-stock0],[[start[0]-10,start[1]],Number(sent),-Number(sent)],'10 have left, and nobody has them yet');
-  await refused('',()=>call('dispatch_stock',sender,{...out,evidence_ids:[out.evidence_ids[0]]}));                                            // the same shipment is not sent twice
+  await refused('transfer_already_dispatched',()=>call('dispatch_stock',sender,{...out,evidence_ids:[out.evidence_ids[0]]}));                 // the same shipment is not sent twice
   // ---- 8 arrive, said by somebody else
   const [{source_line_id}]=(await mine(to)).lines;
   const arrived=async(who,qty)=>({transfer_id,received_lines:[line(qty,{source_line_id})],received_at:now(-20),evidence_ids:[await sheet(who,to,'TRANSFER_IN')]});
@@ -287,5 +287,5 @@ async function tenEightTwo(H,W,sender,other,{item,value:[sent,came,open],end}) {
   assert.equal((await mine(from)).state,'SETTLED');
   // ---- the other workspace learns nothing of it and cannot touch it
   await assert.rejects(()=>read(other.owner,from));await assert.rejects(()=>read(other.owner,from,other));
-  await refused('',()=>as(other.owner,tx=>tx`SELECT * FROM api.confirm_receipt(${S(other.owner)},${other.T}::uuid,${tx.json(again)},${key('no')})`));
+  await refused('authority held',()=>as(other.owner,tx=>tx`SELECT * FROM api.confirm_receipt(${S(other.owner)},${other.T}::uuid,${tx.json(again)},${key('no')})`));
 }
