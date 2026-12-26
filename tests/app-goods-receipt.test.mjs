@@ -453,6 +453,22 @@ async function exercise(socketDir,database) {
     await refused(call('head','stock_movements',{business_id:bakery.id,as_of:after.as_of,snapshot:before.snapshot}),409,'REPORT_CHANGED');
     await refused(call('shop','receipts',{...here,as_of:receipts.as_of,snapshot:'0'.repeat(64)},one.scope),409,'REPORT_CHANGED');
 
+    // ======================================================================== a delivery of before a count: the approver reads which goods were counted already
+    await done('accountant','set_account_role',set('STOCK_COUNT_DIFFERENCE',account['5100'],0,{effective_from:now(-2000)}),leaf);
+    for(const a of ['RecordCount','RegisterStockSheetEvidence'])await grantAt('head',a,one.scope);
+    const note3=await note('head',one,'DN-3'),counted=now(-30),shelfOf=async item=>(await admin`SELECT k.id FROM inv.stock_account k WHERE k.tenant_id=${A.T} AND k.location_id=${one.place} AND k.item_id=(SELECT item_id FROM pur.purchase_line WHERE id=${item})`)[0].id;
+    const ctIntent=await done('head','open_stock_sheet',{sheet_kind:'COUNT',sheet_no:'CT-1',expires_at:until()},one.scope),ct=(await done('head','register_stock_sheet',{intent_id:ctIntent.intent_id,sheet_kind:'COUNT',sheet_no:'CT-1',captured_at:now(-100)},one.scope)).artifact_id;
+    await done('head','b04_record_count',{location_id:one.place,snapshot_at:now(),observations:[{account_id:await shelfOf(flour),observed_qty:'60',uom_id:kg}],sheet_id:ct},one.scope);
+    const lateOne={po_id:po,note_id:note3,actual_at:counted,receipt_lines:[got(sugar,'0.5'),got(flour,'2',{condition:'DAMAGED'}),got(flour,'5')]};
+    await quiet(async()=>assert.equal((await send('head','b04_record_receipt_evidence',lateOne,one.scope)).status,409));
+    const lateAsked=await done('head','request_receipt_approval',{...lateOne,valid_until:until()}),paperOf=await subject('rev1',lateAsked.approval_request_id);
+    assert.deepEqual(paperOf.counted_before.map(({counted_at,...x})=>[x.line_no,x.item_label,Date.parse(counted_at)>Date.parse(counted)]),[[3,'Synthetic flour',true]],'only the goods the count saw; not the damaged, and not what nobody counted');
+    assert.deepEqual([(await subject('rev1',more.approval_request_id)).counted_before,(await subject('rev1',ask.approval_request_id)).counted_before],[null,null],'a paper that was used, and an order');
+    assert.equal((await reviewBy('rev1',lateAsked.approval_request_id)).status,200);await done('head','b04_record_receipt_evidence',(await open_('head',{po_id:po},one.scope))[0].receipt,one.scope);
+    assert.deepEqual((await moves()).rows.slice(0,3).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.can_reverse,r.counted_after]).sort(),
+      [['flour','IN','5','RECEIPT',false,true],['flour','OUT','5','COUNT',false,true],['sugar','IN','0.5','RECEIPT',true,false]],'the bill has its goods and the shelf stays as counted');
+    assert.deepEqual((await read('maker','stock_on_hand',here)).rows.map(r=>[r.item_label,r.quantity]),[['Synthetic flour','60'],['Synthetic sugar','3']]);
+
     // ---- long lists: 1,100 more movements and receipts of one line, 130 more orders (copies of the real rows)
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       const copy=(table,from,changes)=>tx.unsafe(`INSERT INTO ${table} SELECT (jsonb_populate_record(x, ${changes})).* FROM ${table} x, bulk b WHERE ${from}`);
@@ -472,7 +488,7 @@ async function exercise(socketDir,database) {
       const seen=[];let page=await read(who,op,here,scope),t=Date.now();
       for(;;){seen.push(...page.rows.map(r=>r.receipt_id?r.receipt_id+r.line_no:r.movement_id));if(!page.next_page)break;
         page=await read(who,op,{...here,as_of:page.as_of,page:page.next_page,snapshot:page.snapshot},scope);}
-      assert.deepEqual([seen.length,new Set(seen).size],[1104,1104],op);assert.ok(Date.now()-t<15000,op+' '+(Date.now()-t));
+      assert.deepEqual([seen.length,new Set(seen).size],[1107,1107],op);assert.ok(Date.now()-t<15000,op+' '+(Date.now()-t));
       assert.equal((await call(who,op,{...here,page:1},scope)).status,400);
     }
     const p1=await read('buyer','purchase_orders',{}),p2=await read('buyer','purchase_orders',{after_po_id:p1.next_after});
