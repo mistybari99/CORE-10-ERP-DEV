@@ -32,7 +32,7 @@ await test('CR-01',async(o,ok)=>{
   ok(F.isPrivate(await F.fn('api._cash_refund_request(jsonb)')),'the request helper is private');
   const k=o.k1=await F.k1('RecordVerifiedRefund');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='record_verified_refund'&&!k.f&&k.k5==='MANDATORY:{record_verified_refund}','K-1 SUPPORTED MONETARY, no default grant, K-5');
   o.hist=(await admin`SELECT from_state||'>'||to_state||':'||from_migration h FROM iam.grantable_action_history WHERE action_key='RecordVerifiedRefund'`).map(r=>r.h);ok(o.hist.join()==='HELD>SUPPORTED:075','promoted by the K-130 path');
-  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key IN ('SplitTender','ReverseTenderAllocation')`)[0].h;ok(o.held==='ReverseTenderAllocation,SplitTender','its neighbours stay HELD');
+  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key='SplitTender'`)[0].h;ok(o.held==='SplitTender','its neighbour SplitTender stays HELD');
   o.trg=(await admin`SELECT tgrelid::regclass||':'||tgname n FROM pg_trigger WHERE tgname IN ('tender_gives_back_a_payment','check_customer_cash_reversal') AND tgenabled='O' ORDER BY 1`).map(r=>r.n);ok(o.trg.join()==='fin.open_item_allocation:check_customer_cash_reversal,pay.tender:tender_gives_back_a_payment','the second lines');
 });
 

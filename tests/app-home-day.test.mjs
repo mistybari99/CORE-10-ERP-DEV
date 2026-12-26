@@ -160,8 +160,9 @@ async function exercise(host) {
         'approver REVIEW review_approve','owner FINISH publish_recipe','START','owner RELEASE release_work_order','owner TAKE consume_inputs','owner YIELD record_yield'],
       // who sent the goods does not take them in: somebody else gets that right
       transfer:['owner SEND b04_dispatch_stock','GIVE '+taker+' b04_confirm_receipt',taker+' RECEIVE b04_confirm_receipt'],
+      // the right to take the money came with the drawer (250): nobody sells and then cannot take what the customer holds out
       sale:['GIVE clerk set_sales_settings','clerk SWITCH_ON set_sales_settings','GIVE clerk prepare_price_list','clerk PRICE prepare_price_list','GIVE clerk approve_price','clerk PRICE approve_price',
-        'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order','GIVE clerk b04_record_cash_tender','clerk TAKE_CASH b04_record_cash_tender'],
+        'GIVE clerk b04_manage_cash_shift','clerk DRAWER_OPEN b04_manage_cash_shift','clerk SELL commit_order','clerk TAKE_CASH b04_record_cash_tender'],
       sale_back:['GIVE clerk request_part_return_approval','clerk REQUEST request_part_return_approval','approver REVIEW review_approve','clerk FINISH accept_return','GIVE clerk b04_record_verified_refund','clerk GIVE_CASH b04_record_verified_refund'],
       day_end:['clerk DRAWER_CLOSE b04_manage_cash_shift']});
     // two cakes of 50 sold and paid, one brought back and paid back: the count agrees with the books
@@ -205,6 +206,14 @@ async function exercise(host) {
     // who runs the drawer need not be who sells, as long as somebody else may sell: he is not asked to take that right too
     const nobodyBoth=[...unsold,`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='ManageCashShift'`,...sites.flatMap(s=>['ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence','SwitchContext'].map(a=>holds(neither,a,s.scope)))];
     says(await bent('sale',nobodyBoth,neither),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');
+    // nobody may take money: whoever opens and sells still comes before whoever only opens
+    const off=a=>`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='${a}'`,opens=who=>sites.flatMap(s=>['ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence','SwitchContext'].map(a=>holds(who,a,s.scope)));
+    says(await bent('sale',[...unsold,off('RecordCashTender'),...opens(neither)],'clerk'),'YOURS','DRAWER_OPEN','b04_manage_cash_shift');says(await bent('sale',[...unsold,off('RecordCashTender'),...opens(neither)],neither),'WAITING','DRAWER_OPEN','b04_manage_cash_shift');
+    // and nobody opens, somebody sells, nobody takes money: the last right goes with the first, the middle one is not given again
+    const gives=async sql=>{const s=await bent('sale',sql);assert.deepEqual([s.task,s.then],['GIVE_RIGHT','b04_manage_cash_shift']);return s.give.rights.map(r=>r.action_key);};
+    const both=[...unsold,off('ManageCashShift')],rights=await gives(both),more=await gives([...both,off('RecordCashTender')]),most=await gives([...both,off('RecordCashTender'),off('CommitOrder')]),
+      owns=await gives([...both,off('RecordCashTender'),off('CommitOrder'),...sites.map(s=>holds('owner','CommitOrder',s.scope))]);   // the Owner sells: nobody else is given that too
+    assert.deepEqual([rights,more,most,owns].map(r=>['ManageCashShift','CommitOrder','RecordCashTender'].filter(a=>r.includes(a))),[['ManageCashShift'],['ManageCashShift','RecordCashTender'],['ManageCashShift','CommitOrder','RecordCashTender'],['ManageCashShift','RecordCashTender']]);
     says(await bent('sale',noPrice,'clerk'),'YOURS','PRICE','approve_price');says(await bent('sale',[...noPrice,'UPDATE com.sales_setting SET price_needs_second_person=true'],'clerk'),'WAITING','PRICE','approve_price');
     says(await bent('sale',[...unsold,"UPDATE com.price_rule SET effective_from=now()+interval '1 day'"]),'WAITING','START',undefined);
     // the money of a sale did not come: the sale is not done, and the day does not end before it; on credit nobody waits for it

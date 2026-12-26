@@ -296,7 +296,7 @@ await test('PBC-16',async(o,ok)=>{
       (SELECT count(*)::int FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id WHERE j.effect_slot LIKE 'pay.%' GROUP BY j.id, l.site_id HAVING sum(l.debit_base-l.credit_base)<>0 LIMIT 1) crooked`;o.z=z;ok(z.loose===0&&!z.crooked,'every payment has its command receipt and audit row, and every journal balances in its shop');
 });
 
-notRun('PBC-17','Not built in r1: taking a payment\'s allocation or a used advance back by a public command (C-263); refund of an advance; a payment without a bill; money that comes in; another currency; another ledger account for a bank account, or closing one; an advance used in another shop; matching with a bank statement; the document of the approval on the reviewer\'s screen; real bank documents.',
+notRun('PBC-17','Not built in r1: taking a used advance back (C-263; what a payment paid of a bill is taken back by migration 248); refund of an advance; a payment without a bill; money that comes in; another currency; another ledger account for a bank account, or closing one; an advance used in another shop; matching with a bank statement; the document of the approval on the reviewer\'s screen; real bank documents.',
   ['ReverseTenderAllocation (C-263)','C-027 refund (B06)','receivables (B05)','the FX rate rule','the transfer rule between shops (H-21.2 (a))','C-266/C-267 bank statement','K-156 document of a money approval','Operational Activation']);
 
 await finish('b04_pbc_postgres');
