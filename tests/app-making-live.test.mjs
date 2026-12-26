@@ -292,8 +292,8 @@ async function serve(socketDir,database) {
     const kg=await publish('kg','MASS',3),pc=await publish('pc','COUNT',0),unitOf=name=>name==='bread' ? pc : kg;
     const items={};
     for(const name of ['flour','salt','milk','bread','curd'])items[name]=(await done('owner','register_item',{item_name:'Synthetic '+name,item_kind:'GOODS',base_uom_id:unitOf(name)})).item_id;
-    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    const [{n,state}]=await admin`SELECT handler_migration n, state FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    if (state==='HELD') await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
     await A.grant('owner','SetBusinessOption');await grantAt('owner','SetBusinessOption',leaf);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_option(${S('owner')},${A.T}::uuid,${tx.json({entity_id:entity,business_id:bakery.id,option_key:'pack.production',mode:'VALUE',value:'true',reason:'synthetic option',expected_revision:0})},${key('op')})`);
     await grantAt('owner','SetBusinessItemProfile',bakery.scope);

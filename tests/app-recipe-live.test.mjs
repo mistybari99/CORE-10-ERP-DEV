@@ -154,8 +154,8 @@ async function serve(socketDir,database) {
     const unit=async(code,kind,precision)=>(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,${code},${kind},${precision}::integer) AS id`)[0].id;
     const kg=await unit('kg','MASS',3), g=await unit('g','MASS',0);
     // FIXTURE: C-311 is on hold (K-200); the test opens it for itself to say which goods this business keeps and makes.
-    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
+    const [{n,state}]=await admin`SELECT handler_migration n, state FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    if (state==='HELD') await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
     await grantAt('owner','SetBusinessOption',leaf);
     await grantAt('owner','SetBusinessItemProfile',bakery.scope);
     await done('owner','set_business_option',{entity_id:entity,business_id:bakery.id,option_key:'pack.production',mode:'VALUE',value:'true',reason:'Synthetic: it bakes',expected_revision:0},leaf);
