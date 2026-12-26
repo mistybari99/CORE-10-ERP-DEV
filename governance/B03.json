@@ -20493,6 +20493,16 @@
         "required_by": "migrations/196_b05_mfg_recipe_bom.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-176, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; a recipe, its list and its materials name their tenant, business, goods, units, revision, receipt and marker, so the pin moves 0/1593 -> 0/1607, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-075",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "bed37b3024f7b41e5324dabea28c96c3221870bcc9cc9a8797fc16f433de1cc8",
+        "sha256_after": "f55008ec250f9c72bc7fb47323ba73be2fc5ab44d36e48adc24757d4cb688ead",
+        "required_by": "migrations/199_b05_mfg_transform.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-152, K-153, K-174, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a work order, its materials, its goods and a transformation name their tenant, places, goods, units, lots, papers, movements and approvals, so the pin moves 0/1607 -> 0/1684, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

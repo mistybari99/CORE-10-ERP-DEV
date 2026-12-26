@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "8d7b68a693cb82f2dc40f3846c093e5a665891b4b1c341bca263b9f778c6200c",
- "inputs": 261,
+ "source_sha256": "25544a26f274f423692c36d3869a609487901f2f00ecffcfd6fe2e817978f775",
+ "inputs": 264,
  "app_places_sha256": "f04c18a15debc851c290f1bc0e9ccb04654a13c3a6d7fa9df27ffdbd6b680eed",
  "viewports": [
   320,
@@ -24,7 +24,7 @@
   "ops": 261,
   "covered": 261,
   "held": 86,
-  "gap_functions": 125
+  "gap_functions": 132
  },
  "ops": [
   {
@@ -13224,6 +13224,34 @@
   {
    "function": "api.recipe_bom_versions",
    "migration": "196_b05_mfg_recipe_bom.sql"
+  },
+  {
+   "function": "api.release_work_order",
+   "migration": "197_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.consume_inputs",
+   "migration": "197_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.return_inputs",
+   "migration": "197_b05_mfg_work_order.sql"
+  },
+  {
+   "function": "api.record_yield",
+   "migration": "198_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.work_orders",
+   "migration": "198_b05_mfg_yield.sql"
+  },
+  {
+   "function": "api.transform_lot",
+   "migration": "199_b05_mfg_transform.sql"
+  },
+  {
+   "function": "api.transformations",
+   "migration": "199_b05_mfg_transform.sql"
   }
  ]
 }

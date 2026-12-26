@@ -1815,7 +1815,10 @@
    "193_b05_com_return_slip_number.sql",
    "194_b04_eng_lot_date.sql",
    "195_b04_eng_slip_withdraw.sql",
-   "196_b05_mfg_recipe_bom.sql"
+   "196_b05_mfg_recipe_bom.sql",
+   "197_b05_mfg_work_order.sql",
+   "198_b05_mfg_yield.sql",
+   "199_b05_mfg_transform.sql"
   ],
   "violations": [],
   "changed": {
@@ -2346,7 +2349,16 @@
    ],
    "196_b05_mfg_recipe_bom.sql": [
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ]
+   ],
+   "197_b05_mfg_work_order.sql": [
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "198_b05_mfg_yield.sql": [
+    "api._work_order_state(p_tenant uuid, p_order uuid)"
+   ],
+   "199_b05_mfg_transform.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -6307,7 +6319,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1607",
+   "fk_unvalidated_over_total": "0/1684",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10409,7 +10421,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1607",
+   "fk_unvalidated_over_total": "0/1684",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
