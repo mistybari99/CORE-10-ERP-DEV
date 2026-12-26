@@ -681,6 +681,8 @@ export const JOBS=Object.freeze({
     SITE:'SwitchContext CommitOrder RecordCashTender ManageCashShift RegisterCashCountEvidence RecordCashHandover OpenEvidenceIntent CancelOrder AcceptReturn RegisterSaleReturnEvidence RecordVerifiedRefund AllocateOpenItem',
     TENANT:'RegisterParty CancelOrder AcceptReturn'}),
   PRICES:Object.freeze({BUSINESS:'SwitchContext SetSalesSettings PreparePriceList ApprovePrice'}),
+  // Whoever sent goods may not take them in (W-03), so somebody at the other shop gets this. The page writes the paper and the receipt in one press: both rights belong to it.
+  RECEIVER:Object.freeze({SITE:'SwitchContext ConfirmReceipt OpenEvidenceIntent RegisterStockSheetEvidence'}),
 });
 // The rights of a job that this server can give, at the places of the chosen shop.
 export function jobRights(job,site,data,root) {
