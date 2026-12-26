@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "6b8510f6456ccddd208332e0b4b6ce87baf4e18179d29bf7091db2c2ceb28635",
- "inputs": 266,
+ "source_sha256": "9e816bfabf7d974ff7c7f4465202032941cc76f9ad05242cf7fe71b8257f0910",
+ "inputs": 267,
  "app_places_sha256": "c1164c5d50d96bace82c1f828d93ba5abb0d4ae9bb4a84ede94e1bf6dd1feb4b",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 267,
+  "ops": 268,
   "covered": 264,
   "held": 86,
-  "gap_functions": 123
+  "gap_functions": 122
  },
  "ops": [
   {
@@ -9035,6 +9035,28 @@
    "covered": true
   },
   {
+   "op": "withdraw_purchase_slip",
+   "route": "POST /api/v1/workspace/withdraw_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "WithdrawPurchaseSlip",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.withdraw_purchase_slip",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.withdraw_purchase_slip"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "request_direct_purchase_approval",
    "route": "POST /api/v1/workspace/request_direct_purchase_approval",
    "kind": "command",
@@ -13429,10 +13451,6 @@
   {
    "function": "api.lot_expiry_dates",
    "migration": "194_b04_eng_lot_date.sql"
-  },
-  {
-   "function": "api.withdraw_purchase_slip",
-   "migration": "195_b04_eng_slip_withdraw.sql"
   },
   {
    "function": "api.purchase_slip_withdrawal",
