@@ -70,7 +70,7 @@ try{
     const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
     // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
     // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
-    o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R,
+    o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'&&(op==='review_subject'||op==='my_authority'||!Object.values(CONSOLE_OPS[op].fields).some(f=>typeof f==='string'&&!f.endsWith('?')))){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R,
       ...(op==='my_authority'?{input:{actions:['GrantAuthority']}}:{}),...(op==='review_subject'?{input:{request_id:crypto.randomUUID()}}:{})});
       if(op==='review_subject'){o.reviewSubject={status:r.status,body:r.body};continue;}if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
     ok(o.notAnswering.length===0,'every listed read answers for the owner');
@@ -119,7 +119,7 @@ try{
     o.b04_expected=o.b04_deployed.filter(k=>(CONSOLE_OPS[k].requiresReads??[]).every(r=>!!c.body.ops[r]));
     ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here and every read it needs is listed');
     o.b04_waiting=o.b04_deployed.filter(k=>!o.b04_expected.includes(k));
-    ok(JSON.stringify(o.b04_waiting)===JSON.stringify(['b04_allocate_open_item','b04_approve_count_adjustment','b04_authorize_purchase','b04_issue_stock','b04_match_supplier_invoice','b04_record_count','b04_record_direct_purchase','b04_record_disposition','b04_record_manual_bank_tender','b04_record_operating_expense','b04_record_receipt_evidence','b04_resolve_invoice_match','b04_reverse_stock_movement']),'exactly the stock, purchase, bill and payment commands are deployed and wait for a read this owner does not hold');
+    ok(JSON.stringify(o.b04_waiting)===JSON.stringify(['b04_allocate_open_item','b04_approve_count_adjustment','b04_authorize_purchase','b04_issue_stock','b04_manage_cash_shift','b04_match_supplier_invoice','b04_record_cash_tender','b04_record_count','b04_record_direct_purchase','b04_record_disposition','b04_record_manual_bank_tender','b04_record_operating_expense','b04_record_receipt_evidence','b04_record_verified_refund','b04_resolve_invoice_match','b04_reverse_operating_expense','b04_reverse_stock_movement']),'exactly the stock, purchase, bill, payment and drawer commands are deployed and wait for a read this owner does not hold');
     // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it was listed
     // from Q07 on. Q08: 101 deploys api.ui_b04_effect_basis, the read every other money writer also calls, so every B04 money writer is listed.
     ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are listed writers');

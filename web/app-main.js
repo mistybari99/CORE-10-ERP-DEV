@@ -17,8 +17,9 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
-import {deskMenu,deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
+import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
+import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -189,11 +190,11 @@ const DESIGN_TASKS = {
   B05: 'PublishBrand PublishWorkspaceLayout',
   B19: 'RecognizeSupplierCreditNote',
   B26: 'CloseRecall',
-  B31: 'CommitOrder CancelOrder',
+  B31: 'CommitOrder CancelOrder AcceptReturn',
   B32: 'ApprovePrice',
   B33: 'PublishBenefit',
   B34: 'RecordDelivery',
-  B35: 'AcceptReturn AuthorizeRemedy',
+  B35: 'AuthorizeRemedy',
   B38: 'RecordLead AdvanceOpportunity BuildAudience DispatchCampaign',
   B39: 'OpenSupportCase EscalateSupportCase',
   B45: 'CalculateTax ClassifyTaxLine PrepareTaxWorkpaper',
@@ -305,6 +306,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (row.id==='B01') ops.add('business_home');
   if (['B02','O04'].includes(row.id)) {ops.add(reactivationRead);ops.add(reactivationWrite);}
   if (['O16','O27'].includes(row.id)) {ops.add(trackingRead);ops.add(trackingWrite);}
   if (row.id==='O27') {ops.add(scenarioRead);ops.add(impactRead);}
@@ -326,12 +328,13 @@ export function screenOps(catalog, row) {
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
-        if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
+        // The server sells over the counter only. A custom order (PB6) or an online order (PE2) is still a design.
+        if (meta?.kind === 'command' && actions.has(meta.action) && !(op==='commit_order' && row.id.startsWith('P'))) ops.add(op);
     }
   }
   // The report a screen shows by itself, and the pages with several steps.
   if (REPORTS[row.id]) ops.add(REPORTS[row.id]);
-  if (['B22','S06'].includes(row.id)) for (const op of APP_STOCK_VIEWS) ops.add(op);
+  for (const op of APP_REPORT_VIEWS[REPORTS[row.id]] ?? []) ops.add(op);
   for (const op of Object.keys(deskOps)) if (deskMenu[deskOps[op]].includes(row.id)) ops.add(op);
   // An advance to a supplier is used under B21, not among what customers owe (B37).
   if (row.id==='B37') ops.delete('b04_allocate_open_item');
@@ -339,7 +342,7 @@ export function screenOps(catalog, row) {
 }
 // What a screen lists as tasks: not the report it shows by itself, and not a step inside a page.
 export const taskOps = (catalog, row) => screenOps(catalog, row)
-  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !APP_STOCK_VIEWS.includes(op));
+  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !Object.values(APP_REPORT_VIEWS).flat().includes(op));
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 // #237, #181, #182. A read becoming available must never enable its corresponding writer.
 // Actual routes used by the app. These descriptors carry no permission facts.
@@ -348,7 +351,7 @@ export const APP_LEDGER_SCREENS=Object.freeze([
   Object.freeze({id:'B46',group:'B04',read:'trial_balance'})
 ]);
 export const APP_REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand', B30:'stock_movements',
-  B19:'supplier_bills', B21:'supplier_payables', B41:'supplier_payments',
+  B19:'supplier_bills', B21:'supplier_payables', B41:'supplier_payments', B31:'sales', B37:'customer_dues', B40:'customer_payments',
   ...Object.fromEntries(APP_LEDGER_SCREENS.map(({id,read})=>[id,read]))});
 
 // Keep the server's exact instant (including microseconds). Never page a
@@ -382,6 +385,9 @@ export function stockPage(body,input) {
 }
 // The stock screens can show the same places by quantity or by value.
 export const APP_STOCK_VIEWS=Object.freeze(['stock_on_hand','stock_valuation']);
+// A screen with two reports of the same places: stock by quantity or by value, sales one by one or by the day. Each has its own read.
+export const APP_REPORT_VIEWS=Object.freeze({stock_on_hand:APP_STOCK_VIEWS,sales:Object.freeze(['sales','daily_sales','below_cost'])});
+const VIEW_WORDS={stock_on_hand:'ap.stockQty',stock_valuation:'ap.stockValue',sales:'ap.sale.byBill',daily_sales:'ap.report.daily_sales',below_cost:'ap.report.below_cost'};
 const REPORTS = APP_REPORTS;
 function reportState(catalog, op) {
   return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
@@ -405,6 +411,13 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (op.startsWith('supplier_')) return named(row.supplier_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '') &&
       (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','ADVANCE_USED','REVERSAL'].includes(row.kind)
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
+    if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
+      ['PAID','UNPAID','PARTIAL','CANCELLED','RETURNED'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed,row.returned ?? '0'].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'customer_payments') return (['ADVANCE','ADVANCE_BACK'].includes(row.kind) || UUID.test(row.order_id) && !!row.order_code) && named(row.customer_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'below_cost') return UUID.test(row.id) && UUID.test(row.order_id) && calendarDay(row.day) && !!row.order_code && named(row.site_label) && named(row.item_label) && named(row.unit) &&
+      [row.qty,row.net,row.cost,row.loss].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
+      [row.gross,row.discount,row.net,row.received,row.owed,row.back_waste ?? '0',row.from_advance ?? '0',row.advance_in ?? '0',row.advance_back ?? '0'].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
       !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
     if (op === 'receipts' || APP_STOCK_VIEWS.includes(op))
@@ -850,6 +863,11 @@ export function mountApp(root, options = {}) {
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
     return bundles;
+  }
+  // Words that come with a page loaded later. A text the app already has stays.
+  function addWords(messages) {
+    bundles={...bundles,messages:{...unpackBundle({messages}).messages,...bundles.messages}};
+    lang=createLanguage(bundles,profile);
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
@@ -1321,7 +1339,7 @@ export function mountApp(root, options = {}) {
   const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
   // #267. Each tenant report has its own authority and timestamp. Never sum
   // snapshots or substitute the device clock for a missing report time.
-  function boardReport(ws, op, input, keys, title, to) {
+  function boardReport(ws, op, input, keys, title, to, money = 'ap.empty') {
     const catalog=data.catalogs.get(ws.tenant_id);
     if (opState(catalog,op)!=='LIVE' || catalog.ops[op].kind!=='read') return null;
     const address=routeHash(parseRoute(location.hash));
@@ -1344,7 +1362,7 @@ export function mountApp(root, options = {}) {
         // Leave the business workflow, focus and expanded site choices in place.
         const pending=data.pendingBusinessReport;
         if (op==='business_board' && pending?.key===key && pending.node.isConnected) {
-          pending.node.replaceWith(boardReport(ws,op,input,keys,title,to));
+          pending.node.replaceWith(boardReport(ws,op,input,keys,title,to,money));
           data.pendingBusinessReport=null;
         } else draw();
       });
@@ -1364,7 +1382,7 @@ export function mountApp(root, options = {}) {
         const m=report.measures[k];
         return kpi('ap.kpi.'+k,m.available?{kind:'count',n:m.value}:{kind:'off'},{offKey:'ap.empty',to});
       }),input.site_id && kpi('ap.kpi.today',{kind:'off'},{offKey:'ap.empty'}),
-        kpi('ap.kpi.money',{kind:'off'},{offKey:'ap.empty'})));
+        money && kpi('ap.kpi.money',{kind:'off'},{offKey:money})));
   }
   function ownerBoard(r) {
     const page = [el('h2',{className:'ap-sr',text:t('ap.board.title')})];
@@ -1377,7 +1395,8 @@ export function mountApp(root, options = {}) {
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
     const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
       boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
-        displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'))).filter(Boolean);
+        displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'),undefined,
+        homeReady(data.catalogs.get(ws.tenant_id)) ? 'ap.home.inside' : undefined)).filter(Boolean);
     page.push(...reports,el('div',{className:'ap-overview'},el('h3',{text:t('ap.ds.overview')}),asOfRow()));
     const f = data.figures;
     // The server's own count stands alone. The list's count returns only when a company has no such answer.
@@ -1569,9 +1588,10 @@ export function mountApp(root, options = {}) {
     // Quantity or value. The value has its own read and its own time, so the two are never shown side by side as one moment.
     const stock = op === 'stock_on_hand';
     const plain = !money && !stock;
-    const stockKey=[ws.tenant_id,ws.scope_id,r.business,r.site].join('/');
-    if (stock && current.stockView?.key!==stockKey) current.stockView={key:stockKey,op};
-    const shownOp=()=>stock ? current.stockView.op : op;
+    const views=APP_REPORT_VIEWS[op]?.filter((view,i)=>!i || reportState(catalog,view)==='LIVE');
+    const placeKey=[ws.tenant_id,ws.scope_id,r.business,r.site,op].join('/');
+    if (views && current.reportView?.key!==placeKey) current.reportView={key:placeKey,op};
+    const shownOp=()=>views ? current.reportView.op : op;
     const signal=routeReads.signal;
     const scope={...input};
     const output=el('div',{className:'ap-report-output'});
@@ -1607,16 +1627,16 @@ export function mountApp(root, options = {}) {
       panel.insertBefore(el('details',{open:view.open,ontoggle:event=>{view.open=event.target.open;}},
         el('summary',{text:t('ap.ledger.period')}),form,error),status);
     }
-    if (stock && reportState(catalog,'stock_valuation')==='LIVE') {
-      const buttons=APP_STOCK_VIEWS.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
-        text:t(view==='stock_valuation'?'ap.stockValue':'ap.stockQty'),onclick:()=>{
+    if (views?.length>1) {
+      const buttons=views.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
+        text:t(VIEW_WORDS[view]),onclick:()=>{
           if (view===shownOp()) return;
-          Object.assign(current.stockView,{op:view,request:null});
-          buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(APP_STOCK_VIEWS[i]===view)));
+          Object.assign(current.reportView,{op:view,request:null});
+          buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(views[i]===view)));
           load(input);
         }}));
-      panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.stock_on_hand')},buttons),status);
-    } else if (stock) current.stockView.op=op;
+      panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.'+op)},buttons),status);
+    } else if (views) current.reportView.op=op;
     panel.append(output);
     // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
     let seat=ws;
@@ -1636,7 +1656,7 @@ export function mountApp(root, options = {}) {
       const live=()=>active() && !signal.aborted && generation===serial;
       const reading=shownOp(), value=reading==='stock_valuation';
       if (money) view.request=request;
-      if (stock) current.stockView.request=request;
+      if (views) current.reportView.request=request;
       const {cutoff,...params}=request;
       const windowEnd=params.snapshot ? cutoff : params.as_of;
       const restart=()=>load(money ? {...scope,...(params.from_at?{from_at:params.from_at}:{}),
@@ -1652,11 +1672,12 @@ export function mountApp(root, options = {}) {
         const render=query=>{
           const entries=[];
           for (const row of body.rows) {
-            const name=money ? ledgerName(row.account_label) : nameOf(row.supplier_label && plain && op!=='receipts' ? row.supplier_label : row.item_label);
+            const name=money ? ledgerName(row.account_label) : nameOf(!plain || op==='receipts' ? row.item_label
+              : row.supplier_label || row.customer_label || row.item_label || row.site_label);
             const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+ledgerName(row.reversal_of_label)
               : row.reversed_by_label ? t('ap.ledger.reversed')+' '+ledgerName(row.reversed_by_label)
               : row.is_reversal ? t('ap.ledger.reversal') : '';
-            const details=plain ? documentFacts(op,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+            const details=plain ? documentFacts(reading,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
               relation,nameOf(row.site_label),nameOf(row.lot_label),
               row.cost_basis==='BUSINESS_AVERAGE' ? t('ap.avgCost') : '',
               op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof()) : ''].filter(Boolean).join(' · ');
@@ -1673,7 +1694,7 @@ export function mountApp(root, options = {}) {
               const qty=codeText(row.quantity);
               list.append(el('li',{className:'ap-report-row'},
                 el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
-                plain ? documentFigures(op,row,r) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+                plain ? documentFigures(reading,row,r,catalog) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
                   el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
                   : value ? el('div',{className:'ap-balances'},el('strong',{className:'ap-stock-value',text:amount(row.value)}),
                       el('span',{text:qty+' '+unitName(row.unit)}))
@@ -1689,7 +1710,7 @@ export function mountApp(root, options = {}) {
           if (!entries.length) list.append(el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')}));
         };
         render('');
-        if (!value) record({rows:[]});
+        if (reading===op) record({rows:[]});
         status.replaceChildren(asOfRow(new Date(body.as_of),money || plain?restart:refresh));
         if (value) output.append(el('p',{className:'ap-card-note',text:t('ap.stockValueNote')}));
         if (money && (params.from_at || windowEnd)) {
@@ -1714,14 +1735,14 @@ export function mountApp(root, options = {}) {
         if (!live()) return;
         const failure=failureOf(e);
         output.replaceChildren();
-        // The badge speaks for the quantity list. A failed value list says so in its own place.
-        if (!value) record(failure);
+        // The badge speaks for the first list. A failed second list says so in its own place.
+        if (reading===op) record(failure);
         status.replaceChildren(failure.reason==='REPORT_CHANGED'
           ? el('div',{role:'alert',className:'ap-note'},t('ap.ledger.changed'),action('ap.again',restart))
           : failNote(failure,true,reading,restart));
       });
     }
-    load(view?.request ?? (stock ? current.stockView.request : null) ?? input);
+    load(view?.request ?? (views ? current.reportView.request : null) ?? input);
     return panel;
   }
 
@@ -1729,13 +1750,16 @@ export function mountApp(root, options = {}) {
   const dayOf = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? formatAsOf(new Date(value),prof(),'numeric') : '';
   // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
   function documentFacts(op,row) {
+    if (op==='daily_sales') return [formatDay(row.day,prof()),t('ap.sale.orders',{n:num(row.orders)})].join(' · ');
+    if (op==='below_cost') return [codeText(row.qty)+' '+unitName(row.unit),codeText(row.order_code),nameOf(row.site_label),formatDay(row.day,prof())].join(' · ');
+    if (['sales','customer_dues','customer_payments'].includes(op)) return [['ADVANCE','ADVANCE_BACK','FROM_ADVANCE'].includes(row.kind) ? t('ap.sale.kind.'+row.kind) : '',codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
       row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
-      row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
+      row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : nameOf(row.description),
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
@@ -1750,9 +1774,25 @@ export function mountApp(root, options = {}) {
     return el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:words.join(' · ')}),
       el('s',{className:'ap-stock-balance',text:quantity}),el('small',{className:'ap-card-note',text:t('ap.desk.notInStock')}));
   }
-  function documentFigures(op,row,r) {
+  function documentFigures(op,row,r,catalog) {
     if (op==='receipts') return receiptFigure(row);
     const amount=n=>amountText(n,row.currency,profile==='BN');
+    const figure=(word,n)=>el('span',{},t(word)+' ',el('strong',{text:amount(n)}));
+    if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
+      /[1-9]/.test(row.back_net ?? '') ? figure('ap.sale.takenBack',row.back_net) : null,/[1-9]/.test(row.given_back ?? '') ? figure('ap.sale.did.GIVEN',row.given_back) : null,
+      ...[['ADVANCE',row.advance_in],['ADVANCE_BACK',row.advance_back],['FROM_ADVANCE',row.from_advance]].map(([k,n])=>/[1-9]/.test(n ?? '') ? figure('ap.sale.kind.'+k,n) : null),
+      row.cost===undefined ? null : figure('ap.sale.cost',row.cost),/[1-9]/.test(row.back_waste ?? '') ? figure('ap.sale.waste',row.back_waste) : null);
+    if (op==='below_cost') return el('div',{className:'ap-balances'},el('strong',{text:t('ap.sale.loss')+' '+amount(row.loss)}),figure('ap.sale.soldFor',row.net),figure('ap.sale.cost',row.cost),
+      opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id},'ap-button',t('ap.sale.seeVoucher')) : null);
+    if (row.order_code) {
+      const owing=/[1-9]/.test(row.owed ?? '');
+      return el('div',{className:'ap-balances'},el('strong',{text:amount(op==='customer_dues' ? row.owed : row.net ?? row.amount)}),
+        op==='sales' ? owing ? figure('ap.desk.open',row.owed) : el('span',{className:'ap-chip',text:t(row.state==='CANCELLED' || row.state==='RETURNED' ? 'ap.sale.takenBack' : 'ap.desk.state.CLEARED')}) : null,
+        op==='sales' && /[1-9]/.test(row.returned ?? '') && row.state!=='RETURNED' ? figure('ap.sale.takenBack',row.returned) : null,
+        owing && opState(catalog,'b04_record_cash_tender')==='LIVE' && opState(catalog,'sales_counter')==='LIVE'
+          ? link({level:'s',business:r.business,site:row.site_id,hub:'MONEY',screen:'S12',op:'b04_record_cash_tender',record:row.id},'ap-button',t('ap.sale.take')) : null,
+        opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id ?? row.id},'ap-button',t('ap.sale.seeVoucher')) : null);
+    }
     if (op==='stock_movements') return el('div',{className:'ap-balances'},
       el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
       row.can_reverse || row.request && !row.reversed_at
@@ -2065,9 +2105,11 @@ export function mountApp(root, options = {}) {
     }
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
     const group = rows.find(x => x.group.toUpperCase() === r.hub)?.group;
-    const row = rows.find(x => x.id === r.screen && (x.group === group || r.hub === 'PACKS'));
+    // Center H-21.38 (4): the Businesses tab is the list of businesses, not a page with a link to it.
+    const screen = r.screen ?? (r.level === 'o' && r.hub === 'BUSINESS' && !b ? 'O02' : undefined);
+    const row = rows.find(x => x.id === screen && (x.group === group || r.hub === 'PACKS'));
     const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
-    const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home)];
+    const page = [appBar(r, title, row && r.screen && row.id !== 'O02' ? { ...home, hub: r.hub } : home)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, ...(r.hub === 'MORE' ? [account(),...shortcutLists(r)] : []), directory(r, b)];
     const {pins,recent}=shortcuts(r);
@@ -2103,7 +2145,7 @@ export function mountApp(root, options = {}) {
     const actions = [];
     const addOp = { B06:'register_item', B07:'register_item', B08:'publish_conversion', B09:'register_barcode',
       B10:'register_party', B11:'register_party', B12:'stage_opening', B13:'capture_occurrence',
-      O08:'add_member', O09:'register_role_key', O12:'enroll_device', S03:'configure_location' }[row.id];
+      O09:'register_role_key', S03:'configure_location' }[row.id];
     let firstToolbar;
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
@@ -2111,6 +2153,8 @@ export function mountApp(root, options = {}) {
       const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : taskOps(catalog, row);
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
+      // A live step inside a page is no plan any more, though it is no task of its own here.
+      for (const op of screenOps(catalog, row)) if (stepOps.includes(op) && opState(catalog, op) === 'LIVE') bound.add(catalog.ops[op].action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };
       if (row.id==='O19') {
         page.push(el('h2',{className:'ap-h',text:displayName(ws.name)}),workIndex(ws,catalog,base,shown));
@@ -2130,7 +2174,7 @@ export function mountApp(root, options = {}) {
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject'].includes(op));
+        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject','enroll_device'].includes(op));
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -2266,19 +2310,123 @@ export function mountApp(root, options = {}) {
     if (state.open) render();
     return panel;
   }
+  // Center H-21.38 (3) and (5): what the business has, owes and has ordered, and the way to work, step by step.
+  // Every number, state and turn is the server's; the page adds nothing up and guesses nobody's right.
+  const homeReady = catalog => opState(catalog,'business_home')==='LIVE' && catalog.ops.business_home.kind==='read';
+  const STEP_PAGES={price_rule:['B12','method_definitions'],opening:['B12'],order:['B17','purchase_orders'],receipt:['B18'],bill:['B19'],
+    payment:['B41','supplier_payment_desk'],books:['B42']};
+  const STEP_STATES=['DONE','YOURS','WAITING','LATER','HELD'];
+  function stepRoute(b,catalog,step) {
+    const page=(id,op)=>{
+      const row=MENU.find(x=>x.id===id), owner=id[0]==='O';
+      return {level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id,
+        tenant:owner && op?b.workspace.tenant_id:undefined,op:op && opState(catalog,op)==='LIVE'?op:undefined};
+    };
+    const op=step.state==='YOURS' && !step.give && typeof step.op==='string' && opState(catalog,step.op)==='LIVE' ? step.op : null;
+    if (!op) return page(...STEP_PAGES[step.key]);
+    if (['reviews','review_approve'].includes(op)) return page('O06');
+    const id=deskMenu[deskOps[op]]?.find(x=>x[0]==='B') ??
+      ['B','O'].map(level=>MENU.find(row=>row.id[0]===level && taskOps(catalog,row).includes(op))?.id).find(Boolean);
+    return id ? page(id,op) : page(...STEP_PAGES[step.key]);
+  }
+  const homeShape=(body,b)=>body?.business_id===b.id && publicationInstant(body.as_of)!==null && Array.isArray(body.steps) &&
+    body.steps.every(x=>Object.hasOwn(STEP_PAGES,x?.key) && STEP_STATES.includes(x.state)) &&
+    (body.figures===null || ['stock','owed'].every(k=>Array.isArray(body.figures?.[k])) && Array.isArray(body.figures.orders?.amounts));
+  function homePart(b) {
+    const ws=b.workspace, catalog=data.catalogs.get(ws.tenant_id), current=data;
+    if (!homeReady(catalog)) return null;
+    const homes=data.homes ??= new Map(), box=el('div',{className:'ap-home'});
+    const money=rows=>rows.map(x=>amountText(x[0],x[1],profile==='BN')).filter(Boolean).join(' + ');
+    function tile(name,value,notes,to) {
+      const body=[el('span',{className:'ap-kpi-label',text:t('ap.home.'+name)}),value && el('span',{className:'ap-home-n',text:value}),
+        ...notes.filter(Boolean).map(text=>el('span',{className:'ap-kpi-note',text}))];
+      return to ? link(to,'ap-kpi',body) : el('div',{className:'ap-kpi'},body);
+    }
+    const page=(id,op)=>({level:'b',business:b.id,hub:MENU.find(x=>x.id===id).group.toUpperCase(),screen:id,op:op && opState(catalog,op)==='LIVE'?op:undefined});
+    function figures(home) {
+      const {stock,owed,orders}=home.figures;
+      const ahead=owed.filter(x=>/[1-9]/.test(x.paid_ahead ?? ''));
+      const bills=owed.reduce((n,x)=>n+(Number.isSafeInteger(x.bills)?x.bills:0),0);
+      return el('div',{className:'ap-kpis'},
+        tile('stock',money(stock.map(x=>[x.value,x.currency])),[!stock.length && t('ap.home.stockNone')],page('B22')),
+        tile('owed',money(owed.map(x=>[x.owed,x.currency])),[!owed.length && t('ap.home.owedNone'),bills>0 && t('ap.home.bills',{n:bills}),
+          ahead.length>0 && t('ap.home.ahead',{amount:money(ahead.map(x=>[x.paid_ahead,x.currency]))})],page('B41','supplier_payment_desk')),
+        tile('orders',orders.open>0 ? num(orders.open) : '',[!orders.open && t('ap.home.ordersNone'),orders.open>0 && money(orders.amounts.map(x=>[x.total,x.currency])),
+          orders.part_received>0 && t('ap.home.part',{n:orders.part_received}),
+          home.entity_businesses>1 && t('ap.home.entity',{name:displayName(home.entity_label)})],page('B17','purchase_orders')),
+        opState(catalog,'sales')==='LIVE' ? tile('sales','',[t('ap.home.salesOpen')],page('B31')) : tile('sales','',[t('ap.empty')]));
+    }
+    function path(home) {
+      const next=home.steps.find(x=>x.state==='YOURS');
+      const name=key=>t('ap.home.step.'+key);
+      const list=el('ol',{className:'ap-path'},home.steps.map((step,i)=>{
+        const who=(Array.isArray(step.waits_on)?step.waits_on:[]).map(x=>label('ap.home.who.'+x,'')).filter(Boolean).join(', ');
+        const text=step.state==='WAITING' ? t(who ? 'ap.home.WAITING' : 'ap.home.waits',who ? {who} : undefined)
+          : step.state==='LATER' && Object.hasOwn(STEP_PAGES,step.after ?? '') ? t('ap.home.LATER',{step:name(step.after)}) : t('ap.home.state.'+step.state);
+        const starts=step.starts_at ? t('ap.home.starts',{date:formatAsOf(new Date(step.starts_at),prof(),'numeric')}) : '';
+        const job=step.task && ['YOURS','WAITING'].includes(step.state) ? label('ap.home.task.'+step.task,'') : '';
+        const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
+        // Rights nobody holds yet are given one at a time; the home is read again after each.
+        const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
+        const grant=give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
+        const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
+        return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
+          link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
+            el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[text,job,why,starts].filter(Boolean).join(' · ')}))),
+          step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
+          give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
+            rights.length>1 && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+          grant ? el('button',{type:'button',className:main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
+      }));
+      const all=home.steps.every(x=>x.state==='DONE');
+      return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
+    }
+    function render() {
+      const home=homes.get(b.id);
+      if (!home || home.loading) { box.replaceChildren(el('p',{role:'status',text:t('ap.loading')})); return; }
+      if (home.failed!==undefined) { box.replaceChildren(failNote(home,true,'business_home')); return; }
+      const parts=[home.steps.length ? path(home) : null,home.figures ? figures(home) : null].filter(Boolean);
+      // With nothing left to do the money comes first.
+      if (home.steps.every(x=>x.state==='DONE')) parts.reverse();
+      box.replaceChildren(...parts);
+    }
+    if (!homes.has(b.id)) {
+      homes.set(b.id,{loading:true});
+      read(ws,'business_home',{business_id:b.id}).then(body=>homes.set(b.id,homeShape(body,b) ? body : {failed:200,code:'shape'}),
+        e=>homes.set(b.id,failureOf(e))).then(()=>{
+        if (current!==data || data.homes!==homes) return;
+        if (box.isConnected) render(); else draw();
+      });
+    }
+    render();
+    return box;
+  }
+  // The right named by the server is filled in; the person looks it over and sends it.
+  function openGrant(ws,op,person,right,asOf) {
+    // One year from the server's day; the form reads this field by the clock of Dhaka.
+    const end=new Date(Date.parse(asOf)+365*864e5);
+    const until=new Date(+end+6*36e5).toISOString().slice(0,16);
+    const row=MENU.find(x=>x.id==='O08');
+    const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
+      place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
+    go(to);
+  }
   function businessBoard(r, b) {
     const workflow=profileWorkflow(b);
+    const home=homePart(b);
     const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
     return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
       b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
       b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
+      home,
       ...[boardReport(b.workspace,'business_board',{business_id:b.id},['sites','active_sites','locations'],
-        null,{level:'b',business:b.id,view:'sites'}) ?? [asOfRow(),
+        null,{level:'b',business:b.id,view:'sites'},home ? null : undefined) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
         kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
-        kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
+        home ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
       workflow,
       el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b, workflow)];
   }
@@ -2343,6 +2491,67 @@ export function mountApp(root, options = {}) {
     } catch { /* A failed authority read does not establish zero access. */ }
     return part;
   }
+  // A name this app made says what kind of device it is. A name a person typed stays as typed.
+  const deviceName = row => {
+    const kind=deviceNameKind(row.device_key);
+    return kind ? t('ap.device.kind.'+kind.replace('-','_')) : publicName(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
+  };
+  // Center H-21.38 (2): nobody can know a fingerprint. One button adds the device in hand; the page makes the rest.
+  function deviceCard(ws,catalog,part,self) {
+    const id=[ws.tenant_id,self.principal_id].join('/'), kept=data.handsets ??= new Map(), current=data;
+    if (!kept.has(id)) kept.set(id,{});
+    const state=kept.get(id);
+    const kind=deviceKind(), size=/phone$/.test(kind) ? 'phone' : /tablet$|ipad$/.test(kind) ? 'tablet' : /computer$/.test(kind) ? 'computer' : 'device';
+    const card=el('article',{className:'ap-card ap-this-device'});
+    const known=()=>state.saved && part.rows.find(x=>x.kind==='DEVICE' && x.principal_id===self.principal_id &&
+      x.device_key===state.saved.device_key && x.fingerprint_prefix && state.saved.fingerprint.startsWith(x.fingerprint_prefix));
+    const until=value=>t('ap.device.until',{date:formatDay(value,prof())});
+    const end=()=>new Date(part.serverNow()+365*864e5).toISOString();
+    async function add() {
+      if (state.busy || options.offline?.()) return;
+      state.busy=true; state.refused=null; render();
+      let reply;
+      try {
+        // A second press after no answer sends the same request again, never a second device.
+        const row=known();
+        if (row) state.input=null;
+        if (!state.input) {
+          if (!state.saved || row) state.saved=await makeDevice(id);
+          state.input={principal_id:self.principal_id,device_key:state.saved.device_key,
+            public_key_fingerprint:state.saved.fingerprint,valid_from:new Date(part.serverNow()).toISOString(),valid_to:end()};
+        }
+        const attempt={};
+        reply=await sendAttempt(attempt,(op,body)=>current===data ? session.post(op,body) : null,'enroll_device',ws,state.input,attempts);
+        if (attempt.done) {
+          state.input=null; state.busy=false;
+          if (current===data) { data.dirty=true; data.lists.clear(); draw(); }
+          return;
+        }
+        if (reply?.status>=400 && reply.status<500) state.input=null;
+        state.refused=reply?.status===403 ? t('ap.denied') : label('ws.reason.'+reply?.body?.reason,label('ws.err.'+reply?.body?.code,t('ws.err.unavailable')));
+      } catch { state.refused=t('ap.device.noKeys'); }
+      state.busy=false;
+      render();
+    }
+    function render() {
+      const row=known(), live=row?.state==='ACTIVE' && !(Date.parse(row.valid_to)<=part.serverNow?.());
+      const head=el('strong',{className:'ap-row-name',text:t('ap.device.kind.'+kind.replace('-','_'))});
+      const refused=state.refused ? el('p',{className:'ap-note',role:'alert',text:state.refused}) : null;
+      const body=!deviceKeysWork() || state.broken || !part.serverNow ? [el('p',{className:'ap-note',text:t('ap.device.noKeys')})]
+        : state.saved===undefined ? [el('p',{role:'status',text:t('ap.loading')})]
+        : live ? [el('p',{className:'ap-device-have',role:'status',text:t('ap.device.have.'+size)}),el('small',{text:until(row.valid_to)}),info([row.device_key,row.id,state.saved.fingerprint].join(' · '))]
+        : opState(catalog,'enroll_device')!=='LIVE' ? [el('p',{className:'ap-note',text:t('ap.denied')})]
+        : [el('p',{text:t('ap.device.how')}),el('small',{text:until(end())}),
+          el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!state.busy || !!options.offline?.(),text:t(state.busy ? 'ap.device.adding' : 'ap.device.add.'+size),onclick:add})];
+      card.replaceChildren(...[head,...body,refused].filter(Boolean));
+    }
+    if (state.saved===undefined && !state.looking && deviceKeysWork()) {
+      state.looking=true;
+      savedDevice(id).then(x=>{ state.saved=x ?? null; },()=>{ state.broken=true; }).finally(()=>{ if (card.isConnected) render(); else if (current===data) draw(); });
+    }
+    render();
+    return card;
+  }
   function recordPage(r, ws, place, inline = false) {
     const catalog = data.catalogs.get(ws.tenant_id);
     const fromModule = MENU.some(row => row.id === r.screen && row.ops[0] === r.op && row.id[0] === r.level.toUpperCase());
@@ -2370,13 +2579,18 @@ export function mountApp(root, options = {}) {
     }
     if (!part) {
       const signal=routeReads.signal;
+      let serverNow;
       cache.set(key, { loading: true, signal });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,undefined,signal)).then(answer => {
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,r.op!=='devices' ? undefined : date=>{
+        const at=Date.parse(date), received=performance.now();
+        if (Number.isFinite(at)) serverNow=()=>at+performance.now()-received;
+      },signal)).then(answer => {
         if (signal.aborted || data?.lists !== cache || cache.get(key)?.signal!==signal) return;
-        cache.set(key, { ...answer, at: new Date() });
+        cache.set(key, { ...answer, serverNow, at: new Date() });
         const current = parseRoute(location.hash);
         // B10 and B11 (and B06/B07) share a pending read across navigation.
-        const activeRead = current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
+        // The device in hand is added on the list of devices itself, so both addresses open that list.
+        const activeRead = current.op === 'enroll_device' ? 'devices' : current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
         if (activeRead === r.op) draw();
       });
     }
@@ -2400,6 +2614,7 @@ export function mountApp(root, options = {}) {
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
+    if (r.op==='devices') rows.sort((a,b)=>Number(b.kind==='SELF')-Number(a.kind==='SELF'));
     const safe = v => publicName(v);
     const equation = rule => {
       const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
@@ -2426,10 +2641,12 @@ export function mountApp(root, options = {}) {
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
       if (r.op==='duplicates') return [safe(row.first_origin),safe(row.second_origin)].filter(Boolean).join(' / ') || opLabel(r.op);
       if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
+      // Opening lists have no name of their own. The day they are for and their size tell them apart.
+      if (r.op==='openings' && row.kind==='BATCH') return [t('ws.value.BATCH'),dayOf(row.as_of),
+        Number.isSafeInteger(row.row_count) ? t('ap.desk.rows',{n:num(row.row_count)}) : ''].filter(Boolean).join(' · ');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
-      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
-        safe(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
+      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') : deviceName(row);
       if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
@@ -2767,12 +2984,12 @@ export function mountApp(root, options = {}) {
               .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='devices') {
-          const self = row.kind==='SELF';
-          const op = self ? 'enroll_device' : row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
+          if (row.kind==='SELF') return el('li',{className:'ap-device'},deviceCard(ws,catalog,part,row));
+          const op = row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
           return el('li',{className:'ap-device'},el('article',{className:'ap-card'},
             UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
             details(row),info([row.device_key,row.id,row.principal_id,row.fingerprint_prefix?.slice(0,12)].filter(Boolean).join(' · ')),
-            op && opState(catalog,op) ? link({...r,op,record:self ? undefined : row.id},'ap-button',opLabel(op)) : null));
+            op && opState(catalog,op) ? link({...r,op,record:row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='roles' && row.reviewer_role) {
           const op = row.kind==='ROLE' || row.holds_role===false ? 'assign_role' : row.holds_role===true ? 'revoke_role' : null;
@@ -3132,14 +3349,14 @@ export function mountApp(root, options = {}) {
     // A return from the index needs fresh grants and picker rows. Keep the input
     // and idempotent attempt, including any command still awaiting its receipt.
     const stale=cached?.signal?.aborted && !cached.attempt?.busy && !cached.attempt?.done;
-    const entry = stale ? null : cached;
+    const entry = stale || cached?.prefill ? null : cached;
     if (!entry) {
       const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
-      const pending = { loading:true, signal, attempt:cached?.attempt ?? {} };
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? { draft:cached.prefill } : {}) };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
-        : r.op === 'define_attribute' ? [...plan.reads,'status'] : [...plan.reads];
+        : r.op === 'define_attribute' ? [...plan.reads,'status',...(opState(catalog,'configuration')==='LIVE' ? ['configuration'] : [])] : [...plan.reads];
       if (masterOps.has(r.op)) reads.push('my_authority');
       void Promise.all(reads.map(async op => {
         if (op==='my_authority' && masterOps.has(r.op)) {
@@ -3287,8 +3504,9 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
-        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
+      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name
+          || (row.kind==='MEMBER' && entry.attempt?.draft?.who?.id===row.principal_id ? entry.attempt.draft.who.name : null);
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
       const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;
@@ -3610,6 +3828,7 @@ export function mountApp(root, options = {}) {
     if (!editors.has(key)) editors.set(key,fetchModule());
     editors.get(key).then(module=>{
       editors.set(key,module);
+      if (module.words) addWords(module.words);
       if (active() && host.isConnected) draw();
     },()=>{
       if (!active()) return;
@@ -3640,6 +3859,7 @@ export function mountApp(root, options = {}) {
         if (!editors.has('buying')) editors.set('buying',import('./app-buying.js'));
         const [module,body]=await Promise.all([editors.get('buying'),read(ws,'review_subject',{request_id:id},undefined,signal)]);
         editors.set('buying',module);
+        addWords(module.words);
         cache.set(key,body?.request_id===id ? {body,signal} : {failed:200,code:'shape'});
       } catch(e) {
         if (signal.aborted) return;
@@ -3665,7 +3885,7 @@ export function mountApp(root, options = {}) {
     if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form ap-desk'},el('strong',{text:place}),r.record ? subjectPanel(b.workspace,r.record,body=>
         (body.mine ? ['withdraw_request'] : ['review_approve','review_reject','review_return','review_acknowledge'])
-          .filter(op=>['SUBMITTED','PENDING'].includes(body.state) && opState(catalog,op))
+          .filter(op=>['SUBMITTED','PENDING'].includes(body.state) && opState(catalog,op) && !(op==='review_approve' && body.involved===true))
           .map(op=>link({...r,op,screen:body.mine ? 'O07' : 'O06'},'ap-button',opLabel(op))))
         : el('p',{},t('ap.desk.pickRequest'),' ',link({level:'o',hub:'APPROVALS',screen:'O06'},'ap-button',t('ap.screen.O06'))))))];
     if (b && [activationRead,activationWrite].includes(r.op)) {
@@ -3711,8 +3931,9 @@ export function mountApp(root, options = {}) {
     }
     if (b && deskOps[r.op] && deskReady(catalog,r.op) && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
       const ws=b.workspace, owner=data;
-      const deskPage=editors.get('buying')?.deskPage;
-      if (!deskPage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
+      const selling=salesPages.includes(deskOps[r.op]);
+      const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;
+      if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
       return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
@@ -3768,10 +3989,14 @@ export function mountApp(root, options = {}) {
     }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
+    if (state === 'LIVE' && b && r.op === 'enroll_device') return recordPage({...r,op:'devices',record:undefined},b.workspace,place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
       const marker = data.markers.get(b.workspace.tenant_id);
       const plan = actionPlan(r.op,spec,catalog,marker,b.workspace);
       if (plan) return commandForm(r,b,place,plan,spec,catalog,marker,bar);
+      // Center H-21.38 (1): a form that could only ask for an id nobody knows is not offered. The page says what is missing.
+      if (meta?.kind==='command' && ['add_member','grant_support'].includes(r.op)) return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},
+        bar,el('p',{className:'ap-note',role:'status',text:t('ap.key.needNames')}),info(r.op)))];
     }
     // Operation variants are authoritative. A design schema is for inspection only.
     const command = design ? r.op : spec?.action ?? entry?.action;
@@ -3937,7 +4162,8 @@ export function mountApp(root, options = {}) {
       data.lists.clear();
       data.listContext=contextKey;
     }
-    if (data) delete data.ledgerView;
+    // The home is read anew each time it is opened: a step may have been done in between.
+    if (data) { delete data.ledgerView; delete data.homes; }
     routeReads.abort();
     routeReads=new AbortController();
     pending.clear();

@@ -124,7 +124,7 @@ await test('PDR-07',async(o,ok)=>{
   // a close that waits for its release (no store for the limit yet, so that state is written directly)
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pay.cash_shift_event SET state='HELD' WHERE shift_id=${a.result_id} AND kind='CLOSE'`;});await stop('a close that waits for its release',1);
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pay.cash_shift_event SET state='CLOSED' WHERE shift_id=${a.result_id} AND kind='CLOSE'`;});
-  // since 174 (K-182 (3)) the difference of 1 has to be posted first; more of that rule in tests/b04-pay-closed-shop-postgres.mjs
+  // since 200 (K-182 (3)) the difference of 1 has to be posted first; more of that rule in tests/b04-pay-closed-shop-postgres.mjs
   o.unposted=await why(()=>closeSite(s));ok(o.unposted==='23514:site_cash_difference_unposted [1]','no drawer runs, but a difference of 1 is not posted | '+o.unposted);const late=await ofClose(b.result_id);await approve('boss',late);await F.shift('boss',A,late);
   await act('karim','OPEN','karim',10,{s:EXTRA[1]});const x=await nw(()=>closeSite(s));o.closed=x.out;ok(x.out==='OK'&&await siteState(s)==='CLOSED','all closed and posted: the shop is closed, although a drawer runs in another shop | '+x.out);
   o.pause=await why(()=>admin.begin(async tx=>{await tx`INSERT INTO org.site_lifecycle SELECT ${uuid()}::uuid,tenant_id,${EXTRA[1].id}::uuid,1,'PAUSE',clock_timestamp(),'synthetic pause',${REVIEW.artifact}::uuid,NULL,NULL,actor_id,authority_decision_id,clock_timestamp(),${key('p')},payload_hash FROM org.site_lifecycle WHERE site_id=${s.id}`;throw new Error('fine');}));

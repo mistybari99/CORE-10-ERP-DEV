@@ -44,9 +44,15 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
+  set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
+  commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
+  cancel_order:'api.cancel_order(text,uuid,jsonb,text)',accept_return:'api.accept_return(text,uuid,jsonb,text)',record_verified_refund:'api.record_verified_refund(text,uuid,jsonb,text)',
+  manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)',
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
-  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
+  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
+  reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
+const said=(...names:string[])=>(i:In):Record<string,unknown>=>Object.fromEntries(names.filter(n=>i[n]!==undefined).map(n=>[n,i[n]]));
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
 const native=(fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,i,k}:Ctx)=>{await present(q,fn);
@@ -76,6 +82,7 @@ const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.
 const EXPENSE=['site_id','expense_account_id','amount','currency','actual_at','paid_from','description','party_id','custodian_id','bank_account_id','external_ref','bank_evidence_id','due_date'];
 const spentOf=(i:In)=>Object.fromEntries(EXPENSE.filter(f=>i[f]!==undefined).map(f=>[f,i[f]]));
 const expenseOf=(i:In)=>({...spentOf(i),evidence_id:i.voucher_id});
+const takeBackOf=(i:In)=>({expense_voucher_id:i.expense_id,reason:i.reason,...(i.custodian_id===undefined?{}:{custodian_id:i.custodian_id})});
 const voucherOf=(i:In)=>{const body=JSON.stringify({schema:'c10.expense-voucher.synthetic.r1',label:'SYNTHETIC expense voucher (NOT OPERATIONAL)',request:spentOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
 // The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
@@ -84,6 +91,14 @@ const slipOf=(i:In)=>{const body=JSON.stringify({schema:'k138.direct-purchase-no
 // E5, E6: the stock sheet (158) is made the same way, from its kind and the number on the paper.
 const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',
   sheet_no:i.sheet_no,sheet_kind:i.sheet_kind});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// S13: the count sheet (152) says the step itself, so its bytes follow from the step and the command finds the same facts in it.
+const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
+const cashSheetOf=(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',
+  request:drawerOf(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// B31: the slip of a return (187) says the whole return, in the words of the request that follows it, and the number on the customer's paper.
+const slipFacts=said('order_id','reason','return_lines');
+const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
+  command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
@@ -149,6 +164,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   my_requests:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_my_requests(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
+  business_home:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_business_home(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS r`).r,
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
   manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer,NULL::uuid,NULL::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,NULL::uuid,${(i.page as number|undefined)??0}::integer,${(i.purchase_request_id as string|undefined)??null}::uuid,${(i.after_request_id as string|undefined)??null}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
@@ -170,6 +186,21 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
   direct_purchases:async({q,s,t,sc})=>one(await q<{r:unknown}[]>`SELECT api.ui_direct_purchases(${s},${t}::uuid,${sc}::uuid) AS r`).r,
   operating_expenses:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_operating_expenses(${s},${t}::uuid,${sc}::uuid,${(i.after_expense_id as string|undefined)??null}::uuid) AS r`).r,
+  // R4 (179, 182): what the counter and the price screens need, and the four sales reports
+  sales_setup:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_setup(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.price_rule_id as string|undefined)??null}::uuid,${(i.find as string|undefined)??null}::text) AS r`).r,
+  sales_counter:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_counter(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.find as string|undefined)??null}::text) AS r`).r,
+  cash_drawers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_cash_drawers(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS r`).r,
+  sale:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sale(${s},${t}::uuid,${sc}::uuid,${(i.order_id as string|undefined)??null}::uuid) AS r`).r,
+  sales:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_sales_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'sales',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  customer_dues:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_sales_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'customer_dues',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  customer_payments:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_sales_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'customer_payments',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  daily_sales:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_sales_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'daily_sales',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  below_cost:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_below_cost(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   supplier_invoices:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_invoices(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.po_id as string|undefined)??null}::uuid,${(i.after_match_id as string|undefined)??null}::uuid) AS r`).r,
   bank_accounts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_bank_accounts(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
@@ -409,6 +440,33 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
   request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
   b04_record_disposition:native('record_disposition',wasteOf),
+  // L2 (159-163): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
+  set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
+    'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','customer_advance_allowed','return_days_limit','sell_from')),
+  open_cash_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:cashSheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_cash_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=cashSheetOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Cash count sheet',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  b04_manage_cash_shift:native('manage_cash_shift',i=>({...drawerOf(i),evidence_id:i.sheet_id})),
+  prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note','replaces_waiting')),
+  approve_price:native('approve_price',said('scope_id','price_rule_id','effective_from','proof_id')),
+  commit_order:native('commit_order',said('customer_id','price_version_id','cash_shift_id','currency','channel','delivery_method','order_lines')),
+  b04_record_cash_tender:native('record_cash_tender',said('cash_shift_id','order_id','party_id','amount','currency','actual_at','evidence_id','advance_amount')),
+  use_customer_advance:native('allocate_open_item',useOf),
+  request_advance_refund_approval:askApproval('RecordVerifiedRefund',said('refund_id','original_tender_id','amount','currency','verified_evidence_id')),
+  open_return_slip:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SALE_RETURN',intent_key:k,target_key:'sale_return',version_key:'c268-r1',target_digest:returnSlipOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_return_slip:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=returnSlipOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'SALE_RETURN_SLIP',subject_kind:'SALE_RETURN_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Return slip',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_sale_return_approval:askApproval('CancelOrder',said('order_id','reason','evidence_id')),
+  cancel_order:native('cancel_order',said('order_id','reason','evidence_id','review_id')),
+  request_part_return_approval:askApproval('AcceptReturn',said('order_id','reason','return_lines','evidence_ids')),
+  accept_return:native('accept_return',said('order_id','reason','return_lines','evidence_ids','review_id')),
+  b04_record_verified_refund:native('record_verified_refund',said('refund_id','original_tender_id','cash_shift_id','amount','currency','actual_at','verified_evidence_id')),
   b04_record_count:native('record_count',i=>({location_id:i.location_id,snapshot_at:i.snapshot_at,observations:i.observations,evidence_ids:[i.sheet_id]})),
   request_count_approval:askApproval('ApproveCountAdjustment',i=>({...differenceOf(i),approved_limit:i.approved_limit})),
   b04_approve_count_adjustment:writer('approve_count_adjustment','ApproveCountAdjustment',differenceOf),
@@ -437,6 +495,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
         expected_content_hash:hash,captured_at:i.captured_at,source_description:'Expense voucher '+i.description,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
   request_operating_expense_approval:askApproval('RecordOperatingExpense',expenseOf),
   b04_record_operating_expense:native('record_operating_expense',expenseOf),
+  request_expense_reversal_approval:askApproval('ReverseOperatingExpense',takeBackOf),
+  b04_reverse_operating_expense:native('reverse_operating_expense',takeBackOf),
 };
 
 // M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka): for every op this adapter serves, the api.* functions it calls (a B04 approval request
@@ -452,7 +512,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],business_home:['api.ui_business_home'],
   request_opening_approval:['api.request_effect_review','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],review_subject:['api.ui_review_subject'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
@@ -497,10 +557,15 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],
   b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
+  cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
+  sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
+  customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],below_cost:['api.ui_below_cost'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],
+  approve_price:['api.approve_price'],commit_order:['api.commit_order'],use_customer_advance:['api.allocate_open_item'],request_advance_refund_approval:['api.request_effect_review','api.record_verified_refund'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
   supplier_invoices:['api.ui_supplier_invoices'],b04_match_supplier_invoice:['api.match_supplier_invoice'],b04_resolve_invoice_match:['api.resolve_invoice_match'],
   bank_accounts:['api.ui_bank_accounts'],request_bank_account:['api.request_action','api.register_bank_account'],register_bank_account:['api.register_bank_account'],
   operating_expenses:['api.ui_operating_expenses'],open_expense_voucher:['api.open_evidence_intent'],register_expense_voucher:['api.register_evidence_artifact'],
   request_operating_expense_approval:['api.request_effect_review','api.record_operating_expense'],b04_record_operating_expense:['api.record_operating_expense'],
+  request_expense_reversal_approval:['api.request_effect_review','api.reverse_operating_expense'],b04_reverse_operating_expense:['api.reverse_operating_expense'],
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],

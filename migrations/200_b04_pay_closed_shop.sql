@@ -1,19 +1,19 @@
--- 174 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): two rules of a shop that closes, or has closed.
+-- 200 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): two rules of a shop that closes, or has closed.
 -- Sources: Center K-182 (3) and K-185 (7), ruled 2026-12-25 by control; H-20.3; 042 (a site is closed), 169 (the drawers of a site), 172 (C-324 ReverseOperatingExpense).
 --
 -- (1) A SITE IS NOT CLOSED WHILE A CASH DIFFERENCE THERE IS NOT POSTED: 23514 site_cash_difference_unposted, DETAIL the number of counts. After the closing nobody has a right at the site
 --   any more, so the difference could never reach the books. It is every opening count that differs from the same cashier's last one and every closing count that differs from what the
---   drawer had to hold, whatever its size and whatever limit the business has chosen (173), until C-201 POST_DIFFERENCE has posted it with its second person. That works at a paused
+--   drawer had to hold, whatever its size and whatever limit the business has chosen (199), until C-201 POST_DIFFERENCE has posted it with its second person. That works at a paused
 --   site too. A running drawer is named first (169). The rule stands in the same trigger, so it holds for every writer of a CLOSE.
 --   A PAUSED BUSINESS: nobody has a right at its shops, so nothing can be posted there either: 23514 site_cash_difference_business_paused (DETAIL the same number); resume the business,
 --   post, then close. A shop of it without a difference is closed as before.
---   CloseSite waits for a posting under way (the authority barrier) and sees it. A direct writer of the row does not wait; it is refused. A site closed before 174 keeps what it has.
+--   CloseSite waits for a posting under way (the authority barrier) and sees it. A direct writer of the row does not wait; it is refused. A site closed before 200 keeps what it has.
 -- (2) AN EXPENSE OF A CLOSED SHOP CAN BE TAKEN BACK by whoever has the right at the legal entity in whose books it stands. As long as the shop's scope runs, only the right at the shop
 --   counts, as before. All the rest of C-324 is unchanged: the second person and whose vote does not count, the reason, the open period, the linked opposite, dated now. The receipt and
 --   the audit row then name the legal entity's scope. A request that was carried out while the shop was open gets its stored answer also after the closing, for the same person with that right.
 --   PAID FROM A DRAWER: still refused there (23503 expense_reversal_no_shift), because the money goes back only into a running drawer of the same shop and a closed shop has none (169).
 --
--- K-3: replaces pay.guard_site_close_drawers (169) and api.reverse_operating_expense (172), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 174.
+-- K-3: replaces pay.guard_site_close_drawers (169) and api.reverse_operating_expense (172), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 200.
 -- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-postgres.mjs (receipt key b04_pcl_postgres).
 
 DO $check$ BEGIN
@@ -21,13 +21,13 @@ DO $check$ BEGIN
             ('pay.guard_site_close_drawers()','223160618366262cf87ae0b6d347a7b9a5af93b43cb82d1266991d29f4facf51'),
             ('api.reverse_operating_expense(text,uuid,jsonb,text)','4b83ed4ef275931207294b235e8a75efb7b35567d1a19a9d6bae8da3fefd9ef2')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '174 requires 169 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '200 requires 169 and 172: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. a site closes
 CREATE OR REPLACE FUNCTION pay.guard_site_close_drawers() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); n int; /* 174 */ d int;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); n int; /* 200 */ d int;
 BEGIN
     PERFORM pol.require_read_committed();
     IF sas.live_synthetic_marker() IS NULL THEN
@@ -38,7 +38,7 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', NEW.tenant_id::text, true);                 -- the writer of a site's events has no tenant context of its own (042)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.site_cash:'||NEW.tenant_id::text||':'||NEW.site_id::text, 0));
     SELECT count(*) INTO n FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.site_id = NEW.site_id AND api._cash_shift_position(s.tenant_id, s.id)->>'state' <> 'CLOSED';
-    -- 174, K-182 (3): the counts of this site, opening and closing, whose difference is not in the ledger; after the closing it could never get there
+    -- 200, K-182 (3): the counts of this site, opening and closing, whose difference is not in the ledger; after the closing it could never get there
     SELECT count(*) INTO d FROM pay.cash_shift s CROSS JOIN (VALUES (true), (false)) k(opening) CROSS JOIN LATERAL api._cash_count(s.tenant_id, s.id, k.opening) c
      WHERE s.tenant_id = NEW.tenant_id AND s.site_id = NEW.site_id AND (c->>'difference')::numeric <> 0 AND NOT (c->>'posted')::boolean;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -54,7 +54,7 @@ CREATE OR REPLACE FUNCTION api.reverse_operating_expense(p_subject text, p_tenan
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w3_payment_writer', true); q jsonb; h char(64); scope uuid; /* 174 */ shop record; root uuid; w record; prior ops.command_receipt;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w3_payment_writer', true); q jsonb; h char(64); scope uuid; /* 200 */ shop record; root uuid; w record; prior ops.command_receipt;
         plan jsonb; no uuid[]; reqid uuid; v record; e record; at timestamptz; s bigint; res jsonb; jid uuid; tid uuid; rid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -68,7 +68,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action', 'ReverseOperatingExpense', 'tenant_id', p_tenant, 'request', q));
     -- authority at the shop of the expense; an expense that does not exist is refused in the same words
-    -- 174, K-185 (7): nobody has a right at a shop whose scope has ended; then it is the right at the legal entity in whose books the expense stands
+    -- 200, K-185 (7): nobody has a right at a shop whose scope has ended; then it is the right at the legal entity in whose books the expense stands
     PERFORM api._aud_context(p_tenant);
     PERFORM pol.authority_barrier_shared(p_tenant);                                -- first, so that a closing under way is seen
     SELECT r.id, coalesce(r.valid_to <= statement_timestamp(), false) AS ended, x.site_id, j.entity_id INTO shop FROM fin.expense_voucher x
@@ -86,7 +86,7 @@ BEGIN
     IF FOUND THEN
         IF prior.actor_id <> w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash <> h OR (prior.scope_id <> scope
-             -- 174: done while the shop was open, asked again after it closed
+             -- 200: done while the shop was open, asked again after it closed
              AND NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id = p_tenant AND r.id = prior.scope_id AND r.scope_kind = 'SITE' AND r.site_id = shop.site_id)) THEN
             RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT (prior.result_projection->>'expense_reversal_id')::uuid, prior.id,

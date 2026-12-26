@@ -9,7 +9,7 @@ test('S8 profile hints show applicable pack designs without granting or activati
   assert.ok(menuFor('b','DAIRY').some(x => x.id === 'PD1'));
 });
 test('S8 a new server command switches its screen on without a UI release', () => {
-  for (const [id, action] of [['PB1','PublishRecipeBOM'],['B31','CommitOrder'],['PB5','ConfirmReceipt']]) {
+  for (const [id, action] of [['PB1','PublishRecipeBOM'],['S12','CommitOrder'],['PB5','ConfirmReceipt']]) {
     const row = MENU.find(r => r.id === id);
     const ops = { future_operation: { action, kind:'command', outcome:'SUPPORTED' } };
     assert.equal(screenState({}, row), 'DESIGN');

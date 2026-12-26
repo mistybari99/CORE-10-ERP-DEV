@@ -1,5 +1,5 @@
 -- 175 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): ReclassifyOperatingExpense r1, a shop's running cost that was written on
--- the wrong expense account goes to the right one. The name is provisional until control gives a C number.
+-- the wrong expense account goes to the right one. C-326 (K-198).
 -- Sources: Center K-185 (6), ruled 2026-12-25 ("both ways as a later card of C10-PURCHASE"); this is the second of the two ways, the one without money. H-20.3 (nothing is edited);
 -- 167 (the expense), 113 (the journal engine), 172 (an expense taken back), 174 (whose right counts for a closed shop).
 --
