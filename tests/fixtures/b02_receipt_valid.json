@@ -1827,7 +1827,20 @@
    "205_ui_slip_withdrawn.sql",
    "206_ui_cash_handover.sql",
    "207_ui_places_and_parts.sql",
-   "208_ui_opening_sheet.sql"
+   "208_ui_opening_sheet.sql",
+   "209_b04_pay_closed_shop.sql",
+   "210_b04_pay_expense_other_account.sql",
+   "211_b04_pay_bank_return.sql",
+   "212_b04_pay_closed_shop_cash.sql",
+   "213_b05_mfg_work_order.sql",
+   "214_b05_mfg_yield.sql",
+   "215_b05_mfg_transform.sql",
+   "216_b05_mfg_undo.sql",
+   "217_b04_eng_account_names.sql",
+   "218_b04_eng_approver_current.sql",
+   "219_b04_eng_before_count.sql",
+   "220_b04_demo_making_rights.sql",
+   "221_b05_demo_making_account.sql"
   ],
   "violations": [],
   "changed": {
@@ -2397,7 +2410,54 @@
     "api.ui_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid)",
     "api.ui_staff_authority(p_subject text, p_tenant uuid, p_scope uuid)"
    ],
-   "208_ui_opening_sheet.sql": []
+   "208_ui_opening_sheet.sql": [],
+   "209_b04_pay_closed_shop.sql": [
+    "api.reverse_operating_expense(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.guard_site_close_drawers()"
+   ],
+   "210_b04_pay_expense_other_account.sql": [
+    "api._expense_reversal_plan(p_tenant uuid, p_q jsonb)",
+    "fin.guard_role_not_an_expense()"
+   ],
+   "211_b04_pay_bank_return.sql": [
+    "api._expense_reversal_plan(p_tenant uuid, p_q jsonb)",
+    "api._expense_reversal_request(p_request jsonb)",
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.reverse_operating_expense(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "fin.check_expense_reversal()"
+   ],
+   "212_b04_pay_closed_shop_cash.sql": [
+    "api._expense_reversal_plan(p_tenant uuid, p_q jsonb)",
+    "api._expense_reversal_request(p_request jsonb)",
+    "fin.check_expense_reversal()"
+   ],
+   "213_b05_mfg_work_order.sql": [
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "214_b05_mfg_yield.sql": [
+    "api._work_order_state(p_tenant uuid, p_order uuid)"
+   ],
+   "215_b05_mfg_transform.sql": [],
+   "216_b05_mfg_undo.sql": [
+    "api._require_open_order(p_state text)",
+    "api._work_order_open_from(p_tenant uuid, p_order uuid)",
+    "api._work_order_state(p_tenant uuid, p_order uuid)",
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ],
+   "217_b04_eng_account_names.sql": [],
+   "218_b04_eng_approver_current.sql": [
+    "pol.effect_approval_valid(p_tenant uuid, p_scope uuid, p_action text, p_request uuid, p_effect_digest text, p_amount text, p_currency text, p_policy uuid, p_actor uuid, p_expiry_minutes integer, p_independent boolean, p_at timestamp with time zone)"
+   ],
+   "219_b04_eng_before_count.sql": [
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)"
+   ],
+   "220_b04_demo_making_rights.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "221_b05_demo_making_account.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -6358,7 +6418,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1610",
+   "fk_unvalidated_over_total": "0/1712",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10460,7 +10520,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1610",
+   "fk_unvalidated_over_total": "0/1712",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11569,6 +11629,143 @@
   "b04_tnl_cases": {
    "TNL-01": "PASS",
    "TNL-02": "PASS"
+  },
+  "b04_pcl_postgres": "pass",
+  "b04_pcl_not_run": {
+   "PCL-12": [
+    "a card for the money matters of a shop that closes",
+    "a screen card of C10-CONNECT",
+    "Operational Activation"
+   ]
+  },
+  "b04_pcl_cases": {
+   "PCL-01": "PASS",
+   "PCL-02": "PASS",
+   "PCL-03": "PASS",
+   "PCL-04": "PASS",
+   "PCL-05": "PASS",
+   "PCL-06": "PASS",
+   "PCL-07": "PASS",
+   "PCL-08": "PASS",
+   "PCL-09": "PASS",
+   "PCL-10": "PASS",
+   "PCL-11": "PASS",
+   "PCL-12": "NOT_RUN"
+  },
+  "b04_pea_postgres": "pass",
+  "b04_pea_not_run": {
+   "PEA-14": [
+    "the bank's document of money that comes back",
+    "the list of running costs (C10-CONNECT)",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pea_cases": {
+   "PEA-01": "PASS",
+   "PEA-02": "PASS",
+   "PEA-03": "PASS",
+   "PEA-04": "PASS",
+   "PEA-05": "PASS",
+   "PEA-06": "PASS",
+   "PEA-07": "PASS",
+   "PEA-08": "PASS",
+   "PEA-09": "PASS",
+   "PEA-10": "PASS",
+   "PEA-11": "PASS",
+   "PEA-12": "PASS",
+   "PEA-13": "PASS",
+   "PEA-14": "NOT_RUN"
+  },
+  "b04_pbr_postgres": "pass",
+  "b04_pbr_not_run": {
+   "PBR-11": [
+    "a partial return of an expense",
+    "C10-CONNECT and C10-SCREENS: the document and the button",
+    "Operational Activation"
+   ]
+  },
+  "b04_pbr_cases": {
+   "PBR-01": "PASS",
+   "PBR-02": "PASS",
+   "PBR-03": "PASS",
+   "PBR-04": "PASS",
+   "PBR-05": "PASS",
+   "PBR-06": "PASS",
+   "PBR-07": "PASS",
+   "PBR-08": "PASS",
+   "PBR-09": "PASS",
+   "PBR-10": "PASS",
+   "PBR-11": "NOT_RUN"
+  },
+  "b04_pcd_postgres": "pass",
+  "b04_pcd_not_run": {
+   "PCD-11": [
+    "a screen card of C10-CONNECT",
+    "a card for moving the cash account (K-164 (6))",
+    "Operational Activation"
+   ]
+  },
+  "b04_pcd_cases": {
+   "PCD-01": "PASS",
+   "PCD-02": "PASS",
+   "PCD-03": "PASS",
+   "PCD-04": "PASS",
+   "PCD-05": "PASS",
+   "PCD-06": "PASS",
+   "PCD-07": "PASS",
+   "PCD-08": "PASS",
+   "PCD-09": "PASS",
+   "PCD-10": "PASS",
+   "PCD-11": "NOT_RUN"
+  },
+  "b04_an_postgres": "pass",
+  "b04_an_not_run": {
+   "AN-09": [
+    "the names on the pages: every read that shows an account code asks api._account_names (C10-CONNECT, C10-PURCHASE, C10-SALES) and the pages show the name beside the code (C10-SCREENS)",
+    "names for the accounts of the demo workspace: with the right SetAccountName on screen, or a demo seed (C10-FLOW)",
+    "a name given together with a new account: with the chart of accounts of a real workspace, K-189 (2)"
+   ]
+  },
+  "b04_an_cases": {
+   "AN-01": "PASS",
+   "AN-02": "PASS",
+   "AN-03": "PASS",
+   "AN-04": "PASS",
+   "AN-05": "PASS",
+   "AN-06": "PASS",
+   "AN-07": "PASS",
+   "AN-08": "PASS",
+   "AN-09": "NOT_RUN"
+  },
+  "b04_ac_postgres": "pass",
+  "b04_ac_not_run": {},
+  "b04_ac_cases": {
+   "AC-01": "PASS",
+   "AC-02": "PASS",
+   "AC-03": "PASS",
+   "AC-04": "PASS",
+   "AC-05": "PASS",
+   "AC-06": "PASS",
+   "AC-07": "PASS"
+  },
+  "b04_bc_postgres": "pass",
+  "b04_bc_not_run": {
+   "BC-10": [
+    "a ruling in K_Corrections"
+   ]
+  },
+  "b04_bc_cases": {
+   "BC-01": "PASS",
+   "BC-02": "PASS",
+   "BC-03": "PASS",
+   "BC-04": "PASS",
+   "BC-05": "PASS",
+   "BC-06": "PASS",
+   "BC-07": "PASS",
+   "BC-08": "PASS",
+   "BC-09": "PASS",
+   "BC-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
