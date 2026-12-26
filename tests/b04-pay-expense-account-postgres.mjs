@@ -1,22 +1,22 @@
 // Card K-185 (6), second way (lane L2, C10-PURCHASE), migration 175: ReclassifyOperatingExpense r1, an expense written on the wrong expense account goes to the right one; no money moves.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The expense itself is in tests/b04-pay-operating-expense-postgres.mjs, C-324 in tests/b04-pay-expense-back-postgres.mjs.
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The expense itself is in tests/b04-pay-expense-postgres.mjs, C-324 in tests/b04-pay-expense-back-postgres.mjs.
 //   PEA-01 structure   PEA-02 no live marker   PEA-03 the request   PEA-04 one move by hand, for every source   PEA-05 moved again, and back   PEA-06 taken back
 //   PEA-07 one key   PEA-08 authority, and a closed shop   PEA-09 refusals before the approval   PEA-10 the second person   PEA-11 at the same time   PEA-12 below the command
 //   PEA-13 the books at the end   PEA-14 NOT_RUN
 // Usage: node tests/b04-pay-expense-account-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sha} from './lib-b04.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sha,sleep} from './lib-b04.mjs';
 
-const H=await harness('b04pea',['karim','rahim','boss','payer','setter','buyer','shop','nob','head','other']);
+const H=await harness('b04pea',['karim','rahim','boss','payer','setter','buyer','shop','nob','head','elder','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
 const EXP='RecordOperatingExpense',BACK='ReverseOperatingExpense',MOVE='ReclassifyOperatingExpense',DOC='RegisterExpenseEvidence',SHIFT='ManageCashShift',NO='C1E01:enforcement_held:APPROVAL_INVALID';
-const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','boss','payer','setter','buyer','shop','nob','head'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>{for(const a of [EXP,BACK,MOVE])await H.routePolicy(o.a,a);}});
-const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA,EA2}=F,END=await F.site(A,'owner',F.BAKERY);   // END: a shop to close
-for(const s of [MAIN,END])for(const p of ['karim','rahim','boss','rev1','rev2'])for(const a of [EXP,BACK,MOVE,DOC,SHIFT,'RegisterCashCountEvidence','OpenEvidenceIntent'])await F.grantAt(A,p,a,s.scope);
-await F.grantAt(A,'nob',MOVE,BRANCH.scope);await F.grantAt(A,'head',MOVE,EA.L);
-for(const p of ['karim','rahim','boss','rev1','rev2'])for(const a of [EXP,BACK,MOVE])await A.grant(p,a);for(const p of ['nob','head'])await A.grant(p,MOVE);await A.grant('rahim','ReviewAction');await A.grant('owner','CloseSite');
+const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','boss','payer','setter','buyer','shop','nob','head','elder'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>{for(const a of [EXP,BACK,MOVE])await H.routePolicy(o.a,a);}});
+const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA,EA2}=F,END=await F.site(A,'owner',F.BAKERY),END2=await F.site(A,'owner',F.BAKERY);   // two shops to close
+for(const s of [MAIN,END,END2])for(const p of ['karim','rahim','boss','rev1','rev2'])for(const a of [EXP,BACK,MOVE,DOC,SHIFT,'RegisterCashCountEvidence','OpenEvidenceIntent'])await F.grantAt(A,p,a,s.scope);
+await F.grantAt(A,'nob',MOVE,BRANCH.scope);await F.grantAt(A,'head',MOVE,EA.L);await F.grantAt(A,'karim',MOVE,EA.L);await F.grantAt(A,'elder',MOVE,EA2.L);   // karim: the right at the shops and at their legal entity; elder: at another legal entity
+for(const p of ['karim','rahim','boss','rev1','rev2'])for(const a of [EXP,BACK,MOVE])await A.grant(p,a);for(const p of ['nob','head','elder'])await A.grant(p,MOVE);await A.grant('rahim','ReviewAction');await A.grant('owner','CloseSite');
 for(const a of ['RegisterBankPaymentEvidence','OpenEvidenceIntent'])await F.grantAt(A,'payer',a,EA.L);
 await F.grantAt(A,'setter','RegisterBankAccount',EA.L);await A.grant('setter','RegisterBankAccount');await F.grantAt(B,'other',MOVE,F.SB.scope);await B.grant('other',MOVE);
 const refused=async(o,ok,label,f,want)=>{const x=await nw(f);o[label]=x.out;ok(x.out.startsWith(want)&&empty(writes(x.changed)),label+': '+want+' | '+x.out);};
@@ -125,7 +125,7 @@ await test('PEA-05',async(o,ok)=>{
 // ======================================================================== an expense that is taken back
 await test('PEA-06',async(o,ok)=>{
   const r0=await F.balance(ACC.RENT),w0=await F.balance(ACC.OWN),e=await spent('OWNER',33),q=await bapprove('boss',of(e));await moved('boss',to(e,ACC.POWER));
-  await refused(o,ok,'taken back while it stands on another account',()=>back('boss',q),'23514:expense_reversal_moved');await moved('boss',to(e,ACC.RENT));
+  await refused(o,ok,'taken back while it stands on another account',()=>back('boss',q),'23514:expense_reversal_moved');o.plan=await why(()=>bplan(of(e)));ok(o.plan==='23514:expense_reversal_moved','said before the approval is asked | '+o.plan);await moved('boss',to(e,ACC.RENT));
   ok((await back('boss',q)).replayed===false&&await F.balance(ACC.RENT)===r0&&await F.balance(ACC.OWN)===w0,'put back first: then it is taken back whole');
   await refused(o,ok,'moved after it was taken back',()=>move('boss',to(e,ACC.POWER)),'23514:expense_reclassification_taken_back');E.GONE=e;
   o.bank=await why(()=>bplan(of(E.BANK)));ok(o.bank.startsWith('55000:HELD: EXPENSE_BANK_REVERSAL_HELD'),'taking back what the bank paid stays held | '+o.bank);
@@ -150,13 +150,19 @@ await test('PEA-08',async(o,ok)=>{
   // the shop closes: the right there is gone, the one at the legal entity counts
   const s=END,c=await spent('OWNER',8,{s}),d=await spent('OWNER',9,{s}),kept=key('kept'),dq=to(d,ACC.FUEL);await mapprove('boss',dq);const dv=await move('boss',dq,kept);
   const old=new Date(Date.now()-3_600_000),ev=await H.seedEvidence(A.T,A.R,old,{key:'pea-review',body:'{"review":true}'}),rc=await H.seedEvidence(A.T,A.R,old,{key:'pea-recon',body:'{"recon":true}'}),cq=to(c,ACC.POWER);
-  await r('while the shop is open the right at the legal entity is not the way',()=>move('nob',cq),AUTH);
+  await r('while the shop is open the right at the legal entity is not the way',()=>move('head',cq),AUTH);
   const [{v}]=await admin`SELECT coalesce(max(seq),0)::int v FROM org.site_lifecycle WHERE site_id=${s.id}`;
-  await as('owner',tx=>tx`SELECT * FROM api.command_close_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${s.id}::uuid,${new Date(Date.now()-40).toISOString()}::timestamptz,'Synthetic lease ended',${ev.artifact}::uuid,${[rc.artifact]}::uuid[],${v}::integer,${key('close')})`);
-  await r('the right at the closed shop only',()=>move('boss',cq),AUTH);await mapprove('head',cq);const h=await F.projection(await move('head',cq));o.closed=await lines(h.journal_id,s);
+  const closing=(z,tx)=>tx`SELECT * FROM api.command_close_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${z.id}::uuid,${new Date(Date.now()-40).toISOString()}::timestamptz,'Synthetic lease ended',${ev.artifact}::uuid,${[rc.artifact]}::uuid[],${z.v}::integer,${key('close')})`;
+  await as('owner',tx=>closing({id:s.id,v},tx));
+  await r('the right at the closed shop only',()=>move('boss',cq),AUTH);await r('the right at another legal entity',()=>move('elder',cq),AUTH);await mapprove('head',cq);const h=await F.projection(await move('head',cq));o.closed=await lines(h.journal_id,s);
   ok(JSON.stringify(o.closed)===JSON.stringify([[ACC.POWER,'8','0',true,true],[ACC.RENT,'0','8',true,true]]),'with the right at the legal entity: moved, still at that shop');
   const [z]=await admin`SELECT c.scope_id=${EA.L} c, (SELECT a.scope_id=${EA.L} FROM aud.audit_record a WHERE a.occurrence_id=c.occurrence_id) a FROM ops.command_receipt c JOIN fin.expense_reclassification m ON m.occurrence_id=c.occurrence_id WHERE m.id=${h.expense_reclassification_id}`;ok(z.c&&z.a,'the receipt and the audit row name the legal entity');
   await r('asked again after the closing by who has no right left',()=>move('boss',dq,kept),AUTH);ok(dv.replayed===false,'(it was moved before)');
+  // with the right at both places: a move waits for a closing under way and goes through, and a request from before the closing gets its stored answer after it
+  const e2=await spent('OWNER',10,{s:END2}),e3=await spent('OWNER',11,{s:END2}),q2=to(e2,ACC.POWER),q3=to(e3,ACC.POWER),k3=key('both');await mapprove('karim',q2);await mapprove('karim',q3);const v3=await move('karim',q3,k3);
+  let go,free,over=false;const gate=new Promise(x=>free=x),started=new Promise(x=>go=x),shuts=as('owner',async tx=>{await closing({id:END2.id,v:0},tx);go();await gate;});await Promise.race([started,shuts]);
+  const m=why(()=>move('karim',q2)).finally(()=>over=true);await sleep(500);o.waits=!over;free();await shuts;o.move=await m;ok(o.waits&&o.move==='OK','a move waits for the closing and goes through | '+[o.waits,o.move]);
+  const z3=await move('karim',q3,k3);ok(z3.replayed&&z3.result_id===v3.result_id,'asked again after the closing: the stored answer');
 });
 
 // ======================================================================== what is wrong is said before the approval is asked
@@ -181,6 +187,8 @@ await test('PEA-10',async(o,ok)=>{
   const spoiled=async(k,q3,rv)=>{await mapprove('boss',q3,rv);const x=await why(()=>move('boss',q3));o[k]=x;ok(x==='23514:expense_reclassification_same_person [approval]',k+' | '+x);await refused(o,ok,k+', nothing written',()=>move('boss',q3),'23514:expense_reclassification_same_person');return q3;};
   const s=await spoiled('approved by the one who recorded the expense',to(await spent('OWNER',21,{},'rahim'),ACC.POWER),['rev1','rahim']);await mapprove('boss',s);ok((await move('boss',s)).replayed===false,'the same one, approved by two uninvolved people: moved');
   const pq=await req('OWNER',22,{by:'rev1'});await approve('boss',pq,['rev2','rahim']);await spoiled('approved by the one who registered the voucher',to(await F.projection(await spend('boss',pq)),ACC.POWER));
+  const m2=await spent('OWNER',23);await moved('rahim',to(m2,ACC.POWER));const s2=await spoiled('approved by the one who made the move before',to(m2,ACC.FUEL),['rahim','rev1']);await mapprove('boss',s2);ok((await move('boss',s2)).replayed===false,'the same one, approved by two uninvolved people: moved');
+  await moved('boss',to(m2,ACC.POWER,{reason:'back'}));const s3=to(m2,ACC.RENT);await mapprove('boss',s3,['rahim','rev1']);ok((await move('boss',s3)).replayed===false,'who made an earlier move, not the last one, may approve');
 });
 
 // ======================================================================== at the same time
@@ -203,8 +211,8 @@ await test('PEA-12',async(o,ok)=>{
   const n={...r,id:uuid(),step:2,from_account_id:ACC.POWER,to_account_id:ACC.FUEL};
   is('no writer',await put(n,{flag:''}),'55000:HELD: fin.expense_reclassification is produced only by its B04 S3 writer');is('the application itself',await put(n,{role:'c10_app_writer'}),'42501:');
   is('the journal of the move before',await put(n),J);is('another amount',await put({...n,amount:'1'}),V);is('a step left out',await put({...n,step:3}),V);is('from where it does not stand',await put({...n,from_account_id:ACC.RENT}),V);is('before the expense',await put({...n,actual_at:'2020-01-01T00:00:00Z'}),V);
-  is('to the account of cash differences',await put({...n,to_account_id:ACC.OS}),'23514:expense_reclassification_account_mismatch');is('to an account that is no expense',await put({...n,to_account_id:ACC.CASH}),'23514:expense_reclassification_account_mismatch');is('to another legal entity',await put({...n,to_account_id:ACC.ELSE}),'23514:expense_reclassification_account_mismatch');
-  is('to where it stands',await put({...n,to_account_id:ACC.POWER}),'23514:');is('approved by who asked',await put({...n,approver_id:n.actor_id}),'23514:');is('approved by who recorded the expense',await put({...n,actor_id:P.rahim,approver_id:P.boss}),V);
+  is('to the account of cash differences',await put({...n,to_account_id:ACC.OS}),'23514:expense_reclassification_account_mismatch');is('to an account that is no expense and has no role',await put({...n,to_account_id:ACC.LED}),'23514:expense_reclassification_account_mismatch');is('to another legal entity',await put({...n,to_account_id:ACC.ELSE}),'23514:expense_reclassification_account_mismatch');
+  is('to where it stands',await put({...n,to_account_id:ACC.POWER}),'23514:');is('approved by who asked',await put({...n,approver_id:n.actor_id}),'23514:');is('approved by who recorded the expense',await put({...n,actor_id:P.rahim,approver_id:P.boss}),V);{const x=await spent('OWNER',45);await moved('rahim',to(x,ACC.POWER));const [{m}]=await admin`SELECT to_jsonb(m) m FROM fin.expense_reclassification m WHERE m.expense_voucher_id=${x.expense_voucher_id}`;is('approved by who made the move before',await put({...m,id:uuid(),step:2,from_account_id:ACC.POWER,to_account_id:ACC.FUEL,actor_id:P.boss,approver_id:P.rahim}),V);}
   is('of an expense that was taken back',await put({...n,expense_voucher_id:E.GONE.expense_voucher_id,step:3,from_account_id:ACC.RENT,amount:'33',actual_at:new Date()}),'23514:expense_reclassification_taken_back');
   const [{b}]=await admin`SELECT to_jsonb(x) b FROM fin.expense_reversal x LIMIT 1`;// its own guard, also where the check of 172 were not there
   o.past=await refusal(()=>admin.begin(async tx=>{await tx`ALTER TABLE fin.expense_reversal DISABLE TRIGGER check_expense_reversal`;await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;

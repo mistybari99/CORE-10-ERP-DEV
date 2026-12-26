@@ -10,7 +10,8 @@
 -- AGAIN: an expense may be moved again, always from where it stands. An expense that was taken back is not moved, and a moved expense is taken back only from its first account: the
 --   reversal mirrors the journal of the voucher (23514 expense_reversal_moved: put it back first).
 -- Who: allowed ReclassifyOperatingExpense at the shop of the expense, or at its legal entity when the shop's scope has ended (174), and always a second person (056 at the workspace's
---   root). A vote of the person who asks, of the one who recorded the expense or of the one who registered its voucher does not count. No paper, as for an expense taken back (172).
+--   root). A vote of the person who asks, of the one who recorded the expense, of the one who registered its voucher or, for a second move, of the one who made the move before does not
+--   count. No paper, as for an expense taken back (172).
 -- Not here: a part of an expense; another shop or business; an account of another legal entity; the list of running costs (170, 172) still shows the account of the voucher.
 -- Lock order: the authority barrier, the idempotency key, the expense (the lock of 172), the roles of the accounts (shared, as 167).
 -- K-3: replaces api._expense_reversal_plan (172) and fin.guard_role_not_an_expense (167), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 175.
@@ -67,7 +68,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT coalesce((SELECT m.to_account_id FROM fin.expense_reclassification m WHERE m.tenant_id = p_tenant AND m.expense_voucher_id = p_expense ORDER BY m.step DESC LIMIT 1),
                     (SELECT v.expense_account_id FROM fin.expense_voucher v WHERE v.tenant_id = p_tenant AND v.id = p_expense))
 $$;
--- the move against what it says was written, whoever writes it, under the lock of the expense. Of the approver it knows only that they did not ask and did not record the expense
+-- the move against what it says was written, whoever writes it, under the lock of the expense. Of the approver it knows only that they did not ask, did not record the expense
+-- and did not make the move before
 CREATE FUNCTION fin.check_expense_reclassification() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v record;
@@ -77,6 +79,7 @@ BEGIN
     IF NOT FOUND THEN RETURN NEW; END IF;                                            -- the foreign key refuses it
     IF v.amount <> NEW.amount OR v.currency <> NEW.currency OR NEW.actual_at < v.actual_at OR NEW.approver_id = v.actor_id
        OR NEW.step <> (SELECT coalesce(max(m.step), 0) + 1 FROM fin.expense_reclassification m WHERE m.tenant_id = NEW.tenant_id AND m.expense_voucher_id = NEW.expense_voucher_id)
+       OR EXISTS (SELECT FROM fin.expense_reclassification m WHERE m.tenant_id = NEW.tenant_id AND m.expense_voucher_id = NEW.expense_voucher_id AND m.step = NEW.step - 1 AND m.actor_id = NEW.approver_id)
        OR NEW.from_account_id <> fin.expense_account_now(NEW.tenant_id, NEW.expense_voucher_id) THEN RAISE EXCEPTION 'expense_reclassification_voucher_mismatch' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM fin.expense_reversal r WHERE r.tenant_id = NEW.tenant_id AND r.expense_voucher_id = NEW.expense_voucher_id) THEN
         RAISE EXCEPTION 'expense_reclassification_taken_back' USING ERRCODE='23514'; END IF;
@@ -104,14 +107,15 @@ END $$;
 CREATE OR REPLACE FUNCTION fin.guard_role_not_an_expense() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = NEW.tenant_id AND v.expense_account_id = NEW.account_id)
+    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = NEW.tenant_id AND v.expense_account_id = NEW.account_id)   -- 175: and the next line
        OR EXISTS (SELECT FROM fin.expense_reclassification m WHERE m.tenant_id = NEW.tenant_id AND m.to_account_id = NEW.account_id) THEN   -- 175
         RAISE EXCEPTION 'account_role_account_has_expenses' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION fin.expense_account_now(uuid,uuid), fin.check_expense_reclassification(), fin.guard_expense_reversal_not_moved() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fin.expense_account_now(uuid,uuid) TO c10_definer;
-CREATE TRIGGER guard_expense_reversal_not_moved BEFORE INSERT ON fin.expense_reversal FOR EACH ROW EXECUTE FUNCTION fin.guard_expense_reversal_not_moved();
+-- named to come before check_expense_reversal (172), which locks the bill: the expense first, then its bill
+CREATE TRIGGER a_guard_expense_not_moved BEFORE INSERT ON fin.expense_reversal FOR EACH ROW EXECUTE FUNCTION fin.guard_expense_reversal_not_moved();
 CREATE TRIGGER a_guard_b04_producer BEFORE INSERT ON fin.expense_reclassification FOR EACH ROW EXECUTE FUNCTION pay.guard_w3_payment_writer_insert('S3', '');
 CREATE TRIGGER check_expense_reclassification BEFORE INSERT ON fin.expense_reclassification FOR EACH ROW EXECUTE FUNCTION fin.check_expense_reclassification();
 CREATE TRIGGER preserve_b04_expense_reclassification_history BEFORE UPDATE OR DELETE OR TRUNCATE ON fin.expense_reclassification FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
@@ -193,7 +197,7 @@ END $$;
 -- The approval covers the step and the account it starts from: after another move it no longer fits.
 CREATE FUNCTION api._expense_reclassification_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; v record; ent uuid; old uuid; n int; plan jsonb;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; v record; ent uuid; old uuid; mover uuid; n int; plan jsonb;
 BEGIN
     PERFORM api._aud_context(p_tenant);
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.expense_reversal:'||p_tenant::text||':'||(q->>'expense_voucher_id'), 0));
@@ -204,7 +208,7 @@ BEGIN
         RAISE EXCEPTION 'expense_reclassification_taken_back' USING ERRCODE='23514'; END IF;
     old := fin.expense_account_now(p_tenant, v.id);
     IF old = (q->>'expense_account_id')::uuid THEN RAISE EXCEPTION 'expense_reclassification_same_account' USING ERRCODE='23514'; END IF;
-    SELECT count(*) + 1 INTO n FROM fin.expense_reclassification m WHERE m.tenant_id = p_tenant AND m.expense_voucher_id = v.id;
+    SELECT count(*) + 1, (array_agg(m.actor_id ORDER BY m.step DESC))[1] INTO n, mover FROM fin.expense_reclassification m WHERE m.tenant_id = p_tenant AND m.expense_voucher_id = v.id;
     SELECT j.entity_id INTO ent FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.id = v.journal_id;
     IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND f.state <> 'CLOSED' AND (clock_timestamp() AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
         RAISE EXCEPTION 'expense_reclassification_period_closed' USING ERRCODE='23514'; END IF;
@@ -218,7 +222,7 @@ BEGIN
         RAISE EXCEPTION 'expense_reclassification_old_account_inactive' USING ERRCODE='23514'; END IF;
     plan := jsonb_build_object('entity_id', ent, 'business_id', v.business_id, 'site_id', v.site_id, 'from_account_id', old, 'step', n);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN plan || jsonb_build_object('recorded_by', v.actor_id, 'voucher_by', v.registrar, 'amount', trim_scale(v.amount)::text, 'currency', v.currency,
+    RETURN plan || jsonb_build_object('recorded_by', v.actor_id, 'voucher_by', v.registrar, 'moved_by', mover, 'amount', trim_scale(v.amount)::text, 'currency', v.currency,
              'effect_digest', api._payload_hash(jsonb_build_object('action', 'ReclassifyOperatingExpense', 'contract', 'k185.reclassify-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan,
                                                                    'amount', trim_scale(v.amount)::text, 'currency', v.currency)));
 END $$;
@@ -269,8 +273,8 @@ BEGIN
     plan := api._expense_reclassification_plan(p_tenant, q);                         -- under its locks; what is wrong is said before the approval is asked
     PERFORM api._aud_context(p_tenant);
     root := mdm._tenant_root(p_tenant);
-    -- who asks, who recorded the expense, who registered its voucher: a vote of any of them does not count here
-    no := array_remove(ARRAY[w.actor_id, (plan->>'recorded_by')::uuid, (plan->>'voucher_by')::uuid], NULL);
+    -- who asks, who recorded the expense, who registered its voucher, who made the move before: a vote of any of them does not count here
+    no := array_remove(ARRAY[w.actor_id, (plan->>'recorded_by')::uuid, (plan->>'voucher_by')::uuid, (plan->>'moved_by')::uuid], NULL);
     reqid := api._approved_request_without(p_tenant, root, 'ReclassifyOperatingExpense', w.actor_id, plan->>'amount', plan->>'currency', plan->>'effect_digest', no);
     IF reqid IS NULL THEN RAISE EXCEPTION 'enforcement_held:APPROVAL_INVALID' USING ERRCODE='C1E01'; END IF;
     SELECT (array_agg(d.reviewer_id ORDER BY d.created_at DESC, d.id))[1] AS approver, bool_or(d.reviewer_id = ANY (no)) AS involved INTO v
