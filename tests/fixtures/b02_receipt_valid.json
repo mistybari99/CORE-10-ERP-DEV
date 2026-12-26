@@ -1840,7 +1840,16 @@
    "218_b04_eng_approver_current.sql",
    "219_b04_eng_before_count.sql",
    "220_b04_demo_making_rights.sql",
-   "221_b05_demo_making_account.sql"
+   "221_b05_demo_making_account.sql",
+   "222_b04_eng_chart_paper.sql",
+   "223_b04_eng_chart_default.sql",
+   "224_b04_eng_transfer.sql",
+   "225_ui_stock_transfers.sql",
+   "226_b04_demo_transfer_rights.sql",
+   "227_b05_demo_transit_account.sql",
+   "228_ui_work_rights.sql",
+   "229_b05_ui_shop_day.sql",
+   "230_ui_cash_difference.sql"
   ],
   "violations": [],
   "changed": {
@@ -2457,7 +2466,45 @@
    "220_b04_demo_making_rights.sql": [
     "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
    ],
-   "221_b05_demo_making_account.sql": []
+   "221_b05_demo_making_account.sql": [],
+   "222_b04_eng_chart_paper.sql": [
+    "pol.typed_definition_admission(p_family text)"
+   ],
+   "223_b04_eng_chart_default.sql": [
+    "fin._register_chart_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
+    "fin._request_chart_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_definition_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)",
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
+   ],
+   "224_b04_eng_transfer.sql": [
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.confirm_receipt(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.dispatch_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "225_ui_stock_transfers.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_places(p_subject text, p_tenant uuid, p_scope uuid, p_location uuid, p_after uuid)"
+   ],
+   "226_b04_demo_transfer_rights.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "227_b05_demo_transit_account.sql": [],
+   "228_ui_work_rights.sql": [
+    "api._ui_work_places(p_subject text, p_tenant uuid)"
+   ],
+   "229_b05_ui_shop_day.sql": [],
+   "230_ui_cash_difference.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_cash_drawers(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -4690,7 +4737,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 186,
+   "ops": 194,
    "screens": 42,
    "status_read": "held",
    "visibility": "BUILT"
@@ -6418,7 +6465,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1712",
+   "fk_unvalidated_over_total": "0/1734",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10520,7 +10567,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1712",
+   "fk_unvalidated_over_total": "0/1734",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11766,6 +11813,49 @@
    "BC-08": "PASS",
    "BC-09": "PASS",
    "BC-10": "NOT_RUN"
+  },
+  "b04_cp_postgres": "pass",
+  "b04_cp_not_run": {
+   "CP-09": [
+    "b04_register_chart_definition on the console with api.chart_definitions, C10-CONNECT, and its page, C10-SCREENS (H-21.32)",
+    "the names come through SetAccountName (217) once the accounts are published"
+   ]
+  },
+  "b04_cp_cases": {
+   "CP-01": "PASS",
+   "CP-02": "PASS",
+   "CP-03": "PASS",
+   "CP-04": "PASS",
+   "CP-05": "PASS",
+   "CP-06": "PASS",
+   "CP-07": "PASS",
+   "CP-08": "PASS",
+   "CP-09": "NOT_RUN",
+   "CP-10": "PASS",
+   "CP-11": "PASS"
+  },
+  "b04_tf_postgres": "pass",
+  "b04_tf_not_run": {
+   "TF-15": [
+    "QG-006 and K-141 (b) ruled for transfers between businesses; the serial card; the reservation card; the train and the rights of the demo member"
+   ]
+  },
+  "b04_tf_cases": {
+   "TF-01": "PASS",
+   "TF-02": "PASS",
+   "TF-03": "PASS",
+   "TF-04": "PASS",
+   "TF-05": "PASS",
+   "TF-06": "PASS",
+   "TF-07": "PASS",
+   "TF-08": "PASS",
+   "TF-09": "PASS",
+   "TF-10": "PASS",
+   "TF-11": "PASS",
+   "TF-12": "PASS",
+   "TF-13": "PASS",
+   "TF-14": "PASS",
+   "TF-15": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {

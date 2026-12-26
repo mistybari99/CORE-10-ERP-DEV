@@ -4059,7 +4059,16 @@
         "218": "B04-ENG-APPROVER-CURRENT",
         "219": "B04-ENG-BEFORE-COUNT",
         "220": "B04-DEMO-MAKING-RIGHTS",
-        "221": "B05-DEMO-MAKING-ACCOUNT"
+        "221": "B05-DEMO-MAKING-ACCOUNT",
+        "222": "B04-ENG-CHART-PAPER",
+        "223": "B04-ENG-CHART-DEFAULT",
+        "224": "B04-ENG-TRANSFER",
+        "225": "UI-STOCK-TRANSFERS",
+        "226": "B04-DEMO-TRANSFER-RIGHTS",
+        "227": "B05-DEMO-TRANSIT-ACCOUNT",
+        "228": "UI-WORK-RIGHTS",
+        "229": "UI-S13-SHOP-DAY",
+        "230": "UI-CASH-DIFFERENCE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4151,6 +4160,11 @@
             "from": "HW4",
             "to": "HW5",
             "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW4 (068) merged first; migration 069 (slice HW5, provisional number) admits formula_ref at the same single admission point. Synthetic only; the K-3 order is the migration number order."
+          },
+          {
+            "from": "HW5",
+            "to": "B04-ENG-CHART-PAPER",
+            "reason": "Center K-189 (2): the chart of accounts is admitted as a typed definition, its consumer is native since 084. Everything else is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "pol.definition_family_source": {
@@ -4434,6 +4448,16 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the read of 191 in number order and adds the approval basis of an expense taken back; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "W-03: the basis of SettleTransfer, with the amount from the books; continues the read of 198 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-STOCK-TRANSFERS",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): the basis of POST_DIFFERENCE, with the amount from the count; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4488,6 +4512,16 @@
             "from": "B05-RETURN-SLIP-NUMBER",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 193 in number order and names an expense by its words and the drawer of a request that names the expense; every earlier name is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "W-03: names a shipment and its lines; continues the read of 198 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-STOCK-TRANSFERS",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): names one running of a drawer; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4522,6 +4556,11 @@
             "from": "B04-ENG-LOT-DATE",
             "to": "B04-ENG-BEFORE-COUNT",
             "reason": "Center K-183 (9): adds one block to the engine of 194: goods dated up to a settled count of the same stock are refused. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-BEFORE-COUNT",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "Center H-21.39 (1), K-202, card W-03: nothing arrives with a day before a settled count, as nothing leaves with one. Everything else is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "api.approve_count_adjustment": {
@@ -4571,6 +4610,11 @@
             "from": "B05-ADVANCE-CHOICE",
             "to": "B05-2-ORDER",
             "reason": "Center K-174, K-150: continues the command in number order; the account role WORK_IN_PROGRESS may be set. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "Center H-21.39 (1), K-202, card W-03: the account role GOODS_IN_TRANSIT may be set. Everything else is unchanged, and the prior body is checked by its hash first"
           }
         ],
         "api.record_manual_bank_tender": {
@@ -4615,6 +4659,16 @@
             "from": "B05-ADVANCE-GIVEN-BACK",
             "to": "UI-W4-EXPENSE-BACK",
             "reason": "K-167 (8): continues the helper of 191 in number order and adds that an expense is taken back at its shop; every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "W-03: says who can finish an approved settlement; continues the read of 198 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-STOCK-TRANSFERS",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): the posting of a drawer difference needs the right at the shop and at the root; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4819,6 +4873,11 @@
             "from": "B04-DEMO-RIGHTS",
             "to": "B04-DEMO-MAKING-RIGHTS",
             "reason": "K-174, K-191 (6), K-198 (6), E-140, E-141: continues the switch of 201 in number order; seven rights of making goods and the two they cannot begin without (K-209) more for the Owner of the demo, and the two that waited for their commands stand in the list; everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-MAKING-RIGHTS",
+            "to": "B04-DEMO-TRANSFER-RIGHTS",
+            "reason": "K-202 (10), K-209 (5), E-140, E-141: continues the switch of 220 in number order; three rights of sending goods more for the Owner of the demo, and two that the Owner may give the clerk; everything else is the prior body, which is checked by its hash first"
           }
         ],
         "api.record_cash_handover": {
@@ -4868,30 +4927,68 @@
           "to": "B04-W4-CLOSED-SHOP-CASH",
           "reason": "212 lets the money of a closed shop's drawer come into a drawer of another shop (K-193 (4))"
         },
-        "ops.stock_sheet_schema": {
-          "from": "B04-ENG-LOT-DATE",
-          "to": "B05-2-ORDER",
-          "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
-        },
-        "ops.stock_sheet_violation": {
-          "from": "B04-ENG-LOT-DATE",
-          "to": "B05-2-ORDER",
-          "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
-        },
+        "ops.stock_sheet_schema": [
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "Center H-21.39 (1), K-202, card W-03: the papers of a dispatch, a receipt and a settlement are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
+        "ops.stock_sheet_violation": [
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150: the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B05-2-ORDER",
+            "to": "B04-ENG-TRANSFER",
+            "reason": "Center H-21.39 (1), K-202, card W-03: the same three papers are checked. Everything else is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
         "api._work_order_state": {
           "from": "B05-2-YIELD",
           "to": "B05-2-UNDO",
           "reason": "Center K-174 (5): an order whose yield was taken back is open again, and a cancelled order is closed. Everything else is unchanged, and the prior body is checked by its hash first"
         },
-        "pol.default_route_serves": {
-          "from": "B04-ENG-DEFAULT-REQUEST",
-          "to": "B05-2-UNDO",
-          "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged, and the prior body is checked by its hash first"
-        },
+        "pol.default_route_serves": [
+          {
+            "from": "B04-ENG-DEFAULT-REQUEST",
+            "to": "B05-2-UNDO",
+            "reason": "Center K-174 (5), K-165: the default approval route also serves CancelWorkOrder. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B05-2-UNDO",
+            "to": "B04-ENG-CHART-DEFAULT",
+            "reason": "Center K-196: a workspace that never adopted an approval setting has one independent reviewer for its chart of accounts. Everything else is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
         "pol.effect_approval_valid": {
           "from": "B04-K158-DEFAULT-APPROVAL",
           "to": "B04-ENG-APPROVER-CURRENT",
           "reason": "Center K-185 (8): adds one condition to the body of 132: the people who approved must still be allowed to approve when the approval is used. Everything else is unchanged, and the prior body is checked by its hash first"
+        },
+        "api._ui_involved": [
+          {
+            "from": "UI-W4-EXPENSE-BACK",
+            "to": "UI-STOCK-TRANSFERS",
+            "reason": "W-03: a settlement names who sent and who received the shipment as people involved, so neither counts as the independent reader; continues the read of 198 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-STOCK-TRANSFERS",
+            "to": "UI-CASH-DIFFERENCE",
+            "reason": "K-206 (5): the difference of a drawer names its keeper, who counted and who registered the sheet as people involved; continues the read of 225 in number order; every other branch and row is unchanged; the prior body is checked by its hash first"
+          }
+        ],
+        "api.ui_cash_drawers": {
+          "from": "UI-W4-CASH-HANDOVER",
+          "to": "UI-CASH-DIFFERENCE",
+          "reason": "K-206 (5): the differences of each drawer and their requests; every field it had is unchanged; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -5462,6 +5559,42 @@
         ],
         "B04-DEMO-MAKING-RIGHTS": [
           "api._switch_demo_members"
+        ],
+        "B04-ENG-CHART-PAPER": [
+          "pol.typed_definition_admission"
+        ],
+        "B04-ENG-CHART-DEFAULT": [
+          "fin._register_chart_definition",
+          "fin._request_chart_definition",
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-TRANSFER": [
+          "api._post_stock_movement",
+          "api.confirm_receipt",
+          "api.dispatch_stock",
+          "api.set_account_role",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
+        ],
+        "UI-STOCK-TRANSFERS": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_places"
+        ],
+        "B04-DEMO-TRANSFER-RIGHTS": [
+          "api._switch_demo_members"
+        ],
+        "UI-WORK-RIGHTS": [
+          "api._ui_work_places"
+        ],
+        "UI-CASH-DIFFERENCE": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_cash_drawers"
         ]
       },
       "lane_number_map": {
