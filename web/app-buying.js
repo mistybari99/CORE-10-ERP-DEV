@@ -451,7 +451,7 @@ const REFUSALS={
   above:'RECEIPT_ABOVE_ORDER_HELD',
   note:'receipt_note_names_another_order receipt_note_unknown evidence_intent_digest_mismatch',
   future:'issue_date_in_future count_moment_in_future receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future expense_in_future',
-  place:'stock_location_unknown stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed',
+  place:'stock_location_unknown stock_location_is_a_safe stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed',
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
@@ -491,10 +491,10 @@ export const decimalSum=list=>plainNumber(list.reduce((sum,x)=>sum+whole(x),0n))
 // Null when more would be taken than there is.
 export const decimalLess=(from,part)=>whole(from)<whole(part) ? null : plainNumber(whole(from)-whole(part));
 export const validMoney=value=>/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value ?? '') && /[1-9]/.test(value);
-// Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
-// left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
 // A safe is a place of a shop too, but no goods go into it.
 const forGoods=body=>{ if (Array.isArray(body.places)) body.places=body.places.filter(x=>x.location_kind!=='SAFE'); return body; };
+// Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
+// left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
 export function billAllocations(row,receipts,qty) {
   const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id}));
   const full=lines.reduce((a,b)=>b.left*a.got>a.left*b.got ? b : a,lines[0]);

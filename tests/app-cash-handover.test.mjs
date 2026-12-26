@@ -138,9 +138,10 @@ async function exercise(socketDir,database) {
     const third=async id=>(await drawers('boss')).drawers.find(x=>x.cash_shift_id===id);assert.equal((await third(other)).handovers,null,'released and running: not told to a third person');
     // ---- the end of the day: 100 - 60.5 + 5 - 20 = 24.5; 10 + 20 = 30. What was handed over is told of a closed drawer to who reads the page
     await step('kash2',S1,'CLOSE','30');let c=await day(other);assert.deepEqual([c.state,c.expected,c.difference,told(c)],['CLOSED','30','0',[[false,'20','XTS',null,true]]]);
-    c=await third(other);assert.deepEqual([c.state,told(c)],['CLOSED',[[false,'20','XTS',null,false]]],'counted: a third person sees it too');assert.equal((await third(mine)).handovers,null);
+    c=await third(other);assert.deepEqual([c.state,told(c)],['CLOSED',[[false,null,'XTS',null,false]]],'counted: a third person sees it too, but no amount that a running drawer has part in');assert.equal((await third(mine)).handovers,null);
     {const x=give(P.kash,P.kash2,'1'),p=await paper('kash',x);await quiet(()=>refused(send('kash','b04_record_cash_handover',{...x,sheet_id:p},S1.scope),422,'cash_handover_party_not_here','to a drawer that is closed'));}
     await step('kash',S1,'CLOSE','24.5');c=await day(mine);assert.deepEqual([c.state,c.expected,c.difference,c.handovers.length],['CLOSED','24.5','0',3]);
+    assert.deepEqual(told(await third(other)),[[false,'20','XTS',null,false]],'both counted: the amount too');
 
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');

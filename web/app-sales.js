@@ -110,6 +110,7 @@ export function salesPage(ctx) {
         ref:failure && ['HTTP '+failure.failed,failure.code,failure.reason].filter(Boolean).join(' · '),read:true};
       if (error?.hand) {
         if (reply.body?.reason==='cash_shift_state') state.error.word='ap.sale.no.hand';   // one of the two drawers, and the page now shows which
+        if (error.unsure) { draft.unsure=true; state.error.word='ap.sale.handUnsure'; }   // an earlier sending may have written it: said until the list was looked at
         try { await PAGES[page].load(); } catch { state.error.read=true; }
       }
     }
@@ -127,13 +128,14 @@ export function salesPage(ctx) {
   // never made by pressing twice. `after` says what follows each command.
   async function step(op,input,scope) {
     if (offline()) throw {failure:{failed:0}};
+    const again=!!draft.pending;
     draft.pending={op,input,scope};
     const attempt={}, reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id:scope},input,attempts);
     if (attempt.result!=='ap.saved') {
       if (reply && reply.status<500) {
         delete draft.pending;
         // Refused, maybe after an answer that was lost: nothing says that the cash is not written yet. The drawer is read anew before anybody records it again.
-        if (handOps.includes(op)) { delete draft.hand; state.book=null; throw {sent:true,reply,hand:true}; }
+        if (handOps.includes(op)) { delete draft.hand; state.book=null; throw {sent:true,reply,hand:true,unsure:op==='b04_record_cash_handover' && (again || reply.status<400)}; }
       }
       throw {sent:true,reply};
     }
@@ -532,7 +534,7 @@ export function salesPage(ctx) {
   function handForm(book,mine) {
     if (!handOps.every(on)) return [];
     const sides=handSides(book,mine);
-    if (!draft.hand) return [button('ap.sale.hand',()=>{ draft.hand={}; state.done=null; draw(); })];
+    if (!draft.hand) return [button('ap.sale.hand',()=>{ draft.hand={}; delete draft.unsure; state.done=null; draw(); })];
     const back=button('ap.back',()=>{ delete draft.hand; draw(); });
     if (!sides.length) return [el('p',{className:'ap-note',text:t('ap.sale.handNone')}),back];
     const hand=draft.hand, side=sides.find(x=>x.key===hand.side);
@@ -545,9 +547,9 @@ export function salesPage(ctx) {
         draw();
       }),back];
   }
-  const handed=d=>d.handovers?.length ? el('details',{},el('summary',{text:t('ap.sale.handed',{n:num(d.handovers.length)})}),el('ul',{className:'ap-rows'},d.handovers.map(h=>el('li',{className:'ap-report-row'},
+  const handed=d=>d.handovers?.length ? el('details',{open:!!draft.unsure && d.mine},el('summary',{text:t('ap.sale.handed',{n:num(d.handovers.length)})}),el('ul',{className:'ap-rows'},d.handovers.map(h=>el('li',{className:'ap-report-row'},
     el('div',{},el('strong',{text:t(h.out?'ap.sale.handTo':'ap.sale.handFrom',{name:h.safe ? safeName(h.safe) : t(h.drawer_mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')+' · '+stamp(h.drawer_opened_at)})}),
-      el('small',{className:'ap-card-note',text:stamp(h.at)})),el('strong',{text:(h.out?'−':'+')+money(h.amount,h.currency)}))))) : null;
+      el('small',{className:'ap-card-note',text:stamp(h.at)})),el('strong',{text:h.amount==null ? t('ap.sale.handLater') : (h.out?'−':'+')+money(h.amount,h.currency)}))))) : null;
   const drawer={
     load:()=>shopRead('cash_drawers'),
     view() {
@@ -741,7 +743,7 @@ export function salesPage(ctx) {
     async b04_manage_cash_shift(receipt,input) { for (const k of ['facts','count','closing']) delete draft[k]; state.done=input.action; await drawer.load(); },
     async open_handover_sheet(receipt,input,scope) { await step('register_handover_sheet',{...draft.facts,intent_id:receipt.intent_id,captured_at:clock()},scope); },
     async register_handover_sheet(receipt,input,scope) { await step('b04_record_cash_handover',{...draft.facts,sheet_id:receipt.artifact_id},scope); },
-    async b04_record_cash_handover() { delete draft.facts; delete draft.hand; state.done='HAND'; await drawer.load(); }
+    async b04_record_cash_handover() { delete draft.facts; delete draft.hand; delete draft.unsure; state.done='HAND'; await drawer.load(); }
   };
   const PAGES={counter,money:moneyPage,prices,choices,drawer,voucher};
 
@@ -751,6 +753,7 @@ export function salesPage(ctx) {
     alert.append(el('p',{className:'ap-note'},t(state.error.word),state.error.ref?info(state.error.ref):null));
     if (state.error.read && !draft.pending) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
   }
+  if (draft.unsure && !state.error) alert.append(el('p',{className:'ap-note',text:t('ap.sale.handUnsure')}));
   if (draft.pending) {
     const {op,input,scope}=draft.pending;
     return wrap(state.error?null:el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>go(op,input,scope)));

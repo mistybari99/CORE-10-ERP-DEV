@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "09c8d5d006fc1ebdc844aee4339063557356b78ad976e6b9c43888284b95e19f",
+ "source_sha256": "6aad4a87773f82f792ae38324e4618e863c1ccbe0bf4326c39e78f34c0031f3a",
  "inputs": 273,
- "app_places_sha256": "d3fa28e60cdb8efa54daf8f68b9ed8676427a7becbf8058f7e652b29cc02de37",
+ "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
  "viewports": [
   320,
   360,
@@ -12420,6 +12420,14 @@
      "all_profiles": true
     },
     {
+     "message": "ap.sale.handUnsure",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handLater",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.handTo",
      "all_profiles": true
     },
@@ -12479,6 +12487,14 @@
     },
     {
      "message": "ap.sale.handWho",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handUnsure",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.handLater",
      "all_profiles": true
     },
     {

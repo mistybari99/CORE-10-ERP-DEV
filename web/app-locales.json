@@ -13122,6 +13122,8 @@
   "ap.sale.handAmount": {"type": "label", "terms": [], "EN": "How much", "BN": "কত টাকা", "ENG_BNG": "কত টাকা"},
   "ap.sale.handCheck": {"type": "label", "terms": [], "EN": "Count it first. With another person's drawer, count it together.", "BN": "আগে গুনে নিন। অন্যের ড্রয়ার হলে দুজনে মিলে গুনুন।", "ENG_BNG": "আগে count করুন। অন্যের drawer হলে দুজনে মিলে।"},
   "ap.sale.handNone": {"type": "label", "terms": [], "EN": "No other open drawer or safe at this shop. A safe is added as a place of this shop.", "BN": "এই শাখায় অন্য কোনো খোলা ড্রয়ার বা সিন্দুক নেই। সিন্দুক শাখার একটা জায়গা হিসেবে যোগ করতে হয়।", "ENG_BNG": "এই Site-এ অন্য কোনো খোলা drawer বা safe নেই। Safe একটা location হিসেবে যোগ করতে হয়।"},
+  "ap.sale.handUnsure": {"type": "label", "terms": [], "EN": "It is not certain whether this cash was recorded. Look at the list of cash given and taken before you record it again.", "BN": "টাকাটা লেখা হয়েছে কি না নিশ্চিত নয়। আবার লেখার আগে নিচের দেওয়া-নেওয়ার তালিকা দেখুন।", "ENG_BNG": "টাকাটা record হয়েছে কি না নিশ্চিত নয়। আবার লেখার আগে নিচের list দেখুন।"},
+  "ap.sale.handLater": {"type": "label", "terms": [], "EN": "Shown once the other drawer is counted", "BN": "অন্য ড্রয়ার গোনার পর দেখা যাবে", "ENG_BNG": "অন্য drawer count-এর পর দেখা যাবে"},
   "ap.sale.handed": {"type": "label", "terms": [], "EN": "Cash given and taken: {n}", "BN": "টাকা দেওয়া-নেওয়া: {n}টি", "ENG_BNG": "Cash handover: {n}টি", "params": {"n": "text"}},
   "ap.sale.countAgain": {"type": "label", "terms": [], "EN": "Count again", "BN": "আবার গুনব", "ENG_BNG": "আবার গুনব"},
   "ap.sale.count.OPEN": {"type": "label", "terms": [], "EN": "Cash at the start", "BN": "শুরুতে কত টাকা আছে", "ENG_BNG": "শুরুতে কত টাকা আছে"},

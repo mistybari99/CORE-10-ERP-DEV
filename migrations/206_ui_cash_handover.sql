@@ -5,11 +5,13 @@
 -- 2. api.ui_cash_drawers (179), two additions:
 --    * safes: the safes of this shop;
 --    * per drawer handovers: out or in, how much, when, and the other side (a safe by its code, a drawer by when it was opened), newest first. Told to the person whose drawer it
---      is, and to everybody once the drawer has been counted at its end; NULL before. A counted drawer so names what it gave to a drawer that still runs: a part of what
---      that one holds, never the whole.
+--      is, and to everybody once the drawer has been counted at its end; NULL before. An amount between a counted drawer and one that still runs is NULL for everybody but the
+--      two people of these drawers, until that one is counted too: it could be all that it holds.
+--    A cashier can still find out what their own drawer should hold by trying amounts, as with a refund or an expense paid from it (K-205 (3)).
 -- 3. GOODS DO NOT GO INTO A SAFE: 23514 stock_location_is_a_safe, one trigger below every command that moves stock. And a shop with one store and a safe still sells from
 --    its store without being told so: api._sell_from (177), api.sales_settings and api.ui_sales_setup (189) leave safes out. The lists of places of 157 and 161 name the
---    kind, and the pages leave safes out. SetSalesSettings (189) is not changed: a safe named there by a direct call is a place that never has stock.
+--    kind, and the pages leave safes out. SetSalesSettings (189) is not changed: nothing can be sold from a safe named there by a direct call, because it has
+--    no stock. The trigger looks at new stock accounts: goods that a direct call had put into a safe before 206 are not touched by it, and the pages do not show that place.
 -- No table, no command, no right. K-3: every body is checked by its hash first; signature, owner and rights unchanged; changed lines are marked 206.
 -- Tests with the opening sheet of 208: tests/app-opening-sheet-read.test.mjs. The number is final (H-21.33).
 -- Tests: tests/app-cash-handover.test.mjs, tests/b04-pay-cash-command-postgres.mjs (PCC-09).
@@ -121,15 +123,17 @@ BEGIN
     -- every drawer that is open or on hold, and the last thirty that are closed
     SELECT jsonb_build_object('as_of', at, 'complete', true, 'business_id', p_business, 'site_id', p_site, 'site_label', (SELECT s.name FROM org.site s WHERE s.tenant_id=p_tenant AND s.id=p_site),
         'my_id', me, 'currency', (SELECT e.base_currency::text FROM org.legal_entity e WHERE e.tenant_id=p_tenant AND e.id=ent), 'missing', to_jsonb(lack),
-        -- the safes of this shop: its places of the kind SAFE
+        -- 206: the safes of this shop: its places of the kind SAFE
         'safes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'location_code', l.location_code) ORDER BY l.location_code COLLATE "C", l.id), '[]') FROM org.location l
                    WHERE l.tenant_id=p_tenant AND l.site_id=p_site AND l.kind='SAFE' AND l.effective_from<=at),
         'drawers', coalesce(jsonb_agg(jsonb_build_object('cash_shift_id', d.id, 'custodian_id', d.custodian_id, 'mine', d.custodian_id=me, 'opened_at', d.opened_at, 'currency', d.currency, 'state', d.now,
             'held_for', CASE WHEN d.now='HELD' THEN CASE WHEN d.close IS NOT NULL THEN 'CLOSE_COUNT' WHEN d.held_no=1 AND d.held_at=d.opened_at AND d.previous_count IS NOT NULL AND d.previous_count<>d.opening_amount THEN 'OPEN_COUNT' ELSE 'HOLD' END END,
             'can_release', d.now='HELD' AND me IS DISTINCT FROM d.custodian_id AND me IS DISTINCT FROM d.held_by, 'closed_at', d.close->>'actual_at',
             'unpaid_sales', CASE WHEN d.now<>'CLOSED' THEN (SELECT count(*) FROM com.customer_order o WHERE o.tenant_id=p_tenant AND o.cash_shift_id=d.id AND NOT o.on_credit AND api._order_unpaid(p_tenant, o.open_item_id) > 0) END,
-            -- what was handed over, told to the person whose drawer it is, and to everybody once the drawer has been counted at its end
-            'handovers', CASE WHEN d.custodian_id=me OR d.close IS NOT NULL THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'out', h.cash_shift_id IS NOT DISTINCT FROM d.id, 'amount', trim_scale(h.amount)::text,
+            -- 206: what was handed over, told to the person whose drawer it is, and to everybody once the drawer has been counted at its end. An amount that
+            -- went to or came from a drawer that still runs is told to the two people of it only: it says what that drawer holds
+            'handovers', CASE WHEN d.custodian_id=me OR d.close IS NOT NULL THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'out', h.cash_shift_id IS NOT DISTINCT FROM d.id, 'amount', CASE WHEN d.custodian_id=me OR o.id IS NULL OR o.custodian_id=me OR EXISTS (SELECT FROM pay.cash_shift_event v
+                    WHERE v.tenant_id=o.tenant_id AND v.shift_id=o.id AND v.kind='CLOSE') THEN trim_scale(h.amount)::text END,
                 'currency', h.currency, 'at', h.actual_at, 'safe', (SELECT l.location_code FROM org.location l WHERE l.tenant_id=p_tenant
                     AND l.id=CASE WHEN h.cash_shift_id=d.id THEN h.to_custodian_ref ELSE h.from_custodian_ref END), 'drawer_opened_at', o.opened_at, 'drawer_mine', o.custodian_id=me)
                 ORDER BY h.actual_at DESC, h.id), '[]')
@@ -239,7 +243,7 @@ BEGIN
                  'return_paper_required', s.return_paper_required, 'return_days_limit', s.return_days_limit, 'customer_advance_allowed', s.customer_advance_allowed,
                  'sites', (SELECT coalesce(jsonb_agg(jsonb_build_object('site_id', x->'site_id', 'site_label', x->'site_name', 'location_id', x->'location_id', 'chosen', x->'chosen',
                               'locations', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code) ORDER BY l.location_code, l.id), '[]')
-                                              FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=(x->>'site_id')::uuid AND l.state='ACTIVE' AND l.kind<>'SAFE')) ORDER BY n), '[]')
+                                              FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=(x->>'site_id')::uuid AND l.state='ACTIVE' AND l.kind<>'SAFE' /* 206 */)) ORDER BY n), '[]')
                              FROM jsonb_array_elements(s.sell_from) WITH ORDINALITY e(x, n)),
                  'customers', c.people, 'customers_more', c.more)
           INTO sets FROM api.sales_settings(p_subject, p_tenant, p_business) s CROSS JOIN api._sales_customers(p_tenant, p_business, at, NULL, p_find) c;
