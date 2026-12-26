@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "96718c83843201dad82337909aa77c44c1fb3e6b2a0bbbda5a0b5d6309c7e045",
- "inputs": 273,
+ "source_sha256": "4722bb5f2cafb24004680883277c6f798816c43973e367ee6458810f30b96ab2",
+ "inputs": 275,
  "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 271,
+  "ops": 274,
   "covered": 271,
   "held": 85,
-  "gap_functions": 121
+  "gap_functions": 120
  },
  "ops": [
   {
@@ -12963,6 +12963,68 @@
    "covered": true
   },
   {
+   "op": "recipes",
+   "route": "POST /api/v1/workspace/recipes",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_recipes",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_recipe",
+   "route": "POST /api/v1/workspace/request_recipe",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishRecipeBOM",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_action",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_recipe"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "publish_recipe",
+   "route": "POST /api/v1/workspace/publish_recipe",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishRecipeBOM",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.publish_recipe_bom",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.publish_recipe"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_approve_funding_plan",
    "route": "POST /api/v1/workspace/b04_approve_funding_plan",
    "kind": "command",
@@ -13813,10 +13875,6 @@
   {
    "function": "api.purchase_slip_withdrawal",
    "migration": "195_b04_eng_slip_withdraw.sql"
-  },
-  {
-   "function": "api.publish_recipe_bom",
-   "migration": "196_b05_mfg_recipe_bom.sql"
   },
   {
    "function": "api.recipe_bom_versions",
