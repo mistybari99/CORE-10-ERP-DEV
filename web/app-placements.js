@@ -120,7 +120,7 @@ export const APP_PLACEMENTS = Object.freeze([
     register_stock_sheet: 'ap.read.register_stock_sheet ap.desk.sheetNo ap.desk.saveSheet'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'B27 S10', {
     request_waste_approval: 'ap.read.request_waste_approval ap.desk.ask ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.desk.worth ws.field.valid_until ap.make.lot',
-    b04_record_disposition: 'ap.read.b04_record_disposition ap.desk.saveWaste ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo'}),
+    b04_record_disposition: 'ap.read.b04_record_disposition ap.desk.saveWaste ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.make.lot'}),
   ...at('task', 'app-buying.js', 'app-stock-work', 'S11 B24', {
     b04_record_count: 'ap.read.b04_record_count ap.desk.saveCount ap.desk.store ap.desk.countedAt ap.desk.counted ap.desk.sheetNo',
     stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',

@@ -679,12 +679,19 @@ export function actionSheet(ctx) {
 export const JOBS=Object.freeze({
   SELLER:Object.freeze({
     SITE:'SwitchContext CommitOrder RecordCashTender ManageCashShift RegisterCashCountEvidence RecordCashHandover OpenEvidenceIntent CancelOrder AcceptReturn RegisterSaleReturnEvidence RecordVerifiedRefund AllocateOpenItem',
-    TENANT:'RegisterParty CancelOrder AcceptReturn'}),
+    TENANT:'RegisterParty CancelOrder AcceptReturn ManageCashShift'}),
   PRICES:Object.freeze({BUSINESS:'SwitchContext SetSalesSettings PreparePriceList ApprovePrice'}),
+  MAKER:Object.freeze({SITE:'SwitchContext ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield OpenEvidenceIntent RegisterStockSheetEvidence',TENANT:'RecordYield'}),
+  SENDER:Object.freeze({SITE:'SwitchContext DispatchStock OpenEvidenceIntent RegisterStockSheetEvidence'}),
+  // Whoever sent goods may not take them in (W-03), so somebody at the other shop gets this. The page writes the paper and the receipt in one press: both rights belong to it.
+  RECEIVER:Object.freeze({SITE:'SwitchContext ConfirmReceipt OpenEvidenceIntent RegisterStockSheetEvidence'}),
 });
 // The rights of a job that this server can give, at the places of the chosen shop.
+const openRights=data=>new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
+// A job stands in the list once the server can give the right it is about, the first after the way in.
+export const jobsOf=data=>{ const open=openRights(data); return Object.keys(JOBS).filter(k=>open.has(Object.values(JOBS[k])[0].split(' ')[1])); };
 export function jobRights(job,site,data,root) {
-  const places=data.grant_places ?? [], open=new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
+  const places=data.grant_places ?? [], open=openRights(data);
   const scope={TENANT:root,SITE:site?.scope_id,BUSINESS:places.find(x=>x.scope_kind==='BUSINESS' && site && x.business_id===site.business_id)?.scope_id};
   return Object.entries(JOBS[job] ?? {}).flatMap(([kind,list])=>list.split(' ').filter(a=>open.has(a) && scope[kind]).map(action_key=>({action_key,kind,place_id:scope[kind]})));
 }
@@ -742,7 +749,7 @@ export function jobSheet(ctx) {
   const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
   return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
-    pick('job-kind','ap.job.kind',Object.keys(JOBS).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
+    pick('job-kind','ap.job.kind',jobsOf(data).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },

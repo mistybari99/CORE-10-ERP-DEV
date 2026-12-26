@@ -95,8 +95,8 @@ async function exercise(socketDir,database) {
     const kg=await unit('kg','MASS',3),g=await unit('g','MASS',0),pc=await unit('pc','COUNT',0),tin=await unit('tin','COUNT',0);
     const items={};for(const [name,base] of [['bread',pc],['cake',pc],['dough',kg],['flour',kg],['ghee',kg],['oven',pc],['old mix',kg]])
       items[name]=(await done('owner','register_item',{item_name:'Synthetic '+name,item_kind:'GOODS',base_uom_id:base})).item_id;
-    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
+    const [{n,state}]=await admin`SELECT handler_migration n, state FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    if(state==='HELD')await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'999')`;
     // the switch of the business (K-176 (7)): the bakery and the far one make goods, the cafe does not
     await grantAt('owner','SetBusinessOption',leaf);await grantAt('owner','SetBusinessOption',leaf2);
     const makes=(b,e,scope,value,expected_revision=0)=>done('owner','set_business_option',{entity_id:e,business_id:b.id,option_key:'pack.production',mode:'VALUE',value,reason:'Synthetic: it bakes',expected_revision},scope);
@@ -166,6 +166,9 @@ async function exercise(socketDir,database) {
     assert.equal((await reviewBy('rev1',request_id)).status,200);assert.deepEqual(await open(),[['Synthetic dough','SUBMITTED',true,null,false]],'one of two is not an approval');
     assert.equal((await reviewBy('rev2',request_id)).status,200);
     assert.deepEqual([await open(),await open('head')],[[['Synthetic dough','APPROVED',true,null,true]],[['Synthetic dough','APPROVED',false,null,false]]]);
+    // K-195 (5): who approved may not approve any more, so it is asked for again. FIXTURE: the right is ended by hand, and put back
+    const right=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const r=await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${A.T} AND action_key='ReviewAction' AND membership_id=${A.m.rev2}`;assert.ok(r.count>0);});
+    await right(new Date());const [gone]=(await here()).requests;assert.deepEqual([gone.state,gone.review_id,gone.can_finish],['ASK_AGAIN',null,false]);await right(null);
     const [ready]=(await here()).requests;assert.deepEqual(ready.asked,first,'the read gives back exactly what was asked');
     const agreed={...ready.asked,review_id:ready.review_id};
     await quiet(async()=>{

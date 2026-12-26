@@ -12,6 +12,7 @@ import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {JOBS} from '../web/app-actions.js';
 
 if (process.argv.length===2 && CONSOLE_OPS.stock_transfers) {
   test('Ten are sent, eight arrive and two come back, on the screens of three people, and the stock of both shops follows',()=>{
@@ -93,9 +94,30 @@ def journey(browser,info,server):
     says(page,w('ap.move.sendSaved'))
     page.close()
 
+    # Whoever sent the goods may not take them in, and the clerk of the other shop may not either. The owner gives a person there that one job, on the page and in one press.
+    arrive=origin+'/#/b/'+business+'/s/'+two+'/stock/S07/f/b04_confirm_receipt'
+    page=person('taker')
+    page.goto(arrive)
+    says(page,w('ap.desk.noPlace'))
+    page.close()
+    page=person('owner')
+    page.goto(origin+'/#/b/'+business+'/s/'+two+'/people/S05/f/grant_authority_below_root')
+    tap(page,'ap.job.open')
+    job=page.locator('.ap-job')
+    job.locator('#job-who').select_option(info['taker'])
+    job.locator('#job-kind').select_option(label=w('ap.job.RECEIVER'))
+    given=job.locator('[data-right]')
+    expect(given).to_have_count(4)
+    assert sorted(given.evaluate_all('list=>list.map(x=>x.dataset.right)'))==['ConfirmReceipt SITE','OpenEvidenceIntent SITE','RegisterStockSheetEvidence SITE','SwitchContext SITE']
+    expect(job.locator('.ap-chip')).to_have_count(1)     # what the clerk has already is said, and not given again
+    shot(page,'way-job')
+    job.locator('.ap-buy-send').click()
+    expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
+    page.close()
+
     # The receiver: eight of the ten.
     page=person('taker')
-    page.goto(origin+'/#/b/'+business+'/s/'+two+'/stock/S07/f/b04_confirm_receipt')
+    page.goto(arrive)
     says(page,w('ap.move.toYou'))
     page.locator('.ap-cards .ap-order').first.click()
     shot(page,'way-arrived')
@@ -197,7 +219,7 @@ async function serve(socketDir,database) {
         await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${scope},${A.T},'BUSINESS',${e},${id},'2025-01-01T00:00:00Z',NULL)`;});
       return {id,scope};};
     const bakery=await newBusiness('Synthetic bakery',entity);
-    for(const action of ['CreateSite','ConfigureLocation','RegisterItem','RegisterParty'])await A.grant('owner',action);
+    for(const action of ['CreateSite','ConfigureLocation','RegisterItem','RegisterParty','GrantAuthority'])await A.grant('owner',action);
     const newSite=async(b,code)=>{const {site_id:id}=await done('owner','create_site',{business_id:b.id,site_name:'Synthetic '+code,site_kind:'SHOP',site_code:code,effective_from:now()});
       await done('owner','configure_location',{site_id:id,location_code:'STORE-'+code,location_kind:'STORE',effective_from:now()});
       const [{scope}]=await admin`SELECT id scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${id}`,[{place}]=await admin`SELECT id place FROM org.location WHERE tenant_id=${A.T} AND site_id=${id}`;
@@ -224,11 +246,13 @@ async function serve(socketDir,database) {
     await A.grant('owner','SetAccountRole');await grantAt('owner','SetAccountRole',leaf);
     for(const [role_key,code] of [['INVENTORY','1300'],['COST_OF_GOODS','5100'],['STOCK_WASTE','5200']])
       await done('owner','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
-    // the sender sends from ONE, the taker receives at TWO, the lead settles; each keeps their own papers
-    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['sender',one],['taker',two],['lead',one],['lead',two]])await grantAt(who,action,s.scope);
-    await grantAt('sender','DispatchStock',one.scope);await grantAt('taker','ConfirmReceipt',two.scope);
+    // the sender sends from ONE and the lead settles; each keeps their own papers. The taker at TWO may only open a paper, as the clerk of the demo does: the owner gives the rest on the page
+    for(const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])for(const [who,s] of [['lead',one],['lead',two]])await grantAt(who,action,s.scope);
+    for(const action of JOBS.SENDER.SITE.split(' '))await grantAt('sender',action,one.scope);      // the job as the page gives it, and nothing else
+    await grantAt('taker','OpenEvidenceIntent',two.scope);await grantAt('owner','RevokeAuthority',two.scope);     // the last one opens the list of who may do what at TWO
     for(const s of [one,two])await grantAt('lead','SettleTransfer',s.scope);await A.grant('lead','SettleTransfer');
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
+    if (!CONSOLE_OPS.opening_sheet) for (const who of ['sender','lead']) await A.grant(who,'ConfigureLocation');
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
     const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();
@@ -243,7 +267,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','owner','sender','taker','lead','rev1']) users[who]={token:await H.token(who),subject:S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business:bakery.id,one:one.id,two:two.id,shelf2:two.place,flour:items['Synthetic flour'],way:account['1350'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business:bakery.id,one:one.id,two:two.id,shelf2:two.place,flour:items['Synthetic flour'],way:account['1350'],taker:P.taker,users}));
     for await (const message of createInterface({input:process.stdin})) {
       const action=message.replace('approve ','');
       for (const who of ['rev1','rev2']) {

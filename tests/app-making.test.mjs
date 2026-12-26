@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {refusalText} from '../web/app-buying.js';
-import {deskOps,deskReady,placeOps,stepOps} from '../web/app-actions.js';
+import {JOBS,deskOps,deskReady,jobRights,jobsOf,placeOps,stepOps} from '../web/app-actions.js';
 import {MENU,taskOps} from '../web/app-main.js';
 
 test('Opening an order is a task of the production place, everything after it is a step inside the order',()=>{
@@ -17,6 +17,16 @@ test('Opening an order is a task of the production place, everything after it is
   for (const op of ['release_work_order','consume_inputs','return_inputs','record_yield','reverse_yield']) assert.ok(placeOps.includes(op),op);
   assert.ok(!placeOps.includes('cancel_work_order'),'cancelling is a right of the workspace');
   assert.equal(deskReady({ops:{}},'release_work_order'),false,'without the list of orders there is no page');
+});
+test('A job is offered once the server can give what it is about, and is given at the shop that was chosen',()=>{
+  const data=(...actions)=>({staff:actions.map(action_key=>({kind:'ACTION',action_key,state:'SUPPORTED'})),grant_places:[{scope_kind:'BUSINESS',scope_id:'b',business_id:'B'}]});
+  const papers=['SwitchContext','OpenEvidenceIntent','RegisterStockSheetEvidence'], site={scope_id:'s',business_id:'B'};
+  assert.deepEqual(jobsOf(data(...papers,'CommitOrder','RecordYield')),['SELLER'],'papers alone make nobody a cook');
+  assert.deepEqual(jobsOf({staff:[{kind:'ACTION',action_key:'DispatchStock',state:'HELD'}]}),[]);
+  const all=data(...Object.values(JOBS).flatMap(j=>Object.values(j).flatMap(x=>x.split(' '))));
+  assert.deepEqual(jobsOf(all),Object.keys(JOBS));
+  assert.deepEqual(jobRights('MAKER',site,all,'t').filter(x=>x.kind==='TENANT'),[{action_key:'RecordYield',kind:'TENANT',place_id:'t'}],'who makes asks for the second person');
+  assert.ok(jobRights('SENDER',site,all,'t').every(x=>x.place_id==='s') && !jobRights('SENDER',site,all,'t').some(x=>x.action_key==='ConfirmReceipt'),'who sends does not take in');
 });
 test('Every refusal of these commands is said in its own words',()=>{
   for (const [reason,word] of [['PRODUCTION_CAPABILITY_HELD','recipeOff'],['work_order_completed','makeEnded'],['work_order_cancelled','makeEnded'],['work_order_recipe_not_in_force','makeRecipe'],

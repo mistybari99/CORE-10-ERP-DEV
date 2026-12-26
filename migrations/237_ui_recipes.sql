@@ -1,15 +1,15 @@
--- 179 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The recipes of a business on the console (C-211, K-150; C10-ENGINE's 178). Read only: no table,
+-- 237 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The recipes of a business on the console (C-211, K-150; C10-ENGINE's 196). Read only: no table,
 -- grant, hold or registry row changes here.
 --   * api.ui_recipes: without a business, the businesses whose recipes the reader may see; with one, everything the recipe page needs: whether the business makes
 --     goods, whether one recipe method is in force, the recipes in force and waiting (or, for one good, all of them), the goods a recipe may name with their units
 --     and the next revision, and the requests that nobody has carried out yet.
---   * WHO: whoever may publish recipes in that business (as api.recipe_bom_versions of 178), and the Owner (K-169). can_ask and can_publish are told apart:
+--   * WHO: whoever may publish recipes in that business (as api.recipe_bom_versions of 196), and the Owner (K-169). can_ask and can_publish are told apart:
 --     the command takes a request at the root and publishes at the business, and one person needs both. Whoever has the right in a business only reads there.
 --   * A request whose start has passed or whose revision somebody else took can never be published. The list says so, because the approval itself does not.
--- Renumbering: the file name, the '179' in the message and the (178) in the comments. Tests: tests/app-recipes.test.mjs.
+-- Renumbering: the file name, the '237' in the message and the (196) in the comments. Tests: tests/app-recipes.test.mjs.
 DO $check$ BEGIN
     IF to_regclass('mfg.bom_line') IS NULL OR to_regprocedure('api._makes_goods(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '179 requires the recipes (178) and the reads of the Owner (154)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '237 requires the recipes (196) and the reads of the Owner (154)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE FUNCTION api.ui_recipes(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_item uuid) RETURNS jsonb
@@ -77,7 +77,7 @@ BEGIN
              WHERE r.tenant_id=p_tenant AND r.action_key='PublishRecipeBOM' AND lower(q->>'business_id')=biz::text AND r.state IN ('SUBMITTED','PENDING','APPROVED') AND b.valid_until>at
              ORDER BY r.created_at DESC, r.id LIMIT 100)
         SELECT result || jsonb_build_object('business', jsonb_build_object('business_id', biz, 'item_id', p_item,
-            -- 178 publishes only with exactly one method in force: none and two are both held
+            -- 196 publishes only with exactly one method in force: none and two are both held
             'method_ready', (SELECT count(*)=1 FROM pol.registered_definition d WHERE d.tenant_id=p_tenant AND d.family_key='method_version_ref' AND d.schema_version='c10.recipe-method/1'
                               AND d.effective_from<=at AND (d.effective_to IS NULL OR d.effective_to>at)),
             'recipes', (SELECT coalesce(jsonb_agg(jsonb_build_object('recipe_version_id', g.id, 'output_item_id', g.output_item_id, 'output_label', g.name, 'revision', g.revision,
