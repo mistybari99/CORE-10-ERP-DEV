@@ -1435,7 +1435,7 @@ export function deskPage(ctx) {
       const card=el('section',{className:'ap-card'},el('strong',{text:displayName(row.item_label)}),facts([
         ['ws.field.qty',(row.direction==='IN'?'+':'−')+digits(row.quantity)+' '+unitName(row.unit)],['ap.site',publicName(row.site_label)],['ap.desk.store',publicName(row.location_code)],
         ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]));
-      const back=ctx.open({...r,op:undefined,record:undefined},t('ap.screen.B30'));
+      const back=ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements'));
       if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
       if (!row.can_reverse) return wrap(card,el('p',{className:'ap-note',text:t(row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
       if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
