@@ -35,7 +35,7 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r"""async()=>{
+SCRIPT=r"""async(before)=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,B,S,S2,SS,SS2,SUP,KG]=[1,2,3,4,5,6,7,8,9].map(u), id=x=>'a'+String(x).repeat(7)+'-0000-4000-8000-000000000000';
@@ -75,6 +75,7 @@ SCRIPT=r"""async()=>{
     b04_record_direct_purchase:(input,scope)=>scope!==T||world.noStoreRight?no(403,'forbidden'):world.state==='APPROVED'&&same(input,world.ask.purchase)?(world.bought=true,ok({result_id:PO})):no(409,'held','DIRECT_PURCHASE_NEEDS_APPROVAL'),
     purchase_orders:input=>input.po_id?{...order(),rows:[{po_line_id:SACK,line_no:1,item_id:FLOUR,item_label:'T20 flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'20',received:'20',remaining:'0',unit_price:'50'}],requests:[],notes:[],places:[]}
       :{rows:world.bought?[order(),{...order(),po_id:OLD,order_code:'PO-000008',direct:false}]:[],requests:[],next_after:null}};
+  if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }      // what a reload keeps, before the page asks for anything
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
@@ -117,8 +118,7 @@ with sync_playwright() as p:
     def reopen():
         world,done=page.evaluate('[world,sent]')
         page.reload()
-        page.evaluate(SCRIPT)
-        page.evaluate('([w,s])=>{ Object.assign(world,w); sent.push(...s); }',[world,done])
+        page.evaluate(SCRIPT,[world,done])
     def fresh():
         page.goto(root+'/buying/B17')
         reopen()
