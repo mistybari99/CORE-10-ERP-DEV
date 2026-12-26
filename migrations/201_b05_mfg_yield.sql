@@ -1,4 +1,4 @@
--- 198 PROVISIONAL NUMBER (card B5-2 #188, second part; lane L1, C10-ENGINE), stacked on 197. The final number is set on issue #113 by the Integrator.
+-- 201 PROVISIONAL NUMBER (card B5-2 #188, second part; lane L1, C10-ENGINE), stacked on 200. The final number is set on issue #113 by the Integrator.
 -- C-037 RecordYield r1: what a work order made. The finished goods take the value of the materials, and a lot can be followed to the lots it is made of.
 -- Sources: BP_Command_Fields C-037; BP_Tables T-269, T-270, T-271, inv.lot_genealogy_edge (090); b05/design/contracts.json card B5-2 (exit clauses 'WIP and
 --   loss', 'recall', 'duplicate protection'); Center K-149, K-150, K-152 (3), K-153, K-158, K-160 (2); H-20.3, H-21.34; the readings this card needed are in
@@ -18,23 +18,23 @@
 --   0 until somebody sets it; more tolerance needs a second person itself. The value of the moment of the entry counts. Spoiled goods are never within it.
 -- LOTS. Where the business keeps the good by lot, a line names its lot code and, if the profile says so, its expiry date; the rules are those of C-025 (166).
 --   A new lot is made on the day of the yield (manufactured_at). Every lot of materials that stayed in the order is linked to every lot that came out
---   (inv.lot_genealogy_edge, kind YIELD; 199 adds the kind TRANSFORM) with its share of the quantity; the shares of one material lot add up to what was used of it. No lot may come out of
+--   (inv.lot_genealogy_edge, kind YIELD; 202 adds the kind TRANSFORM) with its share of the quantity; the shares of one material lot add up to what was used of it. No lot may come out of
 --   itself. Goods kept in bulk have no lots, so a trace ends there; that is a choice of the item's profile, not of this command.
--- NOT HERE: a yield in parts (final false), another good beside the ordered one (co-products), labour and overhead in the cost, taking a yield back (200), the read
+-- NOT HERE: a yield in parts (final false), another good beside the ordered one (co-products), labour and overhead in the cost, taking a yield back (203), the read
 --   of a trace (TraceLotGenealogy). Each is refused by name or has no field.
 -- Synthetic only. Lock order: request key, the options (shared), the order, the lot codes, account roles (shared), the sheet number, the profiles, the pools.
 -- READ: api.work_orders, for the Owner and for whoever may release, consume, return or yield at that site. It shows no money.
--- K-3: replaces api._work_order_state (197) by one more state, checked by hash. Renumbering: the file name and the '198' in the registry rows.
+-- K-3: replaces api._work_order_state (200) by one more state, checked by hash. Renumbering: the file name and the '201' in the registry rows.
 -- Tests: tests/b05-transform-postgres.mjs.
 
 DO $check$ BEGIN
     IF to_regclass('mfg.input_return') IS NULL OR to_regprocedure('api._approved_ceiling(uuid,uuid,text,uuid,text,text)') IS NULL OR to_regprocedure('api._business_day(uuid,uuid,timestamptz)') IS NULL
        OR to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '198 requires 137, 159, 166 and 197' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '201 requires 137, 159, 166 and 200' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.yield') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'RecordYield') OR EXISTS (SELECT FROM inv.lot_genealogy_edge) THEN
-        RAISE EXCEPTION '198 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '201 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._work_order_state(uuid,uuid)'::regprocedure) IS DISTINCT FROM 'd4c7a416b1011bd442c8cc388a124e40021c9de93aff0f566338847652f51c21' THEN
-        RAISE EXCEPTION '198 base differs from the reviewed 197 body' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '201 base differs from the reviewed 200 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -535,8 +535,8 @@ GRANT EXECUTE ON FUNCTION api.work_orders(text, uuid, uuid) TO c10_app_writer;
 
 -- ---------------------------------------------------------------- 8. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RecordYield','MONETARY','record_yield','198','SUPPORTED',false);
+    ('RecordYield','MONETARY','record_yield','201','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordYield','MANDATORY','{record_yield}','198','B05 B5-2 C-037 RecordYield r1: synthetic-only goods made by a work order take the value of its materials, stock, journal and lot links in one transaction');
+    ('RecordYield','MANDATORY','{record_yield}','201','B05 B5-2 C-037 RecordYield r1: synthetic-only goods made by a work order take the value of its materials, stock, journal and lot links in one transaction');
 INSERT INTO pol.option_definition (option_key, value_kind, default_value, none_allowed, loosens, place, handler_migration, purpose) VALUES
-    ('production.yield_tolerance_percent','PERCENT','0',false,'HIGHER','BOTH','198','How far, in percent, the materials of a work order may differ from its recipe before another person has to approve the yield');
+    ('production.yield_tolerance_percent','PERCENT','0',false,'HIGHER','BOTH','201','How far, in percent, the materials of a work order may differ from its recipe before another person has to approve the yield');

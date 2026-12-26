@@ -1,4 +1,4 @@
-// B05 card B5-2 #188, the follow-ups of Center K-174 (5): C-323 ReverseYield r1 and C-322 CancelWorkOrder r1 (migration 200 PROVISIONAL), receipt key b05_undo_postgres.
+// B05 card B5-2 #188, the follow-ups of Center K-174 (5): C-323 ReverseYield r1 and C-322 CancelWorkOrder r1 (migration 203 PROVISIONAL), receipt key b05_undo_postgres.
 // Center H-20.3, H-21.5, H-21.34, K-158, K-165, K-174 (5), K-183. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain.
 //   B5-2-UD-01  storage: keys, rules, privileges, the registry, the functions; nothing without a live synthetic context.
 //   B5-2-UD-02  a yield taken back: goods, value and journals mirrored; the answer, the audit row, the same key again; once only.

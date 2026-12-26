@@ -7,7 +7,8 @@ import {refusalText,roleAccounts} from '../web/app-buying.js';
 import {deskOps,deskReady,stepOps} from '../web/app-actions.js';
 import {MENU,screenOps,taskOps} from '../web/app-main.js';
 
-const STEPS=['open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense'];
+const STEPS=['open_expense_voucher','register_expense_voucher','request_operating_expense_approval','b04_record_operating_expense',
+  'request_expense_reversal_approval','b04_reverse_operating_expense'];
 test('Running costs are one task of the bank page and of the cash drawer of a shop, and the steps are inside it',()=>{
   const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'X'}]));
   for (const id of ['B41','S13']) {
@@ -22,7 +23,9 @@ test('A cost that is refused says why in its own words',()=>{
   for (const [reason,word] of [['expense_same_person','tookPart'],['payment_same_person','tookPart'],['expense_not_enough_cash','cashShort'],['expense_no_shift','drawer'],['expense_shift_state','drawer'],
     ['expense_before_last_event','drawerTime'],['site_cash_drawer_running','drawerOpen'],['expense_period_closed','period'],['expense_evidence_mismatch','voucher'],['expense_voucher_used','done'],
     ['expense_bank_reference_used','payTwice'],['expense_bank_evidence_mismatch','payPaper'],['expense_account_has_role','kind'],['expense_credit_account_invalid','account'],
-    ['EXPENSE_CURRENCY_HELD','currency'],['expense_in_future','future'],['expense_site_unknown','place'],['supplier_payment_site_closed','place'],['invoice_match_not_held','done'],['supplier_payment_open_item_unknown','changed']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
+    ['EXPENSE_CURRENCY_HELD','currency'],['expense_in_future','future'],['expense_site_unknown','place'],['supplier_payment_site_closed','place'],['expense_reversal_same_person','tookPart'],['expense_reversal_already','done'],['expense_reversal_unknown','changed'],['expense_reversal_period_closed','period'],['expense_reversal_account_invalid','account'],
+    ['EXPENSE_BANK_REVERSAL_HELD','backBank'],['expense_reversal_is_paid','backPaid'],['expense_reversal_no_shift','backDrawer'],['expense_reversal_shift_state','backDrawer'],['expense_reversal_cash_account','backDrawer'],
+    ['expense_reversal_custodian_unknown','backDrawer'],['expense_reversal_other_drawer','backChanged'],['invoice_match_not_held','done'],['supplier_payment_open_item_unknown','changed']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
 test('The cash of the drawers and what the owner is owed each have an account of their own',()=>{
   const accounts=[['c','ASSET'],['s','ASSET'],['p','LIABILITY'],['o','LIABILITY'],['e','EXPENSE']].map(([account_id,account_kind])=>({account_id,account_kind}));
@@ -52,6 +55,7 @@ SCRIPT=r"""async(before)=>{
   const flat=x=>JSON.stringify(Object.entries(x).sort()),same=(a,b)=>flat(a)===flat(b);
   const reads=['hierarchy','status','my_authority','operating_expenses','cash_drawers','account_roles','grant_places','my_requests','supplier_payment_desk','supplier_payments','review_subject','reviews'];
   const commands={open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',b04_manage_cash_shift:'ManageCashShift',request_operating_expense_approval:'RecordOperatingExpense',b04_record_operating_expense:'RecordOperatingExpense',
+    request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
     open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',request_supplier_payment_approval:'RecordManualBankTender',b04_record_manual_bank_tender:'RecordManualBankTender',
     request_advance_use_approval:'AllocateOpenItem',b04_allocate_open_item:'AllocateOpenItem',review_approve:'ReviewAction',review_reject:'ReviewAction',review_return:'ReviewAction'};
   const code=x=>x===POWER?'5200':'5100', shop=x=>x===S?'North WH-1':'South WH-2';
@@ -70,7 +74,7 @@ SCRIPT=r"""async(before)=>{
       if (root ? world.clerk : !site) return no(403,'forbidden');
       if (input.after_expense_id) return input.after_expense_id===OLD?{rows:[{...world.old,expense_id:ADV,description:'Synthetic oldest'}],vouchers:[],requests:[],next_after:null}:no(422,'invalid','expense_unknown');
       const here=x=>root||x.site_id===site, all=!world.clerk;
-      return {rows:all?world.rows.filter(here):[],next_after:all&&world.old?OLD:null,more_vouchers:!!world.many,
+      return {rows:all?world.rows.filter(here):[],next_after:all&&world.old?OLD:null,more_vouchers:!!world.many,take_backs:all?(world.backs??[]).filter(here):[],
         vouchers:world.vouchers.filter(x=>here(x.expense)&&(all||x.mine)),
         requests:all&&world.ask&&['SUBMITTED','APPROVED'].includes(world.state)&&here(world.ask.expense)?[{...world.ask,state:world.state,vote_not_counted:world.lost,can_finish:world.state==='APPROVED'&&!world.lost&&!world.cannot}]:[],
         choices:root?null:{site_id:site,currency:'BDT',missing_roles:world.roles,accounts:world.noAccount?[]:[{expense_account_id:CAR,account_code:'5100'},{expense_account_id:POWER,account_code:'5200'}],
@@ -85,6 +89,22 @@ SCRIPT=r"""async(before)=>{
     b04_record_operating_expense:(input,scope)=>world.noRight?no(403,'forbidden'):world.lost?no(422,'invalid','expense_same_person'):world.state==='APPROVED'&&world.ask&&same(input,world.ask.expense)?(
       world.rows.unshift({expense_id:REQ,...said(input),...input,recorded_at:at,...(input.paid_from==='PAYABLE'?{open:input.amount}:{})}),world.vouchers=world.vouchers.filter(x=>x.voucher_id!==input.voucher_id),world.ask=null,ok({result_id:REQ}))
       :world.ask===null?ok({result_id:REQ}):no(409,'held','APPROVAL_INVALID'),
+    request_expense_reversal_approval:({valid_until,...q},scope)=>{
+      const row=world.rows.find(x=>x.expense_id===q.expense_id);
+      if (scope!==T||world.noAsk) return no(403,'forbidden');
+      if (world.refuse) return no(422,'invalid',world.refuse);
+      const request_id=world.backs.length?OLD:REQ, till=row.take_back.drawers.find(x=>x.custodian_id===q.custodian_id);
+      world.backs.unshift({request_id,state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,why_not:null,asked_at:at,valid_until,expense_id:row.expense_id,site_id:row.site_id,site_label:row.site_label,account_code:row.account_code,
+        description:row.description,amount:row.amount,currency:row.currency,reason:q.reason,custodian_id:q.custodian_id??null,drawer:till?{...till,state:'OPEN'}:null});
+      return ok({approval_request_id:request_id});
+    },
+    b04_reverse_operating_expense:(q,scope)=>{
+      const row=world.rows.find(x=>x.expense_id===q.expense_id), agreed=world.backs.find(x=>x.expense_id===q.expense_id&&x.state==='APPROVED'&&!x.vote_not_counted&&!x.why_not);
+      if (row.taken_back) return ok({result_id:REQ});
+      if (!agreed||agreed.reason!==q.reason||agreed.custodian_id!==(q.custodian_id??null)) return no(409,'held','APPROVAL_INVALID');
+      Object.assign(row,{taken_back:{at,reason:q.reason},take_back:null}); world.backs=world.backs.filter(x=>x.expense_id!==row.expense_id);
+      return ok({result_id:REQ});
+    },
     open_bank_advice:({expires_at,...q},scope)=>scope!==ES||world.noAdvice?no(403,'forbidden'):(world.bank=q,ok({intent_id:INTENT})),
     register_bank_advice:({intent_id,captured_at,...q},scope)=>scope!==ES?no(403,'forbidden'):!same(q,world.bank)?no(422,'invalid','evidence_intent_digest_mismatch'):ok({artifact_id:DOC}),
     supplier_payment_desk:input=>({rows:world.debt?[{supplier_id:LAND,supplier_label:'Synthetic landlord',currency:'BDT',owed:'1000',bills:2,paid_ahead:'40'}]:[],
@@ -96,7 +116,7 @@ SCRIPT=r"""async(before)=>{
       requests:world.pay?[world.pay]:[]}),
     request_supplier_payment_approval:({valid_until,...payment},scope)=>scope!==T?no(403,'forbidden'):(world.pay={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,valid_until,can_finish:false,supplier_id:LAND,supplier_label:'Synthetic landlord',payment},ok({approval_request_id:REQ})),
     b04_record_manual_bank_tender:input=>world.pay?.state==='APPROVED'&&same(input,world.pay.payment)?ok({result_id:ADV}):no(409,'held','APPROVAL_INVALID'),
-    review_subject:()=>({request_id:REQ,action_key:'RecordOperatingExpense',state:'SUBMITTED',mine:false,involved:world.involved,asked_at:at,valid_until:'2036-01-01T00:00:00Z',amount:'120.5',currency:'BDT',document:world.document,
+    review_subject:()=>world.subject?{request_id:REQ,state:'SUBMITTED',mine:false,involved:false,asked_at:at,valid_until:'2036-01-01T00:00:00Z',currency:'BDT',...world.subject}:({request_id:REQ,action_key:'RecordOperatingExpense',state:'SUBMITTED',mine:false,involved:world.involved,asked_at:at,valid_until:'2036-01-01T00:00:00Z',amount:'120.5',currency:'BDT',document:world.document,
       names:[{id:S,kind:'SITE',label:'North WH-1'},{id:CAR,kind:'ACCOUNT',label:'5100'},{id:VOUCH,kind:'DOCUMENT',label:null,registered_at:at},{id:LAND,kind:'PARTY',label:'Synthetic landlord'},...(world.noDrawer?[]:[{id:TILL,kind:'DRAWER',label:'North WH-1',opened_at:at,state:'OPEN'}])]})};
   if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }      // what a reload keeps, before the page asks for anything
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -108,7 +128,7 @@ SCRIPT=r"""async(before)=>{
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
     const answer=answers[op]?.(input??{},scope_id) ?? {rows:[]};
-    return answer.status ? answer : {status:200,body:answer};
+    return structuredClone(answer.status ? answer : {status:200,body:answer});      // as over the wire: the page never holds the server's own rows
   }});
 }"""
 with sync_playwright() as p:
@@ -499,6 +519,101 @@ with sync_playwright() as p:
     pick('from',ids['ADV']+'/'+ids['S'])
     says('ap.no.payOther')
     expect(page.locator('#bill')).to_have_count(0)
+
+    # A cost that was written wrongly. The list offers it, the page asks for the reason, and another person approves it.
+    page.evaluate('''()=>{ const at='2026-12-24T10:00:00Z', till=(custodian_id,opened_at)=>({custodian_id,site_label:'North WH-1',opened_at});
+      const cost=(expense_id,description,more)=>({expense_id,site_id:ids.S,site_label:'North WH-1',account_code:'5100',party_label:null,account_alias:null,amount:'50',currency:'BDT',actual_at:at,paid_from:'CASH',description,
+        drawer:{site_label:'North WH-1',opened_at:at},taken_back:null,take_back:{why_not:null,drawers:[till(ids.TILL,at)]},...more});
+      world.tills=[till(ids.TILL,'2026-12-25T03:00:00Z'),till(ids.TILL2,'2026-12-25T04:00:00Z')];
+      Object.assign(world,{vouchers:[],old:null,ask:null,noAsk:false,refuse:null,clerk:false,drop:null,backs:[],rows:[cost(ids.ADV,'Synthetic cab'),
+        cost(ids.VOUCH,'Synthetic power',{paid_from:'BANK',drawer:null,take_back:{why_not:'BANK_DOCUMENT',drawers:[]}}),
+        cost(ids.DOC,'Synthetic rent',{paid_from:'PAYABLE',drawer:null,open:'20',take_back:{why_not:'PAID',drawers:[]}})]}); }''')
+    row=lambda text:page.locator('.ap-rows li',has_text=text)
+    undo=lambda text:row(text).get_by_role('button',name=w('ap.desk.undo')).click()
+    fresh()
+    look('backlist')
+    # What cannot be taken back says why, and asks for nothing.
+    for text,why in (('Synthetic power','ap.no.backBank'),('Synthetic rent','ap.no.backPaid')):
+        undo(text)
+        says(why)
+        expect(page.locator('#reason')).to_have_count(0)
+        expect(button('ap.desk.ask')).to_have_count(0)
+        if text=='Synthetic power': look('backbank')
+        fresh()
+    undo('Synthetic cab')
+    says('ap.desk.undoWhy')
+    says('ap.cost.backTo')
+    expect(page.locator('#till')).to_have_count(0)          # one drawer needs no choice
+    look('back')
+    tap('ap.desk.ask')
+    warns('ap.desk.reasonRule')
+    page.locator('#reason').fill('  Synthetic: typed twice ')
+    page.evaluate('world.noAsk=true')
+    tap('ap.desk.ask')
+    warns('ap.denied')
+    assert page.locator('#reason').input_value().strip()=='Synthetic: typed twice'
+    page.evaluate('world.noAsk=false')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    asked=sent('request_expense_reversal_approval')[-1]
+    assert asked['scope_id']==ids['T'] and asked['input'].pop('valid_until') and asked['input']==dict(expense_id=ids['ADV'],reason='Synthetic: typed twice',custodian_id=ids['TILL']),asked
+    tap('ap.desk.undoNow')
+    warns('ap.no.approval')
+    # Approved by somebody who took part: of no use, and a new request can be made at once.
+    page.evaluate("Object.assign(world.backs[0],{state:'APPROVED',vote_not_counted:true})")
+    fresh()
+    says('ap.read.b04_reverse_operating_expense')
+    look('backasked')
+    page.locator('.ap-desk-asked button').click()
+    says('ap.cost.lost')
+    expect(button('ap.desk.undoNow')).to_have_count(0)
+    # Meanwhile the drawer was closed. Two others are open now, and the page asks which one gets the money.
+    page.evaluate("Object.assign(world.rows[0].take_back,{drawers:world.tills}); Object.assign(world.backs[0],{vote_not_counted:false,why_not:'DRAWER_CHANGED'})")
+    fresh()
+    page.locator('.ap-desk-asked button').click()
+    says('ap.no.backChanged')
+    assert page.locator('#reason').input_value()=='Synthetic: typed twice'       # said once already
+    page.locator('#reason').fill('Synthetic: not ours')
+    tap('ap.desk.ask')
+    warns('ap.cost.drawerRule')
+    pick('till',ids['TILL2'])
+    look('backdrawers')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    assert sent('request_expense_reversal_approval')[-1]['input']['custodian_id']==ids['TILL2']
+    # While a request is open the list does not offer the same cost a second time.
+    fresh()
+    expect(row('Synthetic power').get_by_role('button',name=w('ap.desk.undo'))).to_be_visible()
+    expect(row('Synthetic cab').get_by_role('button',name=w('ap.desk.undo'))).to_have_count(0)
+    page.evaluate("Object.assign(world.backs[0],{state:'APPROVED',can_finish:true})")
+    fresh()
+    page.locator('.ap-desk-asked button').first.click()
+    main('ap.desk.undoNow')
+    look('backready')
+    # The answer gets lost on the way. The same thing goes again, with the same key, and the cost is taken back once.
+    page.evaluate("world.drop='b04_reverse_operating_expense'")
+    tap('ap.desk.undoNow')
+    warns('ap.desk.unknown')
+    tap('ap.desk.undoNow')
+    says('ap.desk.undone')
+    done=sent('b04_reverse_operating_expense')[-2:]
+    assert done[0]==done[1] and done[0]['input']==dict(expense_id=ids['ADV'],reason='Synthetic: not ours',custodian_id=ids['TILL2']),done
+    look('backdone')
+    fresh()
+    expect(row('Synthetic cab')).to_contain_text(w('ap.desk.undone'))
+    # No open drawer at all: the page says what is missing.
+    page.evaluate("Object.assign(world.rows[0],{taken_back:null,take_back:{why_not:'NO_DRAWER',drawers:[]}})")
+    fresh()
+    undo('Synthetic cab')
+    says('ap.no.backDrawer')
+    # Who decides reads which cost it is and where the money goes.
+    page.evaluate('''()=>{ world.subject={action_key:'ReverseOperatingExpense',amount:'50',document:{expense_voucher_id:ids.ADV,reason:'Synthetic: not ours',custodian_id:ids.TILL2},
+      names:[{id:ids.ADV,kind:'EXPENSE',label:'Synthetic cab',site_label:'North WH-1',account_code:'5100',paid_from:'CASH',actual_at:'2026-12-24T10:00:00Z',party_label:null,amount:'50',currency:'BDT'},{id:ids.TILL2,kind:'DRAWER',label:'North WH-1',opened_at:'2026-12-25T04:00:00Z',state:'OPEN'}]}; }''')
+    page.evaluate("h=>{ location.hash=h; }",subject.split('#')[1])
+    for key in ('ap.cost.backTo','ap.cost.from.CASH','ws.field.reason'): says(key)
+    for text in ('Synthetic cab','Synthetic: not ours'): expect(app).to_contain_text(text)
+    hides('ap.desk.unnamed')
+    look('backsubject')
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit',timeout:300000});

@@ -919,7 +919,7 @@ M195 = 'migrations/195_b04_eng_slip_withdraw.sql'
 # Center K-150 (1): the materials of a recipe (K-3 slice B05-1-RECIPE)
 M196 = 'migrations/196_b05_mfg_recipe_bom.sql'
 # Center K-174 (5), K-183: a yield taken back and an order cancelled (K-3 slice B05-2-UNDO)
-M200 = 'migrations/200_b05_mfg_undo.sql'
+M203 = 'migrations/203_b05_mfg_undo.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
@@ -940,7 +940,7 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M194: ('B04', ('inv.lot_expiry_correction',)),
                       M195: ('B04', ('pur.direct_note_withdrawal',)),
                       M196: ('B05', ('mfg.bom_line',)),
-                      M200: ('B05', ('mfg.work_order_cancellation', 'mfg.yield_reversal'))}
+                      M203: ('B05', ('mfg.work_order_cancellation', 'mfg.yield_reversal'))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):

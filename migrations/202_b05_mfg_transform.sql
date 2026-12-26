@@ -1,4 +1,4 @@
--- 199 PROVISIONAL NUMBER (card B5-2 #188, third part; lane L1, C10-ENGINE), stacked on 198. The final number is set on issue #113 by the Integrator.
+-- 202 PROVISIONAL NUMBER (card B5-2 #188, third part; lane L1, C10-ENGINE), stacked on 201. The final number is set on issue #113 by the Integrator.
 -- C-038 TransformLot r1: goods become other goods, or another lot, in one entry and without a recipe: a tin is tinted, a lot is divided, two lots are joined.
 -- Sources: BP_Command_Fields C-038; BP_Tables T-251, T-261, T-262, T-263, T-264; b05/design/contracts.json card B5-2; Center K-149, K-152 (3), K-153, K-158,
 --   K-160 (2); H-20.3, H-21.34; the readings this card needed are in the Center row named in its pull request.
@@ -15,20 +15,20 @@
 --   amount is a ceiling for the value. Routine work belongs in a recipe and a work order, which ask nobody while the recipe is followed.
 -- METHOD. method_version_id names a registered definition of family method_version_ref with the schema c10.transform-method/1, in force on the day; that schema
 --   stands for the value rule above. Another rule (by sales value, a fixed price for a by-product) is another schema and another card.
--- LOTS. The rules of 166 and 198 for lots that are made. Every input lot is linked to every output lot (kind TRANSFORM) with its share, a loss included. A lot
+-- LOTS. The rules of 166 and 201 for lots that are made. Every input lot is linked to every output lot (kind TRANSFORM) with its share, a loss included. A lot
 --   never comes out of itself. Goods that stay the same goods keep their age: the new lot may not expire later than the lots it is made of.
 -- MADE HERE. The business has its switch pack.production on when it is entered, as for a work order. Other goods than those that went in must be goods it makes (can_manufacture).
 -- mfg.cost_allocation_evidence is storage only: it needs a cost pool, and fin.actual_cost_pool has no producer before C-049 AllocateCost.
 -- NOT HERE: serial numbers, taking a transformation back, moving goods between sites, packing into goods counted in another unit.
 -- Synthetic only. Lock order: request key, the lot codes, the links of the tenant, the sheet number, the profiles, the pools.
 -- READ: api.transformations, for the Owner and for whoever may transform at that site. It shows no money.
--- K-3: new objects only. Renumbering: the file name and the '199' in the registry rows. Tests: tests/b05-transform-postgres.mjs.
+-- K-3: new objects only. Renumbering: the file name and the '202' in the registry rows. Tests: tests/b05-transform-postgres.mjs.
 
 DO $check$ BEGIN
     IF to_regprocedure('api._link_lots(uuid,uuid,jsonb,jsonb,timestamptz,uuid,text)') IS NULL OR to_regprocedure('api._made_lot_rule(uuid,jsonb,integer,text,boolean,date,jsonb)') IS NULL
-       OR NOT ops.stock_sheet_schema()->'sheet_kinds' ? 'TRANSFORM' THEN RAISE EXCEPTION '199 requires 197 and 198' USING ERRCODE='55000'; END IF;
+       OR NOT ops.stock_sheet_schema()->'sheet_kinds' ? 'TRANSFORM' THEN RAISE EXCEPTION '202 requires 200 and 201' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.transformation') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key = 'TransformLot') THEN
-        RAISE EXCEPTION '199 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '202 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -516,9 +516,9 @@ GRANT EXECUTE ON FUNCTION api.transformations(text, uuid, uuid) TO c10_app_write
 
 -- ---------------------------------------------------------------- 6. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('TransformLot','MONETARY','transform_lot','199','SUPPORTED',false);
+    ('TransformLot','MONETARY','transform_lot','202','SUPPORTED',false);
 -- the schema a transform method is registered with, on the native route of 133
 INSERT INTO pol.capability_handler_schema (action_key, handler_key, schema_version, master_ref) VALUES
     ('TransformLot','api.transform_lot','c10.transform-method/1','C/38');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('TransformLot','MANDATORY','{transform_lot}','199','B05 B5-2 C-038 TransformLot r1: synthetic-only goods that become other goods or another lot under a second person''s approval; stock, journal and lot links in one transaction');
+    ('TransformLot','MANDATORY','{transform_lot}','202','B05 B5-2 C-038 TransformLot r1: synthetic-only goods that become other goods or another lot under a second person''s approval; stock, journal and lot links in one transaction');

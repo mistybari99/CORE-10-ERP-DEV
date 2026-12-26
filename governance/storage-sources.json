@@ -1836,7 +1836,7 @@
         ]
       },
       "mfg.yield_reversal": {
-        "migration": "migrations/200_b05_mfg_undo.sql",
+        "migration": "migrations/203_b05_mfg_undo.sql",
         "line": 44,
         "purpose": "The yields that were taken back: one append-only row per yield with the reason, the paper, the reviewed request, the moment and the receipt; the movements and journals are reversed by link, the yield itself stays",
         "master_basis": [
@@ -1854,7 +1854,7 @@
         ]
       },
       "mfg.work_order_cancellation": {
-        "migration": "migrations/200_b05_mfg_undo.sql",
+        "migration": "migrations/203_b05_mfg_undo.sql",
         "line": 90,
         "purpose": "The work orders that were cancelled before anything of them was in the pot: one append-only row per order with the reason, the reviewed request, the moment and the receipt",
         "master_basis": [

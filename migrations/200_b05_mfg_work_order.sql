@@ -1,10 +1,10 @@
--- 197 PROVISIONAL NUMBER (card B5-2 #188, first part; lane L1, C10-ENGINE), stacked on 196. The final number is set on issue #113 by the Integrator.
--- C-035 ReleaseWorkOrder r1, C-036 ConsumeInputs r1 and C-212 ReturnInputs r1: making goods, from the order to the materials in the pot. 198 finishes it.
+-- 200 PROVISIONAL NUMBER (card B5-2 #188, first part; lane L1, C10-ENGINE), stacked on 196. The final number is set on issue #113 by the Integrator.
+-- C-035 ReleaseWorkOrder r1, C-036 ConsumeInputs r1 and C-212 ReturnInputs r1: making goods, from the order to the materials in the pot. 201 finishes it.
 -- Sources: BP_Command_Fields C-035, C-036, C-212; BP_Tables T-253, T-266, T-267, T-268; b05/design/contracts.json card B5-2; Center K-150, K-152 (3), K-153,
 --   K-158; H-20.3, H-21.4, H-21.5, H-21.34; the readings this card needed are in the Center row named in its pull request.
 --
 -- WHAT IT IS. A work order says: this shop makes this much of this good by this recipe. Materials then leave the shelf for it and their value waits on
---   the account WORK_IN_PROGRESS until the goods are made (198). Nothing is an expense while the work runs.
+--   the account WORK_IN_PROGRESS until the goods are made (201). Nothing is an expense while the work runs.
 --   C-035 {bom_version_id, site_id, planned_qty, output_item_id, planned_start}: no stock and no money moves. planned_qty is in the good's base unit.
 --   C-036 {work_order_id, input_lines [{line_key, item_id, qty, uom_id, location_id, lot_id}], evidence_ids [one], actual_at}: Dr WORK_IN_PROGRESS / Cr the
 --     inventory account of each good, at the moving average, one movement and one journal for every lot part, first expiry first out (K-153).
@@ -14,36 +14,36 @@
 --   * AUTHORITY at the order's site, for all three. An unknown order, recipe or site reads as missing authority.
 --   * THE SWITCH pack.production (K-150 (5), 196) is asked at the release only: a running order can always be finished.
 --   * RECIPE: of the site's business, for this good, in force on planned_start. The order keeps it; a later revision does not change a released order.
---   * MATERIALS: only goods the recipe names (HELD otherwise). How much is not limited here: what was really used is written down, and 198 asks for a second
+--   * MATERIALS: only goods the recipe names (HELD otherwise). How much is not limited here: what was really used is written down, and 201 asks for a second
 --     person when it is not what the recipe says.
 --   * PLACE and PAPER: every place is of the order's site; one stock sheet (INPUT_USE or INPUT_RETURN) for one entry, and its number once at a site.
 --   * TIME: nothing in the future; materials not before the order; a return not before its consumption and not after the goods were made.
 --   * SECOND PERSON: none here, because goods only change their place inside the shop. The approval rule in force (or the default route of 132) is named in
 --     every journal; without one the command is HELD.
--- STATE of an order: RELEASED, then IN_PROGRESS with its first material, then COMPLETED with its yield (198). It is worked out from what is recorded and a
+-- STATE of an order: RELEASED, then IN_PROGRESS with its first material, then COMPLETED with its yield (201). It is worked out from what is recorded and a
 --   guard refuses any other value.
 -- The account WORK_IN_PROGRESS is fixed when the order is released, so one order never stands on two accounts.
--- NOT HERE: RecordYield (C-037, in 198) and TransformLot (C-038, in 199), operations and labour (wip_record.operation_ref and qty stay empty), serial numbers, cancelling an order (200), reserving
+-- NOT HERE: RecordYield (C-037, in 201) and TransformLot (C-038, in 202), operations and labour (wip_record.operation_ref and qty stay empty), serial numbers, cancelling an order (203), reserving
 --   materials, work for another site. All are refused by name or have no field.
 -- Synthetic only: every row and every command needs the live isolation context, as 159 to 196.
 -- Lock order: request key, the order, the sheet number, account roles (shared), the profiles, the pools; as 159.
--- K-3: replaces ops.stock_sheet_schema and ops.stock_sheet_violation (194) by four more kinds of sheet (three here and in 198, one for 199), and api.set_account_role (189) by one more role; all
---   checked by hash. Renumbering: the file name and the '197' in the registry rows. Tests: tests/b05-transform-postgres.mjs.
+-- K-3: replaces ops.stock_sheet_schema and ops.stock_sheet_violation (194) by four more kinds of sheet (three here and in 201, one for 202), and api.set_account_role (189) by one more role; all
+--   checked by hash. Renumbering: the file name and the '200' in the registry rows. Tests: tests/b05-transform-postgres.mjs.
 
 DO $check$ BEGIN
     IF to_regclass('mfg.bom_line') IS NULL OR to_regprocedure('api._makes_goods(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('api._lock_stock_pools(uuid,uuid,uuid,uuid,uuid[])') IS NULL
        OR to_regprocedure('api._default_approval_route(uuid)') IS NULL OR to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '197 requires 132, 159, 166, 194 and 196' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '200 requires 132, 159, 166, 194 and 196' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.work_order') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key IN ('ReleaseWorkOrder','ConsumeInputs','ReturnInputs')) THEN
-        RAISE EXCEPTION '197 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '200 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.stock_sheet_schema()'::regprocedure) IS DISTINCT FROM 'a40cba338e4e216e4b6768aa2faffeb643580c116c034231dc9242b044028eef'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.stock_sheet_violation(bytea)'::regprocedure) IS DISTINCT FROM '655f857a652b43a448929951e9f5aab5499354b14577d5cd2d2d8b440e8dca0f'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure) IS DISTINCT FROM 'cb48e2540e5d93ab9ecf79d891c7c46e23043b8e7673d11484d39831bfb94719' THEN
-        RAISE EXCEPTION '197 base differs from the reviewed 189 / 194 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '200 base differs from the reviewed 189 / 194 bodies' USING ERRCODE='55000'; END IF;
     IF (SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) FROM pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') m
          WHERE c.conrelid='fin.account_role_assignment'::regclass AND c.conname='ara_role_known') IS DISTINCT FROM
        ARRAY['CASH_ON_HAND','CASH_OVER_SHORT','COST_OF_GOODS','CUSTOMER_ADVANCE','CUSTOMER_RECEIVABLE','GOODS_RECEIVED_NOT_INVOICED','INVENTORY','OPENING_EQUITY','OWNER_SUSPENSE','SALES_DISCOUNT','SALES_REVENUE','STOCK_COUNT_DIFFERENCE','STOCK_WASTE','SUPPLIER_ADVANCE','SUPPLIER_PAYABLE'] THEN
-        RAISE EXCEPTION '197 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '200 knows other account roles than the ones it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. four more kinds of stock sheet
@@ -338,7 +338,7 @@ CREATE POLICY c10_definer_update ON mfg.work_order FOR UPDATE TO c10_definer USI
 GRANT UPDATE (state, version, updated_at) ON mfg.work_order TO c10_definer;
 
 -- ---------------------------------------------------------------- 4. the state of an order is worked out, never chosen
--- 198 replaces this body: an order with its yield is COMPLETED
+-- 201 replaces this body: an order with its yield is COMPLETED
 CREATE FUNCTION api._work_order_state(p_tenant uuid, p_order uuid) RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT CASE WHEN EXISTS (SELECT FROM mfg.wip_record x WHERE x.tenant_id = p_tenant AND x.work_order_id = p_order) THEN 'IN_PROGRESS' ELSE 'RELEASED' END
@@ -813,10 +813,10 @@ GRANT EXECUTE ON FUNCTION api.return_inputs(text, uuid, jsonb, text) TO c10_app_
 
 -- ---------------------------------------------------------------- 10. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReleaseWorkOrder','NONMONETARY','release_work_order','197','SUPPORTED',false),
-    ('ConsumeInputs','MONETARY','consume_inputs','197','SUPPORTED',false),
-    ('ReturnInputs','MONETARY','return_inputs','197','SUPPORTED',false);
+    ('ReleaseWorkOrder','NONMONETARY','release_work_order','200','SUPPORTED',false),
+    ('ConsumeInputs','MONETARY','consume_inputs','200','SUPPORTED',false),
+    ('ReturnInputs','MONETARY','return_inputs','200','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReleaseWorkOrder','MANDATORY','{release_work_order}','197','B05 B5-2 C-035 ReleaseWorkOrder r1: synthetic-only order to make goods by a recipe; no stock and no money moves'),
-    ('ConsumeInputs','MANDATORY','{consume_inputs}','197','B05 B5-2 C-036 ConsumeInputs r1: synthetic-only materials taken for a work order, stock and journal in one transaction'),
-    ('ReturnInputs','MANDATORY','{return_inputs}','197','B05 B5-2 C-212 ReturnInputs r1: synthetic-only unused materials of a work order back in their place, stock and journal in one transaction');
+    ('ReleaseWorkOrder','MANDATORY','{release_work_order}','200','B05 B5-2 C-035 ReleaseWorkOrder r1: synthetic-only order to make goods by a recipe; no stock and no money moves'),
+    ('ConsumeInputs','MANDATORY','{consume_inputs}','200','B05 B5-2 C-036 ConsumeInputs r1: synthetic-only materials taken for a work order, stock and journal in one transaction'),
+    ('ReturnInputs','MANDATORY','{return_inputs}','200','B05 B5-2 C-212 ReturnInputs r1: synthetic-only unused materials of a work order back in their place, stock and journal in one transaction');

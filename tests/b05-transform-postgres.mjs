@@ -1,4 +1,4 @@
-// B05 card B5-2 #188 making goods (C-035 ReleaseWorkOrder, C-036 ConsumeInputs, C-212 ReturnInputs, C-037 RecordYield, all r1; migrations 197 and 198
+// B05 card B5-2 #188 making goods (C-035 ReleaseWorkOrder, C-036 ConsumeInputs, C-212 ReturnInputs, C-037 RecordYield, all r1; migrations 200 and 201
 // PROVISIONAL), receipt key b05_transform_postgres. Center H-20.3, H-21.4, H-21.5, K-150, K-152 (3), K-153, K-158. Real PostgreSQL, SYNTHETIC data only, a
 // throwaway database migrated through the whole chain. The B5-2-INT cases are those of b05/design/contracts.json.
 //   B5-2-TR-01  storage: keys, rules, the forward tables opened behind their guard, the account role, the sheets, K-1 and K-5.

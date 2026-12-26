@@ -1,4 +1,4 @@
--- 200 PROVISIONAL NUMBER (card B5-2 #188, the two follow-ups of Center K-174 (5); lane L1, C10-ENGINE), stacked on 199. The final number is set on issue #113 by the Integrator.
+-- 203 PROVISIONAL NUMBER (card B5-2 #188, the two follow-ups of Center K-174 (5); lane L1, C10-ENGINE), stacked on 202. The final number is set on issue #113 by the Integrator.
 -- C-322 CancelWorkOrder r1 and C-323 ReverseYield r1: an order that is not made after all, and a yield that was written down wrongly. Both only with a second person.
 -- Sources: Center K-174 (5), K-158, K-165, K-183 (ruled 2026-12-25: the numbers and (2) to (7) as built); H-20.3 (never relaxed), H-21.5 (reversal by link only), H-21.34; the pattern of
 --   C-210 (123) for the movements and of C-319 (194) for the reviewed request.
@@ -20,15 +20,15 @@
 -- WHAT STAYS. Nothing is changed or deleted: the order, its yield, their papers and their numbers stay; each undoing is a row of its own with who, when, why and the approval.
 -- ONE YIELD STANDS. An order can have a second yield only after the first was taken back; the table itself says so (yield_one_per_order over the reversal it follows).
 -- NOT HERE: taking a transformation back (C-038), a part of a yield, a cancelled order opened again.
--- Synthetic only, as 197 to 199. Lock order: request key, the order, the profiles, the pools; as 198.
--- K-3: replaces api._work_order_state (198), api._require_open_order and api._work_order_open_from (197), and pol.default_route_serves (164), all checked by hash.
--- Renumbering: the file name and the '200' in the registry rows. Tests: tests/b05-undo-postgres.mjs.
+-- Synthetic only, as 200 to 202. Lock order: request key, the order, the profiles, the pools; as 201.
+-- K-3: replaces api._work_order_state (201), api._require_open_order and api._work_order_open_from (200), and pol.default_route_serves (164), all checked by hash.
+-- Renumbering: the file name and the '203' in the registry rows. Tests: tests/b05-undo-postgres.mjs.
 
 DO $check$ DECLARE f record; BEGIN
-    IF to_regclass('mfg.yield') IS NULL OR to_regclass('mfg.transformation') IS NULL THEN RAISE EXCEPTION '200 requires 198 and 199' USING ERRCODE='55000'; END IF;
+    IF to_regclass('mfg.yield') IS NULL OR to_regclass('mfg.transformation') IS NULL THEN RAISE EXCEPTION '203 requires 201 and 202' USING ERRCODE='55000'; END IF;
     IF to_regclass('mfg.yield_reversal') IS NOT NULL OR to_regclass('mfg.work_order_cancellation') IS NOT NULL
        OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key IN ('CancelWorkOrder','ReverseYield')) THEN
-        RAISE EXCEPTION '200 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '203 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('api._work_order_state(uuid,uuid)', '367d0d57f3c5044703040b69d27fe724bc695893c27df122ceeb81e37effd39f'),
         ('api._require_open_order(text)', 'eb469a1c339a3debca5d87ebbc9af77677f2139548a813a53c8e00a1e95c068e'),
@@ -36,7 +36,7 @@ DO $check$ DECLARE f record; BEGIN
         ('pol.default_route_serves(uuid,uuid,text,jsonb)', 'f2fd8c0b0a6dff22c9f05be8c34d26ee2bb9bda3296b0729dd98cedf7bb0fdff')) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '200 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '203 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -383,8 +383,8 @@ END $$;
 
 -- ---------------------------------------------------------------- 7. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReverseYield','MONETARY','reverse_yield','200','SUPPORTED',false),
-    ('CancelWorkOrder','NONMONETARY','cancel_work_order','200','SUPPORTED',false);
+    ('ReverseYield','MONETARY','reverse_yield','203','SUPPORTED',false),
+    ('CancelWorkOrder','NONMONETARY','cancel_work_order','203','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReverseYield','MANDATORY','{reverse_yield}','200','C-323, B05 B5-2 (K-174 (5)): synthetic-only yield taken back by linked opposite movements and journals, with a second person'),
-    ('CancelWorkOrder','MANDATORY','{cancel_work_order}','200','C-322, B05 B5-2 (K-174 (5)): synthetic-only work order with nothing in the pot closed for good, with a second person; no stock and no money moves');
+    ('ReverseYield','MANDATORY','{reverse_yield}','203','C-323, B05 B5-2 (K-174 (5)): synthetic-only yield taken back by linked opposite movements and journals, with a second person'),
+    ('CancelWorkOrder','MANDATORY','{cancel_work_order}','203','C-322, B05 B5-2 (K-174 (5)): synthetic-only work order with nothing in the pot closed for good, with a second person; no stock and no money moves');
