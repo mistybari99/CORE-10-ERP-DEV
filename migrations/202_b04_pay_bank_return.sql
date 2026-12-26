@@ -1,6 +1,6 @@
 -- 202 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): an expense that a bank account paid is taken back when the bank says that
 -- the money came back.
--- Sources: Center K-185 (6), ruled 2026-12-25 ("both ways as a later card of C10-PURCHASE"); this is the first of the two ways, 196 is the other. K-145 (6), K-146 (1) (a bank's document is
+-- Sources: Center K-185 (6), ruled 2026-12-25 ("both ways as a later card of C10-PURCHASE"); this is the first of the two ways, 201 is the other. K-145 (6), K-146 (1) (a bank's document is
 -- the evidence of bank money), 147 (the document of a payment), 167 (the expense), 172 (C-324), 187 (how a kind of paper is added).
 --
 -- 1. THE PAPER. The pair BANK_RETURN_ADVICE / BANK_RETURN_INTENT on C/301 and C/299, at the LEGAL ENTITY of the bank account, synthetic only, authority key RegisterBankPaymentEvidence: whoever
@@ -12,13 +12,13 @@
 --    The reversal mirrors the expense's journal, dated when the bank says that the money came in; the money is a tender INFLOW of that account.
 --    A vote of the person who registered the document does not count either. For the other sources the money, the journal, the approval and the stored
 --    answer stay as they were; only a bank_evidence_id sent for one of them is now refused after the right is checked, and an empty one (null) is read as none, like custodian_id.
--- 3. DATED BY THE BANK, so never before a move of the expense to another expense account (196): HELD, because an opposite of the earlier date would leave both accounts wrong until the move back.
+-- 3. DATED BY THE BANK, so never before a move of the expense to another expense account (201): HELD, because an opposite of the earlier date would leave both accounts wrong until the move back.
 --    An expense that stands on another account now is HELD for the same reason: every move back comes after the bank's date.
 -- Not here: that case; a part that comes back; money that comes back into another account or in cash; a bank that puts the reference of the payment on the money that comes back (refused as
 --    used); what a bank account paid to a supplier (149, C-261).
 -- Lock order: as 172, then the bank account (the lock of 144 and 167).
--- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (187), api._expense_reversal_request and fin.check_expense_reversal (172), api._expense_reversal_plan (196) and
---   api.reverse_operating_expense (195), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 202.
+-- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (187), api._expense_reversal_request and fin.check_expense_reversal (172), api._expense_reversal_plan (201) and
+--   api.reverse_operating_expense (200), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 202.
 -- Renumbering: the file name and the marks. Tests: tests/b04-pay-bank-return-postgres.mjs (receipt key b04_pbr_postgres).
 
 DO $check$ BEGIN
@@ -30,7 +30,7 @@ DO $check$ BEGIN
             ('api._expense_reversal_plan(uuid,jsonb)','67da2d606a9718ba5d1f929dabdfd1ccb5dfe65698e53195d25e9c6f90cc5d95'),
             ('api.reverse_operating_expense(text,uuid,jsonb,text)','042bfced19fa33e8033985f27936b2fe5fd5387d40ec30ccba64788407c132de')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '202 requires 187, 195 and 196: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '202 requires 187, 200 and 201: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid = 'pay.tender'::regclass AND c.conname = 'tender_facts_of_one_source') IS DISTINCT FROM '5c4927b11051f4364cb87266030d818338adbf56dfedbfad55ab1df9122b4a92' THEN
         RAISE EXCEPTION '202: the tender rule differs from the one it extends' USING ERRCODE='55000'; END IF;

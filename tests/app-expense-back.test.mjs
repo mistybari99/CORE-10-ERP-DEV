@@ -166,7 +166,7 @@ async function exercise(socketDir,database) {
     await quiet(async()=>{
       await refused(ask({expense_id:fare,reason:back.reason}),422,'expense_reversal_request_invalid');await refused(ask({...back,expense_id:tea}),422,'expense_reversal_request_invalid');
       await refused(ask({...back,custodian_id:P.till2}),422,'expense_reversal_other_drawer');
-      await refused(ask({expense_id:power,reason:back.reason}),409,'EXPENSE_BANK_REVERSAL_HELD');
+      await refused(ask({expense_id:power,reason:back.reason}),422,'expense_reversal_request_invalid');   // 202: the bank's own document has to be named
       for(const who of ['manager','boss2','nobody','outsider'])assert.equal((await ask(back,who)).status,403,who);
       await refused(undo(back),409,'APPROVAL_INVALID');for(const who of ['manager','boss2','nobody','outsider'])assert.equal((await undo(back,who)).status,403,who);
     });
