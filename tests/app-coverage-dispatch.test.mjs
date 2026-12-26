@@ -26,7 +26,7 @@ const primary = {
   request_bank_account: 'api.request_action',
   request_direct_purchase_approval: 'api.request_effect_review',
   request_operating_expense_approval: 'api.request_effect_review',
-  request_expense_reversal_approval: 'api.request_effect_review',
+  request_expense_reversal_approval: 'api.request_effect_review', request_cash_difference_approval: 'api.request_effect_review',
   request_waste_approval: 'api.request_effect_review',
   request_count_approval: 'api.request_effect_review',
   b04_approve_count_adjustment: 'api.approve_count_adjustment',

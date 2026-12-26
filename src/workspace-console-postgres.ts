@@ -97,6 +97,7 @@ const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthet
 // S13: the count sheet (152) says the step itself, so its bytes follow from the step and the command finds the same facts in it.
 const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
 const handoverOf=said('from_custodian_id','to_custodian_id','amount','currency','actual_at');
+const drawerDifferenceOf=(i:In)=>({site_id:i.site_id,custodian_id:i.custodian_id,action:'POST_DIFFERENCE',actual_at:i.actual_at,currency:i.currency,evidence_id:i.sheet_id,cash_shift_id:i.cash_shift_id});
 const cashSheet=(command:string,facts:(i:In)=>Record<string,unknown>)=>(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',
   label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command,request:facts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const cashSheetOf=cashSheet('ManageCashShift',drawerOf),handoverSheetOf=cashSheet('RecordCashHandover',handoverOf);
@@ -462,6 +463,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','customer_advance_allowed','return_days_limit','sell_from')),
   open_cash_sheet:openCashSheet(cashSheetOf),register_cash_sheet:registerCashSheet(cashSheetOf),
   b04_manage_cash_shift:native('manage_cash_shift',i=>({...drawerOf(i),evidence_id:i.sheet_id})),
+  request_cash_difference_approval:askApproval('ManageCashShift',drawerDifferenceOf),b04_post_cash_difference:native('manage_cash_shift',drawerDifferenceOf),
   open_handover_sheet:openCashSheet(handoverSheetOf),register_handover_sheet:registerCashSheet(handoverSheetOf),
   b04_record_cash_handover:native('record_cash_handover',i=>({...handoverOf(i),evidence_ids:[i.sheet_id]})),
   prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note','replaces_waiting')),
@@ -573,7 +575,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],
   b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
-  cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
+  cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],request_cash_difference_approval:['api.request_effect_review','api.manage_cash_shift'],b04_post_cash_difference:['api.manage_cash_shift'],
   open_handover_sheet:['api.open_evidence_intent'],register_handover_sheet:['api.register_evidence_artifact'],b04_record_cash_handover:['api.record_cash_handover'],
   sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
   customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],below_cost:['api.ui_below_cost'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],

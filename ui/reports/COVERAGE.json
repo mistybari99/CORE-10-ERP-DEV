@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "6aad4a87773f82f792ae38324e4618e863c1ccbe0bf4326c39e78f34c0031f3a",
- "inputs": 273,
+ "source_sha256": "fe8205fd5192e03906853a5fe2538b0363618e3391486faa2f778c77a3127899",
+ "inputs": 274,
  "app_places_sha256": "706cef30a42fce7242d32ce3f58d53c332c353e102fcea84f37e1f56bb77a277",
  "viewports": [
   320,
@@ -21,7 +21,7 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 271,
+  "ops": 273,
   "covered": 271,
   "held": 85,
   "gap_functions": 121
@@ -12387,6 +12387,52 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "request_cash_difference_approval",
+   "route": "POST /api/v1/workspace/request_cash_difference_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_cash_difference_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_post_cash_difference",
+   "route": "POST /api/v1/workspace/b04_post_cash_difference",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.manage_cash_shift",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_post_cash_difference"
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "open_handover_sheet",
