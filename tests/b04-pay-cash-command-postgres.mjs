@@ -13,7 +13,7 @@ const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
-const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,CUSTOMER_ADVANCE,CUSTOMER_RECEIVABLE,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,SALES_DISCOUNT,SALES_REVENUE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
+const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,CUSTOMER_ADVANCE,CUSTOMER_RECEIVABLE,GOODS_IN_TRANSIT,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,SALES_DISCOUNT,SALES_REVENUE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE,WORK_IN_PROGRESS';
 const SHIFT='ManageCashShift',HAND='RecordCashHandover',DOC='RegisterCashCountEvidence',NO='C1E01:enforcement_held:APPROVAL_INVALID';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','salma','boss','setter','buyer','shop','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({shift:await H.routePolicy(o.a,SHIFT)})});
 const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA}=F;
@@ -73,7 +73,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the fifteen roles, with the four of a sale (174, 189)');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the seventeen roles, with the four of a sale (174, 189), the one of making goods (200) and the one of goods on the way (209)');
 });
 
 // ======================================================================== the count sheet

@@ -12,7 +12,7 @@
 //   VM-08  the next version: no overlap, and an approval registers once.
 //   VM-09  the console's read: who may read it, and that another workspace shows nothing.
 //   VM-10  NOT_RUN: what waits for other cards.
-//   VM-11  the same route for the method of a recipe (B05).
+//   VM-11  the same route for the method of a recipe and of a transform (B05).
 // Fixtures, disclosed: the release identity and the platform grants are rows of the deployment (tests/lib-synthetic-root.mjs); VM-06 plants
 // definitions and VM-07 an adoption past the triggers, because only the reading of them is the subject there.
 // Usage: node tests/b04-eng-valuation-method-postgres.mjs local <unix-socket-dir> <database>
@@ -75,7 +75,7 @@ await test('VM-01',async(o,ok)=>{
   ok(o.schema.handler_key==='api.approve_opening'&&o.schema.schema_version===SCHEMA&&o.schema.master_ref==='C/22','the schema is selected for the opening, with its handler');
   o.n=one(await admin`SELECT (SELECT count(*)::int FROM pol.capability_handler_schema) schemas,(SELECT count(*)::int FROM pol.capability_handler_schema WHERE schema_version=${SCHEMA}) mine,(SELECT count(*)::int FROM pol.capability) caps,
     (SELECT count(*)::int FROM pol.registered_definition WHERE family_key=${FAM}) defs,(SELECT count(*)::int FROM pol.capability_registration_review) reviews`);
-  ok(o.n.schemas===18&&o.n.mine===1&&o.n.caps===0&&o.n.defs===0&&o.n.reviews===0,'one more schema; the migration wrote no capability, review or definition');
+  ok(o.n.schemas===19&&o.n.mine===1&&o.n.caps===0&&o.n.defs===0&&o.n.reviews===0,'one more schema; the migration wrote no capability, review or definition');
   o.grant=one(await admin`SELECT subject_kind k, handler h, state s, first_owner_default d FROM iam.grantable_action WHERE action_key='RecordEvidence'`);
   ok(o.grant.k==='NONMONETARY'&&o.grant.h==='record_evidence'&&o.grant.s==='SUPPORTED'&&o.grant.d===false,'RecordEvidence can be granted, and is nobody\'s by default');
   o.fns=await admin`SELECT p.oid::regprocedure::text f, p.prosecdef def, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_definer',p.oid,'EXECUTE') d,
@@ -232,9 +232,9 @@ await test('VM-09',async(o,ok)=>{
   ok(!JSON.stringify(await read('maker',A)).includes('MOVING_AVERAGE'),'the document itself is not in the list');
 });
 notRun('VM-10','Not possible in this suite',['the opening, the receipt and the direct purchase on a definition made this way: the slice 1 test of C10-FLOW and the suite of each command','another valuation method: Q-077']);
-// the native route serves every method of a command, with the five fields of its document and no valuation: the recipe's (K-157 (3))
+// the native route serves every method of a command, with the five fields of its document and no valuation: the recipe's and the transform's (K-157 (3))
 await test('VM-11',async(o,ok)=>{
-  for(const [action,schema,handler] of [['PublishRecipeBOM','c10.recipe-method/1','api.publish_recipe_bom']]){
+  for(const [action,schema,handler] of [['PublishRecipeBOM','c10.recipe-method/1','api.publish_recipe_bom'],['TransformLot','c10.transform-method/1','api.transform_lot']]){
     const version=action+'/1',body={family_key:FAM,action_key:action,version_key:version,handler_key:handler,schema_version:schema};
     o[action+'_with_valuation']=await refusal(()=>paper(A,version,{...body,method:'MOVING_AVERAGE'}));ok(o[action+'_with_valuation']===INVALID,action+': its document names no valuation');
     const p=await paper(A,version,body),d1=new Date(Date.now()+3600000);

@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 86,
+    "count": 91,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1833,6 +1833,94 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b05-recipe-postgres.mjs"
+        ]
+      },
+      "mfg.yield_reversal": {
+        "migration": "migrations/203_b05_mfg_undo.sql",
+        "line": 44,
+        "purpose": "The yields that were taken back: one append-only row per yield with the reason, the paper, the reviewed request, the moment and the receipt; the movements and journals are reversed by link, the yield itself stays",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-174 (5) (ruled 2026-12-25): an order nobody took goods for is cancelled, and a yield is taken back, both before real use and with a second person",
+          "C10-OWNER-MASTER H-21.5 (a reversal only by link)"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.reverse_yield"
+        ],
+        "sole_writer": "api.reverse_yield",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-undo-postgres.mjs"
+        ]
+      },
+      "mfg.work_order_cancellation": {
+        "migration": "migrations/203_b05_mfg_undo.sql",
+        "line": 90,
+        "purpose": "The work orders that were cancelled before anything of them was in the pot: one append-only row per order with the reason, the reviewed request, the moment and the receipt",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-174 (5) (ruled 2026-12-25): an order nobody took goods for is cancelled, and a yield is taken back, both before real use and with a second person"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.cancel_work_order"
+        ],
+        "sole_writer": "api.cancel_work_order",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-undo-postgres.mjs"
+        ]
+      },
+      "fin.account_name": {
+        "migration": "migrations/204_b04_eng_account_names.sql",
+        "line": 49,
+        "purpose": "The names of the accounts in BN, EN and ENG_BNG: append-only revisions with the receipt of each; the account and its code stay as they are, and no engine reads a name",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-189 (5) (ruled 2026-12-25): every account has a name in three languages, shown beside its code",
+          "C10-OWNER-MASTER H-20.3 (nothing is deleted or rewritten)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.set_account_name"
+        ],
+        "sole_writer": "api.set_account_name",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-account-name-postgres.mjs"
+        ]
+      },
+      "inv.transfer_event": {
+        "migration": "migrations/209_b04_eng_transfer.sql",
+        "line": 550,
+        "purpose": "What became of a shipment: one append-only row for its receipt and one for every settlement (arrived later, returned, lost) with the day, the sheet, the value, the reason, the approval and the journal",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections H-21.39 (1) (W-03, ruled 2026-12-26): a dispatch moves goods to an in-transit place with their value; a partial receipt leaves the rest visible by shipment until a second person settles it",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed): a settlement always names its approval"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._post_transfer_event"
+        ],
+        "sole_writer": "api._post_transfer_event",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-transfer-postgres.mjs"
+        ]
+      },
+      "inv.transfer_event_line": {
+        "migration": "migrations/209_b04_eng_transfer.sql",
+        "line": 584,
+        "purpose": "The goods of a receipt or a settlement: one append-only row for every part that was sent, with its quantity, value and stock movement; what is still on the way is the part less these rows",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections H-21.39 (1) (W-03, ruled 2026-12-26): a dispatch moves goods to an in-transit place with their value; a partial receipt leaves the rest visible by shipment until a second person settles it"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._post_transfer_event"
+        ],
+        "sole_writer": "api._post_transfer_event",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-transfer-postgres.mjs"
         ]
       }
     }

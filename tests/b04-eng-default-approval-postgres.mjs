@@ -200,11 +200,11 @@ await test('EH-07',async(o,ok)=>{
   o.entity=await refusal(()=>ask('buyer',A,{scope:EA.L}));ok(o.entity!=='OK','below the root there is no default');
   await A.grant('req','RegisterRuleDefinition');
   o.rule=one(await admin`SELECT count(*)::int n FROM pol.review_route(${A.T},${A.R},${hex('b')},clock_timestamp())`).n;ok(o.rule===0,'the route of rules themselves is unchanged: none without a policy or a genesis route');
-  // the one definition the default serves: a method, at the root, while the workspace never adopted a setting (133 is its producer)
+  // the definitions the default serves: a method (133) and the chart of accounts (208, K-196), at the root, while the workspace never adopted a setting
   const serves=(X,scope,family,action='RegisterRuleDefinition')=>admin`SELECT pol.default_route_serves(${X.T}::uuid,${scope}::uuid,${action},${admin.json({family_key:family})}::jsonb) v`.then(r=>r[0].v);
   o.method=[await serves(A,A.R,'method_version_ref'),await serves(A,EA.L,'method_version_ref'),await serves(B,B.R,'method_version_ref'),await serves(A,A.R,'APPROVAL'),await serves(A,A.R,'account_definition_ref'),
     await serves(A,A.R,'method_version_ref','PublishPolicy'),await admin`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,'RegisterRuleDefinition','{}'::jsonb) v`.then(r=>r[0].v)];
-  ok(o.method[0]===true&&o.method.slice(1).every(v=>v===false),'only a method definition, only at the root, and not once any setting was adopted');
+  o.chart=[await serves(A,EA.L,'account_definition_ref'),await serves(B,B.R,'account_definition_ref')];ok(o.method.join()==='true,false,false,false,true,false,false'&&o.chart.join()==='false,false','only a method and the chart of accounts, only at the root, and not once any setting was adopted');
   await A.grant('buyer','ReverseStockMovement');
   const typed=(who,X,a)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${X.T}::uuid,${X.R}::uuid,${a}::text,'{"x":1}'::jsonb,'synthetic'::text,'{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('t')}::text)`);
   o.typed=[await refusal(()=>typed('buyer',A,'SetAccountRole')),await refusal(()=>typed('buyer',A,'ReverseStockMovement'))];

@@ -43,6 +43,7 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
 const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',set_business_option:'api.set_business_option(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
+  dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
@@ -112,6 +113,9 @@ const slipFacts=said('order_id','reason','return_lines');
 const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
   command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
+// W-03: a line is known by its place in the list, so the approval and the command that follows it say the same.
+const numbered=(lines:unknown)=>((lines??[]) as Record<string,unknown>[]).map((l,n)=>({line_key:String(n+1),...l}));
+const restOf=(i:In)=>({transfer_id:i.transfer_id,settlement_kind:i.settlement_kind,lines:numbered(i.lines),reason:i.reason,actual_at:i.actual_at,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
 const documentId=(t:string,k:string)=>createHash('sha256').update(t+' '+k).digest('hex').slice(0,32).replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');
@@ -194,6 +198,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
   stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
     ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
+  stock_transfers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_transfers(${s},${t}::uuid,${sc}::uuid,${(i.after_transfer_id as string|undefined)??null}::uuid,
+    ${(i.show as string|undefined)??null}::text) AS r`).r,
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   business_options:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_business_options(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
@@ -457,6 +463,13 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
   request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
   b04_record_disposition:native('record_disposition',wasteOf),
+  // W-03: the shipment's own id follows from the workspace and the request key, so the same request sent again is the same shipment.
+  b04_dispatch_stock:b04(async({q,s,t,i,k})=>{await present(q,'dispatch_stock');
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.dispatch_stock(${s},${t}::uuid,${json(q,{transfer_id:documentId(t.toLowerCase(),k),from_location_id:i.from_location_id,to_location_id:i.to_location_id,
+      lines:numbered(i.lines),dispatched_at:i.dispatched_at,evidence_ids:[i.sheet_id]})}::jsonb,${k})`);}),
+  b04_confirm_receipt:native('confirm_receipt',i=>({transfer_id:i.transfer_id,received_lines:numbered(i.lines),received_at:i.received_at,evidence_ids:[i.sheet_id]})),
+  request_transfer_settlement_approval:askApproval('SettleTransfer',restOf),
+  b04_settle_transfer:native('settle_transfer',restOf),
   // L2 (159-163): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
     'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','customer_advance_allowed','return_days_limit','sell_from')),
@@ -570,7 +583,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
   request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
   stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
-  b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
+  stock_transfers:['api.ui_stock_transfers'],b04_dispatch_stock:['api.dispatch_stock'],b04_confirm_receipt:['api.confirm_receipt'],request_transfer_settlement_approval:['api.request_effect_review','api.settle_transfer'],
+  b04_settle_transfer:['api.settle_transfer'],b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],
   b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
   cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
