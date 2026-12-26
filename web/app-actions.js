@@ -162,9 +162,14 @@ export function actionResult(op, reply) {
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
 }
+// The server starts these at the moment they reach it and at no other (038 api._live_instant). A form that asked for a time would only be refused.
+export const LIVE_NOW=Object.freeze({create_site:'effective_from',configure_location:'effective_from',pause_site:'effective_from',resume_site:'effective_at',close_site:'effective_at',
+  provision_legal_entity:'effective_from',provision_business:'effective_from',transition_business_lifecycle:'effective_at',revoke_device:'effective_at',enroll_device:'valid_from'});
 // One session-wide attempt per payload, even across different screen links to the same command.
 // A transport failure retains the key. A successful response retires it.
-export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map(), startNow) {
+// The server looks for the key before it looks at the time (055), so "too late" says that nothing was written: then a new moment goes with a new key, once.
+const TOO_LATE=['effective_time_not_live','grant_interval_not_live'];
+export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map(), startNow, again) {
   if (state.busy || state.done) return null;
   const body = { tenant_id:ws.tenant_id, scope_id:ws.scope_id, input };
   const signature = JSON.stringify([op,body], (_, v) => v && typeof v === 'object' && !Array.isArray(v)
@@ -172,8 +177,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    const startField = ['resume_site','revoke_device'].includes(op) ? 'effective_at'
-      : ['define_attribute','create_site','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from';
+    const startField = LIVE_NOW[op] ?? (['define_attribute','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from');
     body.input = {...input,[startField]:attempt.start};
   }
   attempts.set(signature,attempt);
@@ -181,6 +185,10 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   try {
     attempt.pending ??= Promise.resolve().then(() => post(op,{ ...body, idempotency_key:attempt.key })).catch(() => null);
     const reply = await attempt.pending;
+    if (startNow && TOO_LATE.includes(reply?.body?.reason)) {
+      if (attempts.get(signature)===attempt) attempts.delete(signature);
+      if (!again) { state.busy=false; return await sendAttempt(state,post,op,ws,input,attempts,startNow,true); }
+    }
     state.result = actionResult(op,reply);
     if (state.result) {
       state.done = true;
@@ -252,12 +260,12 @@ export function actionSheet(ctx) {
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
   const timed = grant || op === 'define_attribute';
   const siteTime = op==='create_site' || op==='resume_site';
-  const deviceAction = plan.context?.[0]==='devices';
+  const deviceAction = plan.context?.[0]==='devices', atOnce = Object.hasOwn(LIVE_NOW,op);
   const party = op==='register_party';
   const item = op==='register_item', barcode = op==='register_barcode';
   const paper = op==='capture_occurrence';
-  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
-  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || atOnce || deviceAction || op==='delegate_authority';
+  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now',checked:atOnce,hidden:atOnce}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = ['reviews','my_requests'].includes(plan.context?.[0]) && route.record && targets.length===1;
@@ -449,6 +457,7 @@ export function actionSheet(ctx) {
         };
         now.addEventListener('change',sync);
         box.insertBefore(el('label',{className:'ap-start'},now,t('ws.startNow')),control);
+        if (atOnce) sync();
       }
       fields.push({ name, type, control, fact });
       groups[group].append(box);
@@ -464,7 +473,7 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
-    const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
+    const fixedSite = atOnce && (['create_site','transition_business_lifecycle'].includes(op) ? route.business : route.site);
     const pinned = route.record && ['b04_books','treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
     if (targets.length===1 && (pinned || fixedSite || (op==='preview_activation' && route.record))) {
       target.value = '0';
@@ -654,13 +663,91 @@ export function actionSheet(ctx) {
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
     if (reply?.body?.reason) {
-      const explanation = label('ws.reason.'+reply.body.reason,label('ws.hold.'+reply.body.reason,''));
+      // What starts at once has no later time to choose: only sending it again helps.
+      const explanation = LIVE_NOW[op] && reply.body.reason==='effective_time_not_live' ? t('ap.startNowAgain')
+        : label('ws.reason.'+reply.body.reason,label('ws.hold.'+reply.body.reason,''));
       if (explanation) output.append(el('p',{text:explanation}));
       output.append(info(reply.body.reason));
     }
     output.scrollIntoView({ block:'nearest' });
   });
   return form;
+}
+
+// A job is a handful of rights, each given with the same command and the same check as by hand, one after the other (C10-FLOW, 8084918316 (6)).
+// SITE is the shop that is chosen, BUSINESS the business it belongs to, TENANT the whole company: who asks for an approval needs that right there too (K-157).
+export const JOBS=Object.freeze({
+  SELLER:Object.freeze({
+    SITE:'SwitchContext CommitOrder RecordCashTender ManageCashShift RegisterCashCountEvidence RecordCashHandover OpenEvidenceIntent CancelOrder AcceptReturn RegisterSaleReturnEvidence RecordVerifiedRefund AllocateOpenItem',
+    TENANT:'RegisterParty CancelOrder AcceptReturn'}),
+  PRICES:Object.freeze({BUSINESS:'SwitchContext SetSalesSettings PreparePriceList ApprovePrice'}),
+});
+// The rights of a job that this server can give, at the places of the chosen shop.
+export function jobRights(job,site,data,root) {
+  const places=data.grant_places ?? [], open=new Set((data.staff ?? []).filter(x=>x.kind==='ACTION' && x.state==='SUPPORTED').map(x=>x.action_key));
+  const scope={TENANT:root,SITE:site?.scope_id,BUSINESS:places.find(x=>x.scope_kind==='BUSINESS' && site && x.business_id===site.business_id)?.scope_id};
+  return Object.entries(JOBS[job] ?? {}).flatMap(([kind,list])=>list.split(' ').filter(a=>open.has(a) && scope[kind]).map(action_key=>({action_key,kind,place_id:scope[kind]})));
+}
+export function jobSheet(ctx) {
+  const {data,route,ws,catalog,el,t,info,num,label,rowTitle,rightName,active,post,readAt,serverNow,attempts,state,redraw,changed}=ctx, job=state.job;
+  const can=op=>catalog.ops?.[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED';
+  const sites=(data.grant_places ?? []).filter(x=>x.scope_kind==='SITE' && (!route.site || x.site_id===route.site) && (!route.business || x.business_id===route.business));
+  if (!serverNow || !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
+  if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
+    el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
+  // Who approves in the demo cannot also sell: the server then holds the next change of the demo's people.
+  const approves=x=>['APPROVER','REGISTRAR','CHECKER'].includes(x.part), members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
+  const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
+  const key=x=>x.place_id+' '+x.action_key, has=x=>job.done?.has(key(x)) || job.held?.has(key(x)), left=rights.filter(x=>!has(x));
+  // What this person holds there already is not given twice. A list that does not open leaves the question to the server.
+  async function look() {
+    const mine=job.serial=(job.serial ?? 0)+1;
+    Object.assign(job,{held:null,done:new Set(),error:null});
+    if (!rightsNow().length) return redraw();
+    job.loading=true; redraw();
+    const held=new Set();
+    await Promise.all([...new Set(rightsNow().map(x=>x.place_id))].map(async place=>{
+      const rows=place===ws.scope_id ? data.staff : await readAt(place).catch(()=>[]);
+      for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.effect==='ALLOW' && x.state==='CURRENT') held.add(place+' '+x.action_key);
+    }));
+    if (job.serial!==mine || state.job!==job) return;
+    Object.assign(job,{held,loading:false}); if (active()) redraw();
+  }
+  const rightsNow=()=>job.who && job.kind && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
+  async function give() {
+    const until=ctx.dhakaInstant(job.until);
+    if (!until || +until<=Date.parse(serverNow())) { job.error={word:'ap.job.untilRule'}; return redraw(); }
+    Object.assign(job,{busy:true,error:null}); redraw();
+    for (const x of left) {
+      const op=x.kind==='TENANT' ? 'grant_authority' : 'grant_authority_below_root';
+      const attempt={}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
+        effect:'ALLOW',valid_to:until.toISOString(),delegable:false},attempts,serverNow);
+      if (!attempt.done) { job.error={right:x,reason:reply?.body?.reason ?? reply?.body?.code,status:reply?.status}; break; }
+      job.done.add(key(x));
+      if (active()) redraw();
+    }
+    job.busy=false; changed(); if (active()) redraw();
+  }
+  const pick=(id,word,list,value,change)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:t(word)})),
+    el('select',{id,required:true,disabled:!!job.busy,onchange:e=>{ change(e.target.value); void look(); }},el('option',{value:'',text:t('ap.choose')}),list.map(([v,text,disabled])=>el('option',{value:v,text,disabled:!!disabled,selected:v===value}))));
+  job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
+  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.length-left.length;
+  return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
+    pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
+    pick('job-kind','ap.job.kind',Object.keys(JOBS).map(k=>[k,t('ap.job.'+k)]),job.kind,v=>{ job.kind=v; }),
+    sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
+    el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
+      el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; }})),
+    job.loading ? el('p',{role:'status',text:t('ap.loading')}) : null,
+    rights.length && !job.loading && (job.busy || given && left.length) ? el('p',{role:'status',text:t('ap.job.progress',{n:num(given),all:num(rights.length)})}) : null,
+    job.error ? el('div',{className:'ap-note',role:'alert'},el('p',{text:job.error.word ? t(job.error.word) : t('ap.job.stopped',{right:rightName(job.error.right.action_key)})}),
+      job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
+      job.error.reason ? info(String(job.error.reason)) : null) : null,
+    rights.length && !left.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
+    left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
+    rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')}) : null)))] : null,
+    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.done?.size ? ctx.reload : redraw)(); }}));
 }
 
 // Catalog checks stay available before the subjects editor is requested.

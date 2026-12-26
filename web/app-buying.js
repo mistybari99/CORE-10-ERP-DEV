@@ -814,13 +814,15 @@ export function deskPage(ctx) {
     return step;
   };
   const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
+  // Approved, but who approved may not do so any more: the server does not take it (K-195 (5)). It stays in sight, and what it was asked for is open again.
+  const lapsed=x=>x?.state==='ASK_AGAIN' && !ended(x);
   const waiting=(request,actions=[])=>{
     const closed=ended(request) || !!request?.state && !['SUBMITTED','APPROVED'].includes(request.state);
     // One main button: looking whether it is approved, and once it is, the act itself.
     const [look,act]=[actions].flat();
     if (act && request?.state!=='APPROVED') { act.classList.remove('ap-buy-send'); look?.classList.add('ap-buy-send'); }
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
-      el('p',{text:t(closed?'ap.desk.closed':request?.state==='APPROVED'?'ap.desk.approved':'ap.desk.waitingWhy')}),
+      el('p',{text:t(lapsed(request)?'ap.desk.askAgain':closed?'ap.desk.closed':request?.state==='APPROVED'?'ap.desk.approved':'ap.desk.waitingWhy')}),
       request?.valid_until ? el('small',{text:t('ws.field.valid_until')+' · '+stamp(request.valid_until)+' · '+t('ap.dhaka')}) : null,
       closed ? null : actions,
       // A wrong request is taken back in the list of one's own requests.
@@ -994,9 +996,9 @@ export function deskPage(ctx) {
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
-  const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
+  const openRequests=(rows,part)=>(rows ?? []).filter(x=>(openRequest(x) || lapsed(x)) && uuid.test(x.request_id) && x[part]);
   // Approved, and still of no use: the server does not take this approval.
-  const useless=x=>x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? null;
+  const useless=x=>lapsed(x) ? 'ap.desk.askAgain' : x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? null;
   // Who asked may open it, and once it is approved also who the server says can finish it: somebody with the right who did not approve it.
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
@@ -1486,7 +1488,7 @@ export function deskPage(ctx) {
     view() {
       if (!state.entity) return wrap(company.pick());
       const {rows,requests,accounts,currency}=state.book;
-      const open=requests.filter(x=>['SUBMITTED','APPROVED'].includes(x.state));
+      const open=requests.filter(x=>['SUBMITTED','APPROVED'].includes(x.state) || lapsed(x));
       const list=[company.pick(),rows.length ? el('ul',{className:'ap-rows'},rows.map(x=>el('li',{className:'ap-report-row'},el('strong',{text:bankName(x)}),
           el('small',{className:'ap-card-note',text:t('ap.desk.account')+' '+accountText(x)})))) : t('ap.desk.noBank'),
         open.map(x=>el('section',{className:'ap-card'},facts([['ap.desk.bankName',code(x.account_alias)],['ap.desk.bankLast',code(x.masked_reference)],['ap.desk.account',accountText(x)]]),
@@ -1752,7 +1754,7 @@ export function deskPage(ctx) {
       // A slip typed wrongly, before it bought anything. Nothing moves, so nobody else is asked; the reason stays readable and the number is free again.
       const wrong=draft.out ? state.book.slips.find(x=>x.slip_id===draft.out && x.can_withdraw===true) : null;
       if (wrong && on('withdraw_purchase_slip')) return wrap(el('div',{className:'ap-card'},facts(slipFacts(wrong))),el('p',{className:'ap-lead',text:t('ap.slip.why')}),
-        openRequests(state.book.requests,'purchase').some(x=>x.purchase.slip_id===wrong.slip_id) ? el('p',{className:'ap-note',text:t('ap.slip.asked')}) : null,
+        openRequests(state.book.requests,'purchase').some(x=>!lapsed(x) && x.purchase.slip_id===wrong.slip_id) ? el('p',{className:'ap-note',text:t('ap.slip.asked')}) : null,
         field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,autocomplete:'off',value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
         submit('ap.slip.do',()=>{
           const reason=draft.reason?.trim();
@@ -1837,7 +1839,7 @@ export function deskPage(ctx) {
           }),back);
       }
 
-      const asked=openRequests(state.book.requests,'purchase').filter(here), taken=new Set(asked.map(x=>x.purchase.slip_id));
+      const asked=openRequests(state.book.requests,'purchase').filter(here), taken=new Set(asked.filter(x=>!lapsed(x)).map(x=>x.purchase.slip_id));
       const out=x=>x.can_withdraw===true && on('withdraw_purchase_slip');
       // One that is asked for already stands above. It stays here only for who may take it out.
       const waitingSlips=slips.filter(x=>!taken.has(x.slip_id) || out(x)), gone=state.book.withdrawn.filter(here), buys=state.buyer && on('b04_record_direct_purchase');
@@ -2099,7 +2101,7 @@ export function deskPage(ctx) {
             });
           }),back);
       }
-      const asked=openRequests(state.book.requests,'waste').filter(ofHere), taken=new Set(asked.map(x=>x.waste.sheet_id));
+      const asked=openRequests(state.book.requests,'waste').filter(ofHere), taken=new Set(asked.filter(x=>!lapsed(x)).map(x=>x.waste.sheet_id));
       const open=state.book.sheets.filter(x=>x.sheet_kind==='WASTE' && ofHere(x) && !taken.has(x.sheet_id));
       // At a site the paper can be handed in. What is on it is entered by who answers for waste.
       const hand=state.wide || !on('b04_record_disposition') ? null : [el('h3',{className:'ap-h',text:t('ap.desk.sheetHand')}),field('sheetNo',t('ap.desk.sheetNo'),
@@ -2309,7 +2311,7 @@ export function deskPage(ctx) {
     one(x) {
       const to=(mode,word)=>submit(word,()=>{ transfer.reset({mode,open:x.transfer_id}); draw(); });
       const take=x.can_receive===true && on('b04_confirm_receipt'), kinds=state.wide && on('request_transfer_settlement_approval') && transfer.left(x).length ? x.can_settle ?? [] : [];
-      const asked=openRequests(state.book.requests,'settlement').some(q=>q.settlement.transfer_id===x.transfer_id);
+      const asked=openRequests(state.book.requests,'settlement').some(q=>!lapsed(q) && q.settlement.transfer_id===x.transfer_id);
       const settle=kinds.length && !asked ? to('settle','ap.move.settle') : null;
       if (take && settle) settle.classList.remove('ap-buy-send');
       return wrap(el('section',{className:'ap-card'},el('strong',{text:transfer.way(x)}),el('span',{className:'ap-chip',text:t('ap.move.state.'+x.state)}),
@@ -2668,9 +2670,9 @@ export function deskPage(ctx) {
 
       if (draft.fresh) return cost.fresh(siteField());
 
-      const all=openRequests(state.book.requests,'expense').filter(x=>here(x.expense.site_id)), taken=new Set(all.filter(x=>!x.vote_not_counted).map(x=>x.expense.voucher_id));
+      const all=openRequests(state.book.requests,'expense').filter(x=>here(x.expense.site_id)), lost=x=>x.vote_not_counted===true || lapsed(x), taken=new Set(all.filter(x=>!lost(x)).map(x=>x.expense.voucher_id));
       // An approval that does not count leaves its voucher open, and goes from the list once somebody asked again.
-      const asked=all.filter(x=>!x.vote_not_counted || !taken.has(x.expense.voucher_id));
+      const asked=all.filter(x=>!lost(x) || !taken.has(x.expense.voucher_id));
       const [backs,moves]=[state.book.take_backs,state.book.moves_asked].map(x=>openRequests(x,'expense_id').filter(x=>uuid.test(x.expense_id))), wanted=new Set([...backs,...moves].filter(x=>!useless(x)).map(x=>x.expense_id));
       const open=state.book.vouchers.filter(x=>here(x.expense.site_id) && !taken.has(x.voucher_id)), rows=state.book.rows.filter(x=>here(x.site_id));
       return wrap(state.wide ? null : siteField(),el('p',{className:'ap-lead',text:t('ap.cost.lead')}),

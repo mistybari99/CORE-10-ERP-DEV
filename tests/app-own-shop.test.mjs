@@ -47,13 +47,13 @@ def serve(route):
 SCRIPT=r"""async held=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
-  const [T,E,B,S,S2,SS,SS2,O,O2]=[1,2,3,4,5,6,7,8,9].map(u), shop={[SS]:[S,'North shop','SO-ONE',O],[SS2]:[S2,'South shop','SO-TWO',O2]};
+  const [T,E,B,S,S2,SS,SS2,O,O2]=[1,2,3,4,5,6,7,8,9].map(u), BS=u('a'), shop={[SS]:[S,'North shop','SO-ONE',O],[SS2]:[S2,'South shop','SO-TWO',O2]};
   const as_of='2026-12-20T10:00:00Z', no=(status,code)=>({status,body:{code}});
   Object.assign(window,{ids:{T,E,B,S,S2,SS,SS2},asked:[]});
   const list=(scope,input,row)=>{
     const [site_id,site_label,order_code,id]=shop[scope] ?? [];
     // The server gives a list for one shop only to who works there, and only when that shop is named.
-    return !held.includes(scope) || input.site_id!==site_id ? no(403,'not_authorized')
+    return !held.includes(scope) || !site_id || input.site_id!==site_id ? no(403,'not_authorized')
       : {business_id:B,site_id,as_of,complete:true,next_page:null,page:0,snapshot:'a'.repeat(64),rows:[{business_id:B,site_id,site_label,currency:'BDT',...row(order_code,id)}]};
   };
   const answers={
@@ -62,7 +62,7 @@ SCRIPT=r"""async held=>{
     status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'SCOPED_ALLOW_FACT',valid_to:null}))}),
     grant_places:()=>no(403,'not_authorized'),
-    work_context:()=>({rows:held.map(scope_id=>({kind:'PLACE',scope_id,scope_kind:'SITE',site_id:shop[scope_id][0],label:'x'}))}),
+    work_context:()=>({rows:held.map(scope_id=>scope_id===BS ? {kind:'PLACE',scope_id,scope_kind:'BUSINESS',business_id:B,label:'x'} : ({kind:'PLACE',scope_id,scope_kind:'SITE',site_id:shop[scope_id][0],label:'x'}))}),
     sales:(input,scope)=>list(scope,input,(order_code,id)=>({id,order_code,customer_label:'Walk-in',state:'PAID',sold_at:as_of,gross:'140',discount:'0',net:'140',paid:'140',owed:'0',returned:'0'})),
     daily_sales:(input,scope)=>list(scope,input,()=>({id:'2026-12-20',day:'2026-12-20',orders:2,gross:'240',discount:'0',net:'240',received:'240',owed:'0',back_net:'100',given_back:'100',back_waste:'0',cost:'105',back_cost:'75'}))};
   const reads=['hierarchy','status','my_authority','grant_places','work_context','sales','daily_sales','sale','purchase_orders'], commands={open_delivery_note:'OpenEvidenceIntent',b04_record_receipt_evidence:'RecordReceiptEvidence'};
@@ -134,6 +134,19 @@ with sync_playwright() as p:
     expect(report).to_contain_text(w('ap.sale.costBack'))
     last=[x for x in page.evaluate('asked') if x['op']=='daily_sales'][-1]
     assert (last['scope_id'],last['input'].get('site_id'))==(SS,S),last
+    page.close()
+    # ------------------------------------------------ a place at the business too, for the prices, which does not open its sales: the shop still does
+    page=start([n('a'),SS])
+    report=page.locator('.ap-report')
+    expect(report).to_contain_text('SO-ONE')
+    asked=[x['scope_id'] for x in page.evaluate('asked') if x['op']=='sales']
+    assert asked==[n('1'),n('a'),SS],asked
+    page.close()
+    page=start([n('a'),SS,SS2])
+    expect(page.locator('.ap-report')).to_contain_text(w('ap.report.pickShop'))
+    page.close()
+    page=start([n('a')])
+    expect(page.locator('.ap-report')).to_contain_text(w('ap.readPending'))
     page.close()
     # ------------------------------------------------ no shop: refused as before
     page=start([])

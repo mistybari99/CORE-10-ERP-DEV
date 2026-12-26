@@ -134,7 +134,7 @@ export const APP_PLACEMENTS = Object.freeze([
     b04_record_operating_expense: 'ap.read.b04_record_operating_expense ap.cost.save ap.read.register_expense_voucher ap.site ap.cost.what ap.cost.account ap.cost.amount ap.cost.at ap.cost.from ap.cost.party ap.cost.whose ap.desk.bankFrom ap.desk.bankRef ap.desk.bankPaper ap.desk.due',
     request_expense_reversal_approval: 'ap.read.request_expense_reversal_approval ap.desk.undo ap.desk.undoWhy ap.desk.ask ap.cost.what ap.cost.backTo ap.cost.returnPaper ws.field.reason ws.field.valid_until',
     b04_reverse_operating_expense: 'ap.read.b04_reverse_operating_expense ap.desk.undoNow ap.desk.undone ap.cost.what ap.cost.backTo ap.cost.returnPaper ws.field.reason'}),
-  ...at('task', 'app-buying.js', 'app-account-names', 'O23', {
+  ...at('task', 'app-buying.js', 'app-account-names-page', 'O23', {
     account_names: 'ap.read.account_names ap.name.lead ap.name.none',
     set_account_name: 'ap.read.set_account_name ap.name.give ap.name.BN ap.name.EN ap.name.ENG_BNG ap.desk.account ap.desk.save ap.name.saved'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {

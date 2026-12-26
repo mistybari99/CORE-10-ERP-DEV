@@ -4779,7 +4779,7 @@
         "api._switch_demo_members": {
           "from": "B04-DEMO-COSTS",
           "to": "B04-DEMO-RIGHTS",
-          "reason": "K-191 (6), K-192 (2)(a), K-197 (2), K-198 (6): continues the switch of 173 in number order; four rights more for the Owner of the demo, two more that come with their commands, and fourteen that the clerk may hold; everything else is the prior body, which is checked by its hash first"
+          "reason": "K-191 (6), K-192 (2)(a), K-197 (2), K-198 (6): continues the switch of 173 in number order; four rights more for the Owner of the demo, two more that come with their commands, and fifteen that the clerk may hold; everything else is the prior body, which is checked by its hash first"
         },
         "api.record_cash_handover": {
           "from": "B04-W4-CASH-COMMANDS",
