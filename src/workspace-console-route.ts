@@ -91,6 +91,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
   parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
   items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
+  item_settings:{group:'B03',read:'item_settings',authority:['SetBusinessItemProfile'],ops:{set_item_settings:['item_settings'],set_item_aside:['item_settings']}},
   units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
@@ -106,8 +107,10 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   account_roles:{group:'B04',read:'account_roles',authority:['SetAccountRole'],ops:{set_account_role:['account_roles'],request_account_role_change:['account_roles']}},
   business_options:{group:'B04',read:'business_options',authority:['SetBusinessOption'],ops:{set_business_option:['business_options'],request_business_option:['business_options']}},
+  recipes:{group:'B04',read:'recipes',authority:['PublishRecipeBOM'],ops:{request_recipe:['recipes'],publish_recipe:['recipes']}},
   b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
   b04_open_items:{group:'B04',authority:['RecognizeReceivable','AllocateOpenItem','ReverseTenderAllocation'],ops:{b04_recognize_receivable:[],request_advance_use_approval:['supplier_payment_desk'],b04_allocate_open_item:[],b04_reverse_tender_allocation:[]}},
+  lots:{group:'B04',read:'lots',authority:['CorrectLotExpiry'],ops:{request_lot_expiry:['lots'],correct_lot_expiry:['lots']}},
   b04_stock:{group:'B04',authority:['ReserveStock','ReleaseReservation','ReverseStockMovement','RecordDisposition'],ops:{b04_reserve_stock:[],b04_release_reservation:[],request_stock_reversal:['stock_movements'],b04_reverse_stock_movement:[],request_waste_approval:['stock_places'],b04_record_disposition:[]}},
   b04_transfer:{group:'B04',authority:['DispatchStock','ConfirmReceipt','SettleTransfer','IssueStock','MoveStockWithinSite','RecordCount','ApproveCountAdjustment'],ops:{b04_dispatch_stock:['stock_transfers','stock_places'],b04_confirm_receipt:['stock_transfers'],request_transfer_settlement_approval:['stock_transfers'],b04_settle_transfer:['stock_transfers'],open_stock_sheet:['stock_places'],register_stock_sheet:['stock_places'],b04_issue_stock:[],b04_move_stock_within_site:[],b04_record_count:[],request_count_approval:['stock_counts'],b04_approve_count_adjustment:[]}},
   production:{group:'B04',read:'work_orders',authority:['ReleaseWorkOrder','ConsumeInputs','ReturnInputs','RecordYield','CancelWorkOrder','ReverseYield'],ops:{release_work_order:['work_orders'],consume_inputs:['work_orders'],return_inputs:['work_orders'],record_yield:['work_orders'],request_yield_approval:['work_orders'],request_work_order_cancellation:['work_orders'],cancel_work_order:['work_orders'],request_yield_reversal_approval:['work_orders'],reverse_yield:['work_orders']}},
@@ -266,6 +269,9 @@ function check(rule:Rule,v:unknown):boolean{
       Number(v.slice(11,13))<24&&Number.isFinite(Date.parse(v))&&(!/[+-]\d\d:\d\d$/.test(v)||Number(v.slice(-5,-3))<=15);
     case 'instant':return typeof v==='string'&&INSTANT.test(v)&&!Number.isNaN(Date.parse(v));
     case 'decimal':return typeof v==='string'&&DECIMAL.test(v);
+    // more than nothing, and a revision counts from 1: said before other people are asked to agree
+    case 'quantity':return typeof v==='string'&&DECIMAL.test(v)&&/[1-9]/.test(v);
+    case 'revision':return Number.isSafeInteger(v)&&(v as number)>=1;
     case 'int':return Number.isSafeInteger(v)&&(v as number)>=0;
     case 'bool':return typeof v==='boolean';
     case 'uuid[]':return Array.isArray(v)&&v.length<=200&&v.every(isUuid)&&new Set(v).size===v.length;

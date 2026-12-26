@@ -18,7 +18,14 @@ export const validSpoiledLines=(value:unknown,uuid:Is):boolean=>rows(value,0,'it
 const made={work_order_id:'uuid',output_lines:'made_lines',waste_lines:'spoiled_lines',actual_at:'instant',sheet_id:'uuid'} as const;
 const undo={yield_id:'uuid',reason:'text',sheet_id:'uuid'} as const;
 
+const recipe={business_id:'uuid',output_item_id:'uuid',revision:'revision',input_lines:'issue_lines',planned_yield:'quantity',effective_from:'instant'} as const;
+
 export const PRODUCTION_OPS = {
+  // C-211 (178): what one batch of a good is made of. Asked for at the tenant root, approved by other people, then published by the person who asked, with the
+  // approval; the two send the same fields. A line has the fields of an issue: it names goods, never stock. A routing has no record yet and is not offered.
+  recipes:R({business_id:'uuid?',item_id:'uuid?'}),
+  request_recipe:{...C('PublishRecipeBOM',{...recipe,reason:'text',valid_until:'instant'}),requiresReads:['recipes']},
+  publish_recipe:{...C('PublishRecipeBOM',{...recipe,review_id:'uuid'}),requiresReads:['recipes']},
   // PB2 (200, 201, 203; read 211): an order to make goods. It is released, its materials leave the shelf and may come back, what came out is written down. Where the recipe was
   // not followed or goods were spoiled, another person agrees to exactly that yield first; a yield is taken back and an order is cancelled only with another person as well.
   // The numbers of the lines are made in the adapter and the amount of an approval comes from the books: nobody types them.
