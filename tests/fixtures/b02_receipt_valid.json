@@ -1822,7 +1822,8 @@
    "200_b05_mfg_undo.sql",
    "201_b04_eng_account_names.sql",
    "202_b04_eng_approver_current.sql",
-   "203_b04_eng_before_count.sql"
+   "203_b04_eng_before_count.sql",
+   "204_b04_eng_chart_paper.sql"
   ],
   "violations": [],
   "changed": {
@@ -2375,6 +2376,9 @@
    ],
    "203_b04_eng_before_count.sql": [
     "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)"
+   ],
+   "204_b04_eng_chart_paper.sql": [
+    "pol.typed_definition_admission(p_family text)"
    ]
   }
  },
@@ -11568,6 +11572,25 @@
    "BC-08": "PASS",
    "BC-09": "PASS",
    "BC-10": "NOT_RUN"
+  },
+  "b04_cp_postgres": "pass",
+  "b04_cp_not_run": {
+   "CP-09": [
+    "K-196 (control): one independent reviewer by default for these three, C10-ENGINE",
+    "b04_register_chart_definition on the console with api.chart_definitions, C10-CONNECT, and its page, C10-SCREENS (H-21.32)",
+    "the names come through SetAccountName (201) once the accounts are published"
+   ]
+  },
+  "b04_cp_cases": {
+   "CP-01": "PASS",
+   "CP-02": "PASS",
+   "CP-03": "PASS",
+   "CP-04": "PASS",
+   "CP-05": "PASS",
+   "CP-06": "PASS",
+   "CP-07": "PASS",
+   "CP-08": "PASS",
+   "CP-09": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
