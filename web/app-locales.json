@@ -13067,6 +13067,7 @@
   "ap.slip.out": {"type": "label", "terms": [], "EN": "Take out", "BN": "ভুল হলে বাদ দিন", "ENG_BNG": "ভুল হলে বাদ দিন"},
   "ap.slip.do": {"type": "label", "terms": [], "EN": "Take out this slip", "BN": "এই রসিদ বাদ দিন", "ENG_BNG": "এই slip বাদ দিন"},
   "ap.slip.why": {"type": "label", "terms": [], "EN": "For a slip that was typed wrongly. No goods and no money move. It cannot be undone: type the right slip again, its number is free.", "BN": "ভুল লেখা রসিদের জন্য। এতে মাল বা টাকা নড়ে না। এটা আর ফেরানো যায় না: ঠিক রসিদ নতুন করে তুলুন, নম্বরটা আবার ব্যবহার করা যাবে।", "ENG_BNG": "ভুল লেখা slip-এর জন্য। এতে মাল বা টাকা নড়ে না। এটা আর ফেরানো যায় না: ঠিক slip নতুন করে তুলুন, number-টা আবার ব্যবহার করা যাবে।"},
+  "ap.slip.asked": {"type": "label", "terms": [], "EN": "Approval was asked for this purchase. When the slip goes, that request goes with it.", "BN": "এই কেনার অনুমোদন চাওয়া আছে। রসিদ বাদ দিলে সেই অনুরোধও বাতিল হবে।", "ENG_BNG": "এই কেনার approval চাওয়া আছে। Slip বাদ দিলে সেই request-ও বাতিল হবে।"},
   "ap.slip.done": {"type": "label", "terms": [], "EN": "The slip is taken out.", "BN": "রসিদ বাদ দেওয়া হয়েছে।", "ENG_BNG": "Slip বাদ দেওয়া হয়েছে।"},
   "ap.slip.gone": {"type": "label", "terms": [], "EN": "Slips taken out", "BN": "বাদ দেওয়া রসিদ", "ENG_BNG": "বাদ দেওয়া slip"},
   "ap.no.slipUsed": {"type": "label", "terms": [], "EN": "Goods were already bought with this slip, so it stays.", "BN": "এই রসিদে মাল কেনা হয়ে গেছে, তাই এটা থাকবে।", "ENG_BNG": "এই slip-এ মাল কেনা হয়ে গেছে, তাই এটা থাকবে।"},
