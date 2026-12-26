@@ -203,6 +203,9 @@ async function exercise(socketDir,database) {
     const subject=(await read('rev1','review_subject',{request_id},A.R)),named=k=>subject.names.find(x=>x.kind===k);
     assert.deepEqual([subject.document.current_expiry_date,subject.document.expiry_date,named('LOT').label,named('LOT').lot_code,named('LOT').expiry_date,named('DOCUMENT').paper_no],[day(30),day(3),MILK,'M-1',day(30),'LD-1']);
     for(const who of ['rev1','rev2'])assert.equal((await reviewBy(who,request_id)).status,200);
+    // K-195 (5): who approved may not approve any more, so it is asked for again. FIXTURE: the right is ended by hand, and put back
+    const votes=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const r=await tx`UPDATE iam.authority_grant SET revoked_at=${at} WHERE tenant_id=${A.T} AND action_key='ReviewAction' AND membership_id=${A.m.rev2}`;assert.ok(r.count>0);});
+    await votes(new Date());const gone=await mine(request_id);assert.deepEqual([gone.state,gone.review_id],['ASK_AGAIN',null]);await votes(null);
     const ready=await mine(request_id);assert.equal(ready.state,'APPROVED');assert.ok(ready.review_id);
     // a second request for the same lot, asked beside the first one
     await quiet(async()=>{assert.notEqual((await finish('head',ready.review_id,{expiry_date:day(4)})).status,200,'exactly what was approved');assert.notEqual((await finish('head',ready.review_id,{reason:'Synthetic: another'})).status,200);});

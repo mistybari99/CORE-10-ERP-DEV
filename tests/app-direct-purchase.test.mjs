@@ -266,6 +266,11 @@ async function exercise(socketDir,database) {
     await keep(0,'BULK',false);assert.deepEqual((await page()).lot_goods,[]);await wait(400);await keep(1,'LOT',true);await wait(600);
     await salesFixtures({...H,seedEvidence:makeFixtures(admin,P.maker).seedEvidence},'app-direct').timezone(A,'owner',{id:business,scope:businessScope,E:entity});
     const kept=[{business_id:business,item_id:milk,expiry_required:true}],day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+    // FIXTURE: another business keeps the same milk by lot and has no slip waiting: its goods are not in the list
+    await admin.begin(async tx=>{const b=randomUUID();await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.business SELECT (jsonb_populate_record(x,jsonb_build_object('id',${b}::text,'name','Synthetic other business','setup_key','synthetic-other'))).* FROM org.business x WHERE x.id=${business}`;
+      const r=await tx`INSERT INTO mdm.business_item_profile SELECT (jsonb_populate_record(x,jsonb_build_object('id',gen_random_uuid(),'command_receipt_id',gen_random_uuid(),'business_id',${b}::text))).* FROM mdm.business_item_profile x WHERE x.business_id=${business} AND x.item_id=${milk} RETURNING 1`;
+      assert.equal(r.length,2);assert.equal((await tx`SELECT tracking_mode m FROM api._stock_tracking(${A.T}::uuid,${b}::uuid,${milk}::uuid)`)[0].m,'LOT');});
     assert.deepEqual([(await page()).lot_goods,(await page('maker')).lot_goods,(await page('maker',businessScope)).lot_goods],[kept,kept,kept]);
     assert.deepEqual([(await page('shop',one.scope)).lot_goods,(await page('shop',one.scope)).slips.map(x=>[x.business_id,x.total])],[[],[[undefined,undefined]]],'a site asks for no purchase');
     const newSlip=async(slip_no,total)=>{const f={supplier_id:trader,slip_no,total},{intent_id}=await done('market','open_purchase_slip',{...f,expires_at:until()},one.scope);
