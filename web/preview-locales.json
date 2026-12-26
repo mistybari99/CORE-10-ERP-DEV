@@ -251,6 +251,8 @@
  "ws.op.cancel_work_order": {"BN":"অর্ডার বাতিল করুন","ENG_BNG":"Order cancel করুন","EN":"Cancel an order"},
  "ws.op.request_yield_reversal_approval": {"BN":"ভুল লেখা ফেরানোর অনুমোদন চান","ENG_BNG":"ভুল entry ফেরানোর approval চান","EN":"Ask to take a wrong entry back"},
  "ws.op.reverse_yield": {"BN":"ভুল লেখা ফিরিয়ে নিন","ENG_BNG":"ভুল entry ফিরিয়ে নিন","EN":"Take a wrong entry back"},
+ "ws.op.request_transform_approval": {"BN":"মাল বদলের অনুমোদন চান","ENG_BNG":"মাল change করার approval চান","EN":"Ask approval to change goods"},
+ "ws.op.transform_lot": {"BN":"মাল বদল করুন","ENG_BNG":"মাল change করুন","EN":"Change goods"},
  "ws.op.b04_approve_supplier_qualification": {"BN":"সরবরাহকারী অ্যাপ্রুভ","ENG_BNG":"Supplier Qualification Approve","EN":"Approve a supplier"},
  "ws.op.request_purchase_approval": {"BN":"ক্রয় আদেশের অনুমোদন চান","ENG_BNG":"Purchase order-এর approval চান","EN":"Ask to approve a purchase order"},
  "ws.op.b04_authorize_purchase": {"BN":"কেনা অ্যাপ্রুভ","ENG_BNG":"Purchase Authorize করা","EN":"Approve a purchase"},

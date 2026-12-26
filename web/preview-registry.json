@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"26fc826a5d25e40a5c8fef04e6b3b5960009300b2419a27c53ace41bbdd5c22d","operations":"71f0c2397b0faab223f8e0ba34c6ea1dfa51dda22d7fbc58b765361c5314884d"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"70aa7be3c3aa159e3ae27b3d9ea03d0aaa83dd65dbd4b50a5755d66081b02c28","operations":"362bcc71e58b43c398dafae1f23628d72b4aa68375e5264f768482a3b11c65e8"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},
@@ -39,7 +39,7 @@
   "ReleaseWorkOrder": {"fields":[["bom_version_id","uuid",1],["site_id","uuid",1],["planned_qty","string",1],["output_item_id","uuid",1],["planned_start","date-time",1]],"operations":["release_work_order"]},
   "ConsumeInputs": {"fields":[["work_order_id","uuid",1],["input_lines","array",1],["evidence_ids","array",1]],"operations":["consume_inputs"]},
   "RecordYield": {"fields":[["work_order_id","uuid",1],["output_lines","array",1],["waste_lines","array",1],["cost_evidence_ids","array",1],["final","boolean",1]],"operations":["record_yield","request_yield_approval"]},
-  "TransformLot": {"fields":[["method_version_id","uuid",1],["input_lines","array",1],["output_lines","array",1],["loss_lines","array",1],["cost_evidence_ids","array",1]],"operations":[]},
+  "TransformLot": {"fields":[["method_version_id","uuid",1],["input_lines","array",1],["output_lines","array",1],["loss_lines","array",1],["cost_evidence_ids","array",1]],"operations":["request_transform_approval","transform_lot"]},
   "CompleteTrial": {"fields":[["trial_id","uuid",1],["actual_lot_ids","array",1],["test_evidence_ids","array",1],["cost_evidence_ids","array",1],["decision","choice",1]],"operations":[]},
   "CommitOrder": {"fields":[["customer_id","uuid",1],["price_version_id","uuid",1],["order_lines","array",1],["currency","string",1],["channel","string",1],["delivery_method","string",1],["external_order_id","string",3],["subscription_id","uuid",3],["external_namespace_key","string",3],["accepted_quote_id","uuid",3],["accepted_quote_revision","integer",3],["quote_acceptance_evidence_id","uuid",3],["discount_review_id","uuid",3],["cash_shift_id","uuid",3]],"operations":["commit_order"]},
   "ApprovePrice": {"fields":[["scope_id","uuid",1],["price_rule_id","uuid",1],["effective_from","date-time",1],["proof_id","uuid",1]],"operations":["approve_price"]},
@@ -458,6 +458,8 @@
   "cancel_work_order": {"action":"CancelWorkOrder","fields":[["work_order_id","uuid",0],["reason","text",0],["review_id","uuid",0]]},
   "request_yield_reversal_approval": {"action":"ReverseYield","fields":[["yield_id","uuid",0],["reason","text",0],["sheet_id","uuid",0],["valid_until","instant",0]]},
   "reverse_yield": {"action":"ReverseYield","fields":[["yield_id","uuid",0],["reason","text",0],["sheet_id","uuid",0]]},
+  "request_transform_approval": {"action":"TransformLot","fields":[["method_version_id","uuid",0],["input_lines","use_lines",0],["output_lines","made_lines",0],["loss_lines","spoiled_lines",0],["actual_at","instant",0],["sheet_id","uuid",0],["valid_until","instant",0]]},
+  "transform_lot": {"action":"TransformLot","fields":[["method_version_id","uuid",0],["input_lines","use_lines",0],["output_lines","made_lines",0],["loss_lines","spoiled_lines",0],["actual_at","instant",0],["sheet_id","uuid",0]]},
   "b04_approve_supplier_qualification": {"action":"ApproveSupplierQualification","fields":[]},
   "request_purchase_approval": {"action":"AuthorizePurchase","fields":[["entity_id","uuid",0],["supplier_id","uuid",0],["currency","key",0],["approved_limit","decimal",0],["lines","order_lines",0],["valid_until","instant",0]]},
   "b04_authorize_purchase": {"action":"AuthorizePurchase","fields":[["entity_id","uuid",0],["supplier_id","uuid",0],["currency","key",0],["approved_limit","decimal",0],["lines","order_lines",0]]},

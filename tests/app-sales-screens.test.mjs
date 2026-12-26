@@ -367,6 +367,14 @@ async function start(words) {
     async()=>{ await tap('ap.report.daily_sales'); await sees('ap.sale.cost'); await says('৳১৪'); await says(w('ap.sale.takenBack')+' ৳২৪'); await says(w('ap.sale.did.GIVEN')+' ৳৯'); await says(w('ap.sale.waste')+' ৳১.২৫'); for (const [k,n] of [['ADVANCE','৭'],['ADVANCE_BACK','২'],['FROM_ADVANCE','৫']]) await says(w('ap.sale.kind.'+k)+' ৳'+n); return 'days'; },
     async()=>{ await tap('ap.report.below_cost'); await says(w('ap.sale.loss')+' ৳২.৫'); await says(w('ap.sale.soldFor')+' ৳৮'); await says('BK-১'); same(root.querySelector('.ap-report a[href*="/f/sale/"]').getAttribute('href').includes(SALE(1)),true); return 'below-cost'; },
     async()=>{ await go(b+'/money/B40'); await says('৳২৪'); root.querySelector('a[href*="/f/sale/"]').click(); await sees('ap.sale.got'); await says('BK-১'); await sees('ap.sale.nothingOwed'); return 'voucher'; },
+    // Only what this person may ask for is offered: some of the goods, not the whole sale; and without either right the page says whom to ask. The right counts in the workspace and in the shop.
+    async()=>{ const mine=answers.my_authority, seen=[]; let has=(action,scope)=>action==='AcceptReturn';
+      answers.my_authority=(input,scope_id)=>{ seen.push(scope_id); return {rows:input.actions.map(action_key=>({action_key,allowed:has(action_key,scope_id),fact:'ROOT_ALLOW_FACT',valid_to:null}))}; };
+      const again=async()=>{ await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(1)); await sees('ap.sale.got'); };
+      await again(); await until(()=>named('ap.sale.partBack'),'some of it'); if (named('ap.sale.takeBack') || text().includes(w('ap.sale.askReturn'))) throw Error('it would be refused'); same(seen.sort(),[T,SS].sort());
+      has=(action,scope)=>scope===T; await again(); await sees('ap.sale.askReturn'); if (named('ap.sale.takeBack') || named('ap.sale.partBack')) throw Error('not in the shop');
+      window.mine=mine; return 'voucher-ask'; },
+    async()=>{ answers.my_authority=window.mine; await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(1)); await until(()=>named('ap.sale.takeBack') && named('ap.sale.partBack'),'both'); if (text().includes(w('ap.sale.askReturn'))) throw Error('it may'); },
     // The whole sale comes back: a reason, the approval of another person, the goods, and then the money out of the person's own drawer.
     async()=>{ await tap('ap.sale.takeBack'); await sees('ap.sale.takeBackWhy'); await tap('ap.desk.ask'); await sees('ap.sale.reasonRule'); same(count('request_sale_return_approval'),0); await fill('reason',' Synthetic wrong cake '); return 'return-form'; },
     async()=>{ await tap('ap.desk.ask'); await sees('ap.desk.asked.SUBMITTED'); const {input,scope_id}=last('request_sale_return_approval'); same([input.order_id,input.reason,scope_id],[SALE(1),'Synthetic wrong cake',T]);
@@ -422,6 +430,15 @@ async function start(words) {
     async()=>{ const d=world.drawers; await go(b+'/sales/B31'); await go(s+'/sales/S12/f/b04_record_cash_tender/'+SALE(6)); await sees('ap.sale.take'); hides('ap.sale.advance'); world.drawers=[]; await go(b+'/sales/B31'); await go(s+'/sales/S12/f/b04_record_cash_tender/'+SALE(7)); await sees('ap.sale.noDrawer'); await until(()=>text().includes(w('ap.sale.useAdvance',{n:'৳৩'})),'use'); world.drawers=d; return 'use-ask'; },
     async()=>{ world.refuse.use_customer_advance=[409,'conflict','customer_advance_used_up']; await tap2('ap.sale.useAdvance',{n:'৳৩'}); await sees('ap.sale.no.advance'); await tap2('ap.sale.useAdvance',{n:'৳৩'}); await sees('ap.sale.paid',{code:'BK-৭'}); await sees('ap.sale.kind.FROM_ADVANCE');
       same([last('use_customer_advance').input,last('use_customer_advance').scope_id],[{open_item_id:OWES(7),tender_id:CASH(1),amount:'3',currency:'BDT'},SS]); return 'use-done'; },
+    // Nobody with a name is on the list: no form that cannot be filled in. Whoever may add a customer is led there, anybody else is told whom to ask; looking again is enough.
+    async()=>{ const now=answers.sales_counter, mine=answers.my_authority; answers.sales_counter=input=>{ const x=now(input); x.customers=[{id:WALK,label:people[WALK],credit:false}]; x.customers_more=0; return x; };
+      await go(b+'/sales/B31'); await go(s+'/sales/S12/f/b04_record_cash_tender'); await tap('ap.sale.leave'); await sees('ap.sale.needName'); await sees('ap.sale.addCustomer');
+      if (root.querySelector('#customer,#amount') || named('ap.sale.take')) throw Error('a form nobody can fill in');
+      if (text().includes(w('ap.sale.noCustomer'))) throw Error('the customer of the nameless sales does not help here');
+      same([...root.querySelectorAll('.ap-desk a')].map(x=>x.getAttribute('href')),[b+'/parties/B10/f/register_party']); window.none={now,mine}; return 'leave-nobody'; },
+    async()=>{ answers.my_authority=input=>({rows:input.actions.map(action_key=>({action_key,allowed:action_key!=='RegisterParty',fact:'NO_CURRENT_GRANT',valid_to:null}))});
+      await tap('ap.back'); await tap('ap.sale.leave'); await sees('ap.sale.askCustomer'); if (root.querySelector('.ap-desk a')) throw Error('a way that is closed');
+      answers.sales_counter=window.none.now; answers.my_authority=window.none.mine; await tap('ap.again'); await sees('ap.sale.keepWhy'); if (!root.querySelector('#customer')) throw Error('no list'); await tap('ap.back'); return 'leave-again'; },
     // Money before any sale needs a name and an amount.
     async()=>{ await go(b+'/sales/B31'); await go(s+'/sales/S12/f/b04_record_cash_tender'); await tap('ap.sale.leave'); await tap('ap.sale.take'); await sees('ap.sale.whoRule'); await fill('customer',RAHIM); await fill('amount','০'); await tap('ap.sale.take'); await sees('ap.sale.amountRule'); await fill('amount','২০'); return 'leave-form'; },
     async()=>{ await tap('ap.sale.take'); await sees('ap.sale.kept',{name:'Rahim_২'}); same(last('b04_record_cash_tender').input,{cash_shift_id:TILL,party_id:RAHIM,amount:'20',currency:'BDT',advance_amount:'20'}); await sees('ap.sale.advances',{n:'২'}); return 'leave-done'; },

@@ -65,6 +65,10 @@ START=r"""async ([catalog,lang])=>{
     N(WO,'WORK_ORDER','12',{site_label:'Factory',item_label:'Milk cake',planned:'20',unit:'kg',state:'IN_PROGRESS',materials:[{item_id:FLOUR,item_label:'T20 flour',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'12',used_qty:'13.5'},{item_id:SUGAR,item_label:'Sugar',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'3',used_qty:'0'}]}),
     N(MADE,'YIELD','12',{site_label:'Factory',item_label:'Milk cake',made:'18',spoiled:'0',unit:'kg',made_at:at,sheet_no:'Y-1'}));
   window.madeLess=()=>{ asked[15]=['RecordYield','3105','BDT',{work_order_id:WO,waste_lines:[{line_key:'2',item_id:CAKE,uom_id:KG,qty:'1.5'}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'18',location_id:PLACE,lot_code:'MC-7',expiry_date:'2027-01-05'}],cost_evidence_ids:[SHEET],final:true,actual_at:at}]; };
+  // goods that became other goods without a recipe, in the order the database keeps the parts
+  const RULE='eeeeee14-1111-4111-8111-111111111111';
+  names.push(N(RULE,'METHOD','TransformLot/1'));
+  window.becameOther=()=>{ asked[15]=['TransformLot','640','BDT',{actual_at:at,loss_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'0.5'}],input_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'8',location_id:PLACE}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'7.5',location_id:PLACE,lot_code:'MC-8',expiry_date:'2027-01-06'}],cost_evidence_ids:[SHEET],method_version_id:RULE}]; };
   window.madeWrong=()=>{ asked[15]=['ReverseYield','3105','BDT',{yield_id:MADE,reason:'Written twice',evidence_id:SHEET}]; };
   // what was counted too much or too little in a drawer: which drawer, which count and how much. A drawer that still runs says only how much
   const TILL='eeeeeee0-1111-4111-8111-111111111111', KEEPER='eeeeeeee-2222-4222-8222-222222222222';
@@ -232,6 +236,15 @@ with sync_playwright() as engine:
         for text in (w('ap.make.whichMade'),w('ap.make.no').replace('{n}',d('12')),'Milk cake',w('ap.make.goodQty')+' '+d('18'),'Written twice'): expect(paper).to_contain_text(text)
         assert w('ap.make.badQty') not in paper.inner_text(),'nothing was spoiled'
         expect(paper.locator('[role=note]')).to_have_count(0)
+        # Goods that became other goods: in, out, lost, in this order. No recipe answers for it, so whoever agrees is told to look.
+        page.evaluate('becameOther()'); show(1); show(15)
+        expect(paper.locator('h3')).to_have_text([w('ap.change.in'),w('ap.change.out'),w('ap.change.lost')])
+        for n,texts in enumerate([(d('T20 flour'),d('8'),d('North WH-1')),('Milk cake',d('7.5'),w('ap.make.lot'),d('MC-8'),w('ap.make.expiry')),(d('T20 flour'),d('0.5'))]):
+            for text in texts: expect(paper.locator('ul').nth(n)).to_contain_text(text)
+        for text in (w('ap.change.when'),w('ap.method.rule'),w('ap.method.change'),w('ap.change.askedWhy'),d('640')): expect(paper).to_contain_text(text)
+        for word in ('TransformLot',w('ap.make.goodQty'),w('ap.make.madeAt'),w('ap.desk.ordered')+' '+d('7.5')): assert word not in paper.inner_text(),word
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('became')
         # A drawer that was counted differently: the approver reads which one, what was counted, what it should have been and which way it differs.
         page.evaluate("countedOff(true)")
         show(1); show(15)
