@@ -897,12 +897,12 @@ export function deskPage(ctx) {
     catch (error) {
       const reply=error?.reply, failure=error?.failure;
       if (reply || error?.sent) {
-        state.error={word:error.word ?? (!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.denied'
+        state.error={word:error.word ?? (!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.desk.noRight'
           : reply.body?.reason ? refusalText(reply.body.reason,has) : 'ap.no.other'),
           ref:reply && ['HTTP '+reply.status,reply.body?.code,reply.body?.reason].filter(Boolean).join(' · '),reason:reply?.body?.reason};
         if (reply && reply.status<500) state.once={};   // refused: nothing was written, so the next try takes a new time
       } else {
-        state.error={word:[401,403].includes(failure?.failed) ? 'ap.denied' : failure?.reason ? refusalText(failure.reason,has) : 'ws.err.unavailable',
+        state.error={word:failure?.failed===403 ? 'ap.desk.noRight' : failure?.failed===401 ? 'ap.denied' : failure?.reason ? refusalText(failure.reason,has) : 'ws.err.unavailable',
           ref:failure && ['HTTP '+failure.failed,failure.code,failure.reason].filter(Boolean).join(' · '),read:true};
       }
     }

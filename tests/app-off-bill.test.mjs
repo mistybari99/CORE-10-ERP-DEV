@@ -138,6 +138,10 @@ def journey(browser,info,server):
     other=person(info['readers']['buyer']); other.goto(base+'/f/paid_bills')
     expect(other.locator('#app')).to_contain_text(w('ap.off.who')); expect(other.locator('#app')).to_contain_text('Synthetic flour'); expect(other.locator('.ap-cards .ap-order')).to_have_count(0)
     other.context.close()
+    # Someone without the right who has only the address is told that, and who can give it.
+    other=person(info['readers']['rev2']); other.goto(base+'/f/paid_bills')
+    expect(other.locator('#app')).to_contain_text(w('ap.desk.noRight')); expect(other.locator('#app')).not_to_contain_text('Synthetic flour')
+    shot('no-right',other); other.context.close()
     for step in ('list','ask'):
         if step=='ask': card('Synthetic flour').click(); expect(page.locator('#reason')).to_be_visible()
         for language in ('BN','ENG_BNG','EN'):

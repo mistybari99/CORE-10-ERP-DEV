@@ -1195,5 +1195,6 @@ export default {
 "ap.no.offChanged":["অনুমোদন চাওয়ার পরে অগ্রিমের হিসাব বদলেছে। আবার অনুমোদন চান।","Approval চাওয়ার পরে advance-এর account বদলেছে। আবার approval চান।","The account for money paid in advance was changed after this was asked. Ask again."],
 "ap.no.offHeld":["এই পেমেন্ট এখান থেকে বিলের বাইরে তোলা যায় না।","এই payment এখান থেকে bill-এর বাইরে তোলা যায় না।","This payment cannot be taken off its bill here."],
 "ap.off.all":["সব সরবরাহকারী","সব supplier","All suppliers"],
-"ap.desk.hasAhead":["এই সরবরাহকারীর কাছে অগ্রিম {amount} জমা আছে।","এই supplier-এর কাছে advance {amount} জমা আছে।","This supplier already holds {amount} paid ahead.",{"params":{"amount":"text"}}]
+"ap.desk.hasAhead":["এই সরবরাহকারীর কাছে অগ্রিম {amount} জমা আছে।","এই supplier-এর কাছে advance {amount} জমা আছে।","This supplier already holds {amount} paid ahead.",{"params":{"amount":"text"}}],
+"ap.desk.noRight":["এই কাজের অধিকার এখন আপনার নেই। মালিক সেটা দিতে পারেন।","এই কাজের right এখন আপনার নেই। Owner সেটা দিতে পারেন।","You do not have the right for this work now. The owner can give it."]
 };
