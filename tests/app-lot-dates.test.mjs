@@ -191,6 +191,7 @@ with sync_playwright() as p:
     says('ap.desk.saveReceipt')
     expect(app).to_contain_text(bn('M-3'))
     look('receipt-review')
+    assert page.evaluate("[...document.querySelectorAll('.ap-buy-summary strong')].every(e=>e.getClientRects().length===1)")      # the name stays on one line on a phone
     tap('ap.desk.saveReceipt')
     says('ap.desk.receiptPart')
     lines=sent('b04_record_receipt_evidence')[-1]['input']['receipt_lines']

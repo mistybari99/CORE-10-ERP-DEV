@@ -66,7 +66,7 @@ SCRIPT=r"""async(before)=>{
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>({...x,...(root?{total,currency}:{}),can_withdraw:!!world.mayOut?.includes(x.site_id)})),
         withdrawn:(world.gone??[]).filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
-        more_slips:!!world.many,suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
+        more_slips:!!world.many,...(world.kept ? {goods:world.kept} : {}),suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED','ASK_AGAIN'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
@@ -437,6 +437,71 @@ with sync_playwright() as p:
     expect(page.locator('.ap-more li')).to_have_count(1)
     expect(page.locator('.ap-more li')).to_contain_text('M-১৮')
     assert w('ap.desk.newestOnly') not in page.inner_text('#app')
+    # Goods kept by lot are bought with the number on the pack, and with its date where the item asks for one. That is part of what the others agree to.
+    page.evaluate("Object.assign(world,{ask:null,bought:false,state:'SUBMITTED',refuse:null,twoStores:false,kept:[{item_id:ids.SUGAR,by_lot:true,expiry_required:true},{item_id:ids.FLOUR,by_lot:false,expiry_required:false}],slips:["+slip('M-40','S','SLIP')+"]})")
+    page.goto(root+'/buying/B17')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
+    page.locator('.ap-order').click()
+    page.locator('#line-0-item').select_option(ids['FLOUR'])
+    expect(page.locator('#line-0-lot')).to_have_count(0)
+    page.locator('#line-0-item').select_option(ids['SUGAR'])
+    page.locator('#line-0-qty').fill('2')
+    page.locator('#line-0-price').fill('30')
+    asked=len(sent('request_direct_purchase_approval'))
+    tap('ap.desk.ask')
+    warns('ap.make.lotRule')
+    page.locator('#line-0-lot').fill('S-৭')
+    assert w('ap.lot.mayBlank') not in page.inner_text('#app')
+    tap('ap.desk.ask')
+    warns('ap.make.expiryRule')
+    page.locator('#line-0-expiry').fill('2027-03-31')
+    # Another pack of the same goods is another line. One that needs no date may go without.
+    tap('ap.addItem')
+    page.locator('#line-1-item').select_option(ids['SUGAR'])
+    page.locator('#line-1-qty').fill('1')
+    page.locator('#line-1-price').fill('30')
+    page.locator('#line-1-lot').fill('S-8')
+    tap('ap.desk.ask')
+    warns('ap.make.expiryRule')
+    assert len(sent('request_direct_purchase_approval'))==asked
+    page.evaluate('world.kept[0].expiry_required=false')
+    page.locator('#line-1-expiry').fill('2027-04-30')
+    tap('ap.addItem'); page.locator('#line-2-item').select_option(ids['SUGAR']); says('ap.lot.mayBlank')
+    page.get_by_role('button',name=w('ap.removeItem'),exact=True).last.click()
+    look('lots')
+    # Another item takes the number of the pack with it.
+    page.locator('#line-1-item').select_option(ids['FLOUR'])
+    page.locator('#line-1-item').select_option(ids['SUGAR'])
+    expect(page.locator('#line-1-lot')).to_have_value('')
+    expect(page.locator('#line-1-expiry')).to_have_value('')
+    page.locator('#line-1-lot').fill('S-8')
+    page.evaluate("world.refuse='receipt_lot_expired'")
+    page.locator('#line-1-expiry').fill('2020-01-01')
+    tap('ap.desk.ask')
+    warns('ap.no.lotExpired')
+    page.evaluate('world.refuse=null')
+    page.locator('#line-1-expiry').fill('2027-04-30')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    line=dict(item_id=ids['SUGAR'],uom_id=ids['KG'],unit_price='30',location_id=ids['SHELF'])
+    lots=[dict(line,line_key='1',qty='2',lot_code='S-7',expiry_date='2027-03-31'),dict(line,line_key='2',qty='1',lot_code='S-8',expiry_date='2027-04-30')]
+    assert sent('request_direct_purchase_approval')[-1]['input']['lines']==lots,sent('request_direct_purchase_approval')[-1]
+    for text in ('S-৭','৩১ মার্চ, ২০২৭','S-৮'): expect(page.locator('.ap-desk')).to_contain_text(text)
+    look('lotsasked')
+    assert page.evaluate("[...document.querySelectorAll('.ap-buy-summary strong')].every(e=>e.getClientRects().length===1)")      # the name of the goods stays on one line on a phone
+    tap('ap.buy.change')
+    expect(page.locator('#line-0-lot')).to_have_value('S-7')
+    expect(page.locator('#line-1-expiry')).to_have_value('2027-04-30')
+    page.locator('#line-1-expiry').fill('')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    del lots[1]['expiry_date']
+    assert sent('request_direct_purchase_approval')[-1]['input']['lines']==lots,sent('request_direct_purchase_approval')[-1]
+    page.evaluate("Object.assign(world,{ask:null,kept:null,twoStores:true})")
+    page.goto(root+'/s/'+ids['S']+'/stock/S07')
+    reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
     # The server lists the newest slips only: the page says that there are more.
     page.evaluate('world.many=true')
     reopen()

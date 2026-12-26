@@ -1252,14 +1252,17 @@ export function deskPage(ctx) {
     }
     return true;
   };
+  // Goods kept by lot come in with the number on the pack, and with its date where the item asks for one. The server says which goods these are.
+  const lotFields=(good,x,id)=>good?.by_lot!==true ? null : [field(id+'lot',t('ap.make.lot'),el('input',{id:id+'lot',type:'text',maxlength:160,autocomplete:'off',value:x.lot ?? '',oninput:e=>{ x.lot=latinDigits(e.target.value.trim()); }}),t('ap.make.lotHint')),
+    field(id+'expiry',t('ap.make.expiry'),el('input',{id:id+'expiry',type:'date',value:x.expiry ?? '',oninput:e=>{ x.expiry=e.target.value; }}),good.expiry_required===true ? null : t('ap.lot.mayBlank'))];
   const lineSummary=(lines,currency,more=()=>'')=>lines.map((x,i)=>{
     const g=state.goods?.find(g=>g.id===x.item_id);
     return el('div',{className:'ap-buy-summary'},el('strong',{text:num(i+1)+' · '+displayName(g?.label)}),
-      el('span',{text:[digits(x.qty)+' '+unitName(g && unitsOf(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,currency),more(x)].filter(Boolean).join(' · ')}));
+      el('span',{text:digits(x.qty)+' '+unitName(g && unitsOf(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,currency)}),more(x) ? el('small',{text:more(x)}) : null);
   });
   const lineFields=(lines,currency,reckon,more=()=>null)=>[...lines.map((x,i)=>{
     const g=state.goods.find(g=>g.id===x.item), id='line-'+i+'-';
-    const pick=select(id+'item',state.goods.map(g=>[g.id,displayName(g.label)]),x.item,value=>{ x.item=value; x.unit=state.goods.find(g=>g.id===value)?.base_uom_id; draw(); });
+    const pick=select(id+'item',state.goods.map(g=>[g.id,displayName(g.label)]),x.item,value=>{ x.item=value; x.unit=state.goods.find(g=>g.id===value)?.base_uom_id; delete x.lot; delete x.expiry; draw(); });
     const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
     return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
       field(id+'item',t('ws.field.item_id'),pick),g ? null : productFinder(ctx,pick,qty),
@@ -1456,7 +1459,7 @@ export function deskPage(ctx) {
         });
         return wrap(...head,el('section',{className:'ap-card'},facts([['ap.desk.note',code(notes.find(x=>x.note_id===draft.note)?.note_no ?? draft.noteNo)],['ap.desk.arrived',stamp(input.actual_at)+' · '+t('ap.dhaka')]]),
           input.receipt_lines.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:displayName(byLine(x.po_line_id).item_label)}),
-            el('span',{text:[digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit),t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code),lotText(x)].filter(Boolean).join(' · ')})))),
+            el('span',{text:digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit)}),el('small',{text:[t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code),lotText(x)].filter(Boolean).join(' · ')})))),
           draft.above ? el('section',{className:'ap-card'},el('strong',{text:t(draft.counted ? 'ap.desk.countedTitle' : 'ap.desk.aboveTitle')}),
             draft.counted ? el('p',{text:t('ap.desk.countedWhy')}) : null,
             on('request_receipt_approval') && !draft.asked ? [until(),submit('ap.desk.ask',()=>{
@@ -1495,8 +1498,7 @@ export function deskPage(ctx) {
             field(id+'qty',t('ap.desk.gotNow')+' · '+unitName(line.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
             field(id+'condition',t('ap.desk.conditionTitle'),el('select',{id:id+'condition',onchange:e=>{ x.condition=e.target.value; }},CONDITIONS.map(c=>el('option',{value:c,text:t('ap.desk.condition.'+c),selected:x.condition===c})))),
             field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; })),
-            line.by_lot===true ? [field(id+'lot',t('ap.make.lot'),el('input',{id:id+'lot',type:'text',maxlength:160,autocomplete:'off',value:x.lot ?? '',oninput:e=>{ x.lot=latinDigits(e.target.value.trim()); }}),t('ap.make.lotHint')),
-              field(id+'expiry',t('ap.make.expiry'),el('input',{id:id+'expiry',type:'date',value:x.expiry ?? '',oninput:e=>{ x.expiry=e.target.value; }}),line.expiry_required===true ? null : t('ap.lot.mayBlank'))] : null,
+            lotFields(line,x,id),
             button(line.by_lot===true ? 'ap.lot.another' : 'ap.desk.split',()=>{ draft.lines.splice(i+1,0,{...x,qty:'',...(line.by_lot===true ? {lot:'',expiry:''} : {condition:'DAMAGED'})}); draw(); }));
         }),
         submit('ap.desk.reviewReceipt',()=>{ const input=build(); if (input) { state.review=input; state.error=null; draw(); } }),back);
@@ -1954,7 +1956,7 @@ export function deskPage(ctx) {
 
       // Asked for: exactly this purchase, to the second, is recorded once another person has agreed.
       if (draft.asked) return wrap(el('div',{className:'ap-card'},facts([...slipFacts(draft.about),['ap.desk.boughtAt',stamp(draft.asked.bought_at)+' · '+t('ap.dhaka')]]),
-          lineSummary(draft.asked.lines,draft.about.currency,x=>placeName(x.location_id))),
+          lineSummary(draft.asked.lines,draft.about.currency,x=>[lotText(x),placeName(x.location_id)].filter(Boolean).join(' · '))),
         waiting(state.request,[checkAsked(),submit('ap.desk.savePurchase',()=>void work(async()=>{
           // The purchase also puts the goods into the store of that site, so it needs the right to receive goods there. The approval stays.
           try { state.done=await send('b04_record_direct_purchase',draft.asked); }
@@ -1963,7 +1965,7 @@ export function deskPage(ctx) {
         }))]),
         theirs() ? null : button('ap.buy.change',()=>{
           const {slip_id,bought_at,lines}=draft.asked;
-          state.draft={slip:slip_id,bought:wall(Date.parse(bought_at)),boughtSet:true,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price,place:x.location_id}))};
+          state.draft={slip:slip_id,bought:wall(Date.parse(bought_at)),boughtSet:true,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price,place:x.location_id,lot:x.lot_code,expiry:x.expiry_date}))};
           Object.assign(state,{request:null,error:null});
           draw();
         }),back,el('small',{text:t('ap.desk.sameOrder')}));
@@ -1987,7 +1989,7 @@ export function deskPage(ctx) {
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
-        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}];
+        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}], byItem=x=>state.book.goods?.find(g=>g.item_id===x.item);
         const head=el('div',{className:'ap-card'},facts(slipFacts(slip)));
         if (!stores.length) return wrap(head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         if (!state.goods.length) return wrap(head,t('ap.desk.noGoods'),ctx.open({...r,hub:'ITEMS',screen:'B06',op:undefined},t('ap.screen.B06')),back);
@@ -2002,11 +2004,13 @@ export function deskPage(ctx) {
         const sum=el('strong',{className:'ap-desk-total','aria-live':'polite',text:sumText()});
         // Said before others are asked: what they agree to can only be recorded by somebody who may also receive goods there.
         return wrap(head,stores.some(x=>x.can_receive===false) ? el('p',{className:'ap-note',text:t('ap.desk.marketWho')}) : null,field('bought',t('ap.desk.boughtAt')+' · '+t('ap.dhaka'),moment('bought',0)),
-          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>stores.length===1 ? null
-            : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))),
+          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>[lotFields(byItem(x),x,id),stores.length===1 ? null
+            : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))].flat()),
           sum,until(),
           submit('ap.desk.ask',()=>{
             if (!linesFit(lines)) return;
+            if (lines.some(x=>byItem(x)?.by_lot===true && !LOT_CODE.test(x.lot ?? ''))) return say('ap.make.lotRule');
+            if (lines.some(x=>byItem(x)?.expiry_required===true && !x.expiry)) return say('ap.make.expiryRule');
             if (lines.some(x=>!x.place)) return say('ap.desk.storeRule');
             const total=linesTotal(lines);
             if (!total) return say('ap.no.rounding');
@@ -2015,7 +2019,7 @@ export function deskPage(ctx) {
             const at=draft.boughtSet ? instantOf('bought') : new Date(clock()-2000).toISOString();
             if (!at || Date.parse(at)>clock()) return say('ap.no.future');
             if (!later('until')) return say('ap.desk.untilRule');
-            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place}));
+            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place,...(byItem(lines[i])?.by_lot===true ? {lot_code:lines[i].lot,...(lines[i].expiry ? {expiry_date:lines[i].expiry} : {})} : {})}));
             const body=once(JSON.stringify([slip.slip_id,goods,draft.boughtSet && at,later('until')]),()=>({supplier_id:slip.supplier_id,slip_id:slip.slip_id,bought_at:at,lines:goods,valid_until:later('until')}));
             void work(async()=>{
               const receipt=await send('request_direct_purchase_approval',body), {valid_until,...asked}=body;
