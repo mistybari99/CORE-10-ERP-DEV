@@ -34,6 +34,11 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   commit_order:'CommitOrder',request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund',use_customer_advance:'AllocateOpenItem',request_advance_refund_approval:'RecordVerifiedRefund',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',set_sales_settings:'SetSalesSettings',open_return_slip:'OpenEvidenceIntent',register_return_slip:'RegisterSaleReturnEvidence',open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',open_handover_sheet:'OpenEvidenceIntent',register_handover_sheet:'RegisterCashCountEvidence',b04_record_cash_handover:'RecordCashHandover',
   open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',request_operating_expense_approval:'RecordOperatingExpense',
   b04_record_operating_expense:'RecordOperatingExpense',
+  open_bank_return_advice:'OpenEvidenceIntent',register_bank_return_advice:'RegisterBankPaymentEvidence',
+  request_expense_move_approval:'ReclassifyOperatingExpense',b04_reclassify_operating_expense:'ReclassifyOperatingExpense',
+  set_account_name:'SetAccountName',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
+  request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',
+  request_cash_difference_approval:'ManageCashShift',b04_post_cash_difference:'ManageCashShift',
   request_expense_reversal_approval:'ReverseOperatingExpense',b04_reverse_operating_expense:'ReverseOperatingExpense',
   withdraw_purchase_slip:'WithdrawPurchaseSlip',set_business_option:'SetBusinessOption',request_business_option:'SetBusinessOption'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));

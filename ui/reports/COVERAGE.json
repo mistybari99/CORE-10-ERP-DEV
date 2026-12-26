@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "d6b80712f4deb1ec7d3bfafd4bdd6356a600dea9f33db31309a3c969e00e2f25",
- "inputs": 286,
- "app_places_sha256": "3154fbd3d5aa14d1004ba36160b9b4635ab64ab7cf24f687c56d56db1d196c41",
+ "source_sha256": "04aea54f2f315127a05962013aa0bc8759488adc07677c4a3861cbccf2accfe5",
+ "inputs": 295,
+ "app_places_sha256": "4b5000c0a0868ed19b11c818dcefc439265fa6c3856f5e797a97d34cda4e6d80",
  "viewports": [
   320,
   360,
@@ -21,9 +21,9 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 271,
-  "covered": 271,
-  "held": 85,
+  "ops": 277,
+  "covered": 277,
+  "held": 83,
   "gap_functions": 134
  },
  "ops": [
@@ -359,6 +359,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -531,6 +532,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py"
    ],
@@ -1318,6 +1320,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02c-postgres.mjs",
     "ui/tests/ui_b02c_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -1945,6 +1948,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
@@ -2240,6 +2244,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "tests/ui-workspace-client.test.mjs",
@@ -2619,6 +2624,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b03a_browser.py",
@@ -2664,6 +2670,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -3869,6 +3876,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02d-postgres.mjs",
     "ui/tests/ui-b02i-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
@@ -3976,6 +3984,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02d-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
@@ -4623,6 +4632,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4728,6 +4738,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4895,6 +4906,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
@@ -4974,6 +4986,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -5251,6 +5264,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b02f-postgres.mjs",
     "ui/tests/ui_b02f_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -6613,6 +6627,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6650,6 +6665,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6724,6 +6740,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -6761,6 +6778,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04s1_browser.py",
@@ -6848,6 +6866,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-slice1-screens.test.mjs"
    ],
    "screenshots": [],
@@ -8044,35 +8063,47 @@
    "covered": true
   },
   {
-   "op": "b04_confirm_receipt",
-   "route": "POST /api/v1/workspace/b04_confirm_receipt",
-   "kind": "command",
-   "outcome": "HELD",
-   "action": "ConfirmReceipt",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
-   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "op": "stock_transfers",
+   "route": "POST /api/v1/workspace/stock_transfers",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
    "screens": [
     {
-     "screen": "b04_transfer",
-     "as": "action"
+     "screen": "app:B23",
+     "as": "task"
+    },
+    {
+     "screen": "app:S08",
+     "as": "task"
     }
    ],
    "fields": [],
-   "database_function": null,
+   "database_function": "api.ui_stock_transfers",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.b04_confirm_receipt",
+     "message": "ap.read.stock_transfers",
      "all_profiles": true
     },
     {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ap.move.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.none",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.onWay",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "tests/app-transfer.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -8081,9 +8112,9 @@
    "op": "b04_dispatch_stock",
    "route": "POST /api/v1/workspace/b04_dispatch_stock",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "DispatchStock",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -8092,21 +8123,176 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.dispatch_stock",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_dispatch_stock",
      "all_profiles": true
-    },
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_confirm_receipt",
+   "route": "POST /api/v1/workspace/b04_confirm_receipt",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConfirmReceipt",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
     {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.confirm_receipt",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_confirm_receipt",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_transfer_settlement_approval",
+   "route": "POST /api/v1/workspace/request_transfer_settlement_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_transfer_settlement_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.became",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-transfer.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_settle_transfer",
+   "route": "POST /api/v1/workspace/b04_settle_transfer",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SettleTransfer",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.settle_transfer",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.b04_settle_transfer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.became",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.when",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.move.saveSettle",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/app-transfer.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -9963,6 +10149,72 @@
    "covered": true
   },
   {
+   "op": "shop_day",
+   "route": "POST /api/v1/workspace/shop_day",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    },
+    {
+     "screen": "app:B43",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_shop_day",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.shop_day",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.open",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.drawers",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.stock",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.close.left",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.counted",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.received",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "commit_order",
    "route": "POST /api/v1/workspace/commit_order",
    "kind": "command",
@@ -10861,6 +11113,10 @@
     },
     {
      "message": "ap.sale.cost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.costBack",
      "all_profiles": true
     }
    ],
@@ -12062,6 +12318,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.cost.returnPaper",
+     "all_profiles": true
+    },
+    {
      "message": "ws.field.reason",
      "all_profiles": true
     },
@@ -12117,6 +12377,10 @@
     },
     {
      "message": "ap.cost.backTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.returnPaper",
      "all_profiles": true
     },
     {
@@ -12384,6 +12648,159 @@
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_cash_difference_approval",
+   "route": "POST /api/v1/workspace/request_cash_difference_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_cash_difference_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.title",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.why",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.OPENING",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.otherDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.openedAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.did.OFF_ASKED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_post_cash_difference",
+   "route": "POST /api/v1/workspace/b04_post_cash_difference",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ManageCashShift",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.manage_cash_shift",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.b04_post_cash_difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.title",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.OPENING",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.otherDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.openedAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.difference",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.off.now",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.did.OFF_POSTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -13591,14 +14008,6 @@
    "migration": "088_b04_inv_stock_core.sql"
   },
   {
-   "function": "api.confirm_receipt",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
-   "function": "api.dispatch_stock",
-   "migration": "089_b04_inv_transfer_count.sql"
-  },
-  {
    "function": "api.move_stock_within_site",
    "migration": "089_b04_inv_transfer_count.sql"
   },
@@ -13873,6 +14282,14 @@
   {
    "function": "api.account_names",
    "migration": "217_b04_eng_account_names.sql"
+  },
+  {
+   "function": "api.chart_definitions",
+   "migration": "222_b04_eng_chart_paper.sql"
+  },
+  {
+   "function": "api.stock_transfers",
+   "migration": "224_b04_eng_transfer.sql"
   }
  ]
 }

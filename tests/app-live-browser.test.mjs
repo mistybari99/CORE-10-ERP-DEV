@@ -503,8 +503,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             banner = page.locator('#app [data-environment=DEMO]')
             expect(banner).to_have_text(mark)
             expect(banner).to_be_visible()
-            # The counter money page has the name of its task, as every page of the sale has.
-            keys = (['ap.read.'+op] if op=='b04_record_cash_tender' else [])+['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
+            # The counter money page and the pages for goods between shops have the name of their task, as every page of the sale has.
+            keys = (['ap.read.'+op] if op in ('b04_record_cash_tender','b04_dispatch_stock','b04_confirm_receipt') else [])+['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
             expected = next(words[key][lang] for key in keys if key in words)
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
@@ -708,8 +708,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if op=='b04_authorize_purchase' and ordering: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
             if op=='b04_match_supplier_invoice' and catalog[op]['outcome']=='SUPPORTED':
-                # A bill has its own page too: it belongs to a legal entity, and this workspace has none.
-                expect(page.locator('.ap-desk')).to_contain_text(labels['ap.empty'][lang])
+                # A bill has its own page too: it belongs to a legal entity, and whoever writes down suppliers sees the ones of his businesses.
+                expect(page.locator('.ap-desk')).to_contain_text('Synthetic Traders Ltd')
                 layout('bill')
                 continue
             picker = page.locator('.ap-suppliers')
@@ -788,11 +788,18 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         receiving=catalog['b04_record_receipt_evidence']['outcome']=='SUPPORTED'
         if receiving:
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/b04_record_receipt_evidence')
-            expect(page.locator('.ap-desk')).to_contain_text(labels['ap.sitesNone'][lang])
+            expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
             expect(page.locator('.ap-receive')).to_have_count(0)
             layout('receive-order')
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
             if op=='b04_record_receipt_evidence' and receiving: continue
+            if op=='b04_confirm_receipt' and catalog[op]['outcome']=='SUPPORTED':
+                # Goods from another place have their own page: what was sent is read, nobody types it, and nothing is on its way here.
+                page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
+                expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
+                expect(page.locator('.ap-receive')).to_have_count(0)
+                layout('receive')
+                continue
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
             row = page.locator('.ap-receive .ap-request-line').first
             find_rice(row)
@@ -999,20 +1006,26 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(favorite).to_have_count(0)
     for code in ('S07','S08','S09','S10','S11'):
         expect(link(site+'/stock/'+code)).to_be_visible()
-    assert catalog['b04_confirm_receipt']['outcome']=='HELD'
-    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.'+('OPEN' if 'receipts' in catalog else 'BUILT')][lang])
+    arriving=catalog['b04_confirm_receipt']['outcome']=='SUPPORTED'
+    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.'+('OPEN' if arriving or 'receipts' in catalog else 'BUILT')][lang])
     layout('stock-site')
     link(site+'/stock/S07').click()
     # A task that is built but not yet live may stand folded away.
     link(site+'/stock/S07/f/b04_confirm_receipt').wait_for(state='attached')     # the page is there before the fold is looked for
     if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').first.click()
     link(site+'/stock/S07/f/b04_confirm_receipt').click()
-    expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
-    if 'items' not in catalog:
-        expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
-        assert 'items' not in posts
-    page.locator('.ap-sheet [type=submit]').click()
-    expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+    if arriving:
+        # This person may receive nothing here: the page says so and offers nothing to send.
+        expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
+        expect(page.locator('.ap-desk')).to_contain_text(labels['ap.denied'][lang])
+        expect(page.locator('.ap-desk [type=submit]')).to_have_count(0)
+    else:
+        expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
+        if 'items' not in catalog:
+            expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
+            assert 'items' not in posts
+        page.locator('.ap-sheet [type=submit]').click()
+        expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     assert {'catalog','hierarchy','status'} <= set(posts)
     assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
     assert not denied and not errors, (denied,errors)

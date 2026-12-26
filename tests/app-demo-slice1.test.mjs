@@ -66,7 +66,8 @@ async function exercise(host) {
       JOIN org.location l ON l.site_id=s.id WHERE s.tenant_id=${T}`).map(r=>[r.code,r])),one=sites['DEMO-1'],two=sites['DEMO-2'];
     const items=Object.fromEntries((await admin`SELECT i.name,i.id,i.item_code code,i.base_uom_id uom,u.unit_code unit FROM mdm.item i JOIN mdm.unit u ON u.id=i.base_uom_id WHERE i.tenant_id=${T}`).map(r=>[r.name,r]));
     const [{supplier}]=await admin`SELECT id supplier FROM mdm.party WHERE tenant_id=${T}`;
-    const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')];
+    const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')],
+      [cake,bread,biscuit]=['ডেমো কেক','ডেমো পাউরুটি','ডেমো বিস্কুট'].map(n=>items[n.normalize('NFC')]);
 
     // The Owner gives the clerk, on screen, the three rights the method needs; everything else the option gave (162 and what follows it).
     // (The demo files also write as principals of their own, 'synthetic-seed/...', which nobody can sign in as.)
@@ -87,12 +88,14 @@ async function exercise(host) {
     // ======================================================================== 1. the opening stock
     const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
       ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
-    const row=(site,item,qty,value)=>[site.code,site.store,item.code,item.unit,qty,value,'1300','3100'];
-    const body=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock (NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
-      rows:[row(one,flour,'100','6000'),row(one,sugar,'40','4400'),row(two,flour,'30','1860')]}),hash=createHash('sha256').update(body).digest('hex'),second=t=>t.replace(/\.\d+Z$/,'Z');
+    // cake, bread and biscuit are opening stock here, not produced (K-192 (3)): they let a sale be tried and prove nothing about production (W-06)
+    const made=[cake,bread,biscuit],row=(site,item,qty,value)=>[site.code,site.store,item.code,item.unit,qty,value,'1300','3100'];
+    const body=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'কাল্পনিক শুরুর মজুত, উৎপাদিত নয় (SYNTHETIC, NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
+      rows:[row(one,flour,'100','6000'),row(one,sugar,'40','4400'),row(two,flour,'30','1860'),
+        row(one,cake,'20','600'),row(one,bread,'60','900'),row(one,biscuit,'10','1800')]}),hash=createHash('sha256').update(body).digest('hex'),second=t=>t.replace(/\.\d+Z$/,'Z');
     const {intent_id}=await done('demo_clerk','open_evidence_intent',{intent_kind:'OPENING_IMPORT',intent_key:key('sheet'),target_key:'opening_batch',version_key:'c21-r1',target_digest:hash,expires_at:second(until())},leaf);
     const {artifact_id}=await done('demo_clerk','register_opening_source_evidence',{intent_id,quarantine_id:uuid(),expected_content_hash:hash,captured_at:second(now(-1000)),
-      source_description:'কাল্পনিক শুরুর মজুতের তালিকা',content_base64:Buffer.from(body).toString('base64')},leaf);
+      source_description:'কাল্পনিক শুরুর মজুতের তালিকা; কেক, রুটি, বিস্কুট শুরুর মজুত, উৎপাদিত নয়',content_base64:Buffer.from(body).toString('base64')},leaf);
     const sheet=()=>({artifact_id,source_hash:hash,as_of:now(-200),template_version_id:uuid(),source_timezone:'Asia/Dhaka',blank_policy:'REJECT_REQUIRED_BLANK',
       mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true}))});
     const early=await done('demo_clerk','stage_opening_r1',sheet(),leaf);
@@ -113,17 +116,17 @@ async function exercise(host) {
     result.method='DONE';
     const batch_id=(await done('demo_clerk','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('owner','opening_plan',{batch_id});
     const ready=await plan();
-    assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','12260','BDT',3]);
+    assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','15560','BDT',6]);
     const asked=await done('owner','request_opening_approval',{batch_id,valid_until:until()});
     await quiet(async()=>assert.notEqual((await send('owner','approve_opening',{batch_id,review_receipt_id:uuid()})).status,200,'not without a review'));
     await review(asked.approval_request_id);
     const approve={batch_id,review_receipt_id:(await plan()).approval.review_id},ak=key('open');
     await quiet(async()=>assert.notEqual((await send('demo_clerk','approve_opening',approve)).status,200,'who staged it does not post it'));
     const opened=await done('owner','approve_opening',approve,R,ak);
-    assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',3,3]);
+    assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',6,6]);
     assert.equal((await send('owner','approve_opening',approve,R,ak)).body.status,'REPLAYED');
     result.opening='DONE';
-    await look('02-opening','b/{business}/opening/B12');await look('03-stock-after-opening','b/{business}/stock/B22',['১০০ কেজি','৪০ কেজি','৩০ কেজি']);
+    await look('02-opening','b/{business}/opening/B12');await look('03-stock-after-opening','b/{business}/stock/B22',['১০০ কেজি','৪০ কেজি','৩০ কেজি','২০ পিস','৬০ পিস','১০ কেজি']);
 
     // ======================================================================== 2. the order
     const line=(line_key,item,qty,unit_price)=>({line_key,item_id:item.id,uom_id:item.uom,qty,unit_price});
@@ -209,24 +212,27 @@ async function exercise(host) {
     // ======================================================================== 6. the stock, the ledger, the trial balance and what is owed agree
     const stock=(await read('owner','stock_on_hand',here)).rows.map(r=>[r.site_label,r.item_label,r.quantity]).sort();
     const name=s=>s===one?'ডেমো শাখা ১':'ডেমো শাখা ২',sorted=rows=>rows.map(([s,i,...v])=>[name(s).normalize('NFC'),i.name,...v]).sort();
-    assert.deepEqual(stock,sorted([[one,flour,'150'],[one,sugar,'40'],[one,egg,'280'],[two,flour,'30']]));
+    assert.deepEqual(stock,sorted([[one,flour,'150'],[one,sugar,'40'],[one,egg,'280'],[two,flour,'30'],[one,cake,'20'],[one,bread,'60'],[one,biscuit,'10']]));
+    // what the three goods the bakery sells have behind them is the opening alone: nothing in this walk was produced
+    assert.deepEqual((await admin`SELECT DISTINCT o.origin_namespace FROM inv.movement m JOIN ops.occurrence o ON o.tenant_id=m.tenant_id AND o.id=m.occurrence_id JOIN inv.stock_account a ON a.id=m.to_account_id
+      WHERE m.tenant_id=${T} AND a.item_id=ANY(${made.map(i=>i.id)})`).map(r=>r.origin_namespace),['mdm.opening_posting']);
     result.stock='DONE';
     // one average cost per site (K-148): 6000 + 50 x 66 at site 1; site 2 is untouched
     const value=(await read('owner','stock_valuation',here)).rows,total=value.reduce((n,r)=>n+number(r.value),0);
-    assert.deepEqual(value.map(r=>[r.site_label,r.item_label,number(r.value)]).sort(),sorted([[one,flour,9300],[one,sugar,4400],[one,egg,3360],[two,flour,1860]]));
+    assert.deepEqual(value.map(r=>[r.site_label,r.item_label,number(r.value)]).sort(),sorted([[one,flour,9300],[one,sugar,4400],[one,egg,3360],[two,flour,1860],[one,cake,600],[one,bread,900],[one,biscuit,1800]]));
     const journals=(await read('owner','journals',here)).rows;
     assert.ok(journals.length>0);result.ledger='DONE';
     const trial=(await read('owner','trial_balance',here)).rows,balance=code=>{const r=trial.filter(x=>x.account_label===code);assert.ok(r.length,code+' '+JSON.stringify(trial[0]));
       return r.reduce((n,x)=>n+number(x.debit)-number(x.credit),0);};
     // all goods received are billed (2100 is settled); the bank (1200, no opening balance in the demo) paid 3,500; nothing is left paid ahead (1400)
-    assert.deepEqual(['1200','1300','1400','2100','2200','3100'].map(balance),[-3500,total,0,0,-3160,-12260]);
-    assert.equal(total,18920);
+    assert.deepEqual(['1200','1300','1400','2100','2200','3100'].map(balance),[-3500,total,0,0,-3160,-15560]);
+    assert.equal(total,22220);
     const [{d,c}]=await admin`SELECT sum(debit_base)::text d,sum(credit_base)::text c FROM fin.journal_line WHERE tenant_id=${T}`;
     assert.equal(d,c);result.trial_balance='DONE';
     assert.equal((await owed()).reduce((n,r)=>n+r[3],0),-balance('2200'));       // the list of what is owed says what the ledger says
     result.owed='DONE';
     await look('08-stock-site-1','b/{business}/s/{site}/stock/S06',['১৫০ কেজি','২৮০ পিস']);await look('09-stock','b/{business}/stock/B22',['১৫০ কেজি','২৮০ পিস','৩০ কেজি']);
-    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['১৮,৯২০','১২,২৬০','৬,৬৬০','৩,৫০০']);
+    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['২২,২২০','১৫,৫৬০','৬,৬৬০','৩,৫০০']);
 
     // ======================================================================== 7. two running costs of site 1: the rent out of the Owner's own pocket, the electricity still owed
     const costs=()=>read('owner','operating_expenses',{},one.scope),free=(await costs()).choices.accounts;

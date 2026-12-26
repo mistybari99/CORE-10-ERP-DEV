@@ -12141,6 +12141,19 @@
    "B5-2-UD-11": "PASS",
    "B5-2-UD-12": "PASS",
    "B5-2-UD-13": "PASS"
+  },
+  "b05_shop_day_postgres": "pass",
+  "b05_shop_day_cases": {
+   "SD-01": "PASS",
+   "SD-02": "PASS",
+   "SD-03": "PASS",
+   "SD-04": "PASS",
+   "SD-05": "PASS",
+   "SD-06": "PASS",
+   "SD-07": "PASS",
+   "SD-08": "PASS",
+   "SD-09": "PASS",
+   "SD-10": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

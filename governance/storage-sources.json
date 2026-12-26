@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 90,
+    "count": 92,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1904,6 +1904,41 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-account-name-postgres.mjs"
+        ]
+      },
+      "inv.transfer_event": {
+        "migration": "migrations/224_b04_eng_transfer.sql",
+        "line": 550,
+        "purpose": "What became of a shipment: one append-only row for its receipt and one for every settlement (arrived later, returned, lost) with the day, the sheet, the value, the reason, the approval and the journal",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections H-21.39 (1) (W-03, ruled 2026-12-26): a dispatch moves goods to an in-transit place with their value; a partial receipt leaves the rest visible by shipment until a second person settles it",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed): a settlement always names its approval"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._post_transfer_event"
+        ],
+        "sole_writer": "api._post_transfer_event",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-transfer-postgres.mjs"
+        ]
+      },
+      "inv.transfer_event_line": {
+        "migration": "migrations/224_b04_eng_transfer.sql",
+        "line": 584,
+        "purpose": "The goods of a receipt or a settlement: one append-only row for every part that was sent, with its quantity, value and stock movement; what is still on the way is the part less these rows",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections H-21.39 (1) (W-03, ruled 2026-12-26): a dispatch moves goods to an in-transit place with their value; a partial receipt leaves the rest visible by shipment until a second person settles it"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._post_transfer_event"
+        ],
+        "sole_writer": "api._post_transfer_event",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-transfer-postgres.mjs"
         ]
       }
     }

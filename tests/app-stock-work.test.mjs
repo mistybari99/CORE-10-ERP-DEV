@@ -466,6 +466,14 @@ with sync_playwright() as p:
     go(here+'/stock/S10','b04_record_disposition')
     warns('ws.err.unavailable')
     assert w('ap.desk.sheetHand') not in page.inner_text('#app')
+    look('unread')
+    # Trying again on the same page reads again: once more in vain, and then it opens.
+    tap('ap.retry')
+    warns('ws.err.unavailable')
+    page.evaluate('world.readFails=0')
+    tap('ap.retry')
+    says('ap.desk.newWaste')
+    look('read-again')
     assert not errors,errors
     browser.close()
 `],{stdio:['ignore','inherit','inherit']});
