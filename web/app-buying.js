@@ -2507,8 +2507,8 @@ export function deskPage(ctx) {
       if (book.business_id!==r.business || !uuid.test(book.scope_id) || !(book.held ? refusalText(book.held,has) : book.accounts?.stock && book.accounts.offset)) throw Error();
       Object.assign(state,{ready:true,book});
     },
-    // Only what has not started here yet: the server opens the stock of one product at one place once.
-    goods:place=>state.book.goods.filter(x=>x.units?.length && !x.opened?.includes(place?.site_id)),
+    // Only what has not started here yet: the server opens the stock of one product at one place once. The paper has no column for a lot.
+    goods:place=>state.book.goods.filter(x=>x.units?.length && x.by_lot!==true && !x.opened?.includes(place?.site_id)),
     // Written once for one list. After a lost answer the same paper, times and names go again, so nothing is stored twice.
     async keep(rows) {
       const {book}=state, id=JSON.stringify(rows), scope=book.scope_id, moment=ms=>new Date(clock()+ms).toISOString().replace(/\.\d+Z$/,'Z');
@@ -2528,13 +2528,16 @@ export function deskPage(ctx) {
       // Who writes the list may not be allowed to read its plan. The home of the business says whose turn it is.
       if (state.done) return done('ap.open.saved',state.done,el('p',{text:t('ap.open.next')}),ctx.open({level:'b',business:r.business},t('ap.open.home')));
       const {book}=state, places=book.places, back=button('ap.again',()=>void work(()=>sheet.load()));
-      const lead=[el('p',{className:'ap-lead',text:t('ap.open.lead')}),facts([['ap.desk.entity',publicName(book.entity_label)]])];
+      const lots=book.goods.filter(x=>x.by_lot===true);
+      const lead=[el('p',{className:'ap-lead',text:t('ap.open.lead')}),facts([['ap.desk.entity',publicName(book.entity_label)]]),
+        lots.length ? el('p',{className:'ap-note',text:t('ap.open.byLot',{names:lots.map(x=>displayName(x.item_label)).join(', ')})}) : null,
+        book.more_goods===true ? el('p',{className:'ap-note',text:t('ap.open.more')}) : null];
       const stop=(word,...links)=>wrap(...lead,el('p',{className:'ap-note',role:'note',text:t(word)}),...links,back);
       if (book.held) return stop(refusalText(book.held,has),
         book.held==='OPENING_METHOD_NOT_REGISTERED' && deskReady(catalog,'method_definitions') ? ctx.open({...r,op:'method_definitions',record:undefined},t('ap.read.method_definitions')) : null,
         book.held==='ACCOUNT_ROLE_UNASSIGNED' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles')) : null);
       if (!places.length) return stop('ap.desk.noStore',ctx.open({level:'b',business:r.business,hub:'BUSINESS',screen:'B03'},t('ap.screen.B03')));
-      if (!places.some(p=>sheet.goods(p).length)) return stop(book.goods.length ? 'ap.open.allOpen' : 'ap.open.noGoods',ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')));
+      if (!places.some(p=>sheet.goods(p).length)) return stop(book.goods.length>lots.length ? 'ap.open.allOpen' : lots.length ? 'ap.open.onlyLots' : 'ap.open.noGoods',ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')));
       if (!SHEET_STEPS.every(op=>catalog.ops[op]?.outcome==='SUPPORTED' && book.can.includes(op))) return stop('ap.open.noRight');
       const placeOf=x=>places.length===1 ? places[0] : places.find(p=>p.location_id===x.place);
       const goodOf=x=>sheet.goods(placeOf(x)).find(g=>g.item_id===x.item), unitOf=x=>goodOf(x)?.units.find(u=>u.code===x.unit);

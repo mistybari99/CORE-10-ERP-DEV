@@ -12,11 +12,13 @@ const place = r => r.kind === 'PLACE';
 const approved = (action, fill, books = false) => [books ? 'b04_books' : 'treasury',
   r => r.kind === 'APPROVAL' && r.action_key === action && r.state === 'APPROVED' && r.used === false &&
     !!r.review_id && (!books || r.mine === true), fill];
+// What was approved is not asked again when the server says it (H-21.38 (1)): all of it or none, so that nothing is half filled in.
+const said = (r,...names) => names.every(n => r[n]) ? Object.fromEntries(names.map(n => [n,r[n]])) : {};
 const bindings = {
   request_budget_approval:null, request_reserve_approval:null, request_credit_approval:null, b04_request_period_approval:null,
-  publish_budget:approved('PublishBudget',r => ({ review_id:r.review_id, approved_amount:r.amount })),
-  reserve_headroom:approved('ReserveHeadroom',r => ({ amount:r.amount })),
-  publish_credit_policy:approved('PublishCreditPolicy',r => ({ review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
+  publish_budget:approved('PublishBudget',r => ({ ...said(r,'entity_id','period_id','purpose_key'), review_id:r.review_id, approved_amount:r.amount })),
+  reserve_headroom:approved('ReserveHeadroom',r => ({ ...said(r,'budget_envelope_id'), amount:r.amount })),
+  publish_credit_policy:approved('PublishCreditPolicy',r => ({ ...said(r,'party_id'), review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
   release_commitment:['treasury',r => r.kind === 'COMMITMENT' && r.state === 'RESERVED' && /^\d+(\.\d+)?$/.test(r.remaining) && /[1-9]/.test(r.remaining),
     r => ({ commitment_id:r.id })],
   b04_request_chart_approval:['b04_books',r => r.kind === 'ENTITY' && r.state === 'ACTIVE',
@@ -318,6 +320,14 @@ export function actionSheet(ctx) {
           info([selected[key+'_origin'],selected[key+'_occurrence_id'],JSON.stringify(selected.identity)].filter(Boolean).join(' · '))));
       }
       comparison.append(t('ap.same'));
+    }
+    if (selected?.kind==='APPROVAL' && plan.context[0]==='treasury') {
+      const told = ['entity_id','period_id','budget_envelope_id','party_id','purpose_key'].filter(name => bound[name]).map(name => {
+        const [read,kind] = sourceFor(name,op) ?? [];
+        const row = data[read]?.find(x => (!kind || x.kind===kind) && x.id===bound[name]), word = named.purpose_key.find(([key]) => key===bound[name])?.[1];
+        return [name,row ? rowTitle(row,0,true) || t('ap.needed') : name==='purpose_key' ? (word ? t(word) : bound[name].replace(/[._]/g,' ')) : t('ap.needed')];
+      });
+      if (told.length) comparison.append(el('dl',{className:'ap-desk-facts'},told.flatMap(([name,text]) => [el('dt',{text:label('ws.field.'+name,t('ap.task'))}),el('dd',{text})])));
     }
     const types = { BOOLEAN:'bool', DATE:'date', DATETIME:'instant', DECIMAL:'decimal', INTEGER:'int', ENUM:'enum' };
     const dynamic = facts.map((fact,i) => ['fact'+i, types[fact.kind] ?? 'text', fact.required ? 1 : 3, fact]);
