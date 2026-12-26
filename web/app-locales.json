@@ -14161,6 +14161,7 @@
   "ap.hand.writeWho": {"type": "label", "terms": [], "EN": "You may not write a voucher at this shop. Ask the owner.", "BN": "এই দোকানে ভাউচার লেখার অধিকার আপনার নেই। মালিককে বলুন।", "ENG_BNG": "এই দোকানে voucher লেখার right আপনার নেই। মালিককে বলুন।"},
   "ap.hand.chooseShop": {"type": "label", "terms": [], "EN": "Choose a shop to see what it owes.", "BN": "কোন দোকানের দেনা দেখবেন, শাখা বাছুন।", "ENG_BNG": "কোন দোকানের দেনা দেখবেন, branch বাছুন।"},
   "ap.no.handTwice": {"type": "label", "terms": [], "EN": "This payment is already in the books.", "BN": "এই টাকা দেওয়া আগেই খাতায় উঠেছে।", "ENG_BNG": "এই payment আগেই খাতায় উঠেছে।"},
-  "ap.no.noAdvance": {"type": "label", "terms": [], "EN": "There is no account yet for money paid ahead. Pay exactly the bills, or have the account set first.", "BN": "অগ্রিম টাকার হিসাব এখনো ঠিক করা নেই। ঠিক বিলের টাকাটাই দিন, না হলে আগে হিসাবটা ঠিক করান।", "ENG_BNG": "Advance টাকার account এখনো ঠিক করা নেই। ঠিক bill-এর টাকাটাই দিন, না হলে আগে account ঠিক করান।"}
+  "ap.no.noAdvance": {"type": "label", "terms": [], "EN": "There is no account yet for money paid ahead. Pay exactly the bills, or have the account set first.", "BN": "অগ্রিম টাকার হিসাব এখনো ঠিক করা নেই। ঠিক বিলের টাকাটাই দিন, না হলে আগে হিসাবটা ঠিক করান।", "ENG_BNG": "Advance টাকার account এখনো ঠিক করা নেই। ঠিক bill-এর টাকাটাই দিন, না হলে আগে account ঠিক করান।"},
+  "ap.sale.needName": {"type": "label", "terms": [], "EN": "Money kept for later belongs to a customer with a name. Nobody is on the list yet.", "BN": "আগাম টাকা রাখতে খদ্দেরের নাম লাগে। তালিকায় এখনো নামওয়ালা কোনো খদ্দের নেই।", "ENG_BNG": "Advance রাখতে customer-এর নাম লাগে। List-এ এখনো নামওয়ালা কোনো customer নেই।"}
  }
 }

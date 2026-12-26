@@ -1192,5 +1192,6 @@ export default {
 "ap.hand.writeWho":["এই দোকানে ভাউচার লেখার অধিকার আপনার নেই। মালিককে বলুন।","এই দোকানে voucher লেখার right আপনার নেই। মালিককে বলুন।","You may not write a voucher at this shop. Ask the owner."],
 "ap.hand.chooseShop":["কোন দোকানের দেনা দেখবেন, শাখা বাছুন।","কোন দোকানের দেনা দেখবেন, branch বাছুন।","Choose a shop to see what it owes."],
 "ap.no.handTwice":["এই টাকা দেওয়া আগেই খাতায় উঠেছে।","এই payment আগেই খাতায় উঠেছে।","This payment is already in the books."],
-"ap.no.noAdvance":["অগ্রিম টাকার হিসাব এখনো ঠিক করা নেই। ঠিক বিলের টাকাটাই দিন, না হলে আগে হিসাবটা ঠিক করান।","Advance টাকার account এখনো ঠিক করা নেই। ঠিক bill-এর টাকাটাই দিন, না হলে আগে account ঠিক করান।","There is no account yet for money paid ahead. Pay exactly the bills, or have the account set first."]
+"ap.no.noAdvance":["অগ্রিম টাকার হিসাব এখনো ঠিক করা নেই। ঠিক বিলের টাকাটাই দিন, না হলে আগে হিসাবটা ঠিক করান।","Advance টাকার account এখনো ঠিক করা নেই। ঠিক bill-এর টাকাটাই দিন, না হলে আগে account ঠিক করান।","There is no account yet for money paid ahead. Pay exactly the bills, or have the account set first."],
+"ap.sale.needName":["আগাম টাকা রাখতে খদ্দেরের নাম লাগে। তালিকায় এখনো নামওয়ালা কোনো খদ্দের নেই।","Advance রাখতে customer-এর নাম লাগে। List-এ এখনো নামওয়ালা কোনো customer নেই।","Money kept for later belongs to a customer with a name. Nobody is on the list yet."]
 };
