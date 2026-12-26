@@ -59,6 +59,13 @@ START=r"""async ([catalog,lang])=>{
   const SHIP='eeeeeeee-1111-4111-8111-111111111111', PART='eeeeeeef-1111-4111-8111-111111111111';
   names.push(N(SHIP,'TRANSFER','TO-1',{from_label:'Factory',to_label:'Showroom',sent_at:at}));
   window.neverCame=()=>{ asked[15]=['SettleTransfer','320','BDT',{transfer_id:SHIP,settlement_kind:'LOST',lines:[{line_key:'1',source_line_id:PART,item_id:FLOUR,uom_id:KG,qty:'2'}],reason:'Fell from the van',actual_at:at,evidence_ids:[NOTE]}]; };
+  // goods that were made otherwise than the recipe says, and such an entry taken back
+  const WO='eeeeee10-1111-4111-8111-111111111111', MADE='eeeeee11-1111-4111-8111-111111111111', CAKE='eeeeee12-1111-4111-8111-111111111111', SHEET='eeeeee13-1111-4111-8111-111111111111';
+  names.push(N(CAKE,'ITEM','Milk cake'),N(SHEET,'DOCUMENT',null,{document_kind:'STOCK_SHEET',registered_at:at}),
+    N(WO,'WORK_ORDER','12',{site_label:'Factory',item_label:'Milk cake',planned:'20',unit:'kg',state:'IN_PROGRESS',materials:[{item_id:FLOUR,item_label:'T20 flour',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'12',used_qty:'13.5'},{item_id:SUGAR,item_label:'Sugar',base_uom_id:KG,unit:'kg',precision:3,planned_qty:'3',used_qty:'0'}]}),
+    N(MADE,'YIELD','12',{site_label:'Factory',item_label:'Milk cake',made:'18',spoiled:'0',unit:'kg',made_at:at,sheet_no:'Y-1'}));
+  window.madeLess=()=>{ asked[15]=['RecordYield','3105','BDT',{work_order_id:WO,waste_lines:[{line_key:'2',item_id:CAKE,uom_id:KG,qty:'1.5'}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'18',location_id:PLACE,lot_code:'MC-7',expiry_date:'2027-01-05'}],cost_evidence_ids:[SHEET],final:true,actual_at:at}]; };
+  window.madeWrong=()=>{ asked[15]=['ReverseYield','3105','BDT',{yield_id:MADE,reason:'Written twice',evidence_id:SHEET}]; };
   // what was counted too much or too little in a drawer: which drawer, which count and how much. A drawer that still runs says only how much
   const TILL='eeeeeee0-1111-4111-8111-111111111111', KEEPER='eeeeeeee-2222-4222-8222-222222222222';
   window.countedOff=closed=>{ names.push(N(TILL,'CASH_SHIFT','Corner shop',{opened_at:'2026-12-20T03:00:00Z',closed_at:closed ? at : null}));
@@ -209,6 +216,22 @@ with sync_playwright() as engine:
         assert w('ap.desk.ordered') not in paper.inner_text(),'nothing was ordered'
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('transfer')
+        # Goods made otherwise than the recipe says: the good ones and the spoiled ones apart, where they are, and what went in beside what the recipe asks for.
+        page.evaluate('madeLess()'); show(1); show(15)
+        expect(paper.locator('h3')).to_have_text([w('ap.make.goodQty'),w('ap.make.badQty'),w('ap.make.materials')])
+        lists=paper.locator('ul')
+        for text in ('Milk cake',d('18'),d('North WH-1'),w('ap.make.lot'),d('MC-7'),w('ap.make.expiry')): expect(lists.nth(0)).to_contain_text(text)
+        expect(lists.nth(1)).to_contain_text(d('1.5')); assert d('18') not in lists.nth(1).inner_text()
+        for text in (w('ap.make.need')+' '+d('12'),w('ap.make.in')+' '+d('13.5')): expect(lists.nth(2).locator('li').first).to_contain_text(text)
+        expect(lists.nth(2).locator('li').nth(1)).to_contain_text(w('ap.make.in')+' '+d('0'))
+        for text in (w('ap.make.no').replace('{n}',d('12')),'Factory',w('ap.make.madeAt'),w('ap.make.askedWhy'),d('3,105')): expect(paper).to_contain_text(text)
+        for word in (w('ap.desk.ordered')+' '+d('18'),w('ap.desk.arrived'),w('ap.lot.dateRight'),w('ap.desk.unnamed')): assert word not in paper.inner_text(),word
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('made')
+        page.evaluate('madeWrong()'); show(1); show(15)
+        for text in (w('ap.make.whichMade'),w('ap.make.no').replace('{n}',d('12')),'Milk cake',w('ap.make.goodQty')+' '+d('18'),'Written twice'): expect(paper).to_contain_text(text)
+        assert w('ap.make.badQty') not in paper.inner_text(),'nothing was spoiled'
+        expect(paper.locator('[role=note]')).to_have_count(0)
         # A drawer that was counted differently: the approver reads which one, what was counted, what it should have been and which way it differs.
         page.evaluate("countedOff(true)")
         show(1); show(15)

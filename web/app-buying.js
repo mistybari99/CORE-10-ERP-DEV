@@ -398,7 +398,7 @@ export function purchasePage(ctx) {
 
 // What a refusal means for the person who reads it. The server's own key stays behind the info button.
 const REFUSALS={
-  approval:'TRANSFER_SETTLEMENT_APPROVAL_HELD APPROVAL_INVALID DISPOSITION_APPROVAL_HELD COUNT_APPROVAL_HELD DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
+  approval:'YIELD_APPROVAL_HELD YIELD_REVERSAL_APPROVAL_HELD WORK_ORDER_CANCELLATION_NEEDS_REVIEW work_order_cancellation_review_unknown TRANSFER_SETTLEMENT_APPROVAL_HELD APPROVAL_INVALID DISPOSITION_APPROVAL_HELD COUNT_APPROVAL_HELD DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
   billPrice:'supplier_invoice_price_mismatch INVOICE_PRICE_VARIANCE_HELD',
   billQty:'supplier_invoice_allocation_mismatch supplier_invoice_over_ordered',
   billLimit:'supplier_invoice_over_limit',
@@ -435,18 +435,31 @@ const REFUSALS={
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
   done:'transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
-  sheet:'stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
+  sheet:'stock_sheet_of_another_site yield_reversal_evidence_unknown stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed NEGATIVE_STOCK_HELD',
   expiredLeft:'stock_only_expired_left stock_lot_expired',
   costPaused:'expense_shop_paused',
   // A person said the amount of the first two. For the others the server took it from the books.
   worth:'DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
-  worthNow:'TRANSFER_ABOVE_APPROVAL_HELD',
+  worthNow:'YIELD_ABOVE_APPROVAL_HELD YIELD_REVERSAL_ABOVE_APPROVAL_HELD TRANSFER_ABOVE_APPROVAL_HELD',
   moved:'COUNT_STOCK_MOVED',
   surplus:'COUNT_SURPLUS_NO_AVERAGE COUNT_SURPLUS_ZERO_VALUE',
   nameUsed:'account_name_in_use',
   nameText:'account_name_not_readable',
   nameSame:'account_name_unchanged',
+  recipeOff:'PRODUCTION_CAPABILITY_HELD MANUFACTURE_CAPABILITY_HELD',
+  goodsFixed:'CLASS_CHANGE_HELD COST_SCOPE_CHANGE_HELD TRACKING_CHANGE_HELD',
+  goodsUnit:'item_profile_unit_without_conversion',
+  makeEnded:'work_order_completed work_order_cancelled yield_already_reversed',
+  makeRecipe:'work_order_recipe_not_in_force work_order_recipe_unknown work_order_recipe_of_another_item',
+  makeGoods:'work_order_output_not_made_here INPUT_NOT_IN_RECIPE_HELD YIELD_OTHER_GOODS_HELD',
+  makeStart:'work_order_start_out_of_range',
+  makeNothingIn:'YIELD_WITHOUT_COST_HELD',
+  makeStillIn:'work_order_has_materials',
+  makeHandled:'yield_approved_by_a_handler yield_reversal_approved_by_its_writer',
+  beforeOrder:'consume_before_the_order yield_before_its_materials',
+  beforeTaken:'input_return_before_its_issue',
+  backMuch:'input_return_more_than_taken',
   sentIt:'transfer_received_by_its_sender',
   handled:'transfer_settled_by_a_handler',
   tookIn:'transfer_already_received',
@@ -459,11 +472,11 @@ const REFUSALS={
   slipTwice:'direct_purchase_note_no_already_recorded',
   slipOther:'direct_purchase_note_names_another_supplier direct_purchase_note_is_a_delivery_note direct_purchase_note_unknown',
   account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
-  method:'TRANSFER_VALUATION_HELD TRANSFER_VALUATION_AMBIGUOUS OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
+  method:'YIELD_METHOD_HELD YIELD_METHOD_AMBIGUOUS TRANSFER_VALUATION_HELD TRANSFER_VALUATION_AMBIGUOUS OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
   profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
   unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD stock_unit_unknown stock_conversion_missing stock_conversion_inexact',
   precision:'stock_qty_precision purchase_qty_precision receipt_qty_precision opening_qty_precision',
-  rounding:'PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD INVOICE_ROUNDING_HELD TRANSFER_ZERO_VALUE_HELD',
+  rounding:'INPUT_RETURN_ZERO_VALUE_HELD YIELD_ZERO_VALUE_HELD PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD INVOICE_ROUNDING_HELD TRANSFER_ZERO_VALUE_HELD',
   goods:'PURCHASE_FREE_GOODS_HELD PURCHASE_SERVICE_HELD purchase_item_unknown opening_item_unknown',
   currency:'PURCHASE_CURRENCY_HELD account_role_account_currency INVOICE_FX_HELD BANK_ACCOUNT_CURRENCY_HELD PAYMENT_FX_HELD EXPENSE_CURRENCY_HELD',
   supplier:'purchase_supplier_not_active purchase_supplier_unknown',
@@ -473,22 +486,34 @@ const REFUSALS={
   beforeCount:'STOCK_BEFORE_COUNT_HELD',
   earlierMonth:'STOCK_BACKDATED_HELD',
   voterLeft:'approval_reviewer_no_longer_authorized',
-  lotNeeded:'STOCK_LOT_REQUIRED receipt_lot_required',
-  lotDate:'receipt_expiry_required receipt_lot_other_expiry',
+  lotNeeded:'made_lot_required STOCK_LOT_REQUIRED stock_lot_required receipt_lot_required',
+  lotFresh:'disposition_lot_not_expired',
+  lotDate:'made_expiry_required made_lot_other_expiry receipt_expiry_required receipt_lot_other_expiry',
   lotExpired:'receipt_lot_expired',
+  lotSame:'lot_expiry_nothing_to_change',
+  lotMust:'lot_expiry_required',
+  lotNone:'receipt_lot_not_tracked',
+  zone:'BUSINESS_TIMEZONE_HELD',
+  makeLotOld:'made_lot_expired',
+  makeLotSelf:'made_lot_of_itself',
   note:'receipt_note_names_another_order receipt_note_unknown evidence_intent_digest_mismatch',
-  future:'transfer_date_in_future issue_date_in_future count_moment_in_future receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future expense_in_future',
-  place:'stock_location_unknown stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed stock_location_is_a_safe',
+  future:'consume_date_in_future input_return_date_in_future yield_date_in_future transfer_date_in_future issue_date_in_future count_moment_in_future receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future expense_in_future',
+  place:'work_order_site_not_active stock_location_unknown stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown expense_site_unknown supplier_payment_site_unknown supplier_payment_site_closed stock_location_is_a_safe',
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'expense_reclassification_account_has_role expense_account_invalid expense_account_has_role account_role_account_has_expenses account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
-  changed:'account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
+  makeNoApproval:'yield_needs_no_approval',
+  changed:'chart_revision_not_next chart_definition_version_already_registered lot_expiry_changed_meanwhile recipe_revision_conflict recipe_review_unknown item_profile_revision_conflict item_profile_already_suspended item_profile_nothing_to_suspend work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
+  chartOther:'chart_revision_changes_account',
+  recipeSelf:'recipe_made_of_itself recipe_too_deep',
+  recipeGoods:'recipe_output_unknown recipe_output_not_made_here recipe_output_not_stocked recipe_input_not_stocked recipe_names_goods_not_stock RECIPE_UNIT_CHANGED',
+  recipeMethod:'RECIPE_METHOD_NOT_REGISTERED RECIPE_METHOD_AMBIGUOUS',
   slipUsed:'purchase_slip_made_a_purchase',
   slipGone:'purchase_slip_already_withdrawn direct_purchase_note_withdrawn',
   optionValue:'option_value_invalid option_needs_a_value',
   optionSame:'option_nothing_to_change',
   optionLoose:'OPTION_CHANGE_NEEDS_REVIEW',
-  time:'effective_time_not_live effective_time_not_after_previous_revision',
+  time:'recipe_not_after_previous effective_time_not_live effective_time_not_after_previous_revision',
   nothing:'account_role_nothing_to_clear account_role_default_needs_account',
   source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
   practice:'SYNTHETIC_CONTEXT_REQUIRED SYNTHETIC_MARKER_REQUIRED OPENING_POSTING_HELD'};
@@ -564,12 +589,21 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',
   disposition_kind:'ap.desk.conditionTitle',settlement_kind:'ap.move.became',transfer_id:'ap.move.paper',count_id:'ap.desk.countOf',site_id:'ap.site',
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
-  expense_voucher_id:'ap.cost.what',cash_shift_id:'ap.sale.drawer',count:'ap.sale.off.title',counted:'ap.sale.counted',expected:'ap.sale.expected',difference:'ap.sale.difference'});
+  expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version',
+  cash_shift_id:'ap.sale.drawer',count:'ap.sale.off.title',counted:'ap.sale.counted',expected:'ap.sale.expected',difference:'ap.sale.difference',
+  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',cost_evidence_ids:'ap.desk.papers'});
+// Goods that were made: the good ones and the spoiled ones are two lists, and nobody ordered them.
+// The server keeps them in no order that says anything: they are read in this one.
+const SUBJECT_LISTS=Object.freeze({output_lines:'ap.make.goodQty',waste_lines:'ap.make.badQty'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged',
   BANK_DOCUMENT_CHANGED:'ap.no.backPaper',BANK_BEFORE_MOVE:'ap.no.backBefore',BANK_MOVED:'ap.no.backMoved',MOVED:'ap.no.backMoved',MOVED_SINCE:'ap.no.moveSince',ACCOUNT_CLOSED:'ap.no.moveClosed'};
 // The number is what the books go by. Beside it stands the name somebody gave the account, in the language of the page (K-191).
 const accountWords=(number,names,{code,publicName,profile})=>[code(number),publicName(names?.[profile])].filter(Boolean).join(' · ');
+// A lot is named as it stands on the goods. The server takes these characters and no others.
+const LOT_CODE=/^[A-Za-z0-9_.:/-]{1,160}$/;
+// Why a recipe that was asked for can never start any more (C-211).
+const RECIPE_WHY={START_PASSED:'ap.recipe.late',REVISION_TAKEN:'ap.recipe.taken'};
 // ---------------------------------------------------------------- the rules a business sets for itself (K-161 (5), K-162 (1), K-176)
 // Every option of the server's store has a name here. One without a name is shown, and not changed: nobody decides about what they cannot read.
 export const optionName=(key,has)=>/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(key ?? '') && has('ap.option.'+key) ? 'ap.option.'+key : null;
@@ -583,9 +617,9 @@ export function optionText({t,money,code},kind,value,currency) {
 export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\d{0,8})$/,AMOUNT:/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/,PERCENT:/^(100(\.0{1,4})?|[1-9]?\d(\.\d{1,4})?)$/})[kind]?.test(value ?? '') ?? false;
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
-const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
+const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price','counted','expected'];
-export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,actions=[]}) {
+export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
   let missed=0;
@@ -599,6 +633,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     // A running cost still owed has no number either: its label is what the voucher says.
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
+    if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
+    if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
+      /[1-9]/.test(x.spoiled ?? '') ? t('ap.make.badQty')+' '+code(decimalText(x.spoiled))+' '+unitName(x.unit) : ''].filter(Boolean).join(' · ');
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
     if (x.kind==='TRANSFER') return [code(x.label),[publicName(x.from_label),publicName(x.to_label)].filter(Boolean).join(' → '),stamp(x.sent_at)].filter(Boolean).join(' · ');
@@ -609,13 +646,14 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
-    if (value===null) return key==='account_id' ? t('ap.desk.roleDefault') : key==='business_id' ? t('ap.desk.roleAll') : null;
+    if (key==='revision' && Number.isSafeInteger(value)) return code(String(value));
+    if (value===null) return ['expiry_date','current_expiry_date'].includes(key) ? t('ap.lot.noDate') : key==='account_id' ? t('ap.desk.roleDefault') : key==='business_id' ? t('ap.desk.roleAll') : null;
     if (Array.isArray(value)) { const all=value.map(x=>say(key,x)); return all.every(Boolean) ? all.join(' · ') : null; }
     if (typeof value!=='string') return null;
     // Without a drawer of that person at the shop there is no name. The page says so, and the reference is behind the information button.
     if (key==='custodian_id' && !nameFor(value)) { refs.push('custodian_id: '+value); return t('ap.cost.unnamed'); }
     if (uuid.test(value)) return nameFor(value);
-    if (['external_ref','account_alias','currency'].includes(key)) return code(value) || null;
+    if (['external_ref','account_alias','currency','lot_code'].includes(key)) return code(value) || null;
     if (key==='masked_reference') return code(value.replace(/^[* ]+/,'')) || null;
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
     if (['condition','disposition_kind'].includes(key)) return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
@@ -631,7 +669,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (has('ws.value.'+value)) return t('ws.value.'+value);
     return key==='reason' ? value : null;
   };
-  const wordOf=key=>key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
@@ -639,7 +677,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
         || object===doc && key==='amount' && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
       // A quantity says its unit. Without the name of the unit it is not said at all.
-      const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
+      const made=key==='planned_yield' && names.get(object.output_item_id)?.unit;     // a yield is counted in the unit of the good itself
+      if (key==='planned_yield' && !made) { missed++; refs.push('planned_yield: '+value); continue; }
+      const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=made ? said+' '+unitName(made) : unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
       if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
       else { missed++; refs.push(key+': '+(typeof value==='string' ? value : JSON.stringify(value))); }
     }
@@ -649,10 +689,10 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const differs=id=>{
     const x=names.get(id);
     if (x?.kind!=='COUNT_DIFFERENCE') { missed++; refs.push('discrepancy_ids: '+id); return null; }
-    return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.label)}),el('small',{className:'ap-card-note',text:t('ap.desk.counted')+' '+code(decimalText(x.counted))+' '+unitName(x.unit)})),
+    return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:[displayName(x.label),x.lot_code ? t('ap.move.lot')+' '+code(x.lot_code) : ''].filter(Boolean).join(' · ')}),el('small',{className:'ap-card-note',text:t('ap.desk.counted')+' '+code(decimalText(x.counted))+' '+unitName(x.unit)})),
       el('strong',{text:signed(x.difference,code)+' '+unitName(x.unit)}));
   };
-  const line=x=>{
+  const line=(x,plain)=>{
     const from=names.get(x.po_line_id ?? x.original_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
     const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
@@ -664,7 +704,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
         t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
       el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
-    const amount=t(doc.settlement_kind ? 'ap.move.kind.'+doc.settlement_kind : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
+    const amount=(plain ? '' : t(doc.settlement_kind ? 'ap.move.kind.'+doc.settlement_kind : doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' ')+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
       el('small',{className:'ap-card-note',text:[from?.ordered===undefined ? '' : t('ap.desk.ordered')+' '+code(decimalText(from.ordered))+' '+unitName(from.unit),amount].filter(Boolean).join(' · ')}),
       facts(x,['item_id','po_line_id','source_line_id','qty','qty_received'])),total ? el('strong',{text:money(total,currency)}) : null);
@@ -675,19 +715,28 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     ['ap.opt.asked',doc.mode==='INHERIT' ? t(doc.business_id ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : ruleSays(doc.mode==='NONE' ? null : doc.value)]] : [];
   const asked=body.amount && money(body.amount,currency);
   const head=[['ap.desk.askedSum',asked],['ap.desk.askedAt',stamp(body.asked_at)+' · '+t('ap.dhaka')],
-    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null],...ruleFacts].filter(([,v])=>v)
+    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null],['ap.chart.list',chart && t('ap.chart.version',{n:code(String(chart.version))})],...ruleFacts].filter(([,v])=>v)
     .flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]);
   const parts=[];
   if (doc && typeof doc==='object') {
-    const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
+    const turn=([key])=>Object.keys(SUBJECT_LISTS).indexOf(key);
+    const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object')).sort((a,b)=>turn(a)-turn(b));
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
-    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : [])],head));
+    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids',...(ruleName ? ['option_key','mode','value'] : []),...(chart ? ['account_definition_ref','revision'] : [])],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
     // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
     const kept=names.get(doc.refund_id);
     if (Number(kept?.owes)>0) parts.push(el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(kept.owes,kept.currency)})}));
     if (doc.disposition_kind || doc.settlement_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
-    for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
+    for (const [key,rows] of lists) {
+      const title=SUBJECT_LISTS[key];
+      parts.push(title ? el('h3',{className:'ap-h',text:t(title)}) : null,el('ul',{className:'ap-rows'},rows.map(x=>line(x,!!title))));
+    }
+    // Whoever agrees that goods were made otherwise than the recipe says sees what went in beside what the recipe asks for.
+    const pot=doc.output_lines && names.get(doc.work_order_id), much=(qty,unit)=>code(decimalText(qty))+' '+unitName(unit);
+    if (Array.isArray(pot?.materials) && pot.materials.length) parts.push(el('h3',{className:'ap-h',text:t('ap.make.materials')}),el('ul',{className:'ap-rows'},pot.materials.map(m=>el('li',{className:'ap-report-row'},
+      el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
+      el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
     const rest=doc.allocations && decimalLess(doc.amount,decimalSum(doc.allocations.map(a=>a.amount)));
@@ -697,7 +746,10 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (seen.length) parts.push(el('section',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),
       el('ul',{className:'ap-rows'},seen.map(x=>el('li',{},[displayName(x.item_label ?? names.get(x.item_id)?.label),stamp(x.counted_at)+' · '+t('ap.dhaka')].filter(Boolean).join(' · ')))),el('p',{text:t('ap.desk.countedWhy')})));
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
-  } else parts.push(el('dl',{className:'ap-desk-facts'},head),el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
+  } else parts.push(el('dl',{className:'ap-desk-facts'},head),chart ? null : el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
+  // Nobody agrees to a list of accounts without having read it.
+  if (chart?.accounts && chart.known?.length && chart.accounts.some(x=>!chart.known.some(y=>y.account_code===x.account_code))) parts.push(el('p',{className:'ap-note',text:chart.before ? t('ap.chart.newWhy',{n:code(String(chart.before))}) : t('ap.chart.newBooks')}));
+  if (chart) parts.push(chart.accounts ? chartRows({el,t,has,code,publicName,profile},chart.accounts,chart.known) : el('p',{className:'ap-note',role:'alert',text:t('ap.chart.unread')}));
   // Said before the vote. Afterwards only a new request helps.
   if (body.involved===true && body.mine!==true) parts.unshift(el('p',{className:'ap-note',role:'note',text:t('ap.desk.voteLost')}));
   return el('div',{className:'ap-card ap-subject'},
@@ -718,8 +770,70 @@ export function ruleStep(rows,now) {
   const request=all('REQUEST').find(x=>x.version_key===schema.version_key && ['SUBMITTED','APPROVED'].includes(x.state) && live(x) && papers.some(p=>p.intent_id===x.intent_id));
   const rule=rules.find(x=>x.state==='IN_FORCE') ?? rules.find(x=>x.state==='FUTURE');
   const has={paper:!!papers[0],proof:listed || !!proof,check:listed || !!yes,list:listed,ask:!!request,answer:!!request?.approval_id,start:!!rule};
-  return {schema,paper:papers[0],proof,last,yes,request,rule,release:all('RELEASE')[0],has,
+  const lapsed=all('REQUEST').some(x=>x.version_key===schema.version_key && x.state==='ASK_AGAIN');
+  return {schema,paper:papers[0],proof,last,yes,request,lapsed,rule,release:all('RELEASE')[0],has,
     step:rule ? null : schema.state==='DRIFT' ? 'drift' : RULE_STEPS.find(x=>!has[x])};
+}
+
+// ---------------------------------------------------------------- the list of accounts of the books (K-189 (2), K-196)
+const ACCOUNT_KINDS=['ASSET','LIABILITY','EQUITY','INCOME','EXPENSE'];
+const versionNo=x=>Number(x.version_key.slice(x.version_key.lastIndexOf('/')+1));
+// Where the next version of one list stands. The rows come newest first; the version, the paper and the approval are all named by the server.
+export function chartNow(rows,now,which) {
+  const all=kind=>rows.filter(x=>x?.kind===kind), live=x=>!x.valid_to || Date.parse(x.valid_to)>now, ready=x=>x.state==='READY' && live(x);
+  const keys=all('NEXT').map(x=>x.chart_key), key=keys.includes(which) ? which : keys.find(k=>k===all('CHART')[0]?.chart_key) ?? all('PAPER').find(ready)?.chart_key ?? 'accounts';
+  const next=all('NEXT').find(x=>x.chart_key===key), mine=x=>x.version_key===version;
+  const version=next?.version_key ?? all('PAPER').find(x=>x.chart_key===key && ready(x))?.version_key ?? key+'/1';
+  const last=all('CHART').filter(x=>x.chart_key===key).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
+  const requests=all('REQUEST').filter(mine), asked=requests.find(x=>live(x) && ['SUBMITTED','APPROVED'].includes(x.state));
+  const papers=all('PAPER').filter(mine), paper=asked ? papers.find(x=>x.artifact_id===asked.artifact_id) : papers.find(ready);
+  return {keys,key,version,last,asked,paper,before:asked ? null : requests[0]?.state ?? null,step:asked ? asked.approval_id ? 'start' : 'answer' : paper ? 'ask' : 'write'};
+}
+// What the books of each company use, beside the list at hand. A company that keeps another list is not asked about this one.
+export function chartBooks(rows,chart) {
+  const of=(kind,id)=>rows.filter(x=>x?.kind===kind && x.entity_id===id), family=x=>x.slice(0,x.lastIndexOf('/'));
+  return rows.filter(x=>x?.kind==='ENTITY' && x.state==='ACTIVE').flatMap(({id,label,revision})=>{
+    const plan=of('PLAN',id).toSorted((a,b)=>Number(b.revision)-Number(a.revision))[0];
+    if (plan?.label && family(plan.label)!==chart.chart_key) return [];
+    const asks=of('APPROVAL',id).filter(x=>x.action_key==='PublishChartOfAccounts' && x.definition_id===chart.id && Number(x.revision)===Number(revision) && x.used===false);
+    return [{id,label,revision:Number(revision),taken:plan?.definition_id===chart.id,asked:asks.find(x=>x.state==='SUBMITTED' || x.state==='APPROVED' && x.review_id),lapsed:asks[0]?.state==='ASK_AGAIN'}];
+  });
+}
+// The next free number of a kind of account, after the highest one there is.
+export function nextNumber(kind,accounts) {
+  const plain=x=>/^\d{1,9}$/.test(x.account_code), used=new Set(accounts.map(x=>x.account_code));
+  const highest=Math.max(...accounts.filter(x=>x.account_kind===kind && plain(x)).map(x=>Number(x.account_code)));
+  let n=Number.isFinite(highest) ? highest+10 : 1000*(ACCOUNT_KINDS.indexOf(kind)+1);
+  while (used.has(String(n))) n+=10;
+  return String(n);
+}
+// What each account is for, one to a line, in the words of whoever wrote the list. It goes in beside the paper, for a chart itself has numbers and kinds only.
+// The newest stand first, so what no longer fits is the oldest; by then it has its name.
+export const purposeText=accounts=>accounts.filter(x=>x.purpose).reduce((text,x)=>{ const more=(text && text+'\n')+x.account_code+': '+x.purpose; return more.length>4000 ? text : more; },'');
+const purposes=(row,accounts)=>accounts?.map(x=>{
+  const line=row.source_description?.split?.('\n').find(y=>y.startsWith(x.account_code+': '));
+  return {...x,purpose:line?.slice(x.account_code.length+2)};
+});
+// The accounts of a list. What the version before does not have stands first, and says so.
+function chartRows(say,accounts,known) {
+  const {el,t,has,code}=say;
+  const old=known && new Set(known.map(x=>x.account_code)), fresh=x=>!!old && !old.has(x.account_code);
+  return el('ul',{className:'ap-rows'},[...accounts.filter(fresh),...accounts.filter(x=>!fresh(x))].map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:accountWords(x.account_code,x.account_names,say)}),
+    el('small',{className:'ap-card-note',text:[x.account_names ? '' : x.purpose,has('ws.value.'+x.account_kind) ? t('ws.value.'+x.account_kind) : '',x.parent_code ? t('ap.chart.under',{name:accountWords(x.parent_code,accounts.find(y=>y.account_code===x.parent_code)?.account_names,say)}) : ''].filter(Boolean).join(' · ')}),
+      !fresh(x) || x.purpose || x.account_names ? null : el('small',{className:'ap-card-note',text:t('ap.chart.unsaid')})),
+    fresh(x) ? el('span',{className:'ap-chip',text:t('ap.chart.new')}) : null)));
+}
+// The list that a request is about, for whoever decides on it. Null when it is about something else.
+export async function chartAsked(ask,{request_id,action_key,document:doc,new_accounts:added}) {
+  const rows=(await ask({})).rows, of=async x=>purposes(x,(await ask({artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts);
+  const taking=action_key==='PublishChartOfAccounts', row=taking ? rows.find(x=>x.kind==='CHART' && x.id===doc?.account_definition_ref) : rows.find(x=>x.kind==='REQUEST' && x.id===request_id);
+  if (!row) return null;
+  const base=rows.filter(x=>x.kind==='CHART' && x.chart_key===row.chart_key && versionNo(x)<versionNo(row)).toSorted((a,b)=>versionNo(b)-versionNo(a))[0];
+  const accounts=await of(row), version=versionNo(row);
+  if (!accounts || !Array.isArray(added)) return {accounts,known:base && accounts ? await of(base) : undefined,version,before:base && versionNo(base)};
+  // The server says what is new, for a company beside its own books, and each time in the words of the paper that brought it.
+  const fresh=new Map(added.map(x=>[x.account_code,purposes({source_description:x.purpose},[x])[0].purpose])), known=accounts.filter(x=>!fresh.has(x.account_code));
+  return {accounts:accounts.map(x=>fresh.get(x.account_code) ? {...x,purpose:fresh.get(x.account_code)} : x),known:known.length ? known : undefined,version,before:taking ? undefined : base && versionNo(base)};
 }
 
 // The paper of an opening list: its columns, their kinds and what each says to the server (119).
@@ -731,7 +845,7 @@ export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
   const page=deskOps[r.op];
-  const key=[ws.tenant_id,ws.scope_id,r.business,r.site,page,['orders','bills','transfer'].includes(page)?r.op:r.record].join('/');
+  const key=[ws.tenant_id,ws.scope_id,r.business,r.site,page,['orders','bills','transfer','making'].includes(page)?r.op:r.record].join('/');
   let state=cache.get(key);
   // A draft survives leaving the page. What the server said does not. A finished step is told once, also to who left before the answer came.
   if (state?.signal?.aborted && !state.loading) state={draft:state.draft,once:state.once,...(state.told ? {} : {done:state.done,doneWord:state.doneWord,held:state.held})};
@@ -744,13 +858,15 @@ export function deskPage(ctx) {
   const offline=()=>!!options.offline?.();
   const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
-    use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
+    use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,names:catalog.screens?.account_names,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,sheet:catalog.screens?.opening_staging}[page];
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
   const accountText=x=>accountWords(x.account_code,x.account_names,ctx);
+  const untilDay=date=>date ? ctx.day(date) : t('ap.lot.noDate');
+  const lotText=x=>x.lot_code ? [t('ap.move.lot')+' '+code(x.lot_code),x.expiry_date ? t('ap.lot.until',{day:ctx.day(x.expiry_date)}) : ''].filter(Boolean).join(' · ') : '';
   if (options.languagePicker) bar.append(options.languagePicker());
   const alert=el('div',{role:'alert'});
   const wrap=(...children)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
@@ -792,6 +908,18 @@ export function deskPage(ctx) {
   }
   const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,heard,ctx.signal);
   const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
+  // The paper of a rule goes in as the server reads it: its place first, then the paper itself. The answer is its fingerprint, which nobody has to know.
+  async function handIn({target_key,version_key,key,about},paper) {
+    const bytes=new TextEncoder().encode(JSON.stringify(paper)), short=ms=>new Date(clock()+ms).toISOString().replace(/\.\d+Z$/,'Z');
+    const form=once('paper'+JSON.stringify(paper),()=>({quarantine:crypto.randomUUID(),at:short(-5000),until:short(7*86400000)}));
+    form.hash ??= [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    form.intent ??= (await send('open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key+form.quarantine,target_key,version_key,target_digest:form.hash,expires_at:form.until})).intent_id;
+    await send('register_rule_definition_evidence',{intent_id:form.intent,quarantine_id:form.quarantine,expected_content_hash:form.hash,captured_at:form.at,
+      source_description:about,content_base64:btoa(String.fromCharCode(...bytes))});
+    return form.hash;
+  }
+  const mayDo=async needs=>catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
+    : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
   const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
   const select=(id,list,value,change)=>el('select',{id,required:true,onchange:e=>{change(e.target.value);}},
@@ -845,6 +973,7 @@ export function deskPage(ctx) {
     if (state.error.read) return wrap(button('ap.retry',()=>{ Object.assign(state,{ready:false,error:null}); draw(); }));
   }
 
+  const toChart=()=>deskReady(catalog,'charts') ? ctx.open({level:'o',hub:'MONEY',screen:'O23',op:'charts'},t('ap.read.charts')) : null;
   // ------------------------------------------------------------------ B12: the staged opening sheet, its approval and its posting
   const opening={
     async load() {
@@ -922,7 +1051,7 @@ export function deskPage(ctx) {
           const main=row(role), own=rows.filter(x=>x.role_key===role && x.business_id && x.account_id);
           return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.role.'+role)}),
             el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
-              (state.book.requests ?? []).some(x=>x.role_key===role && openRequest(x)) ? t('ap.desk.changeAsked') : '',
+              (state.book.requests ?? []).some(x=>x.role_key===role && openRequest(x)) ? t('ap.desk.changeAsked') : (state.book.requests ?? []).some(x=>x.role_key===role && lapsed(x)) ? t('ap.desk.asked.ASK_AGAIN') : '',
               main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
               ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
             on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
@@ -951,9 +1080,9 @@ export function deskPage(ctx) {
       const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[accountText(a),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
       if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
-        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : 'ap.desk.changeWhy')}) : null,
+        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : lapsed(asked) ? 'ap.desk.askAgain' : 'ap.desk.changeWhy')}) : null,
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
-          : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
+          : [el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),toChart()],
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 86400000)),
         change ? field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})) : null,
         choices.length && (!change || on('request_account_role_change')) ? submit(change ? 'ap.desk.ask' : 'ap.desk.save',()=>{
@@ -988,7 +1117,10 @@ export function deskPage(ctx) {
       if (!state.entity) return wrap(ctx.entities.length ? pick : t('ap.empty'));
       if (!state.book) return wrap(pick,again());
       const rows=state.book.rows, x=rows.find(a=>a.account_id===draft.account), kind=a=>has('ws.value.'+a.account_kind) ? t('ws.value.'+a.account_kind) : '';
-      const row=a=>[el('strong',{text:accountText(a)}),el('small',{className:'ap-card-note',text:[kind(a),a.account_names ? '' : t('ap.name.none')].filter(Boolean).join(' · ')})];
+      // Nobody can name a bare number: beside it stands what the books use the account for.
+      const uses=a=>[...(a.used_as ?? []).filter(x=>has('ap.role.'+x)).map(x=>t('ap.role.'+x)),...(a.bank_accounts ?? []).map(x=>t('ap.name.bank',{name:displayName(x)}))].join(', ');
+      const row=a=>[el('strong',{text:accountText(a)}),el('small',{className:'ap-card-note',text:[kind(a),a.account_names ? '' : t('ap.name.none')].filter(Boolean).join(' · ')}),
+        a.used_as ? el('small',{className:'ap-card-note',text:uses(a) ? t('ap.name.usedFor',{what:uses(a)}) : t('ap.name.unused')}) : null];
       if (!x || !on('set_account_name')) return wrap(pick,draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.name.saved')}) : null,el('p',{className:'ap-lead',text:t('ap.name.lead')}),
         rows.length ? el('ul',{className:'ap-rows'},rows.map(a=>el('li',{className:'ap-report-row'},el('div',{},...row(a)),on('set_account_name') ? button(a.account_names ? 'ap.desk.change' : 'ap.name.give',()=>{
           state.draft={entity:draft.entity,account:a.account_id,text:{...a.account_names}}; state.error=null; draw(); },{'aria-label':t(a.account_names ? 'ap.desk.change' : 'ap.name.give')+' · '+accountText(a)}) : null))) : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),again());
@@ -1004,11 +1136,111 @@ export function deskPage(ctx) {
         button('ap.back',()=>{ state.draft={entity:draft.entity}; state.error=null; draw(); }));
     }};
 
+  // ------------------------------------------------------------------ B07: what this business does with an item (C-311, K-200)
+  // Asked in the words of a shop: what it is, what is done with it, how it is kept, its units. What the server calls a role or a class is worked out from the answers.
+  const goods={
+    async load() {
+      state.scope=await scopeOf('BUSINESS',r.business) ?? ws.scope_id;
+      const read=await ask('item_settings',{business_id:r.business,...(state.draft.item ? {item_id:state.draft.item} : {})},state.scope);
+      heard(read.as_of);
+      if (!read.business || !Array.isArray(read.business.items)) throw Error();
+      const makes=(read.businesses ?? []).find(x=>x.business_id===r.business)?.makes_goods===true;
+      if (state.draft.item) {
+        state.one={...read.business,makes,item:read.business.items[0]};
+        if (!state.one.item) throw Error();
+        goods.fill();
+      } else state.book={...read.business,makes};
+      state.ready=true;
+    },
+    // The answers of the settings that count last: what starts later is the newest word.
+    fill() {
+      const {item}=state.one, was=item.next ?? item.now, service=item.item_kind==='SERVICE', has=x=>was?.roles.includes(x) ?? false;
+      Object.assign(state.draft,{what:was?.accounting_class ?? (service ? 'EXPENSE' : ''),tool:has('EQUIPMENT'),from:'',stop:false,
+        uses:{buy:!!was?.can_buy,sell:!!was?.can_sell,make:!!was?.can_manufacture,used:has('RAW_MATERIAL'),pack:has('PACKAGING'),rent:!!was?.can_rent,maintain:!!was?.can_maintain},
+        // Sellable but not sold at the moment stays so: the page never drops what it cannot show.
+        sellable:has('SELLABLE'),kept:!was ? '' : was.tracking_mode==='LOT' ? was.expiry_required ? 'EXPIRY' : 'LOT' : was.tracking_mode,
+        // Few people have a view on averages, so the engine's own default stands there until somebody changes it.
+        cost:!was || was.stock_cost_per_site ? 'costSite' : 'costAll',bought:was?.purchase_uom_id ?? item.base_uom_id,sold:was?.sales_uom_id ?? item.base_uom_id});
+    },
+    uses:s=>[s.can_buy && 'buy',s.can_sell && 'sell',s.can_manufacture && 'make',s.roles.includes('RAW_MATERIAL') && 'used',s.roles.includes('PACKAGING') && 'pack',s.can_rent && 'rent',s.can_maintain && 'maintain'].filter(Boolean),
+    tell:s=>s.state==='SUSPENDED' ? t('ap.goods.aside') : [t('ap.goods.'+s.accounting_class),...goods.uses(s).map(x=>t('ap.goods.'+x))].join(' · '),
+    list(more={}) { state.draft={find:draft.find,...more}; Object.assign(state,{one:null,error:null,once:{}}); void work(()=>goods.load()); },
+    view() {
+      if (draft.item && state.one) return goods.one();
+      if (!state.book) return wrap(again());
+      const {items,can_set:may}=state.book;
+      const list=el('div');
+      // Typing redraws the list alone, so the cursor and a half-written Bangla letter stay in the box.
+      const show=()=>{
+        const plain=x=>latinDigits(x).trim().toLowerCase(), wanted=plain(draft.find ?? ''), found=items.filter(x=>plain(displayName(x.item_label)).includes(wanted)), shown=state.all ? found : found.slice(0,25);
+        const word=x=>!may ? 'ap.goods.look' : x.revision ? 'ap.desk.change' : 'ap.goods.set';
+        list.replaceChildren(shown.length ? el('ul',{className:'ap-rows'},shown.map(x=>el('li',{className:'ap-report-row'},
+          el('div',{},el('strong',{text:displayName(x.item_label)}),el('small',{className:'ap-card-note',text:[x.now ? goods.tell(x.now) : x.next ? '' : t('ap.goods.unsaid'),
+            x.next ? t('ap.goods.next',{time:stamp(x.next.effective_from),what:goods.tell(x.next)}) : ''].filter(Boolean).join(' · ')})),
+          button(word(x),()=>{ state.draft={find:draft.find,item:x.item_id}; Object.assign(state,{error:null,once:{}}); void work(()=>goods.load()); },{'aria-label':t(word(x))+' · '+displayName(x.item_label)}))))
+          : el('p',{className:'ap-note',text:t('ap.empty')}),...(found.length>shown.length ? [button('ap.moreRows',()=>{ state.all=true; show(); },{text:t('ap.moreRows',{n:found.length-shown.length})})] : []));
+      };
+      show();
+      return wrap(draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.goods.saved',{name:draft.saved})}) : null,el('p',{className:'ap-lead',text:t('ap.goods.lead')}),
+        may ? null : el('p',{className:'ap-note',text:t('ap.goods.readOnly')}),
+        items.length>8 ? field('find',t('ap.goods.find'),el('input',{id:'find',type:'search',autocomplete:'off',value:draft.find ?? '',oninput:e=>{ draft.find=e.target.value; show(); }})) : null,list,again());
+    },
+    one() {
+      const {item,can_set:may,makes,versions}=state.one, name=displayName(item.item_label), was=item.next ?? item.now, off=was?.state==='SUSPENDED', fixed=x=>item.fixed.includes(x);
+      const back=button('ap.back',()=>goods.list()), service=item.item_kind==='SERVICE', time=at=>stamp(at)+' · '+t('ap.dhaka');
+      const unit=id=>unitName(item.units.find(u=>u.uom_id===id)?.unit ?? '');
+      const head=el('section',{className:'ap-card'},el('strong',{text:name}),facts([['ap.opt.today',item.now ? goods.tell(item.now) : t('ap.goods.unsaid')],['ap.goods.unit',unit(item.base_uom_id)]]),
+        item.next ? el('p',{text:t('ap.goods.next',{time:time(item.next.effective_from),what:goods.tell(item.next)})}) : null);
+      const old=(versions ?? []).filter(v=>v.revision!==item.now?.revision && v.revision!==item.next?.revision);
+      const before=old.length ? [el('h3',{className:'ap-h',text:t('ap.goods.before')}),el('ul',{className:'ap-rows'},old.map(v=>el('li',{className:'ap-report-row'},el('strong',{text:goods.tell(v)}),el('small',{className:'ap-card-note',text:time(v.effective_from)}))))] : null;
+      if (!may || !on('set_item_settings')) return wrap(head,el('p',{className:'ap-note',text:t('ap.goods.readOnly')}),before,back);
+      // The first word counts at once. Every later one starts after the one before it, which is why it names a moment just ahead.
+      const start=()=>{
+        const at=draft.from ? later('from') : new Date(clock()+(item.revision ? 2000 : -1000)).toISOString();
+        return !at ? say('ap.desk.fromRule') : item.starts_after && Date.parse(at)<=Date.parse(item.starts_after) ? say('ap.goods.nextSet') : at;
+      };
+      const from=[item.next ? el('p',{className:'ap-note',text:t('ap.goods.nextSet')}) : null,
+        item.revision ? field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',oninput:e=>{ draft.from=e.target.value; }}),item.next ? null : t('ap.opt.fromHint')) : null];
+      const put=(op,input)=>{
+        const effective_from=start();
+        if (effective_from) void work(async()=>{
+          await send(op,once(op+JSON.stringify([input,draft.from]),()=>({business_id:r.business,item_id:item.item_id,expected_revision:Number(item.revision),effective_from,...input})),state.scope);
+          state.draft={find:draft.find,saved:name};
+          Object.assign(state,{one:null,once:{}});
+          await goods.load();
+        });
+      };
+      if (draft.stop) return wrap(head,el('p',{className:'ap-lead',text:t('ap.goods.stopWhy')}),from,submit('ap.goods.stopNow',()=>put('set_item_aside',{})),button('ap.back',()=>{ draft.stop=false; state.error=null; draw(); }));
+      const {uses}=draft, stocked=draft.what==='INVENTORY', tool=draft.what==='ASSET' || draft.tool;
+      const choose=(id,word,list,hint,after=()=>{})=>field(id,t(word),select(id,list.map(x=>[x,t('ap.goods.'+x)]),draft[id],x=>{ draft[id]=x; after(); }),hint && t(hint));
+      const told=(word,value)=>facts([[word,t('ap.goods.'+value)]]);
+      const tick=(id,held)=>el('label',{className:'ap-field'},el('input',{type:'checkbox',id:'use-'+id,checked:uses[id],disabled:held,onchange:e=>{ uses[id]=e.target.checked; units(); }}),t('ap.goods.'+id));
+      const noMake=!makes && !uses.make, list=item.units.map(u=>[u.uom_id,unitName(u.unit)]), box=el('div');
+      const units=()=>box.replaceChildren(...(list.length<2 ? [] : [uses.buy && field('bought',t('ap.goods.buyUnit'),select('bought',list,draft.bought,x=>{ draft.bought=x; })),
+        uses.sell && field('sold',t('ap.goods.sellUnit'),select('sold',list,draft.sold,x=>{ draft.sold=x; }))].filter(Boolean)));
+      units();
+      return wrap(head,
+        service ? told('ap.goods.what','service') : fixed('accounting_class') ? told('ap.goods.what',draft.what) : choose('what','ap.goods.what',['INVENTORY','ASSET','EXPENSE'],'ap.goods.whatOnce',draw),
+        el('fieldset',{className:'ap-card'},el('legend',{text:t('ap.goods.does')}),['buy','sell'].map(x=>tick(x)),service ? null : tick('make',noMake),tick('used'),service ? null : tick('pack'),tool ? ['rent','maintain'].map(x=>tick(x)) : null,
+          !service && noMake ? [el('small',{text:t('ap.goods.makeOff')}),ctx.open({level:'b',business:r.business,hub:'SETTINGS',screen:'B58'},t('ap.screen.B58'))] : null),
+        !stocked ? null : fixed('tracking_mode') ? told('ap.goods.kept',draft.kept) : choose('kept','ap.goods.kept',['BULK','LOT','EXPIRY'],'ap.goods.movedOnce'),
+        !stocked ? null : fixed('stock_cost_per_site') ? told('ap.goods.cost',draft.cost) : choose('cost','ap.goods.cost',['costAll','costSite'],'ap.goods.movedOnce'),
+        box,
+        from,submit(off ? 'ap.goods.again' : 'ap.desk.save',()=>{
+          if (!draft.what || stocked && !draft.kept || !draft.bought || !draft.sold) return say('ap.goods.pickAll');
+          const roles=[uses.used && 'RAW_MATERIAL',(uses.sell || draft.sellable) && 'SELLABLE',uses.pack && 'PACKAGING',tool && 'EQUIPMENT'].filter(Boolean);
+          if (!roles.length || uses.make && !roles.some(x=>x==='SELLABLE' || x==='RAW_MATERIAL')) return say('ap.goods.pickUse');
+          put('set_item_settings',{roles,can_buy:uses.buy,can_sell:uses.sell,can_stock:stocked,can_manufacture:uses.make,can_rent:tool && uses.rent,can_maintain:tool && uses.maintain,accounting_class:draft.what,
+            tracking_mode:!stocked ? 'BULK' : draft.kept==='EXPIRY' ? 'LOT' : draft.kept,expiry_required:stocked && draft.kept==='EXPIRY',stock_cost_per_site:stocked && draft.cost==='costSite',
+            stock_uom_id:item.base_uom_id,purchase_uom_id:draft.bought,sales_uom_id:draft.sold});
+        }),was && !off && on('set_item_aside') ? button('ap.goods.stop',()=>{ draft.stop=true; state.error=null; draw(); }) : null,before,back);
+    }};
+
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>(openRequest(x) || lapsed(x)) && uuid.test(x.request_id) && x[part]);
   // Approved, and still of no use: the server does not take this approval.
-  const useless=x=>lapsed(x) ? 'ap.desk.askAgain' : x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? null;
+  const useless=x=>lapsed(x) ? 'ap.desk.askAgain' : x?.payment_not_for_bill===true ? 'ap.no.payOther' : x?.vote_not_counted===true ? 'ap.cost.lost' : BACK_WHY[x?.why_not] ?? RECIPE_WHY[x?.stale] ?? null;
   // Who asked may open it, and once it is approved also who the server says can finish it: somebody with the right who did not approve it.
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
@@ -1052,14 +1284,17 @@ export function deskPage(ctx) {
     }
     return true;
   };
+  // Goods kept by lot come in with the number on the pack, and with its date where the item asks for one. The server says which goods these are.
+  const lotFields=(good,x,id)=>good?.by_lot!==true ? null : [field(id+'lot',t('ap.make.lot'),el('input',{id:id+'lot',type:'text',maxlength:160,autocomplete:'off',value:x.lot ?? '',oninput:e=>{ x.lot=latinDigits(e.target.value.trim()); }}),t('ap.make.lotHint')),
+    field(id+'expiry',t('ap.make.expiry'),el('input',{id:id+'expiry',type:'date',value:x.expiry ?? '',oninput:e=>{ x.expiry=e.target.value; }}),good.expiry_required===true ? null : t('ap.lot.mayBlank'))];
   const lineSummary=(lines,currency,more=()=>'')=>lines.map((x,i)=>{
     const g=state.goods?.find(g=>g.id===x.item_id);
     return el('div',{className:'ap-buy-summary'},el('strong',{text:num(i+1)+' · '+displayName(g?.label)}),
-      el('span',{text:[digits(x.qty)+' '+unitName(g && unitsOf(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,currency),more(x)].filter(Boolean).join(' · ')}));
+      el('span',{text:digits(x.qty)+' '+unitName(g && unitsOf(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,currency)}),more(x) ? el('small',{text:more(x)}) : null);
   });
   const lineFields=(lines,currency,reckon,more=()=>null)=>[...lines.map((x,i)=>{
     const g=state.goods.find(g=>g.id===x.item), id='line-'+i+'-';
-    const pick=select(id+'item',state.goods.map(g=>[g.id,displayName(g.label)]),x.item,value=>{ x.item=value; x.unit=state.goods.find(g=>g.id===value)?.base_uom_id; draw(); });
+    const pick=select(id+'item',state.goods.map(g=>[g.id,displayName(g.label)]),x.item,value=>{ x.item=value; x.unit=state.goods.find(g=>g.id===value)?.base_uom_id; delete x.lot; delete x.expiry; draw(); });
     const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
     return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
       field(id+'item',t('ws.field.item_id'),pick),g ? null : productFinder(ctx,pick,qty),
@@ -1219,8 +1454,13 @@ export function deskPage(ctx) {
         for (const x of used) {
           if (!validRequestQuantity(x.qty)) return say('ap.qtyRule');
           if (!x.place) return say('ap.desk.storeRule');
+          // Goods kept by lot come in under the lot written on them. What is sent back at the door may go without.
+          const line=byLine(x.line), good=line.by_lot===true && x.condition==='ACCEPTED';
+          if (line.by_lot===true && (good || x.lot || x.expiry) && !LOT_CODE.test(x.lot ?? '')) return say('ap.make.lotRule');
+          if (good && line.expiry_required===true && !x.expiry) return say('ap.make.expiryRule');
         }
-        return {actual_at:at,receipt_lines:used.map(x=>({po_line_id:x.line,uom_id:byLine(x.line).uom_id,location_id:x.place,qty_received:x.qty,condition:x.condition}))};
+        return {actual_at:at,receipt_lines:used.map(x=>({po_line_id:x.line,uom_id:byLine(x.line).uom_id,location_id:x.place,qty_received:x.qty,condition:x.condition,
+          ...(byLine(x.line).by_lot===true && x.lot ? {lot_code:x.lot,...(x.expiry ? {expiry_date:x.expiry} : {})} : {})}))};
       };
       // The paper first: the note is opened and registered for this order at this site, then the receipt names it.
       const noteId=async()=>{
@@ -1251,7 +1491,7 @@ export function deskPage(ctx) {
         });
         return wrap(...head,el('section',{className:'ap-card'},facts([['ap.desk.note',code(notes.find(x=>x.note_id===draft.note)?.note_no ?? draft.noteNo)],['ap.desk.arrived',stamp(input.actual_at)+' · '+t('ap.dhaka')]]),
           input.receipt_lines.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:displayName(byLine(x.po_line_id).item_label)}),
-            el('span',{text:[digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit),t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code)].filter(Boolean).join(' · ')})))),
+            el('span',{text:digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit)}),el('small',{text:[t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code),lotText(x)].filter(Boolean).join(' · ')})))),
           draft.above ? el('section',{className:'ap-card'},el('strong',{text:t(draft.counted ? 'ap.desk.countedTitle' : 'ap.desk.aboveTitle')}),
             draft.counted ? el('p',{text:t('ap.desk.countedWhy')}) : null,
             on('request_receipt_approval') && !draft.asked ? [until(),submit('ap.desk.ask',()=>{
@@ -1290,7 +1530,8 @@ export function deskPage(ctx) {
             field(id+'qty',t('ap.desk.gotNow')+' · '+unitName(line.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
             field(id+'condition',t('ap.desk.conditionTitle'),el('select',{id:id+'condition',onchange:e=>{ x.condition=e.target.value; }},CONDITIONS.map(c=>el('option',{value:c,text:t('ap.desk.condition.'+c),selected:x.condition===c})))),
             field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; })),
-            button('ap.desk.split',()=>{ draft.lines.splice(i+1,0,{...x,qty:'',condition:'DAMAGED'}); draw(); }));
+            lotFields(line,x,id),
+            button(line.by_lot===true ? 'ap.lot.another' : 'ap.desk.split',()=>{ draft.lines.splice(i+1,0,{...x,qty:'',...(line.by_lot===true ? {lot:'',expiry:''} : {condition:'DAMAGED'})}); draw(); }));
         }),
         submit('ap.desk.reviewReceipt',()=>{ const input=build(); if (input) { state.review=input; state.error=null; draw(); } }),back);
     }};
@@ -1315,9 +1556,9 @@ export function deskPage(ctx) {
       const card=el('section',{className:'ap-card'},el('strong',{text:displayName(row.item_label)}),facts([
         ['ws.field.qty',(row.direction==='IN'?'+':'−')+digits(row.quantity)+' '+unitName(row.unit)],['ap.site',publicName(row.site_label)],['ap.desk.store',publicName(row.location_code)],
         ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]));
-      const back=ctx.open({...r,op:undefined,record:undefined},t('ap.screen.B30'));
+      const back=ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements'));
       if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
-      if (!row.can_reverse) return wrap(card,el('p',{className:'ap-note',text:t('ap.no.source')}),back);
+      if (!row.can_reverse) return wrap(card,el('p',{className:'ap-note',text:t(row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
       if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
         await send('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id});
         await reverse.load();
@@ -1747,7 +1988,7 @@ export function deskPage(ctx) {
 
       // Asked for: exactly this purchase, to the second, is recorded once another person has agreed.
       if (draft.asked) return wrap(el('div',{className:'ap-card'},facts([...slipFacts(draft.about),['ap.desk.boughtAt',stamp(draft.asked.bought_at)+' · '+t('ap.dhaka')]]),
-          lineSummary(draft.asked.lines,draft.about.currency,x=>placeName(x.location_id))),
+          lineSummary(draft.asked.lines,draft.about.currency,x=>[lotText(x),placeName(x.location_id)].filter(Boolean).join(' · '))),
         waiting(state.request,[checkAsked(),submit('ap.desk.savePurchase',()=>void work(async()=>{
           // The purchase also puts the goods into the store of that site, so it needs the right to receive goods there. The approval stays.
           try { state.done=await send('b04_record_direct_purchase',draft.asked); }
@@ -1756,7 +1997,7 @@ export function deskPage(ctx) {
         }))]),
         theirs() ? null : button('ap.buy.change',()=>{
           const {slip_id,bought_at,lines}=draft.asked;
-          state.draft={slip:slip_id,bought:wall(Date.parse(bought_at)),boughtSet:true,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price,place:x.location_id}))};
+          state.draft={slip:slip_id,bought:wall(Date.parse(bought_at)),boughtSet:true,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty,price:x.unit_price,place:x.location_id,lot:x.lot_code,expiry:x.expiry_date}))};
           Object.assign(state,{request:null,error:null});
           draw();
         }),back,el('small',{text:t('ap.desk.sameOrder')}));
@@ -1780,7 +2021,7 @@ export function deskPage(ctx) {
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
-        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}];
+        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}], lotted=(state.book.lot_goods ?? []).filter(g=>g.business_id===slip.business_id).map(g=>({...g,by_lot:true})), byItem=x=>lotted.find(g=>g.item_id===x.item);
         const head=el('div',{className:'ap-card'},facts(slipFacts(slip)));
         if (!stores.length) return wrap(head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         if (!state.goods.length) return wrap(head,t('ap.desk.noGoods'),ctx.open({...r,hub:'ITEMS',screen:'B06',op:undefined},t('ap.screen.B06')),back);
@@ -1795,11 +2036,13 @@ export function deskPage(ctx) {
         const sum=el('strong',{className:'ap-desk-total','aria-live':'polite',text:sumText()});
         // Said before others are asked: what they agree to can only be recorded by somebody who may also receive goods there.
         return wrap(head,stores.some(x=>x.can_receive===false) ? el('p',{className:'ap-note',text:t('ap.desk.marketWho')}) : null,field('bought',t('ap.desk.boughtAt')+' · '+t('ap.dhaka'),moment('bought',0)),
-          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>stores.length===1 ? null
-            : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))),
+          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>[lotFields(byItem(x),x,id),stores.length===1 ? null
+            : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))].flat()),
           sum,until(),
           submit('ap.desk.ask',()=>{
             if (!linesFit(lines)) return;
+            if (lines.some(x=>byItem(x) && !LOT_CODE.test(x.lot ?? ''))) return say('ap.make.lotRule');
+            if (lines.some(x=>byItem(x)?.expiry_required===true && !x.expiry)) return say('ap.make.expiryRule');
             if (lines.some(x=>!x.place)) return say('ap.desk.storeRule');
             const total=linesTotal(lines);
             if (!total) return say('ap.no.rounding');
@@ -1808,7 +2051,7 @@ export function deskPage(ctx) {
             const at=draft.boughtSet ? instantOf('bought') : new Date(clock()-2000).toISOString();
             if (!at || Date.parse(at)>clock()) return say('ap.no.future');
             if (!later('until')) return say('ap.desk.untilRule');
-            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place}));
+            const goods=cleaned(lines).map((x,i)=>({...x,location_id:lines[i].place,...(byItem(lines[i]) ? {lot_code:lines[i].lot,...(lines[i].expiry ? {expiry_date:lines[i].expiry} : {})} : {})}));
             const body=once(JSON.stringify([slip.slip_id,goods,draft.boughtSet && at,later('until')]),()=>({supplier_id:slip.supplier_id,slip_id:slip.slip_id,bought_at:at,lines:goods,valid_until:later('until')}));
             void work(async()=>{
               const receipt=await send('request_direct_purchase_approval',body), {valid_until,...asked}=body;
@@ -1899,6 +2142,9 @@ export function deskPage(ctx) {
       state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date(clock()).toISOString()});
       return draft.sheet=artifact_id;
     }};
+  // Goods kept by lot stand on the shelf once for each lot. Who takes goods out names the goods: the server lets the lot go first that ends first.
+  const kinds=shelf=>shelf.filter((x,i)=>shelf.findIndex(y=>y.item_id===x.item_id)===i);
+  const lotOf=x=>[displayName(x.item_label),lotText(x)].filter(Boolean).join(' · ');
   // The goods the server knows at one place, all pages of it.
   async function readShelf(scope) {
     const rows=[];
@@ -1965,7 +2211,7 @@ export function deskPage(ctx) {
         lines.map((x,i)=>{
           const id='use-'+i+'-', g=goods(x.item);
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
-            field(id+'item',t('ws.field.item_id'),select(id+'item',state.shelf.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goods(value)?.base_uom_id; draw(); })),
+            field(id+'item',t('ws.field.item_id'),select(id+'item',kinds(state.shelf).map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goods(value)?.base_uom_id; draw(); })),
             g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(g),x.unit,value=>{ x.unit=value; })) : null,
             field(id+'qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
             lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
@@ -1995,7 +2241,7 @@ export function deskPage(ctx) {
       const filled=state.shelf.filter(x=>seen[x.account_id]?.qty), blank=state.shelf.length-filled.length;
       const unitOf=x=>x.units.find(u=>u.uom_id===entry(x).unit)?.unit;
       if (state.review) return wrap(el('section',{className:'ap-card'},floor.facts('COUNT','ap.desk.countedAt',state.review.snapshot_at),
-          filled.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:displayName(x.item_label)}),el('span',{text:amountOf(entry(x).qty,unitOf(x))}))),
+          filled.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:lotOf(x)}),el('span',{text:amountOf(entry(x).qty,unitOf(x))}))),
           blank ? el('p',{className:'ap-note',text:t('ap.desk.notCounted',{n:num(blank)})}) : null),
         submit('ap.desk.saveCount',()=>void work(async()=>{
           const sheet_id=await paper.keep('COUNT',state.site,state.scope);
@@ -2017,7 +2263,7 @@ export function deskPage(ctx) {
         field('counted',t('ap.desk.countedAt')+' · '+t('ap.dhaka'),moment('counted',0)),
         state.shelf.slice(0,shown).map((x,i)=>{
           const id='count-'+i+'-', y=entry(x);
-          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(x.item_label)}),
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:lotOf(x)}),
             x.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(x),y.unit,value=>{ y.unit=value; })) : null,
             field(id+'qty',t('ap.desk.counted')+(x.units.length===1 ? ' · '+unitName(x.base_unit) : ''),numeric(id+'qty',y.qty,value=>{ y.qty=value; })));
         }),shown<state.shelf.length ? button('ap.moreRows',()=>{ draft.shown=shown+50; draw(); },{text:t('ap.moreRows',{n:state.shelf.length-shown})}) : null,
@@ -2064,29 +2310,37 @@ export function deskPage(ctx) {
       if (!places.some(x=>x.location_id===state.draft.place)) delete state.draft.place;
       if (state.draft.place) state.shelf=await readShelf(ws.scope_id);
     },
-    summary:(x,about)=>el('section',{className:'ap-card'},facts([['ws.field.item_id',displayName(about.item_label)],['ws.field.qty',amountOf(x.qty,about.unit)],
+    summary:(x,about)=>el('section',{className:'ap-card'},facts([['ws.field.item_id',lotOf(about)],['ws.field.qty',amountOf(x.qty,about.unit)],
       ['ap.desk.conditionTitle',t('ap.desk.condition.'+x.disposition_kind)],['ap.site',publicName(about.site_label)],['ap.desk.store',placeText(about)],['ap.desk.sheetNo',code(about.sheet_no)],
       ['ws.field.reason',x.reason],['ap.desk.worth',money(about.approved_limit,about.currency)]])),
     view() {
       if (state.done) return done(state.doneWord,state.done,ctx.open({...r,hub:'STOCK',screen:r.site ? 'S06' : 'B22',op:undefined,record:undefined},t(r.site ? 'ap.screen.S06' : 'ap.screen.B22')),fresh('ap.read.b04_record_disposition'));
       if (!state.book) return nowhere();
       if (draft.asked) return settle(waste.summary(draft.asked,draft.about),'ap.desk.saveWaste','b04_record_disposition','ap.desk.wasteSaved',({asked:x,about})=>({fresh:true,place:x.location_id,
-        item:x.item_id,unit:x.uom_id,qty:x.qty,kind:x.disposition_kind,reason:x.reason,sheet:x.sheet_id,limit:about.approved_limit}));
+        item:x.item_id,lot:x.lot_id,unit:x.uom_id,qty:x.qty,kind:x.disposition_kind,reason:x.reason,sheet:x.sheet_id,limit:about.approved_limit}));
       const places=state.book.places.filter(ofHere), back=button('ap.back',()=>{ state.draft={site:draft.site}; Object.assign(state,{error:null,shelf:null}); draw(); });
       if (draft.fresh) {
         if (!places.length) return wrap(el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         const place=places.find(x=>x.location_id===draft.place), sites=new Set(places.map(x=>x.site_id));
         const where=places.length>1 ? field('place',t('ap.desk.store'),select('place',places.map(x=>[x.location_id,[sites.size>1 ? publicName(x.site_label) : '',placeText(x)].filter(Boolean).join(' · ')]),draft.place,
-          id=>{ for (const x of ['item','unit','sheet']) delete draft[x]; draft.place=id; void work(waste.load); })) : null;
+          id=>{ for (const x of ['item','lot','unit','sheet']) delete draft[x]; draft.place=id; void work(waste.load); })) : null;
         if (!place || !state.shelf) return wrap(where,back);
         if (!state.shelf.length) return wrap(where,el('p',{className:'ap-note',text:t('ap.desk.shelfEmpty')}),back);
-        const g=state.shelf.find(x=>x.item_id===draft.item), currency=currencyHere();
+        // Waste names the lot itself: no order of dates decides here. A server that takes no lot yet would refuse these goods, and the page says so before anything is written.
+        const byLots=state.book.waste_by_lot===true, loose=state.shelf.filter(x=>byLots || !x.lot_code), byLot=byLots ? [] : kinds(state.shelf.filter(x=>x.lot_code));
+        const noLots=byLot.length ? el('p',{className:'ap-note',text:t('ap.lot.noWaste',{names:byLot.map(x=>displayName(x.item_label)).join(', ')})}) : null;
+        if (!loose.length) return wrap(where,noLots,back);
+        const keyOf=x=>x.lot_id ?? x.item_id, g=loose.find(x=>keyOf(x)===(draft.lot ?? draft.item)), currency=currencyHere();
         // The average cost is per base unit. In another unit the page does not guess.
         const worth=()=>g && draft.unit===g.base_uom_id && g.average_cost && validRequestQuantity(draft.qty) ? approvalLimit(orderTotal([{qty:draft.qty,unit_price:g.average_cost}]),2) : null;
         const limit=ceiling(worth(),currency), hint=limit.querySelector('small');
         const reckon=()=>{ const n=worth(); hint.textContent=[n ? t('ap.desk.worthNow',{amount:money(n,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '); };
-        return wrap(el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),where,
-          field('item',t('ws.field.item_id'),select('item',state.shelf.map(x=>[x.item_id,displayName(x.item_label)]),draft.item,id=>{ draft.item=id; draft.unit=state.shelf.find(x=>x.item_id===id)?.base_uom_id; draw(); })),
+        return wrap(el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),where,noLots,
+          field('item',t('ws.field.item_id'),select('item',loose.map(x=>[keyOf(x),lotOf(x)]),draft.lot ?? draft.item,id=>{
+            const x=loose.find(x=>keyOf(x)===id);
+            Object.assign(draft,{item:x?.item_id,lot:x?.lot_id ?? undefined,unit:x?.base_uom_id});
+            draw();
+          }),loose.some(x=>x.lot_code) ? t('ap.lot.wasteWhich') : undefined),
           g && g.units.length>1 ? field('unit',t('ap.desk.unit'),select('unit',shelfUnits(g),draft.unit,id=>{ draft.unit=id; reckon(); })) : null,
           field('qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric('qty',draft.qty,value=>{ draft.qty=value; reckon(); })),
           field('kind',t('ap.desk.conditionTitle'),select('kind',['DAMAGED','EXPIRED','SPOILED'].map(x=>[x,t('ap.desk.condition.'+x)]),draft.kind,x=>{ draft.kind=x; })),
@@ -2103,10 +2357,10 @@ export function deskPage(ctx) {
               const sheet_no=paper.number('WASTE',place.site_id), scope=await scopeOf('SITE',place.site_id);
               if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
               const sheet_id=await paper.keep('WASTE',place.site_id,scope);
-              const input={item_id:g.item_id,uom_id:unit.uom_id,location_id:place.location_id,qty:draft.qty,disposition_kind:draft.kind,reason,sheet_id};
+              const input={item_id:g.item_id,...(g.lot_id ? {lot_id:g.lot_id} : {}),uom_id:unit.uom_id,location_id:place.location_id,qty:draft.qty,disposition_kind:draft.kind,reason,sheet_id};
               const body=once(JSON.stringify([input,approved_limit,later('until')]),()=>({...input,approved_limit,valid_until:later('until')}));
               const receipt=await send('request_waste_approval',body);
-              state.draft={asked:input,request:receipt.approval_request_id,about:{...place,item_label:g.item_label,unit:unit.unit,sheet_no,approved_limit,currency:receipt.currency ?? currency}};
+              state.draft={asked:input,request:receipt.approval_request_id,about:{...place,item_label:g.item_label,lot_code:g.lot_code,expiry_date:g.expiry_date,unit:unit.unit,sheet_no,approved_limit,currency:receipt.currency ?? currency}};
               Object.assign(state,{once:{},request:null});
             });
           }),back);
@@ -2123,7 +2377,7 @@ export function deskPage(ctx) {
         })];
       return wrap(state.wide ? null : siteChoice(),draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.sheetSaved')}) : null,
         el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),
-        askedCards('ap.desk.askedWaste',asked,x=>[el('strong',{text:displayName(x.item_label)}),' · ',amountOf(x.waste.qty,x.unit),
+        askedCards('ap.desk.askedWaste',asked,x=>[el('strong',{text:lotOf(x)}),' · ',amountOf(x.waste.qty,x.unit),
           el('small',{className:'ap-card-note',text:[t('ap.desk.condition.'+x.waste.disposition_kind),publicName(x.site_label),stamp(x.asked_at)].filter(Boolean).join(' · ')})],x=>{
             state.draft={asked:x.waste,about:x,request:x.request_id};
             Object.assign(state,{request:x,error:null});
@@ -2239,7 +2493,7 @@ export function deskPage(ctx) {
           lines.map((x,i)=>{
             const id='send-'+i+'-', g=goods(x.item);
             return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
-              field(id+'item',t('ws.field.item_id'),select(id+'item',state.shelf.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goods(value)?.base_uom_id; draw(); })),
+              field(id+'item',t('ws.field.item_id'),select(id+'item',kinds(state.shelf).map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goods(value)?.base_uom_id; draw(); })),
               g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(g),x.unit,value=>{ x.unit=value; })) : null,
               field(id+'qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; }),
                 g?.quantity===undefined ? null : t('ap.move.here',{n:amountOf(g.quantity,g.base_unit)})),
@@ -2361,6 +2615,298 @@ export function deskPage(ctx) {
         on('b04_dispatch_stock') && transfer.from().length ? submit('ap.move.send',()=>transfer.leave({mode:'send'})) : null,again());
     }};
 
+  // ------------------------------------------------------------------ PB2: goods made from a recipe (C-035, C-036, C-037; undone by C-322 and C-323)
+  // An order, the materials that go into it, what comes back, and what came out. One order is finished once. All of it happens at one site.
+  const making={
+    async load() {
+      const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      Object.assign(state,{ready:true,site,book:null,scope:site && await scopeOf('SITE',site)});
+      if (!state.scope) return;
+      const book=lists(await ask('work_orders',{},state.scope),'recipes','places','orders','sheets','requests');
+      if (!book.may) throw Error();
+      state.book=book;
+      if (!state.draft.mode && r.op==='release_work_order') state.draft.mode='start';
+    },
+    async more() {
+      const body=lists(await ask('work_orders',{after_work_order_id:state.book.next_after},state.scope),'orders');
+      state.book={...state.book,orders:[...state.book.orders,...body.orders],next_after:body.next_after};
+    },
+    can:(act,op)=>state.book.may[act]===true && on(op),
+    lacks:role=>(state.book.missing_roles ?? []).some(x=>x.role_key===role),
+    reset(more={}) { state.draft={site:draft.site,...more}; Object.assign(state,{review:null,needs:false,once:{},error:null}); },
+    leave(more) { making.reset(more); void work(making.load); },
+    go:(mode,word,x)=>button(word,()=>{ making.reset({mode,open:x?.work_order_id}); draw(); }),
+    main:(mode,word,x)=>submit(word,()=>{ making.reset({mode,open:x?.work_order_id}); draw(); }),
+    title:x=>[t('ap.make.no',{n:num(x.work_order_no)}),displayName(x.item_label)].join(' · '),
+    some:qty=>/[1-9]/.test(qty ?? ''),
+    inPot:x=>x.materials.some(m=>making.some(m.used_qty)),
+    unitOf:(x,id)=>x.units.find(u=>u.uom_id===id)?.unit ?? x.unit,
+    change:()=>button('ap.buy.change',()=>{ Object.assign(state,{review:null,needs:false,error:null}); draw(); }),
+    back:x=>button('ap.back',()=>{ making.reset({mode:'list',open:x?.work_order_id}); draw(); }),
+    placeName:id=>publicName(state.book.places.find(p=>p.location_id===id)?.location_code) || t('ap.desk.store'),
+    placeField(word) {
+      const places=state.book.places;
+      if (places.length===1) draft.place=places[0].location_id;
+      return places.length===1 ? facts([[word,making.placeName(draft.place)]]) : field('place',t(word),select('place',places.map(p=>[p.location_id,making.placeName(p.location_id)]),draft.place,id=>{ draft.place=id; }));
+    },
+    placed:()=>state.book.places.some(p=>p.location_id===draft.place) || !!say('ap.make.choosePlace'),
+    // Untouched, the time is now, and never before the order can take an entry, nor before the materials it follows: right after those the two are the same second. The server's time is finer
+    // than this one, which cuts it off, and this clock may be a second behind it: one step after the moment the server named is neither too early nor to come.
+    when(id,x,follows=[],word='ap.no.beforeOrder') {
+      const from=Math.max(...[x.open_from,...follows.map(l=>l.actual_at)].map(at=>Date.parse(at ?? '') || 0));
+      if (!draft[id+'Set']) return new Date(Math.max(from+1,clock()-2000)).toISOString();
+      const at=momentOf(id);
+      return !at ? say('ap.no.future') : Date.parse(at)<from ? say(word) : at;
+    },
+    row:(name,qty)=>el('div',{className:'ap-buy-summary'},el('strong',{text:name}),el('span',{text:qty})),
+    // One thing is sent for one paper. When an answer was lost and something was changed, the paper is what says that it was written already.
+    async sendPaper(op,input) {
+      try { return await send(op,input,state.scope); }
+      catch (error) { if (/^stock_sheet_(already_used|no_already_recorded)$/.test(error?.reply?.body?.reason)) error.word='ap.make.already'; throw error; }
+    },
+
+    start() {
+      const back=making.back(), book=state.book, recipe=()=>book.recipes.find(x=>x.bom_version_id===draft.recipe && x.can_make===true);
+      if (book.switch_on===false) return wrap(el('p',{className:'ap-note',text:t('ap.make.off')}),back);
+      if (making.lacks('WORK_IN_PROGRESS')) return wrap(el('p',{className:'ap-note',text:t('ap.make.noAccount')}),back);
+      // A good this business may not make now keeps its recipe, and is not offered.
+      const able=book.recipes.filter(x=>x.can_make===true);
+      if (!able.length) return wrap(el('p',{className:'ap-note',text:t(book.recipes.length ? 'ap.make.notHere' : 'ap.make.noRecipe')}),back);
+      const x=recipe();
+      return wrap(el('p',{className:'ap-lead',text:t('ap.make.startLead')}),
+        field('recipe',t('ap.make.good'),select('recipe',able.map(x=>[x.bom_version_id,displayName(x.item_label)]),draft.recipe,id=>{ draft.recipe=id; draw(); })),
+        !x ? null : el('section',{className:'ap-card'},el('strong',{text:t('ap.make.recipeFor',{n:amountOf(x.base_output_qty,x.unit)})}),x.lines.map(l=>making.row(displayName(l.item_label),amountOf(l.base_qty,l.unit)))),
+        !x ? null : field('plan',t('ap.make.plan')+' · '+unitName(x.unit),numeric('plan',draft.plan,value=>{ draft.plan=value; })),
+        !x ? null : field('begin',t('ap.make.begin')+' · '+t('ap.dhaka'),moment('begin',0)),
+        submit('ap.make.open',()=>{
+          const x=recipe();
+          if (!x) return say('ap.choose');
+          if (!validRequestQuantity(draft.plan)) return say('ap.qtyRule');
+          if (draft.beginSet && !instantOf('begin')) return say('ap.desk.fromRule');
+          const body=once(JSON.stringify([draft.recipe,draft.plan,draft.beginSet && draft.begin]),()=>({site_id:book.site_id,bom_version_id:x.bom_version_id,output_item_id:x.output_item_id,planned_qty:draft.plan,
+            planned_start:draft.beginSet ? instantOf('begin') : new Date(clock()-2000).toISOString()}));
+          void work(async()=>{
+            state.done=await send('release_work_order',body,state.scope);
+            state.doneWord='ap.make.opened';
+            making.reset({mode:'list',open:state.done.result_id});
+          });
+        }),back);
+    },
+
+    // What is still missing by the recipe is offered, never taken by itself: what really went in is what the books need.
+    take(x) {
+      const rest=m=>m.planned_qty && decimalLess(m.planned_qty,m.used_qty), back=making.back(x);
+      if (state.review) return wrap(el('section',{className:'ap-card'},el('strong',{text:making.title(x)}),facts([['ap.make.fromPlace',making.placeName(draft.place)],['ap.desk.sheetNo',code(paper.number('INPUT_USE',state.site))],
+          ['ap.make.tookAt',stamp(state.review.actual_at)+' · '+t('ap.dhaka')]]),
+          state.review.lines.map(l=>{ const m=x.materials.find(m=>m.item_id===l.item_id); return making.row(displayName(m?.item_label),amountOf(l.qty,m && making.unitOf(m,l.uom_id))); })),
+        submit('ap.make.saveTake',()=>void work(async()=>{
+          const sheet_id=await paper.keep('INPUT_USE',state.site,state.scope);
+          state.done=await making.sendPaper('consume_inputs',{...state.review,sheet_id});
+          state.doneWord='ap.make.takeSaved';
+          making.reset({mode:'list',open:x.work_order_id});
+        })),making.change());
+      const got=draft.qty ??= {}, unit=draft.unit ??= {};
+      return wrap(el('strong',{text:making.title(x)}),el('p',{className:'ap-lead',text:t('ap.make.takeLead')}),making.placeField('ap.make.fromPlace'),paper.fields('INPUT_USE',state.site),
+        field('took',t('ap.make.tookAt')+' · '+t('ap.dhaka'),moment('took',0)),
+        x.materials.some(m=>making.some(rest(m))) ? button('ap.make.fill',()=>{ draft.unit={}; draft.qty=Object.fromEntries(x.materials.filter(m=>making.some(rest(m))).map(m=>[m.item_id,rest(m)])); draw(); }) : null,
+        x.materials.map((m,i)=>{
+          const id='take-'+i+'-', chosen=unit[m.item_id] ?? m.base_uom_id;
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(m.item_label)}),el('small',{className:'ap-card-note',text:making.need(m)}),
+            m.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(m),chosen,value=>{ unit[m.item_id]=value; })) : null,
+            field(id+'qty',t('ap.make.takeNow')+(m.units.length>1 ? '' : ' · '+unitName(m.unit)),numeric(id+'qty',got[m.item_id],value=>{ got[m.item_id]=value; })));
+        }),
+        submit('ap.desk.reviewReceipt',()=>{
+          if (!making.placed() || !paper.ready('INPUT_USE',state.site)) return;
+          const rows=x.materials.filter(m=>![undefined,'','0'].includes(got[m.item_id]));
+          if (!rows.length) return say('ap.make.nothing');
+          if (rows.some(m=>!m.units.some(u=>u.uom_id===(unit[m.item_id] ?? m.base_uom_id)))) return say('ap.choose');
+          if (!rows.every(m=>validRequestQuantity(got[m.item_id]))) return say('ap.qtyRule');
+          const actual_at=making.when('took',x);
+          if (!actual_at) return;
+          Object.assign(state,{error:null,review:{work_order_id:x.work_order_id,actual_at,lines:rows.map(m=>({item_id:m.item_id,uom_id:unit[m.item_id] ?? m.base_uom_id,qty:got[m.item_id],location_id:draft.place}))}});
+          draw();
+        }),back);
+    },
+    need:m=>[m.planned_qty ? t('ap.make.need')+' '+amountOf(m.planned_qty,m.unit) : '',making.some(m.used_qty) ? t('ap.make.in')+' '+amountOf(m.used_qty,m.unit) : ''].filter(Boolean).join(' · '),
+
+    // Materials go back to the place and the lot they came from, against the entry they were taken with.
+    left:x=>x.taken.map(l=>({...l,left:decimalLess(l.base_qty,l.returned_qty)})).filter(l=>making.some(l.left)),
+    giveBack(x) {
+      const all=making.left(x), issues=[...new Map(all.map(l=>[l.issue_ref,l])).values()], back=making.back(x);
+      if (issues.length===1) draft.issue=issues[0].issue_ref;
+      const rows=all.filter(l=>l.issue_ref===draft.issue), good=l=>x.materials.find(m=>m.item_id===l.item_id), got=draft.qty ??= {};
+      const name=l=>[displayName(good(l)?.item_label),l.lot_code ? t('ap.move.lot')+' '+code(l.lot_code) : ''].filter(Boolean).join(' · ');
+      if (state.review) return wrap(el('section',{className:'ap-card'},el('strong',{text:making.title(x)}),facts([['ap.desk.sheetNo',code(paper.number('INPUT_RETURN',state.site))],['ap.make.backAt',stamp(state.review.actual_at)+' · '+t('ap.dhaka')]]),
+          state.review.lines.map(z=>{ const l=rows.find(l=>l.source_line_id===z.source_line_id); return making.row(l ? name(l) : t('ws.field.item_id'),amountOf(z.qty,l && good(l)?.unit)); })),
+        submit('ap.make.saveBack',()=>void work(async()=>{
+          const sheet_id=await paper.keep('INPUT_RETURN',state.site,state.scope);
+          state.done=await making.sendPaper('return_inputs',{...state.review,sheet_id});
+          state.doneWord='ap.make.backSaved';
+          making.reset({mode:'list',open:x.work_order_id});
+        })),making.change());
+      return wrap(el('strong',{text:making.title(x)}),el('p',{className:'ap-lead',text:t('ap.make.backLead')}),
+        issues.length>1 ? field('issue',t('ap.make.which'),select('issue',issues.map(l=>[l.issue_ref,code(l.sheet_no)+' · '+stamp(l.actual_at)]),draft.issue,id=>{ draft.issue=id; draft.qty={}; draw(); })) : null,
+        !rows.length ? null : [paper.fields('INPUT_RETURN',state.site),field('gave',t('ap.make.backAt')+' · '+t('ap.dhaka'),moment('gave',0)),
+          rows.map((l,i)=>el('fieldset',{className:'ap-buy-line'},el('legend',{text:name(l)}),el('small',{className:'ap-card-note',text:t('ap.make.in')+' '+amountOf(l.left,good(l)?.unit)}),
+            field('back-'+i+'-qty',t('ap.make.backNow')+' · '+unitName(good(l)?.unit),numeric('back-'+i+'-qty',got[l.source_line_id],value=>{ got[l.source_line_id]=value; })))),
+          submit('ap.desk.reviewReceipt',()=>{
+            if (!paper.ready('INPUT_RETURN',state.site)) return;
+            const said=rows.filter(l=>![undefined,'','0'].includes(got[l.source_line_id]));
+            if (!said.length) return say('ap.make.nothing');
+            if (!said.every(l=>validRequestQuantity(got[l.source_line_id]))) return say('ap.qtyRule');
+            const over=said.find(l=>decimalLess(l.left,got[l.source_line_id])===null);
+            if (over) return say('ap.make.backTooMuch',{item:name(over),n:amountOf(over.left,good(over)?.unit)});
+            const actual_at=making.when('gave',x,rows,'ap.no.beforeTaken');
+            if (!actual_at) return;
+            Object.assign(state,{error:null,review:{work_order_id:x.work_order_id,issue_ref:draft.issue,actual_at,lines:said.map(l=>({source_line_id:l.source_line_id,item_id:l.item_id,uom_id:good(l).base_uom_id,qty:got[l.source_line_id]}))}});
+            draw();
+          })].flat(2),back);
+    },
+
+    // What came out, and what was spoiled. The page does not judge whether the recipe was followed: the server does, and then says that a second person is needed.
+    made(said,x) {
+      const [out]=said.output_lines, [bad]=said.waste_lines;
+      return el('section',{className:'ap-card'},el('strong',{text:making.title(x)}),
+        making.row(t('ap.make.goodQty'),out ? amountOf(out.qty,making.unitOf(x,out.uom_id)) : amountOf('0',x.unit)),bad ? making.row(t('ap.make.badQty'),amountOf(bad.qty,making.unitOf(x,bad.uom_id))) : null,
+        facts([['ap.make.toPlace',out && making.placeName(out.location_id)],['ap.make.lot',out?.lot_code && code(out.lot_code)],['ap.make.expiry',out?.expiry_date && code(out.expiry_date)],
+          ['ap.make.madeAt',stamp(said.actual_at)+' · '+t('ap.dhaka')]]),out ? null : el('p',{className:'ap-note',text:t('ap.make.nothingGood')}));
+    },
+    finish(x) {
+      const back=making.back(x), said=qty=>![undefined,'','0'].includes(qty);
+      if (state.review) return wrap(making.made(state.review,x),
+        state.needs ? !making.can('ask_finish','request_yield_approval') ? el('p',{className:'ap-note',role:'note',text:t('ap.make.needsOther')}) : [el('section',{className:'ap-card'},el('strong',{text:t('ap.make.needsTitle')}),el('p',{text:t('ap.make.needsWhy')})),until(),submit('ap.desk.ask',()=>{
+          if (!later('until')) return say('ap.desk.untilRule');
+          const body=once('ask '+later('until'),()=>({...state.review,sheet_id:draft.sheet,valid_until:later('until')}));
+          void work(async()=>{
+            let receipt;
+            // Somebody put the pot right meanwhile: nobody has to agree any more, and the entry is saved as it is.
+            try { receipt=await send('request_yield_approval',body); }
+            catch (error) { if (error?.reply?.body?.reason==='yield_needs_no_approval') state.needs=false; throw error; }
+            making.reset({mode:'asked',open:x.work_order_id,request:receipt.approval_request_id});
+            await making.load();
+          });
+        })] : submit('ap.make.saveMade',()=>void work(async()=>{
+          const sheet_id=await paper.keep('YIELD',state.site,state.scope);
+          try { state.done=await making.sendPaper('record_yield',{...state.review,sheet_id}); }
+          catch (error) { if (error?.reply?.body?.reason!=='YIELD_APPROVAL_HELD') throw error; state.once={}; state.needs=true; return; }
+          state.doneWord='ap.make.madeSaved';
+          making.reset({mode:'list',open:x.work_order_id});
+        })),making.change());
+      const unit=draft.madeUnit ??= x.base_uom_id;
+      return wrap(el('strong',{text:making.title(x)}),el('p',{className:'ap-lead',text:t('ap.make.madeLead')}),
+        x.units.length>1 ? field('madeUnit',t('ap.desk.unit'),select('madeUnit',shelfUnits(x),unit,value=>{ draft.madeUnit=value; })) : null,
+        field('good',t('ap.make.goodQty')+(x.units.length>1 ? '' : ' · '+unitName(x.unit)),numeric('good',draft.good,value=>{ draft.good=value; }),t('ap.make.planned',{n:amountOf(x.planned_qty,x.unit)})),
+        field('bad',t('ap.make.badQty')+(x.units.length>1 ? '' : ' · '+unitName(x.unit)),numeric('bad',draft.bad,value=>{ draft.bad=value; }),t('ap.make.badHint')),
+        making.placeField('ap.make.toPlace'),
+        x.by_lot ? field('lot',t('ap.make.lot'),el('input',{id:'lot',type:'text',maxlength:160,autocomplete:'off',value:draft.lot ?? '',oninput:e=>{ draft.lot=latinDigits(e.target.value.trim()); }}),t('ap.make.lotHint')) : null,
+        x.by_lot && x.expiry_required ? field('expiry',t('ap.make.expiry'),el('input',{id:'expiry',type:'date',value:draft.expiry ?? '',oninput:e=>{ draft.expiry=e.target.value; }})) : null,
+        paper.fields('YIELD',state.site),field('ready',t('ap.make.madeAt')+' · '+t('ap.dhaka'),moment('ready',0)),
+        submit('ap.desk.reviewReceipt',()=>{
+          if (!said(draft.good) && !said(draft.bad)) return say('ap.make.howMuch');
+          if (![draft.good,draft.bad].filter(said).every(validRequestQuantity)) return say('ap.qtyRule');
+          if (!x.units.some(u=>u.uom_id===draft.madeUnit)) return say('ap.choose');
+          if (!said(draft.good) && making.lacks('STOCK_WASTE')) return say('ap.make.noWaste');
+          if (said(draft.good) && !making.placed()) return;
+          if (said(draft.good) && x.by_lot && !LOT_CODE.test(draft.lot ?? '')) return say('ap.make.lotRule');
+          if (said(draft.good) && x.by_lot && x.expiry_required && !draft.expiry) return say('ap.make.expiryRule');
+          if (!paper.ready('YIELD',state.site)) return;
+          const actual_at=making.when('ready',x,x.taken);
+          if (!actual_at) return;
+          const line=qty=>({item_id:x.output_item_id,uom_id:draft.madeUnit,qty});
+          Object.assign(state,{error:null,needs:false,review:{work_order_id:x.work_order_id,actual_at,waste_lines:said(draft.bad) ? [line(draft.bad)] : [],
+            output_lines:said(draft.good) ? [{...line(draft.good),location_id:draft.place,...(x.by_lot ? {lot_code:draft.lot,...(x.expiry_required ? {expiry_date:draft.expiry} : {})} : {})}] : []}});
+          draw();
+        }),back);
+    },
+
+    // Two ways back, both with a second person: an order nothing was made of, and an entry of finished goods that was wrong.
+    undo(x,kind) {
+      const wrong=kind==='reversal';
+      return wrap(el('strong',{text:making.title(x)}),el('p',{className:'ap-lead',text:t(wrong ? 'ap.make.undoLead' : 'ap.make.cancelLead')}),reasonField(),wrong ? paper.fields('YIELD',state.site) : null,until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim();
+          if (!reason) return say('ap.desk.changeReason');
+          if (wrong && !paper.ready('YIELD',state.site)) return;
+          if (!later('until')) return say('ap.desk.untilRule');
+          void work(async()=>{
+            const said=wrong ? {yield_id:x.made.yield_id,reason,sheet_id:await paper.keep('YIELD',state.site,state.scope)} : {work_order_id:x.work_order_id,reason};
+            const body=once(JSON.stringify([said,later('until')]),()=>({...said,valid_until:later('until')}));
+            const receipt=await send(wrong ? 'request_yield_reversal_approval' : 'request_work_order_cancellation',body);
+            making.reset({mode:'asked',open:x.work_order_id,request:receipt[wrong ? 'approval_request_id' : 'request_id']});
+            await making.load();
+          });
+        }),making.back(x));
+    },
+    kind:q=>['yield','cancellation','reversal'].find(k=>q[k]),
+    // A request that is of no use any more, and why: the server looks at each one anew. It holds the order no longer.
+    dead:q=>useless(q) ?? (!q.stale ? null : q.stale==='YIELD_APPROVAL_HELD' ? 'ap.make.potChanged' : refusalText(q.stale,has)),
+    // Exactly what was asked goes out again, without the names the list gave it.
+    said(q) {
+      const pick=(x,...keys)=>Object.fromEntries(keys.filter(k=>x[k]!=null).map(k=>[k,x[k]]));
+      if (q.yield) return {...pick(q.yield,'work_order_id','actual_at','sheet_id'),output_lines:q.yield.output_lines.map(l=>pick(l,'item_id','uom_id','qty','location_id','lot_code','expiry_date')),
+        waste_lines:q.yield.waste_lines.map(l=>pick(l,'item_id','uom_id','qty'))};
+      return q.reversal ? pick(q.reversal,'yield_id','reason','sheet_id') : {...pick(q.cancellation,'work_order_id','reason'),review_id:q.review_id};
+    },
+    asked(q) {
+      const x=state.book.orders.find(o=>o.work_order_id===q.work_order_id), kind=making.kind(q), said=making.said(q);
+      const [op,word,finished]={yield:['record_yield','ap.make.saveMade','ap.make.madeSaved'],cancellation:['cancel_work_order','ap.make.cancel','ap.make.cancelSaved'],
+        reversal:['reverse_yield','ap.make.undo','ap.make.undoSaved']}[kind];
+      return wrap(kind==='yield' && x ? making.made(said,x) : el('section',{className:'ap-card'},el('strong',{text:making.title(q)}),facts([['ap.make.asks',t('ap.make.ask.'+kind)],['ws.field.reason',q[kind].reason]])),
+        making.dead(q) ? el('p',{className:'ap-note',role:'note',text:t(making.dead(q))}) : waiting(q,[q.can_finish===true ? button('ap.desk.checkApproval',()=>void work(making.load)) : submit('ap.desk.checkApproval',()=>void work(making.load)),q.can_finish!==true ? null : submit(word,()=>void work(async()=>{
+          // Cancelling is a right of the workspace, the other two of the site.
+          try { state.done=await send(op,said,kind==='cancellation' ? ws.scope_id : state.scope); }
+          catch (error) { if (error?.reply?.status===409) await making.load(); throw error; }
+          state.doneWord=finished;
+          making.reset({mode:'list',open:q.work_order_id});
+        }))]),el('small',{text:t('ap.desk.sameRequest')}),making.back(x));
+    },
+
+    one(x) {
+      const live=openRequests(state.book.requests,'work_order_id').find(q=>q.work_order_id===x.work_order_id && !making.dead(q)), open=['RELEASED','IN_PROGRESS'].includes(x.state), used=making.inPot(x);
+      const take=open && !live && making.can('take','consume_inputs'), finish=open && !live && used && making.can('finish','record_yield');
+      const acts=[finish ? making.main('finish','ap.make.finish',x) : null,take ? making[finish ? 'go' : 'main']('take',used ? 'ap.make.takeMore' : 'ap.make.take',x) : null,
+        open && !live && used && making.left(x).length && making.can('give_back','return_inputs') ? making.go('back','ap.make.giveBack',x) : null,
+        open && !live && !used && making.can('cancel','request_work_order_cancellation') ? making.go('cancel','ap.make.cancel',x) : null,
+        x.state==='COMPLETED' && !live && x.made?.yield_id && making.can('undo','request_yield_reversal_approval') ? making.go('undo','ap.make.undo',x) : null];
+      return wrap(el('section',{className:'ap-card'},el('strong',{text:making.title(x)}),el('span',{className:'ap-chip',text:t('ap.make.state.'+x.state)}),
+          facts([['ap.make.plan',amountOf(x.planned_qty,x.unit)],['ap.make.begin',stamp(x.planned_start)+' · '+t('ap.dhaka')]])),
+        x.made ? el('section',{className:'ap-card'},el('strong',{text:t('ap.make.cameOut')}),making.row(t('ap.make.goodQty'),amountOf(x.made.output_qty,x.unit)),
+          making.some(x.made.waste_qty) ? making.row(t('ap.make.badQty'),amountOf(x.made.waste_qty,x.unit)) : null,
+          facts([['ap.make.madeAt',stamp(x.made.made_at)+' · '+t('ap.dhaka')],['ap.desk.sheetNo',code(x.made.sheet_no)],['ap.make.lot',(x.made.lots ?? []).map(l=>[l.lot_code,l.expiry_date].filter(Boolean).map(code).join(' · ')).join(', ')]])) : null,
+        el('h3',{className:'ap-h',text:t('ap.make.materials')}),el('ul',{className:'ap-rows'},x.materials.map(m=>el('li',{className:'ap-report-row'},el('strong',{text:displayName(m.item_label)}),el('span',{text:making.need(m)})))),
+        live ? [el('p',{className:'ap-note',text:t('ap.make.waits',{what:t('ap.make.ask.'+making.kind(live))})}),live.mine || live.can_finish ? button('ap.make.seeAsked',()=>{ making.reset({mode:'asked',open:x.work_order_id,request:live.request_id}); draw(); }) : null] : null,
+        acts,open && !live && !acts.some(Boolean) ? el('p',{className:'ap-note',text:t('ap.make.others')}) : null,
+        button('ap.back',()=>making.leave({mode:'list'})));
+    },
+
+    view() {
+      if (state.done) return done(state.doneWord,state.done,button('ap.make.toOrder',()=>{ delete state.done; making.leave({mode:'list',open:draft.open}); }));
+      if (!state.book) return nowhere();
+      const x=state.book.orders.find(o=>o.work_order_id===draft.open), open=x && ['RELEASED','IN_PROGRESS'].includes(x.state);
+      if (draft.mode==='asked') {
+        const q=state.book.requests.find(q=>q.request_id===draft.request);
+        return q && making.kind(q) ? making.asked(q) : wrap(el('p',{className:'ap-note',text:t('ap.desk.closed')}),making.back(x));
+      }
+      if (draft.mode==='start') return making.can('release','release_work_order') ? making.start() : wrap(t('ap.denied'),making.back());
+      // Finished or stopped by somebody else meanwhile: the page shows the order as it is now, never a form for it.
+      if (open && draft.mode==='take') return making.take(x);
+      if (open && draft.mode==='back' && (state.review || making.left(x).length)) return making.giveBack(x);
+      if (open && draft.mode==='finish') return making.finish(x);
+      if (open && draft.mode==='cancel') return making.undo(x,'cancellation');
+      if (x?.state==='COMPLETED' && x.made?.yield_id && draft.mode==='undo') return making.undo(x,'reversal');
+      if (x) return making.one(x);
+      const card=x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ making.reset({mode:'list',open:x.work_order_id}); draw(); }},
+        el('span',{className:'ap-row-name'},el('strong',{text:making.title(x)}),el('small',{className:'ap-card-note',text:[amountOf(x.made?.output_qty ?? x.planned_qty,x.unit),stamp(x.made?.made_at ?? x.planned_start)].join(' · ')})),
+        el('span',{className:'ap-chip',text:t('ap.make.state.'+x.state)})));
+      const groups=[['ap.make.running',state.book.orders.filter(x=>['RELEASED','IN_PROGRESS'].includes(x.state))],['ap.make.ended',state.book.orders.filter(x=>!['RELEASED','IN_PROGRESS'].includes(x.state))]];
+      return wrap(siteChoice(),el('p',{className:'ap-lead',text:t('ap.make.lead')}),state.book.switch_on===false ? el('p',{className:'ap-note',text:t('ap.make.off')}) : null,
+        askedCards('ap.make.asked',openRequests(state.book.requests,'work_order_id'),q=>[el('strong',{text:t('ap.make.ask.'+making.kind(q))}),el('small',{className:'ap-card-note',text:[making.title(q),stamp(q.asked_at)].join(' · ')})],
+          q=>{ making.reset({mode:'asked',open:q.work_order_id,request:q.request_id}); draw(); }),
+        groups.flatMap(([word,rows])=>rows.length ? [el('h3',{className:'ap-h',text:t(word)}),el('ul',{className:'ap-cards'},rows.map(card))] : null),
+        state.book.orders.length ? null : el('p',{text:t('ap.make.none')}),state.book.next_after ? button('ap.desk.more',()=>void work(making.more)) : null,
+        making.can('release','release_work_order') ? submit('ap.make.new',()=>making.leave({mode:'start'})) : null,again());
+    }};
+
   // The counts, and what is done with a difference. Who read the books here did not count; who counted cannot put it right.
   const counts={
     async load() {
@@ -2381,7 +2927,7 @@ export function deskPage(ctx) {
       return el('section',{className:'ap-card'},el('strong',{text:counts.title(state.open)}),el('ul',{className:'ap-rows'},lines.filter(Boolean).map(counts.line)),
         facts([['ws.field.reason',asked.reason],['ap.desk.worth',limit ? money(limit,currency) : '']]));
     },
-    line:(x,extra)=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.item_label)}),
+    line:(x,extra)=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:lotOf(x)}),
       el('small',{className:'ap-card-note',text:[t('ap.desk.counted')+' '+amountOf(x.counted,x.unit),x.books===undefined ? '' : t('ap.desk.inBooks')+' '+amountOf(x.books,x.base_unit),
         x.adjusted_at ? t('ap.desk.corrected')+' '+stamp(x.adjusted_at) : ''].filter(Boolean).join(' · ')}),extra?.nodeType ? extra : null),
       x.difference ? el('div',{className:'ap-balances'},el('strong',{text:signed(x.difference,code)+' '+unitName(x.base_unit)}),x.value_now ? el('span',{text:money(x.value_now,currencyHere())}) : null)
@@ -2432,28 +2978,130 @@ export function deskPage(ctx) {
           });
         })] : null,again());
     }};
+  // ------------------------------------------------------------------ B29, S10: which lots there are and until when they are good; a wrong date put right (C-319, K-171)
+  const lots={
+    async load() {
+      const pages=[], shelf=state.draft.lot;
+      await companyOrSite('lots');
+      if (!state.book) return;
+      lists(state.book,'rows','sheets','requests');
+      pages.push(...state.book.rows);
+      // The lot at hand may stand on a later page. It is looked for, so a reload never loses it.
+      for (let n=0;n<50 && shelf && !pages.some(x=>x.lot_id===shelf) && state.book.next_after;n++) pages.push(...await lots.next());
+      state.book.rows=pages;
+      // The sheets of this read are all of the one kind, and it does not say so on each.
+      // A paper that a request names already is spoken for.
+      const taken=new Set(state.book.requests.filter(openRequest).map(x=>x.sheet_id));
+      state.book.sheets=state.book.sheets.filter(x=>!taken.has(x.sheet_id)).map(x=>({...x,sheet_kind:'LOT_DATE'}));
+    },
+    async next() {
+      const body=lists(await ask('lots',{after_lot_id:state.book.next_after},state.scope),'rows');
+      state.book.next_after=body.next_after;
+      return body.rows;
+    },
+    places:x=>[...new Set(x.places.filter(ofHere).map(p=>[publicName(p.site_label),publicName(p.location_code)].filter(Boolean).join(' ')))].join(', '),
+    left:x=>x.quantity===undefined ? '' : /[1-9]/.test(x.quantity) ? t('ap.lot.left')+' '+amountOf(x.quantity,x.base_unit) : t('ap.lot.gone'),
+    show(id,more={}) { state.draft={site:draft.site,find:draft.find,lot:id,...more}; Object.assign(state,{error:null,once:{}}); void work(()=>lots.load()); },
+    chip:x=>x.expired===true ? el('span',{className:'ap-chip',text:t('ap.desk.condition.EXPIRED')}) : null,
+    view() {
+      if (!state.book) return nowhere();
+      const {rows,may}=state.book, one=draft.lot && rows.find(x=>x.lot_id===draft.lot);
+      if (one) return lots.one(one);
+      const mine=rows.filter(x=>x.places.some(ofHere)), box=el('div');
+      const show=()=>{
+        const plain=x=>latinDigits(x).trim().toLowerCase(), wanted=plain(draft.find ?? ''), found=mine.filter(x=>plain(displayName(x.item_label)+' '+x.lot_code).includes(wanted)), few=state.all ? found : found.slice(0,25);
+        box.replaceChildren(few.length ? el('ul',{className:'ap-cards'},few.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>lots.show(x.lot_id)},
+            el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.item_label)+' · '+t('ap.move.lot')+' '+code(x.lot_code)}),
+              el('small',{className:'ap-card-note',text:[x.expiry_date ? t('ap.lot.until',{day:untilDay(x.expiry_date)}) : t('ap.lot.noDate'),lots.left(x),lots.places(x)].filter(Boolean).join(' · ')})),lots.chip(x)))))
+          : el('p',{className:'ap-note',text:t(mine.length ? 'ap.empty' : 'ap.lot.none')}),...(found.length>few.length ? [button('ap.moreRows',()=>{ state.all=true; show(); },{text:t('ap.moreRows',{n:found.length-few.length})})] : []));
+      };
+      show();
+      const asked=state.book.requests.filter(x=>(openRequest(x) || lapsed(x)) && uuid.test(x.request_id) && mine.some(y=>y.lot_id===x.lot_id));
+      return wrap(state.wide ? null : siteChoice(),el('p',{className:'ap-lead',text:t('ap.lot.lead')}),
+        askedCards('ap.lot.asked',asked,x=>[el('strong',{text:displayName(x.item_label)+' · '+t('ap.move.lot')+' '+code(x.lot_code)}),
+          el('small',{className:'ap-card-note',text:untilDay(x.current_expiry_date)+' → '+untilDay(x.expiry_date)})],x=>lots.show(x.lot_id)),
+        mine.length>8 ? field('find',t('ap.goods.find'),el('input',{id:'find',type:'search',autocomplete:'off',value:draft.find ?? '',oninput:e=>{ draft.find=e.target.value; show(); }})) : null,box,
+        state.book.next_after ? button('ap.desk.more',()=>void work(async()=>{ state.book.rows.push(...await lots.next()); })) : null,again());
+    },
+    one(x) {
+      const back=button('ap.back',()=>lots.show(undefined)), asked=state.book.requests.find(y=>y.lot_id===x.lot_id), live=openRequest(asked);
+      const head=[draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.lot.saved')}) : null,
+        el('section',{className:'ap-card'},el('strong',{text:displayName(x.item_label)}),lots.chip(x),facts([['ap.make.lot',code(x.lot_code)],['ap.make.expiry',untilDay(x.expiry_date)],
+          ['ap.lot.came',stamp(x.received_at)],['ap.lot.where',lots.places(x)],['ap.lot.left',x.quantity===undefined ? '' : amountOf(x.quantity,x.base_unit)]])),
+        x.dates.length>1 ? el('details',{className:'ap-more'},el('summary',{text:t('ap.lot.before')}),el('ul',{className:'ap-rows'},x.dates.map(d=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:untilDay(d.expiry_date)}),
+          el('small',{className:'ap-card-note',text:[stamp(d.recorded_at),d.reason ?? t('ap.lot.asCame')].filter(Boolean).join(' · ')})))))) : null];
+      // The date of a lot counts at every shop, so only who may do so for the whole company puts it right.
+      if (!state.wide || state.book.may?.correct!==true || !on('request_lot_expiry')) return wrap(...head,back);
+      const wish=asked && facts([['ap.lot.dateNow',untilDay(asked.current_expiry_date)],['ap.lot.dateRight',untilDay(asked.expiry_date)],['ws.field.reason',asked.reason]]);
+      if (live && asked.date_changed!==true) return wrap(...head,wish,waiting(asked,[(asked.state==='APPROVED' && asked.mine ? button : submit)('ap.desk.checkApproval',()=>void work(()=>lots.load())),
+        asked.state!=='APPROVED' || !uuid.test(asked.review_id) ? null : asked.mine!==true ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : submit('ap.lot.now',()=>void work(async()=>{
+          await send('correct_lot_expiry',{lot_id:x.lot_id,...(asked.current_expiry_date ? {current_expiry_date:asked.current_expiry_date} : {}),...(asked.expiry_date ? {expiry_date:asked.expiry_date} : {}),
+            reason:asked.reason,sheet_id:asked.sheet_id,review_id:asked.review_id});
+          state.once={}; state.draft={site:draft.site,find:draft.find,lot:x.lot_id,saved:true};
+          await lots.load();
+        }))].filter(Boolean)),back);
+      if (!draft.fix) return wrap(...head,asked && (live || lapsed(asked)) ? el('p',{className:'ap-note',text:t(live ? 'ap.lot.moved' : 'ap.desk.askAgain')}) : null,
+        button('ap.lot.fix',()=>{ Object.assign(state.draft,{fix:true,saved:false,date:'',none:false}); state.error=null; draw(); }),back);
+      const sites=[...new Map(x.places.map(p=>[p.site_id,publicName(p.site_label)]))], here=sites.length===1 ? sites[0][0] : draft.paperSite ?? '';
+      return wrap(...head,el('p',{className:'ap-lead',text:t('ap.lot.fixWhy')}),
+        draft.none ? null : field('date',t('ap.lot.dateRight'),el('input',{id:'date',type:'date',value:draft.date ?? '',oninput:e=>{ draft.date=e.target.value; }})),
+        x.expiry_required!==true && x.expiry_date ? el('label',{className:'ap-field'},el('input',{id:'none',type:'checkbox',checked:!!draft.none,onchange:e=>{ draft.none=e.target.checked; draw(); }}),t('ap.lot.hasNone')) : null,
+        reasonField(),sites.length>1 ? field('paperSite',t('ap.lot.paperOf'),select('paperSite',sites,here,id=>{ draft.paperSite=id; delete draft.sheet; draw(); })) : null,
+        here ? paper.fields('LOT_DATE',here) : null,until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim(), next=draft.none ? null : draft.date;
+          if (!draft.none && !next) return say('ap.make.expiryRule');
+          if (next===x.expiry_date) return say('ap.no.lotSame');
+          if (!reason) return say('ap.desk.reasonRule');
+          if (!here) return say('ap.choose');
+          if (!paper.ready('LOT_DATE',here)) return;
+          if (!later('until')) return say('ap.desk.untilRule');
+          void work(async()=>{
+            const scope=await scopeOf('SITE',here);
+            if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
+            const sheet_id=await paper.keep('LOT_DATE',here,scope);
+            const input={lot_id:x.lot_id,...(x.expiry_date ? {current_expiry_date:x.expiry_date} : {}),...(next ? {expiry_date:next} : {}),reason,sheet_id};
+            await send('request_lot_expiry',once(JSON.stringify([input,later('until')]),()=>({...input,valid_until:later('until')})));
+            state.once={}; state.draft={site:draft.site,find:draft.find,lot:x.lot_id};
+            await lots.load();
+          });
+        }),button('ap.back',()=>lots.show(x.lot_id)));
+    }};
+
   // ------------------------------------------------------------------ B12, O23: the rule by which stock gets its price
   // Seven steps by at least four people. Everything a step sends comes from what the server listed; the server checks each person again.
   const RIGHTS={paper:['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'],proof:['RecordEvidence'],ask:['RegisterRuleDefinition'],start:['RegisterRuleDefinition']};
+  // The recipes have their own rule, on its own paper (K-209 (4)). It is offered where recipes are kept.
+  const RULES={
+    stock:{input:{},paper:{method:'MOVING_AVERAGE'},key:'stock-rule-',test:'stock.valuation.release',name:'ap.method.average',lead:'ap.method.lead',paperWhy:'ap.method.paperWhy',after:'ap.method.openingAfter',next:['OPENING','B12']},
+    recipe:{input:{action_key:'PublishRecipeBOM'},paper:{},key:'recipe-rule-',test:'recipe.method.release',name:'ap.method.recipe',lead:'ap.method.recipeLead',paperWhy:'ap.method.recipePaperWhy',after:'ap.method.recipeAfter',next:['PRODUCTION','PB1']}};
   const method={
     async load() {
-      const {rows}=await ask('method_definitions');
-      state.now=ruleStep(rows,clock());
+      const get=async name=>ruleStep((await ask('method_definitions',RULES[name].input)).rows,clock());
+      let name=state.rule ?? 'stock', now=await get(name);
+      if (!state.rule) {
+        // It opens at the first rule that is not in force yet. A server that keeps one rule only does not know the question.
+        state.both=catalog.ops.recipes?.outcome==='SUPPORTED';
+        const other=state.both && now.rule && await get('recipe').catch(error=>{ if ([400,422].includes(error?.failure?.failed)) return null; throw error; });
+        if (other===null) state.both=false;
+        else if (other && !other.rule) [name,now]=['recipe',other];
+      }
+      Object.assign(state,{rule:name,now});
       const needs=RIGHTS[state.now.step], own=state.now.step==='start' || state.now.step==='answer';
-      state.may=!needs || !on('request_method_definition') || catalog.ops.my_authority?.outcome!=='SUPPORTED' ? true
-        : (await ask('my_authority',{actions:needs})).rows.filter(x=>needs.includes(x?.action_key) && x.allowed===true).length===needs.length;
+      state.may=!needs || !on('request_method_definition') || await mayDo(needs);
       // Only the person who asked can start the rule. Whoever may not read a list of own requests has asked for nothing.
       state.mine=own && catalog.ops.my_requests?.outcome==='SUPPORTED'
         ? (await ask('my_requests').catch(()=>({rows:[]}))).rows.some(x=>x?.kind==='MINE' && x.id===state.now.request.id) : false;
       state.ready=true;
     },
     view() {
-      const {schema,paper,proof,last,yes,request,rule,release,has:did,step}=state.now;
+      const {schema,paper,proof,last,yes,request,rule,lapsed,release,has:did,step}=state.now, kind=RULES[state.rule];
       const time=at=>stamp(at)+' · '+t('ap.dhaka'), server=ms=>new Date(clock()+ms).toISOString();
       const again=button('ap.again',()=>void work(()=>method.load()));
-      const head=[el('p',{className:'ap-lead',text:t('ap.method.lead')}),facts([['ap.method.rule',t('ap.method.average')]])];
+      const head=[state.both ? field('which',t('ap.method.which'),select('which',Object.entries(RULES).map(([id,x])=>[id,t(x.name)]),state.rule,id=>{ Object.assign(state,{rule:id || 'stock',draft:{},once:{},error:null}); void work(()=>method.load()); })) : null,
+        el('p',{className:'ap-lead',text:t(kind.lead)}),state.both ? null : facts([['ap.method.rule',t(kind.name)]])];
       if (rule) return wrap(...head,el('p',{className:'ap-note ap-desk-done',role:'status',text:t(rule.state==='FUTURE'?'ap.method.future':'ap.method.inForce',{time:time(rule.valid_from)})}),
-        el('p',{text:t('ap.method.openingAfter')}),r.level==='o' ? null : ctx.open({...r,hub:'OPENING',screen:'B12',op:undefined,record:undefined},t('ap.screen.B12')),again);
+        el('p',{text:t(kind.after)}),r.level==='o' ? null : ctx.open({...r,hub:kind.next[0],screen:kind.next[1],op:undefined,record:undefined},t('ap.screen.'+kind.next[1])),again);
       const list=el('ol',{className:'ap-rows'},RULE_STEPS.map((name,i)=>el('li',{className:'ap-report-row','aria-current':name===step?'step':null},
         el('strong',{text:num(i+1)+' · '+t('ap.method.'+name)}),el('span',{text:t('ap.method.'+(did[name]?'done':name===step?'now':'later'))}))));
       if (step==='drift') return wrap(...head,el('p',{className:'ap-note',role:'alert',text:t('ap.method.drift')}),again);
@@ -2467,23 +3115,16 @@ export function deskPage(ctx) {
         }
         await method.load();
       });
-      const card=(...body)=>el('div',{className:'ap-card'},el('strong',{text:t('ap.method.'+step)}),el('p',{text:t('ap.method.'+step+'Why')}),body.flat());
+      const card=(...body)=>el('div',{className:'ap-card'},el('strong',{text:t('ap.method.'+step)}),el('p',{text:t(step==='paper' ? kind.paperWhy : 'ap.method.'+step+'Why')}),body.flat());
       const names={action_key:schema.action_key,handler_key:schema.handler_key,schema_version:schema.schema_version};
       const mayNot=el('p',{className:'ap-note',text:t('ap.method.notYours')});
       const steps={
-        paper:()=>card(submit('ap.method.paperNow',act(async()=>{
-          const bytes=new TextEncoder().encode(JSON.stringify({family_key:'method_version_ref',version_key:schema.version_key,...names,method:'MOVING_AVERAGE'}));
-          const form=once('paper',()=>({quarantine:crypto.randomUUID(),at:server(-5000).replace(/\.\d+Z$/,'Z'),until:server(7*86400000).replace(/\.\d+Z$/,'Z')}));
-          form.hash ??= [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
-          form.intent ??= (await send('open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:'stock-rule-'+form.quarantine,target_key:'method_version_ref',
-            version_key:schema.version_key,target_digest:form.hash,expires_at:form.until})).intent_id;
-          await send('register_rule_definition_evidence',{intent_id:form.intent,quarantine_id:form.quarantine,expected_content_hash:form.hash,captured_at:form.at,
-            source_description:t('ap.read.method_definitions')+' · '+t('ap.method.average'),content_base64:btoa(String.fromCharCode(...bytes))});
-        }))),
+        paper:()=>card(submit('ap.method.paperNow',act(()=>handIn({target_key:'method_version_ref',version_key:schema.version_key,key:kind.key,about:t('ap.read.method_definitions')+' · '+t(kind.name)},
+          {family_key:'method_version_ref',version_key:schema.version_key,...names,...kind.paper})))),
         proof:()=>!release ? card(el('p',{className:'ap-note',text:t('ap.method.noRelease')})) : card(facts([['ap.method.release',code(release.version_key)],['ws.field.created_at',time(release.created_at)]]),
           el('label',{className:'ap-field'},el('input',{type:'checkbox',checked:!!draft.seen,onchange:e=>{ draft.seen=e.target.checked; }}),t('ap.method.seen')),
           submit('ap.method.proofNow',()=>draft.seen ? act(()=>send('record_release_evidence',{release_id:release.id,environment:release.environment,artifact_id:paper.id,
-            artifact_hash:paper.digest,test_key:'stock.valuation.release',result:'PASS'}))() : say('ap.method.seenFirst'))),
+            artifact_hash:paper.digest,test_key:kind.test,result:'PASS'}))() : say('ap.method.seenFirst'))),
         check:()=>{
           const answer=decision=>()=>{
             const reason=draft.reason?.trim();
@@ -2498,18 +3139,129 @@ export function deskPage(ctx) {
         },
         list:()=>card(facts([['ap.method.check',time(yes.valid_from)],['ws.field.valid_until',time(yes.valid_to)]]),
           submit('ap.method.listNow',act(()=>send('register_capability',{...names,proof_id:proof.id,review_id:yes.id})))),
-        ask:()=>card(until(),submit('ap.desk.ask',()=>{
+        ask:()=>card(lapsed ? el('p',{className:'ap-note',role:'note',text:t('ap.desk.askAgain')}) : null,until(),submit('ap.desk.ask',()=>{
           if (!later('until')) return say('ap.desk.untilRule');
           const input=once('ask',()=>({action_key:names.action_key,version_key:schema.version_key,schema_version:names.schema_version,artifact_id:paper.id,artifact_hash:paper.digest,
             intent_id:paper.intent_id,valid_until:later('until')}));
           act(()=>send('request_method_definition',input))();
         })),
         answer:()=>waiting({state:request.state,valid_until:request.valid_to,mine:state.mine}),
-        start:()=>card(state.mine ? [el('p',{text:t('ap.method.openingAfter')}),
+        start:()=>card(state.mine ? [el('p',{text:t(kind.after)}),
           submit('ap.method.startNow',act(()=>send('register_method_definition',once('start',()=>({approval_id:request.approval_id,effective_from:server(20000)})))))]
           : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}))
       };
       return wrap(...head,list,state.may || step==='start' && !state.mine ? steps[step]() : card(mayNot),again);
+    }};
+
+  // ------------------------------------------------------------------ O23: which accounts the books have, and how a new one comes in (K-189 (2), K-196)
+  // A list is never changed: the next version holds all of the one before and what is new. Another person reads it and agrees; who asked starts it.
+  const chart={
+    async load() {
+      const rows=lists(await ask('charts'),'rows').rows, now=chartNow(rows,clock(),state.draft.key), of=async x=>{
+        const accounts=x && (await ask('charts',{artifact_id:x.artifact_id})).rows.find(y=>y.kind===x.kind && y.id===x.id)?.accounts;
+        if (x && !Array.isArray(accounts)) throw Error();      // no list is begun from one that cannot be read
+        return purposes(x,accounts) ?? null;
+      };
+      const books=now.last?.state==='CURRENT' && catalog.ops.b04_books?.outcome==='SUPPORTED'
+        ? await ask('b04_books').catch(error=>{ if (error?.failure?.failed===403) return null; throw error; }) : null;
+      Object.assign(state,{now,companies:books ? chartBooks(lists(books,'rows').rows,now.last) : [],
+        mayGive:!!books && ['b04_request_chart_approval','b04_publish_chart_of_accounts'].every(x=>catalog.ops[x]?.outcome==='SUPPORTED') && await mayDo(['PublishChartOfAccounts']),known:await of(now.last),written:await of(now.asked ?? now.paper),
+        may:on('request_chart_definition') && ['open_evidence_intent','register_rule_definition_evidence','register_chart_definition'].every(x=>catalog.ops[x]?.outcome==='SUPPORTED')
+          && await mayDo(['OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition']),ready:true});
+    },
+    act:run=>void work(async()=>{
+      try { await run(); state.once={}; }
+      catch (error) {
+        if (error?.reply?.status===403) error.word='ap.method.notYours';
+        // The paper may be in although the question was refused. The page then goes on from there.
+        const paper=state.now.paper?.artifact_id;
+        if (error?.reply && error.reply.status<500) await chart.load().catch(()=>{});
+        if (state.now.paper && state.now.paper.artifact_id!==paper) delete state.draft.lines;
+        throw error;
+      }
+      state.draft={key:draft.key,saved:draft.saved,give:draft.give};
+      await chart.load();
+    }),
+    // One company takes the list into its books. Another person reads the list and agrees first.
+    give(c) {
+      const {last}=state.now, back=button('ap.back',()=>{ state.draft={key:draft.key}; state.error=null; draw(); }), {asked}=c;
+      const head=[el('h3',{className:'ap-h',text:publicName(c.label)}),facts([['ap.chart.list',t('ap.chart.version',{n:code(String(versionNo(last)))})],['ws.field.effective_from',asked ? ctx.day(asked.effective_from) : '']])];
+      if (c.taken) return wrap(el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.chart.taken')}),...head,el('p',{text:t('ap.chart.nameNext')}),
+        deskReady(catalog,'account_names') ? ctx.open({...r,op:'account_names',record:undefined},t('ap.read.account_names')) : null,back);
+      if (asked) return wrap(...head,waiting({state:asked.state,mine:asked.mine},[(asked.state==='APPROVED' && asked.mine ? button : submit)('ap.desk.checkApproval',()=>void work(()=>chart.load())),
+        asked.state!=='APPROVED' ? null : !asked.mine || !state.mayGive ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : submit('ap.chart.takeNow',()=>chart.act(()=>
+          send('b04_publish_chart_of_accounts',{entity_id:c.id,revision:c.revision,account_definition_ref:last.id,effective_from:asked.effective_from,review_id:asked.review_id})))].filter(Boolean)),back);
+      return wrap(...head,c.lapsed ? el('p',{className:'ap-note',role:'note',text:t('ap.desk.askAgain')}) : null,el('p',{className:'ap-lead',text:t('ap.chart.giveWhy')}),
+        field('day',t('ws.field.effective_from'),el('input',{id:'day',type:'date',required:true,value:draft.day ??= wall(clock()).slice(0,10),oninput:e=>{ draft.day=e.target.value; }})),reasonField(),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim(), end=later('until');
+          if (!draft.day) return say('ap.chart.dayRule');
+          if (!reason) return say('ap.desk.reasonRule');
+          if (!end) return say('ap.desk.untilRule');
+          chart.act(()=>send('b04_request_chart_approval',once('give'+JSON.stringify([c.id,draft.day,reason,end]),()=>({entity_id:c.id,revision:c.revision,account_definition_ref:last.id,effective_from:draft.day,reason,valid_until:end}))));
+        }),back);
+    },
+    async request(paper,valid_until) {
+      await send('request_chart_definition',once('ask'+paper.artifact_id+valid_until,()=>({chart_key:paper.chart_key,version_key:paper.version_key,artifact_id:paper.artifact_id,artifact_hash:paper.digest,
+        intent_id:paper.intent_id,valid_until})));
+    },
+    view() {
+      const {now,known,written,may}=state, {last}=now, rows=(accounts,before)=>chartRows(ctx,accounts,before);
+      const head=[now.keys.length>1 ? field('which',t('ap.chart.which'),select('which',now.keys.map(x=>[x,code(x)]),now.key,key=>{ state.draft={key:key || now.key}; void work(()=>chart.load()); })) : null,
+        draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.chart.saved',{time:stamp(draft.saved)+' · '+t('ap.dhaka')})}) : null,
+        el('p',{className:'ap-lead',text:t(last ? 'ap.chart.lead' : 'ap.chart.first')})];
+      const today=last ? [el('details',{className:'ap-more',open:now.step==='write' && !draft.lines},el('summary',{text:t('ap.chart.today',{n:num(known.length),v:code(String(versionNo(last)))})}),rows(known)),
+        // A version counts for a company from the day its books take it.
+        now.step==='write' && !draft.lines && state.companies.length ? el('section',{className:'ap-card'},el('strong',{text:t('ap.chart.books')}),state.companies.every(c=>c.taken) ? null : el('p',{text:t('ap.chart.next')}),
+          el('ul',{className:'ap-rows'},state.companies.map(c=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:publicName(c.label)}),el('small',{className:'ap-card-note',text:t(c.taken ? 'ap.chart.taken' : c.asked ? 'ap.chart.waits' : 'ap.chart.notYet')})),
+            c.taken || !state.mayGive && !c.asked ? null : button(c.asked ? 'ap.chart.look' : 'ap.chart.give',()=>{ state.draft={key:draft.key,give:c.id}; state.error=null; draw(); },{'aria-label':t(c.asked ? 'ap.chart.look' : 'ap.chart.give')+' · '+publicName(c.label)}))))) : null] : null;
+      const company=draft.give && state.companies.find(c=>c.id===draft.give);
+      if (company) return chart.give(company);
+      if (now.asked && (now.step==='start' || now.step==='answer')) {
+        const {asked}=now, look=(now.step==='start' && asked.mine ? button : submit)('ap.desk.checkApproval',()=>void work(()=>chart.load()));
+        return wrap(...head,waiting({state:asked.state,valid_until:asked.valid_to,mine:asked.mine},[look,now.step!=='start' ? null : !asked.mine || !may ? el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')})
+          : submit('ap.chart.startNow',()=>chart.act(async()=>{
+            const input=once('start',()=>({approval_id:asked.approval_id,effective_from:new Date(clock()+20000).toISOString()}));
+            await send('register_chart_definition',input);
+            draft.saved=input.effective_from;
+          }))].filter(Boolean)),el('h3',{className:'ap-h',text:t('ap.chart.asked')}),rows(written,known ?? undefined),today);
+      }
+      if (!may) return wrap(...head,today,el('p',{className:'ap-note',text:t('ap.method.notYours')}),again());
+      const why=now.before==='ASK_AGAIN' ? 'ap.desk.askAgain' : ['REJECTED','RETURNED'].includes(now.before) ? 'ap.chart.refused' : null, told=why && el('p',{className:'ap-note',role:'note',text:t(why)});
+      const old=known ?? [], begin=lines=>{ state.draft={key:draft.key,lines}; state.error=null; draw(); };
+      if (now.step==='ask' && !draft.lines) return wrap(...head,told,el('h3',{className:'ap-h',text:t('ap.chart.paper')}),rows(written,known ?? undefined),until(),
+        submit('ap.desk.ask',()=>{ const end=later('until'); if (!end) return say('ap.desk.untilRule'); chart.act(()=>chart.request(now.paper,end)); }),
+        button('ap.chart.rewrite',()=>begin(written.filter(x=>!old.some(y=>y.account_code===x.account_code)).map(x=>({kind:x.account_kind,number:x.account_code,parent:x.parent_code,currency:x.currency,purpose:x.purpose})))),today);
+      if (last && !draft.lines) return wrap(...head,told,today,(state.mayGive && state.companies.some(c=>!c.taken) ? button : submit)('ap.chart.add',()=>begin([{}])),again());
+      const lines=draft.lines ??= [{}], added=()=>lines.map(x=>({account_code:x.number ?? '',account_kind:x.kind,currency:x.currency ?? null,parent_code:x.parent ?? null,purpose:x.purpose?.trim().replace(/\s+/g,' ')}));
+      return wrap(...head,told,lines.map((x,i)=>el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ap.chart.newOne',{n:num(i+1)})}),
+          field('kind-'+i,t('ap.chart.kind'),select('kind-'+i,ACCOUNT_KINDS.map(k=>[k,t('ws.value.'+k)]),x.kind,kind=>{
+            // The number is worked out, and free to change.
+            if (!x.number || x.number===x.offered) x.number=x.offered=kind ? nextNumber(kind,[...old,...added().filter((_,j)=>j!==i)]) : '';
+            Object.assign(x,{kind,parent:null}); draw(); })),
+          field('purpose-'+i,t('ap.chart.purpose'),el('input',{id:'purpose-'+i,required:true,maxlength:60,value:x.purpose ?? '',oninput:e=>{ x.purpose=e.target.value; }}),t('ap.chart.purposeWhy')),
+          field('number-'+i,t('ap.chart.number'),numeric('number-'+i,x.number,value=>{ x.number=value; }),t('ap.chart.numberWhy')),
+          lines.length>1 ? el('button',{type:'button',className:'ap-line-remove',text:t('ap.chart.drop'),onclick:()=>{ lines.splice(i,1); draw(); }}) : null)),
+        button('ap.chart.more',()=>{ lines.push({}); draw(); }),until(),
+        submit('ap.desk.ask',()=>{
+          const accounts=added(), end=later('until');
+          if (accounts.some(x=>!ACCOUNT_KINDS.includes(x.account_kind))) return say('ap.chart.kindRule');
+          if (accounts.some(x=>!x.purpose)) return say('ap.chart.purposeRule');
+          if (accounts.some(x=>!validNoteNumber(x.account_code))) return say('ap.chart.numberRule');
+          const all=[...old,...accounts], twice=all.find((x,i)=>all.some((y,j)=>j>i && y.account_code===x.account_code));
+          if (twice) return say('ap.chart.twice',{n:accountText(twice)});
+          if (all.length>500) return say('ap.chart.tooMany');
+          const about=purposeText([...accounts,...old]);
+          if (accounts.some(x=>!about.split('\n').includes(x.account_code+': '+x.purpose))) return say('ap.chart.purposeLong');
+          if (!end) return say('ap.desk.untilRule');
+          chart.act(async()=>{
+            const hash=await handIn({target_key:'account_definition_ref',version_key:now.version,key:'accounts-',about},
+              {schema_version:'b04.chart_of_accounts.r1',chart_key:now.key,scope_id:ws.scope_id,accounts:all.map(({account_code,account_kind,currency,parent_code})=>({account_code,account_kind,currency,parent_code}))});
+            const paper=(await ask('charts')).rows.find(x=>x.kind==='PAPER' && x.digest===hash && x.state==='READY');
+            if (!paper) throw {sent:true,word:'ap.chart.notTaken'};
+            await chart.request(paper,end);
+          });
+        }),last || now.paper ? button('ap.back',()=>begin(undefined)) : null,today);
     }};
 
   // ------------------------------------------------------------------ B41, S13: a shop's running cost, from its voucher to the books (K-139, K-167)
@@ -2729,7 +3481,7 @@ export function deskPage(ctx) {
       const pick=state.choices, back=cost.home(), head=[el('h3',{className:'ap-h',text:t('ap.cost.new')}),siteField];
       if (!state.site) return wrap(...head,back);
       if (!pick) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),back);
-      if (!pick.accounts.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.cost.noAccount')}),back);
+      if (!pick.accounts.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.cost.noAccount')}),toChart(),back);
       const from=draft.from, bankDoc=from==='BANK' ? pick.bank_documents.find(x=>x.bank_evidence_id===draft.doc) : null;
       const entity=ctx.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null), newDoc=from==='BANK' && !!pick.bank_accounts.length && !!entity;
       // Why a source cannot be used now, said where it is chosen.
@@ -2819,7 +3571,7 @@ export function deskPage(ctx) {
       const today=(def,row)=>[says(def,row.value),t(OPTION_FROM[row.source] ?? 'ap.opt.fromStart')].filter(Boolean).join(' · ');
       const wish=(def,x,own)=>x.mode==='INHERIT' ? t(own ? 'ap.opt.likeCompany' : 'ap.opt.likeStart') : says(def,x.mode==='NONE' ? null : x.value);
       // What was asked fits only while nobody changed the rule in between and its start is still to come.
-      const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && openRequest(x));
+      const askedFor=row=>requests.find(x=>x.asked?.option_key===row.option_key && (x.asked.business_id ?? null)===(row.business_id ?? null) && (openRequest(x) || lapsed(x)));
       const fits=(x,row)=>Number(x.asked.expected_revision)===Number(row.revision) && (!x.asked.effective_from || Date.parse(x.asked.effective_from)>clock());
       const head=[pick,asOfRow(new Date(state.book.as_of),reload)], def=all.find(x=>x.option_key===draft.option);
       const list=()=>{ state.draft={entity:draft.entity}; Object.assign(state,{error:null,once:{},done:null}); void work(()=>optionsPage.load()); };
@@ -2828,7 +3580,7 @@ export function deskPage(ctx) {
         const row=here(x), name=optionName(x.option_key,has);
         if (!row) return null;
         return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t(name ?? 'ap.opt.unnamed')}),name ? null : info([x.option_key,x.purpose].join(' · ')),
-          el('small',{className:'ap-card-note',text:[today(x,row),askedFor(row) ? t('ap.desk.changeAsked') : '',
+          el('small',{className:'ap-card-note',text:[today(x,row),askedFor(row) ? t(lapsed(askedFor(row)) ? 'ap.desk.asked.ASK_AGAIN' : 'ap.desk.changeAsked') : '',
             ...(row.waiting ?? []).map(n=>t('ap.desk.roleNext',{time:stamp(n.effective_from),name:wish(x,n,row.business_id)}))].filter(Boolean).join(' · ')})),
           name && on('set_business_option') ? button('ap.desk.change',()=>{ Object.assign(draft,{option:x.option_key,whole:!row.business_id,mode:'',value:'',reason:'',from:''}); Object.assign(state,{ask:false,error:null}); draw(); },
             {'aria-label':t('ap.desk.change')+' · '+t(name)}) : null);
@@ -2839,7 +3591,7 @@ export function deskPage(ctx) {
         el('option',{value:'own',text:publicName(rowOf(def.option_key,r.business)?.business_label) || t('ap.opt.thisBusiness'),selected:own}),el('option',{value:'all',text:t('ap.desk.roleAll'),selected:!own})))
         : own ? null : facts([['ap.desk.roleFor',t('ap.desk.roleAll')]]);
       const now=facts([['ap.opt.today',today(def,row)]]);
-      if (asked && fits(asked,row)) return wrap(...head,...title,who,now,
+      if (openRequest(asked) && fits(asked,row)) return wrap(...head,...title,who,now,
         facts([['ap.opt.asked',wish(def,asked.asked,own)],['ws.field.effective_from',asked.asked.effective_from ? stamp(asked.asked.effective_from)+' · '+t('ap.dhaka') : ''],['ws.field.reason',asked.asked.reason]]),
         waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.state==='APPROVED' && asked.review_id ? asked.mine ? [submit('ap.desk.changeNow',()=>void work(async()=>{
           state.done=await send('set_business_option',{...asked.asked,review_id:asked.review_id},state.scope);
@@ -2849,7 +3601,7 @@ export function deskPage(ctx) {
       const choices=def.value_kind==='BOOL' ? [['true',t('ws.yes')],['false',t('ws.no')],...back] : [['VALUE',t('ap.opt.limit')],...(def.none_allowed ? [['NONE',t('ap.opt.none')]] : []),...back];
       if (choices.length===1) draft.mode='VALUE';
       const number=def.value_kind!=='BOOL' && draft.mode==='VALUE';
-      return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t('ap.no.changed')}) : null,
+      return wrap(...head,...title,who,now,asked ? el('p',{className:'ap-note',text:t(fits(asked,row) ? 'ap.desk.askAgain' : 'ap.no.changed')}) : null,
         choices.length>1 ? field('mode',t('ap.opt.asked'),select('mode',choices,draft.mode,x=>{ draft.mode=x; state.ask=false; draw(); })) : null,
         number ? field('value',t(def.value_kind==='AMOUNT' ? 'ap.cost.amount' : 'ap.opt.limit')+(def.value_kind==='AMOUNT' ? ' · '+currency : def.value_kind==='PERCENT' ? ' · %' : ''),numeric('value',draft.value,x=>{ draft.value=x; })) : null,
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',oninput:e=>{ draft.from=e.target.value; }}),t('ap.opt.fromHint')),
@@ -2878,7 +3630,121 @@ export function deskPage(ctx) {
           });
         }),button('ap.back',list));
     }};
+  // ------------------------------------------------------------------ PB1: what one batch of a good is made of (C-211, K-150)
+  // Asked for the whole company, approved by others, and published in this business by the person who asked. A version is never changed: a new one follows it.
+  const recipesPage={
+    async load() {
+      state.ready=true;
+      try { state.book=await ask('recipes',{business_id:r.business}); }
+      catch (error) {
+        // Whoever has the right in this business only reads there, and does not ask.
+        const scope=error?.failure?.failed===403 && await scopeOf('BUSINESS',r.business);
+        if (!scope) throw error;
+        state.book=await ask('recipes',{},scope);
+      }
+      if (state.book.business?.business_id!==r.business) throw Error();
+      lists(state.book,'businesses');
+      lists(state.book.business,'recipes','items','requests');
+      heard(state.book.as_of);
+    },
+    lines:(rows,name,unit)=>el('ul',{className:'ap-rows'},rows.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(name(x))}),
+      x.base_qty!==undefined && x.unit!==x.base_unit ? el('small',{className:'ap-card-note',text:'= '+digits(x.base_qty)+' '+unitName(x.base_unit)}) : null),el('strong',{text:digits(x.qty)+' '+unitName(unit(x))})))),
+    fill(good,lines,yields) { state.draft={form:true,good,lines:lines.map(x=>({item:x.item_id,unit:x.uom_id,qty:x.qty})),yields}; Object.assign(state,{error:null,once:{}}); draw(); },
+    view() {
+      const here=state.book.business, me=state.book.businesses.find(x=>x.business_id===r.business), reload=()=>void work(()=>recipesPage.load());
+      const home=()=>{ state.draft={}; Object.assign(state,{error:null,once:{},done:null,past:null}); void work(()=>recipesPage.load()); };
+      const back=button('ap.back',home), head=asOfRow(new Date(state.book.as_of),reload), item=id=>here.items.find(x=>x.item_id===id);
+      const made=here.items.filter(x=>x.made_here), may=state.book.can_ask===true && me?.can_publish===true && me.makes_goods===true && here.method_ready===true && on('request_recipe') && on('publish_recipe');
+      const batch=(qty,unit)=>digits(qty)+' '+unitName(unit), again=x=>item(x.output_item_id)?.made_here && may;
+      if (state.done) return done('ap.recipe.saved',state.done,button('ap.read.recipes',home));
 
+      // ---- asked for: what exactly, whether it is approved, and the start of it
+      const asked=draft.request && here.requests.find(x=>x.request_id===draft.request);
+      if (draft.request) {
+        if (!asked) return wrap(el('p',{className:'ap-note',text:t('ap.desk.closed')}),back);
+        const q=asked.asked, good=item(q.output_item_id), dead=RECIPE_WHY[asked.stale];
+        const sheet=[el('h3',{className:'ap-h',text:displayName(asked.output_label)}),facts([['ap.recipe.yield',batch(q.planned_yield,good?.units?.[0]?.unit)],['ws.field.effective_from',stamp(q.effective_from)+' · '+t('ap.dhaka')],['ap.recipe.version',num(q.revision)]]),
+          recipesPage.lines(q.input_lines,x=>item(x.item_id)?.item_label,x=>item(x.item_id)?.units.find(u=>u.uom_id===x.uom_id)?.unit)];
+        if (dead) return wrap(...sheet,el('p',{className:'ap-note',text:t(dead)}),again(q) ? submit('ap.desk.askNew',()=>recipesPage.fill(q.output_item_id,q.input_lines,q.planned_yield)) : null,back);
+        return wrap(...sheet,waiting(asked,[button('ap.desk.checkApproval',reload),...(asked.can_finish===true && on('publish_recipe') ? [submit('ap.recipe.publish',()=>void work(async()=>{
+          const scope=await scopeOf('BUSINESS',r.business);
+          if (!scope) throw {sent:true,word:'ap.denied'};
+          state.done=await send('publish_recipe',{...q,review_id:asked.review_id},scope);
+          state.draft={};
+        }))] : [])]),asked.state==='APPROVED' && !asked.can_finish ? el('p',{className:'ap-note',text:t(asked.mine ? 'ap.denied' : 'ap.desk.askerFinishes')}) : null,back);
+      }
+
+      // ---- one version, and the older ones of the same good
+      const shown=(state.past ?? here.recipes).find(x=>x.recipe_version_id===draft.version);
+      if (shown) return wrap(el('h3',{className:'ap-h',text:displayName(shown.output_label)}),
+        facts([['ap.recipe.yield',batch(shown.yield,shown.unit)],['ap.recipe.version',num(shown.revision)],['ws.field.effective_from',stamp(shown.effective_from)+' · '+t('ap.dhaka')],['ap.recipe.until',shown.effective_to ? stamp(shown.effective_to)+' · '+t('ap.dhaka') : '']]),
+        el('h3',{className:'ap-h',text:t('ap.recipe.lines')}),recipesPage.lines(shown.lines,x=>x.item_label,x=>x.unit),
+        again(shown) ? button('ap.recipe.next',()=>recipesPage.fill(shown.output_item_id,shown.lines,shown.yield)) : null,
+        shown.revision>1 && !state.past ? button('ap.recipe.older',()=>void work(async()=>{
+          const old=await ask('recipes',{business_id:r.business,item_id:shown.output_item_id},state.book.can_ask===true || state.book.businesses.length>1 ? ws.scope_id : await scopeOf('BUSINESS',r.business) ?? ws.scope_id);
+          state.past=lists(old.business,'recipes').recipes;
+          state.draft={of:shown.output_item_id};
+        })) : null,back);
+      const row=x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ draft.version=x.recipe_version_id; draw(); }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.output_label)}),
+        el('small',{className:'ap-card-note',text:[t('ap.recipe.version')+' '+num(x.revision),t('ap.recipe.makes',{qty:batch(x.yield,x.unit)}),t('ap.recipe.starts',{time:stamp(x.effective_from)})].join(' · ')})),
+        el('span',{className:'ap-chip',text:t(x.in_force ? 'ws.field.in_effect' : Date.parse(x.effective_from)>clock() ? 'ap.recipe.ahead' : 'ap.recipe.over')})));
+      if (state.past) return wrap(el('h3',{className:'ap-h',text:t('ap.recipe.older')}),el('ul',{className:'ap-cards'},state.past.map(row)),back);
+
+      // ---- a new recipe, or the next version of one
+      if (draft.form && may) {
+        const good=made.find(x=>x.item_id===draft.good), lines=draft.lines ??= [{}], base=good?.units[0];
+        const goods=here.items.filter(x=>x.item_id!==draft.good).map(x=>[x.item_id,displayName(x.item_label)]);
+        return wrap(field('good',t('ap.recipe.good'),select('good',made.map(x=>[x.item_id,displayName(x.item_label)]),draft.good,id=>{ draft.good=id; for (const x of lines) if (x.item===id) { x.item=''; x.unit=''; } draw(); })),
+          good && good.next_revision>1 ? el('p',{className:'ap-lead',text:t('ap.recipe.nextWhy')}) : null,
+          field('yields',t('ap.recipe.yield')+(base ? ' · '+unitName(base.unit) : ''),numeric('yields',draft.yields,x=>{ draft.yields=x; }),t('ap.recipe.yieldHint')),
+          el('h3',{className:'ap-h',text:t('ap.recipe.lines')}),
+          ...lines.map((x,i)=>{
+            const g=item(x.item), id='line-'+i+'-';
+            return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+              field(id+'item',t('ws.field.item_id'),select(id+'item',goods,x.item,value=>{ x.item=value; x.unit=item(value)?.base_uom_id; draw(); })),
+              g?.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',g.units.map(u=>[u.uom_id,unitName(u.unit)]),x.unit,value=>{ x.unit=value; })) : null,
+              field(id+'qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.units[0].unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
+              lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+          }),lines.length<200 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null,
+          field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',3*86400000),t('ap.recipe.fromHint')),
+          field('reason',t('ws.field.reason'),el('input',{id:'reason',required:true,maxlength:500,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+          submit('ap.desk.ask',()=>{
+            if (!good) return say('ap.choose');
+            const fits=(qty,unit)=>!validRequestQuantity(qty) ? say('ap.qtyRule') : !validRequestQuantity(qty,unit.precision) ? say('ap.unitScale',{n:unit.precision}) : true;
+            if (!fits(draft.yields,base)) return;
+            for (const x of lines) {
+              const unit=item(x.item)?.units.find(u=>u.uom_id===x.unit);
+              if (!unit) return say('ap.choose');
+              if (!fits(x.qty,unit)) return;
+            }
+            const from=later('from'), reason=draft.reason?.trim();
+            if (!from) return say('ap.desk.fromRule');
+            if (good.starts_after && Date.parse(from)<=Date.parse(good.starts_after)) return say('ap.recipe.afterLast',{time:stamp(good.starts_after)});
+            if (!reason) return say('ap.recipe.reason');
+            const body={business_id:r.business,output_item_id:good.item_id,revision:good.next_revision,input_lines:lines.map((x,i)=>({line_key:String(i+1),item_id:x.item,qty:x.qty,uom_id:x.unit})),planned_yield:draft.yields,effective_from:from,reason};
+            void work(async()=>{
+              // The approval is of use until the recipe starts; a week at most.
+              const receipt=await send('request_recipe',once(JSON.stringify(body),()=>({...body,valid_until:new Date(Math.min(Date.parse(from),clock()+604800000)).toISOString()})));
+              state.draft={request:receipt.request_id};
+              state.once={};
+              await recipesPage.load();
+            });
+          }),back);
+      }
+
+      const open=openRequests(here.requests,'asked').filter(x=>x.output_label && Array.isArray(x.asked.input_lines));
+      const settings=()=>deskReady(catalog,'business_options') ? ctx.open({...r,hub:'SETTINGS',screen:'B58',op:'business_options',record:undefined},t('ap.read.business_options')) : null;
+      return wrap(head,el('p',{className:'ap-lead',text:t('ap.recipe.lead')}),
+        me && !me.makes_goods ? [el('p',{className:'ap-note',text:t('ap.no.recipeOff')}),settings()] : null,
+        me?.makes_goods && !here.method_ready ? el('p',{className:'ap-note',text:t('ap.no.recipeMethod')}) : null,
+        me?.makes_goods && !here.method_ready && deskReady(catalog,'method_definitions') ? ctx.open({...r,hub:'OPENING',screen:'B12',op:'method_definitions',record:undefined},t('ap.read.method_definitions')) : null,
+        may && !made.length ? el('p',{className:'ap-note',text:t('ap.recipe.noGoods')}) : null,
+        may && !made.length && deskReady(catalog,'item_settings') ? ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B07',op:'item_settings'},t('ap.read.item_settings')) : null,
+        askedCards('ap.recipe.asked',open,x=>[el('strong',{text:displayName(x.output_label)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})],x=>{ state.draft={request:x.request_id}; draw(); }),
+        here.recipes.length ? el('ul',{className:'ap-cards'},here.recipes.map(row)) : el('p',{text:t('ap.recipe.none')}),
+        here.more_recipes===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
+        may && made.length ? button('ap.recipe.new',()=>{ state.draft={form:true}; draw(); }) : null);
+    }};
   // ------------------------------------------------------------------ B12: the goods on hand on the first day, written by hand (H-21.38)
   // The codes come from the server (opening_sheet) and never reach the screen. The page writes them into the paper that 105 and 106 take.
   const sheetTotal=x=>x.how==='all' ? (validMoney(x.price) ? x.price : null)
@@ -2973,7 +3839,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={names,sheet,transfer,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,method,cost,options:optionsPage};
+  const PAGES={names,chart,goods,sheet,transfer,making,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

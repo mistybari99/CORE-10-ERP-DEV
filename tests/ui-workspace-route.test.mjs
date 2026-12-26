@@ -401,8 +401,10 @@ test('UI-R10 an order and a receipt forward exactly their fields and lines; malf
   const line={line_key:'a',item_id:U,uom_id:U,qty:'10',unit_price:'5.5'},got={po_line_id:U,qty_received:'4',uom_id:U,location_id:U,condition:'ACCEPTED'};
   await passes('b04_authorize_purchase',{entity_id:U,supplier_id:U,currency:'XTS',approved_limit:'55',lines:[line]},
     [{lines:[]},{lines:[line,line]},{lines:[{...line,qty:'0'}]},{lines:[{...line,unit_price:5.5}]},{lines:[{...line,note:'x'}]},{approved_limit:'x'},{supplier_id:undefined},{amount:'55'}]);
+  // goods kept by lot: the lot and its date go through as they are
+  await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got,{...got,lot_code:'L-1',expiry_date:'2030-01-31'}]},[{receipt_lines:[{...got,lot_code:'L-1',expiry_date:'2030-02-30'}]}]);
   await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got]},
-    [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
+    [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L 1'}]},{receipt_lines:[{...got,expiry_date:'2030-01-31'}]},{receipt_lines:[{...got,serial_code:'S'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
 });
 test('UI-R13 goods used, waste, a count and its differences forward exactly their fields; malformed ones never reach the database',async()=>{
   const at='2026-12-24T10:00:00Z',line={line_key:'1',item_id:U,uom_id:U,qty:'1.5'},seen={account_id:U,observed_qty:'0',uom_id:U};

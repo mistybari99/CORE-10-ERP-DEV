@@ -246,7 +246,7 @@ const party=async(who,X,name)=>(await as(who,tx=>tx`SELECT * FROM api.register_p
 const MILLS=await party('setter',A,'Synthetic Mills'),TRADERS=await party('setter',A,'Synthetic Traders'),SUPB=await party('other',B,'Synthetic Mills');
 // C-311 SetBusinessItemProfile, promoted in this throwaway database only (the 116 suite precedent), granted at each business scope
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 const grantProfile=async(X,who,b)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${X.T},1,${X.vf},${X.vf},${X.m[who]},'SetBusinessItemProfile',${await scopeOf(X.T,b)},NULL,NULL,${X.vf},NULL,NULL,'ALLOW')`;

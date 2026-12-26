@@ -3,6 +3,7 @@
 // force. Every value a command takes comes from the method_definitions read, as a screen would fill it.
 // Checked here:
 //   * the commands are listed only when their read is deployed too;
+//   * the read takes the action it is asked for: the method of recipes goes the same way, and neither shows the paper or the proof of the other;
 //   * each step by its own person; the requester does not review, a member without the right gets no read and no command;
 //   * a retry with the same key replays, a refusal writes nothing.
 // Harness, not product: the platform root with its two grants, and the release row, which a deployment writes (049).
@@ -67,56 +68,73 @@ async function exercise(socketDir,database) {
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
     const send=(who,op,input,k=key(op))=>call(who,op,input,{idempotency_key:k});
     const done=async(who,op,input,k)=>{const r=await send(who,op,input,k);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body.receipt;};
-    const read=async who=>{const r=await call(who,'method_definitions',{});assert.equal(r.status,200,JSON.stringify(r.body));return r.body.rows;};
+    let asks={};const read=async who=>{const r=await call(who,'method_definitions',asks);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.rows;};
     const row=async(who,kind)=>{const rows=(await read(who)).filter(r=>r.kind===kind);assert.equal(rows.length,1,kind+' '+JSON.stringify(rows));return rows[0];};
     const refused=async(who,op,input)=>{const before=await H.census(),r=await send(who,op,input);assert.notEqual(r.status,200,op);assert.deepEqual(H.delta(before,await H.census()),{},op+' wrote something');return r.body.reason;};
     const until=()=>new Date(Date.now()+3600000).toISOString();
 
-    // 1. the paper, for the version the read names
-    const schema=await row('clerk','SCHEMA'),names={action_key:schema.action_key,version_key:schema.version_key,schema_version:schema.schema_version};
-    const bytes=Buffer.from(JSON.stringify({family_key:'method_version_ref',...names,handler_key:schema.handler_key,method:'MOVING_AVERAGE'})),hash=sha(bytes);
-    const {intent_id}=await done('clerk','open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('method'),target_key:'method_version_ref',version_key:schema.version_key,
-      target_digest:hash,expires_at:until()});
-    await done('clerk','register_rule_definition_evidence',{intent_id,quarantine_id:randomUUID(),expected_content_hash:hash,captured_at:new Date(Date.now()-1000).toISOString(),
-      source_description:'SYNTHETIC valuation method (NOT OPERATIONAL)',content_base64:bytes.toString('base64')});
-    const paper=await row('clerk','PAPER');assert.deepEqual([paper.state,paper.digest,paper.intent_id],['READY',hash,intent_id]);
+    // both methods go the same way (K-209 (4)): the valuation of the stock, which a page that names no action gets, then the method of recipes beside it
+    for(const [action,rule] of [[undefined,{method:'MOVING_AVERAGE'}],['PublishRecipeBOM',{}]]){
+      asks=action===undefined?{}:{action_key:action};
+      if(action){const rows=await read('clerk');assert.deepEqual(rows.map(r=>r.kind).sort(),['RELEASE','SCHEMA'],'nothing of the other method, neither its paper nor its proof');}
+      // 1. the paper, for the version the read names
+      const schema=await row('clerk','SCHEMA'),names={action_key:schema.action_key,version_key:schema.version_key,schema_version:schema.schema_version};
+      const bytes=Buffer.from(JSON.stringify({family_key:'method_version_ref',...names,handler_key:schema.handler_key,...rule})),hash=sha(bytes);
+      const {intent_id}=await done('clerk','open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('method'),target_key:'method_version_ref',version_key:schema.version_key,
+        target_digest:hash,expires_at:until()});
+      await done('clerk','register_rule_definition_evidence',{intent_id,quarantine_id:randomUUID(),expected_content_hash:hash,captured_at:new Date(Date.now()-1000).toISOString(),
+        source_description:'SYNTHETIC valuation method (NOT OPERATIONAL)',content_base64:bytes.toString('base64')});
+      const paper=await row('clerk','PAPER');assert.deepEqual([paper.state,paper.digest,paper.intent_id],['READY',hash,intent_id]);
 
-    // 2. the capability: proof, platform review, registration
-    const current=await row('clerk','RELEASE');
-    const proofInput={release_id:current.id,environment:current.environment,artifact_id:paper.id,artifact_hash:paper.digest,test_key:'synthetic.method.pass',result:'PASS'};
-    await refused('plain','record_release_evidence',proofInput);
-    await done('clerk','record_release_evidence',proofInput);
-    const proof=await row('checker','PROOF');
-    const reviewInput={registration_digest:proof.digest,decision:'APPROVE',reason:'synthetic capability review',valid_until:until()};
-    await refused('clerk','review_capability_registration',reviewInput);
-    await done('checker','review_capability_registration',reviewInput);
-    const reviewed=await row('registrar','REVIEW');assert.equal(reviewed.digest,proof.digest);
-    const capability={action_key:schema.action_key,handler_key:schema.handler_key,schema_version:schema.schema_version,proof_id:proof.id,review_id:reviewed.id};
-    await refused('checker','register_capability',capability);
-    await done('registrar','register_capability',capability);
+      // 2. the capability: proof, platform review, registration
+      const current=await row('clerk','RELEASE');
+      const proofInput={release_id:current.id,environment:current.environment,artifact_id:paper.id,artifact_hash:paper.digest,test_key:'synthetic.method.pass',result:'PASS'};
+      await refused('plain','record_release_evidence',proofInput);
+      await done('clerk','record_release_evidence',proofInput);
+      const proof=await row('checker','PROOF');
+      const reviewInput={registration_digest:proof.digest,decision:'APPROVE',reason:'synthetic capability review',valid_until:until()};
+      await refused('clerk','review_capability_registration',reviewInput);
+      await done('checker','review_capability_registration',reviewInput);
+      const reviewed=await row('registrar','REVIEW');assert.equal(reviewed.digest,proof.digest);
+      const capability={action_key:schema.action_key,handler_key:schema.handler_key,schema_version:schema.schema_version,proof_id:proof.id,review_id:reviewed.id};
+      await refused('checker','register_capability',capability);
+      await done('registrar','register_capability',capability);
 
-    // 3. the definition: request, one independent reviewer (no approval setting here), registration
-    const ask={...names,artifact_id:paper.id,artifact_hash:paper.digest,intent_id:paper.intent_id,valid_until:until()},k=key('ask');
-    await refused('plain','request_method_definition',ask);
-    const asked=await done('clerk','request_method_definition',ask,k);
-    assert.deepEqual(await done('clerk','request_method_definition',ask,k),asked);
-    const pending=await row('clerk','REQUEST');assert.equal(pending.approval_id,null);
-    const card=async who=>(await call(who,'reviews',{})).body.rows.find(r=>r.id===pending.id);
-    const c=await card('reviewer');assert.ok(c,'the request is in the reviewer\'s queue');
-    const decide={request_id:c.id,reason:'synthetic independent review',expected_request_version:Number(c.request_version),review_stage_key:c.stage_key,request_payload_hash:c.request_payload_hash,
-      route_version_id:c.route_version_id,stage_assignment_id:c.stage_assignment_id};
-    await refused('clerk','review_approve',decide);
-    await done('reviewer','review_approve',decide);
-    const approved=await row('clerk','REQUEST');assert.ok(approved.approval_id);
-    const put={approval_id:approved.approval_id,effective_from:new Date(Date.now()+1500).toISOString()};
-    await refused('plain','register_method_definition',put);
-    await done('clerk','register_method_definition',put);
-    await new Promise(r=>setTimeout(r,1700));
-    const def=await row('clerk','DEFINITION');assert.deepEqual([def.state,def.version_key,def.digest],['IN_FORCE',schema.version_key,hash]);
-    assert.equal((await row('clerk','SCHEMA')).version_key,schema.action_key+'/2');
+      // 3. the definition: request, one independent reviewer (no approval setting here), registration
+      const ask={...names,artifact_id:paper.id,artifact_hash:paper.digest,intent_id:paper.intent_id,valid_until:until()},k=key('ask');
+      await refused('plain','request_method_definition',ask);
+      const asked=await done('clerk','request_method_definition',ask,k);
+      assert.deepEqual(await done('clerk','request_method_definition',ask,k),asked);
+      const pending=await row('clerk','REQUEST');assert.equal(pending.approval_id,null);
+      const card=async who=>(await call(who,'reviews',{})).body.rows.find(r=>r.id===pending.id);
+      const c=await card('reviewer');assert.ok(c,'the request is in the reviewer\'s queue');
+      const decide={request_id:c.id,reason:'synthetic independent review',expected_request_version:Number(c.request_version),review_stage_key:c.stage_key,request_payload_hash:c.request_payload_hash,
+        route_version_id:c.route_version_id,stage_assignment_id:c.stage_assignment_id};
+      await refused('clerk','review_approve',decide);
+      await done('reviewer','review_approve',decide);
+      const approved=await row('clerk','REQUEST');assert.ok(approved.approval_id);
+      const put={approval_id:approved.approval_id,effective_from:new Date(Date.now()+1500).toISOString()};
+      await refused('plain','register_method_definition',put);
+      await done('clerk','register_method_definition',put);
+      await new Promise(r=>setTimeout(r,1700));
+      const def=await row('clerk','DEFINITION');assert.deepEqual([def.state,def.version_key,def.digest],['IN_FORCE',schema.version_key,hash]);
+      assert.equal((await row('clerk','SCHEMA')).version_key,schema.action_key+'/2');
+    }
+    // each keeps to its own; the proof of the recipe method is no proof of the valuation
+    for(const [input,action] of [[{},'ApproveOpening'],[{action_key:'ApproveOpening'},'ApproveOpening'],[{action_key:'PublishRecipeBOM'},'PublishRecipeBOM']]){
+      asks=input;const rows=await read('checker'),of=kind=>rows.filter(r=>r.kind===kind);
+      assert.deepEqual(['PAPER','PROOF','REVIEW','REQUEST','DEFINITION'].map(k=>of(k).length),[1,1,1,1,1],action);assert.ok(rows.every(r=>r.kind==='RELEASE'||r.action_key===action),JSON.stringify(rows));}
+    // a proof that rests on no paper of a method is shown with both, as it was
+    const [{proofs}]=await admin`SELECT count(*)::int proofs FROM aud.evidence_receipt WHERE tenant_id=${A.T} AND result='PASS'`;
+    assert.equal(proofs,2);await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;      // FIXTURE: the first paper is a paper of something else
+      await tx`UPDATE ops.evidence_intent SET target_key='warranty_ref' WHERE tenant_id=${A.T} AND version_key='ApproveOpening/1'`;});
+    for(const [input,n] of [[{},1],[{action_key:'PublishRecipeBOM'},2]]){asks=input;assert.equal((await read('checker')).filter(r=>r.kind==='PROOF').length,n);}
+    asks={};
+    for(const action_key of ['IssueStock','approve_opening'])assert.equal((await call('clerk','method_definitions',{action_key})).status,422,action_key);
+    assert.equal((await call('clerk','method_definitions',{action_key:7})).status,400);
 
     // 4. who does not see it
-    for(const who of ['plain','outsider'])assert.notEqual((await call(who,'method_definitions',{})).status,200,who);
+    for(const who of ['plain','outsider'])for(const input of [{},{action_key:'PublishRecipeBOM'},{action_key:'IssueStock'}])assert.equal((await call(who,'method_definitions',input)).status,403,who);
     process.stdout.write(JSON.stringify({method:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

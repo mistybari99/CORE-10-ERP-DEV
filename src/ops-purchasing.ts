@@ -1,10 +1,11 @@
 import {R,C,H} from './ops-spec.ts';
 
 // The lines of an order and of a goods receipt, checked before any database call. Amounts stay decimal strings; the digits are the writer's own
-// (135, 137). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
+// (135, 137). What a line may name but the writers hold (services, serials, inspection) is not offered here.
 const objects=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
   value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).sort().join()===keys);
 const amount=(v:unknown,shape:RegExp)=>typeof v==='string'&&shape.test(v)&&/[1-9]/.test(v);
+const LOT=/^[A-Za-z0-9_.:/-]{1,160}$/,day=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().startsWith(v);
 const QTY=/^(0|[1-9]\d{0,25})(\.\d{1,12})?$/,PRICE=/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/;
 export function validOrderLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   if(!objects(value,'item_id,line_key,qty,unit_price,uom_id'))return false;
@@ -12,16 +13,18 @@ export function validOrderLines(value:unknown,uuid:(v:unknown)=>boolean):boolean
   return lines.every(l=>typeof l.line_key==='string'&&/^[A-Za-z0-9_.:/-]{1,160}$/.test(l.line_key)&&uuid(l.item_id)&&uuid(l.uom_id)&&
     amount(l.qty,QTY)&&amount(l.unit_price,PRICE))&&new Set(lines.map(l=>l.line_key)).size===lines.length;
 }
+// 166: goods kept by lot also say which lot came, as printed on them, and its expiry date; a date alone names nothing
+const lotted=(value:unknown):value is Record<string,unknown>[]=>Array.isArray(value)&&value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&
+  (l.lot_code===undefined?l.expiry_date===undefined:typeof l.lot_code==='string'&&LOT.test(l.lot_code))&&(l.expiry_date===undefined||day(l.expiry_date)));
 export function validReceiptLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
-  return objects(value,'condition,location_id,po_line_id,qty_received,uom_id')&&(value as Record<string,unknown>[]).every(l=>
+  return lotted(value)&&objects(value.map(({lot_code:_,expiry_date:__,...l})=>l),'condition,location_id,po_line_id,qty_received,uom_id')&&(value as Record<string,unknown>[]).every(l=>
     uuid(l.po_line_id)&&uuid(l.uom_id)&&uuid(l.location_id)&&amount(l.qty_received,QTY)&&
     typeof l.condition==='string'&&['ACCEPTED','DAMAGED','REJECTED','HOLD'].includes(l.condition));
 }
 
-// Goods bought without an order (141): an order's line, and where its goods were put.
+// Goods bought without an order (141): an order's line, where its goods were put, and which lot they are where goods are kept by lot.
 export function validBoughtLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
-  return objects(value,'item_id,line_key,location_id,qty,unit_price,uom_id')&&(value as Record<string,unknown>[]).every(l=>uuid(l.location_id))&&
-    validOrderLines((value as Record<string,unknown>[]).map(({location_id:_,...l})=>l),uuid);
+  return lotted(value)&&value.every(l=>uuid(l.location_id))&&validOrderLines(value.map(({location_id:_,lot_code:__,expiry_date:___,...l})=>l),uuid);
 }
 
 // A supplier's bill (145): per order line the quantity, price and tax as billed, and which received goods it is for.

@@ -100,7 +100,7 @@ const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.regi
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.g,U.kg,'1','1000');await conv(U.third,U.kg,'1','3');
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.scope);
 // the switch pack.production of a business, by the public command; it loosens no control, so nobody is asked
 for(const e of [EA,EA2])await grantAt(A,'setter','SetBusinessOption',e.L);await A.grant('setter','SetBusinessOption');

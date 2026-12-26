@@ -193,7 +193,7 @@ await conv(ctx.U.box,ctx.U.pc,'10','1');                     // generic: 1 box =
 await conv(ctx.U.box,ctx.U.pc,'12','1',ctx.bolt);            // the bolt's own: 1 box = 12 pc
 // C-311 SetBusinessItemProfile, promoted in this throwaway database only (the 115 IP-15b precedent), granted at each business scope
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'116')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'116') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 for(const b of [BA,BA2,BX])await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',${await scopeOf(A.T,b)},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;

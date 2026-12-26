@@ -7,7 +7,11 @@
 //   * routePolicy(A, action): that pipeline for one MONETARY action at a world's tenant root; returns {policyVersionId}. Several
 //     actions may be routed in one world (one support harness per world).
 // Everything else (ACTUAL restricted LOGIN role, bind_subject per transaction, census, nothing-written, test runner, NORMAL resource mode,
-// finish) is the B03 behaviour. Synthetic principals, tenants, keys and data only, in a throwaway database.
+// finish) is the B03 behaviour, with one addition (card #200): before a suite ends, the wall between workspaces is tried with the suite's own calls.
+// Every api.* call that succeeded is made once more, word for word, by the owner of ANOTHER workspace who holds every right there. It must be
+// refused as authority (42501); only a command that is on hold for everybody may answer with its hold, and then the same way for a workspace that
+// does not exist. Nothing is kept: each of these transactions is rolled back. Any other answer adds the failed case TENANT-WALL.
+// Synthetic principals, tenants, keys and data only, in a throwaway database.
 import {createHash,generateKeyPairSync,randomUUID as uuid} from 'node:crypto';
 import postgres from 'postgres';
 import {SignJWT,importJWK} from 'jose';
@@ -36,7 +40,7 @@ export async function harness(tag,names){
   const run=uuid().slice(0,8),W=`c10_${tag}_w_${run}`;
   await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
   const w=postgres({host:socketDir,user:W,database,max:4,onnotice:()=>{}});
-  const base=['maker','cfg','rev1','rev2','evaluator','setter','owner','req','sign','publisher','adopter'];
+  const base=['stranger','maker','cfg','rev1','rev2','evaluator','setter','owner','req','sign','publisher','adopter'];
   const P=Object.fromEntries([...new Set([...base,...names])].map(n=>[n,uuid()]));const PLAN=uuid();
   const S=k=>'synthetic-'+k;
   let nk=0;const key=t=>`${tag}-${t}-${run}-${++nk}`;
@@ -46,7 +50,32 @@ export async function harness(tag,names){
   const signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');
   const token=async k=>new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:KID}).setIssuer(ISS).setAudience(AUD)
     .setSubject(S(k)).setIssuedAt().setExpirationTime('5m').sign(signKey);
-  const as=(k,f,conn=w)=>conn.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${await token(k)})`;return f(tx);});
+  const bound=(k,f,conn=w)=>conn.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${await token(k)})`;return f(tx);});
+  // the calls of a transaction that committed are remembered for the wall; `parts` are the names a suite puts into its text (tx('api'), tx.unsafe('api.'+fn))
+  const calls=[],tenants=[],API=/\bapi\.([a-z0-9_]+)\s*\(/;
+  const listen=(tx,k,heard)=>{const parts=new WeakMap(),part=v=>v!==null&&typeof v==='object'?parts.get(v):undefined;
+    const name=(v,text,make)=>{if(v!==null&&typeof v==='object')parts.set(v,{text,make});return v;};
+    const hear=(text,all,send)=>{const values=(all??[]).filter(v=>!part(v)),fn=text.match(API)?.[1];
+      if(fn&&values[0]===S(k))heard.push({fn,values,k,send:(q,swap)=>send(q,all.map(v=>part(v)?part(v).make(q):swap(v)))});};
+    return new Proxy(tx,{
+      apply:(t,_,[text,...v])=>{if(!Array.isArray(text?.raw))return typeof text==='string'?name(t(text,...v),text,q=>q(text,...v)):t(text,...v);
+        hear(text.map((s,i)=>s+(i<v.length?part(v[i])?.text??'?':'')).join(''),v,(q,x)=>q(text,...x));return t(text,...v);},
+      get:(t,p)=>p==='unsafe'?(text,v,...o)=>{hear(text,v,(q,x)=>q.unsafe(text,x,...o));return name(t.unsafe(text,v,...o),text,q=>q.unsafe(text,v,...o));}
+        :typeof t[p]==='function'?t[p].bind(t):t[p]});};
+  const as=async(k,f,conn=w)=>{const heard=[],r=await bound(k,tx=>f(listen(tx,k,heard)),conn);calls.push(...heard);return r;};
+  let far;
+  const wall=async()=>{const seen={},holes=[];let tried=0;
+    for(const {k} of far?await admin`SELECT action_key AS k FROM iam.grantable_action WHERE state='SUPPORTED'`:[])await far.grant('stranger',k);
+    for(const c of calls){const {fn}=c,T=c.values.find(v=>tenants.includes(v));
+      // a call without a workspace has no wall; any other piece of SQL belongs to the transaction it was made in
+      if(!T||c.values.some(v=>typeof v?.then==='function')||(seen[fn]=(seen[fn]??0)+1)>4)continue;
+      const say=async at=>{const back=new Error('rolled back');
+        try{await bound('stranger',async tx=>{const rows=await c.send(tx,v=>v===S(c.k)?S('stranger'):v===T?at:v);back.answer='OK, '+rows.length+' rows';throw back;});}
+        catch(e){return e===back?back.answer:fmt(e);}};
+      const out=await say(T);tried++;
+      if(!out.startsWith('42501:')&&!(out.startsWith('55000:HELD')&&out===await say(uuid())))holes.push(fn+': '+out.slice(0,200));}
+    if(holes.length||(!tried&&calls.some(c=>c.values.some(v=>tenants.includes(v)))))
+      OUT['TENANT-WALL']={status:'FAIL',observed:{tried},failed:holes.length?holes:['no call could be tried']};};
   const unbound=(f,conn=w)=>conn.begin(tx=>f(tx));
   const census=async()=>{const rows=await admin`SELECT n.nspname||'.'||c.relname AS t,
       (xpath('/row/c/text()',query_to_xml(format('SELECT count(*) AS c FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text::bigint AS n
@@ -101,6 +130,8 @@ export async function harness(tag,names){
   const setup=async(worlds,{beforePin}={})=>{
     await seedPlan(admin,P,PLAN);
     const out={};for(const [wname,members] of Object.entries(worlds))out[wname]=await world(admin,P,PLAN,`${tag}-${wname}`,members);
+    tenants.push(...Object.values(out).map(x=>x.T));
+    far=await world(admin,P,PLAN,`${tag}-far`,['stranger']);
     const extra=beforePin?await beforePin(out):undefined;
     await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
       VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
@@ -127,7 +158,7 @@ export async function harness(tag,names){
     const set=one(await as('setter',tx=>tx`SELECT * FROM api.set_resource_mode(${S('setter')},${b.id},'NORMAL','synthetic B04 suite: optional work admitted',0,${key('mode')})`));
     const [adm]=await admin`SELECT sas.resource_admission(${ENV},${PROV},${PROJ},'OPTIONAL',clock_timestamp()) AS o`;
     return {marker,evaluated:ev.resource_mode,mode:set.resource_mode,optional:adm.o};};
-  const finish=async(receiptKey)=>{await w.end();await admin.end();
+  const finish=async(receiptKey)=>{await wall();await w.end();await admin.end();
     const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS'&&v.status!=='NOT_RUN').map(([k])=>k);  // NOT_RUN: recorded re-entry items, never a pass
     console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
     process.exit(failed.length?1:0);};

@@ -104,7 +104,7 @@ const I={};for(const k of ['milk','butter','cream','cheese','yogurt','rice','hon
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.g,U.kg,'1','1000');
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.scope);await grantAt(B,'other','SetBusinessItemProfile',BB.scope);
 const setProfile=(who,T,q)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json(q)}, ${key('p')})`);
 const profile=(b,item,over={},who='setter',T=A.T,uom=U.kg)=>setProfile(who,T,{business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
@@ -200,8 +200,9 @@ await test('LD-01',async(o,ok)=>{
   ok(g.k==='NONMONETARY'&&g.h==='correct_lot_expiry'&&g.s==='SUPPORTED'&&!g.f&&g.w==='MANDATORY','the registry');
   o.kinds=(await admin`SELECT ops.stock_sheet_schema()->'sheet_kinds' k`)[0].k;ok(o.kinds.slice(0,4).join()==='ISSUE,WASTE,COUNT,LOT_DATE','one more kind of paper');
   // nobody reads the date of a lot past api._lot_expiry, except where it is written and shown as it was typed
+  // (api.ui_lots, the page of lots, shows it as the first line of the history of a lot; the date in force there comes from api._lot_expiry)
   o.readers=(await admin`SELECT p.oid::regprocedure::text s FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','inv','pur','mfg','com') AND p.prosrc ~ 'inv\\.stock_lot' AND p.prosrc ~ '\\m(g|z)\\.expiry_date' `).map(r=>r.s).sort();
-  ok(o.readers.join('|')==='api._goods_receipt_plan(uuid,jsonb,timestamp with time zone)|api._lot_expiry(uuid,uuid)|api.lot_expiry_dates(text,uuid,uuid)','who names the typed date: '+o.readers.join(' | '));
+  ok(o.readers.join('|')==='api._direct_purchase_plan(uuid,jsonb,timestamp with time zone)|api._goods_receipt_plan(uuid,jsonb,timestamp with time zone)|api._lot_expiry(uuid,uuid)|api.lot_expiry_dates(text,uuid,uuid)|api.ui_lots(text,uuid,uuid,uuid)','who names the typed date: '+o.readers.join(' | '));
 });
 
 // ======================================================================== who may ask

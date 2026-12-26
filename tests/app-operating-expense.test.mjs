@@ -112,7 +112,7 @@ async function exercise(socketDir,database) {
     const start=await page('manager',one.scope),c0=start.choices;
     assert.deepEqual([start.rows,start.vouchers,start.requests,start.next_after,start.more_vouchers],[[],[],[],null,false]);
     assert.deepEqual([c0.site_id,c0.currency,c0.missing_roles,c0.drawers,c0.bank_accounts,c0.bank_documents],[one.id,'XTS',['SUPPLIER_PAYABLE','OWNER_SUSPENSE'],[],[],[]]);
-    assert.deepEqual(c0.accounts,[{expense_account_id:account['5100'],account_code:'5100'},{expense_account_id:account['5200'],account_code:'5200'}],'an account with a role is written by its own commands only');
+    assert.deepEqual(c0.accounts,[{expense_account_id:account['5100'],account_code:'5100',account_names:null},{expense_account_id:account['5200'],account_code:'5200',account_names:null}],'an account with a role is written by its own commands only');
     assert.deepEqual(c0.parties,[{party_id:landlord,party_label:'Synthetic landlord'}],'somebody who is only a customer is not paid');
     assert.deepEqual([(await page()).choices,(await page('maker',businessScope)).choices],[null,null],'a voucher is written at a shop');
     await role('SUPPLIER_PAYABLE','2000');await role('OWNER_SUSPENSE','2300');
@@ -147,7 +147,7 @@ async function exercise(socketDir,database) {
     const odd=spent({due_date:'2030-01-01'}),oi=await done('manager','open_expense_voucher',{...odd,expires_at:until()},one.scope);
     await quiet(async()=>refused(send('manager','register_expense_voucher',{intent_id:oi.intent_id,...odd,captured_at:now(-20)},one.scope),422,'expense_voucher_invalid'));
     const shown=(await page()).vouchers;
-    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:{...fare,voucher_id:voucher}}]);
+    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:{...fare,voucher_id:voucher}}]);
     for(const [who,scope] of [['maker',A.R],['maker',businessScope],['manager',one.scope]])assert.deepEqual((await page(who,scope)).vouchers.map(v=>[v.voucher_id,v.mine]),[[voucher,who==='manager']],who);
     assert.deepEqual([(await page('clerk',one.scope)).vouchers,(await page('manager2',two.scope)).vouchers],[[],[]],'who only files vouchers sees the own ones');
 
@@ -162,7 +162,7 @@ async function exercise(socketDir,database) {
     const waiting=async(...a)=>(await page(...a)).requests.map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.vote_not_counted]);
     const {approval_request_id:first}=await done('manager','request_operating_expense_approval',{...cost,valid_until:until()});
     const listed=(await page()).requests;
-    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:cost}]);
+    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:cost}]);
     assert.deepEqual([await waiting('manager',one.scope),await waiting('manager2',two.scope),await waiting('clerk',one.scope)],[[[first,'SUBMITTED',true,false,false]],[],[]]);
     // rev2 may vote and files vouchers at the shop: the request is on their review page, not on this one
     assert.deepEqual([(await read('rev2','reviews',{},A.R)).rows.some(r=>(r.request_id??r.id)===first),await waiting('rev2',one.scope)],[true,[]]);
@@ -192,8 +192,8 @@ async function exercise(socketDir,database) {
     assert.deepEqual([same.body.status,same.body.receipt.result_id,await balance('5100'),await balance('1010')],['REPLAYED',made.result_id,'120.5','-120.5']);
     const after=await page();assert.deepEqual([after.vouchers,after.requests],[[],[]],'one voucher, one expense; both requests leave the list');
     const row=({recorded_at,journal_id,actual_at,...r})=>{assert.ok(recorded_at&&journal_id&&actual_at);return r;};
-    const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
-      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
+    const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',account_names:null,amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
+      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,entity_id:entity,site_closed:false,moves:[],move:{why_not:null},taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
     assert.deepEqual(after.rows.map(row),[cash]);assert.deepEqual((await page('maker',businessScope)).rows.map(row),[{...cash,mine:false}]);
     assert.deepEqual([(await page('clerk',one.scope)).rows,(await page('manager2',two.scope)).rows],[[],[]]);
     await quiet(async()=>{await refused(ask('manager',cost),409,'expense_voucher_used');await refused(ask('manager',{...cost,voucher_id:voucher}),409,'expense_voucher_used');});
@@ -283,7 +283,10 @@ async function exercise(socketDir,database) {
 
     // ---- who may read, and the live marker
     await closed(['manager2','clerk','till','bank','nobody','outsider','rev1'],'operating_expenses',{},A.R);await closed(['manager2','bank','nobody','outsider','rev1'],'operating_expenses',{},one.scope);
-    await closed(['manager','clerk'],'operating_expenses',{},businessScope);await closed(['maker','bank'],'operating_expenses',{},leaf);
+    await closed(['manager','clerk'],'operating_expenses',{},businessScope);await closed(['manager','clerk','bank'],'operating_expenses',{},leaf);
+    // K-193: the Owner finds the costs of a legal entity there too: every real one, not the copies above, which have no journal
+    const posted=(await admin`SELECT x.id FROM fin.expense_voucher x JOIN fin.journal j ON j.id=x.journal_id WHERE x.tenant_id=${A.T} AND j.entity_id=${entity} ORDER BY 1`).map(r=>r.id);
+    assert.ok(posted.length>2);assert.deepEqual((await page('maker',leaf)).rows.map(r=>r.expense_id).sort(),posted);
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{for(const [who,scope] of [['manager',A.R],['maker',businessScope],['clerk',one.scope]])await refused(call(who,'operating_expenses',{},scope),409,'SYNTHETIC_CONTEXT_REQUIRED');
       await closed(['nobody'],'operating_expenses',{},A.R);

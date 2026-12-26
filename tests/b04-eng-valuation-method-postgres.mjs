@@ -81,7 +81,7 @@ await test('VM-01',async(o,ok)=>{
   o.fns=await admin`SELECT p.oid::regprocedure::text f, p.prosecdef def, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_definer',p.oid,'EXECUTE') d,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p
     WHERE p.oid::regprocedure::text ~ '^(pol\\.(stock_valuation_schema|method_document_violation|stock_valuation_method)|api\\.ui_method_definitions)\\(' ORDER BY 1`;
-  ok(o.fns.length===4&&o.fns.every(f=>f.d&&!f.pub&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&f.app===f.f.startsWith('api.')&&f.def===f.f.startsWith('api.')),'three private functions and one read for the application');
+  ok(o.fns.length===5&&o.fns.every(f=>f.d&&!f.pub&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&f.app===f.f.startsWith('api.')&&f.def===f.f.startsWith('api.')),'three private functions and one read for the application, with and without the action it is asked for');
 });
 
 await test('VM-02',async(o,ok)=>{

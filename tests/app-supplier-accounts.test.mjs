@@ -85,8 +85,8 @@ async function exercise(socketDir,database) {
     const party=async party_name=>(await done('owner','register_party',{party_name,role_key:'supplier'})).party_id;
     const mills=await party('Synthetic Mills'), traders=await party('Synthetic Traders');
     for(const [action,handler] of [['SetBusinessItemProfile','set_business_item_profile'],['PostJournal','post_journal']]){
-      const [{m}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key=${action}`;
-      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'142')`;
+      const [{m,state}]=await admin`SELECT handler_migration AS m, state FROM iam.grantable_action WHERE action_key=${action}`;
+      if(state==='HELD')await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'142')`;
     }
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:flour,expected_revision:0,

@@ -48,7 +48,9 @@ def journey(browser,info,sql):
     def home(page):
         page.goto(origin+'/#/o/business')
         page.locator('.ap-card',has=page.locator('.ap-card-name')).first.click()
-        expect(page.locator('.ap-path li')).to_have_count(7)
+        page.locator('.ap-path li').first.wait_for()
+        # Seven steps to the books; a server that knows the whole day (215) goes on to the drawer, with or without a second shop.
+        assert page.locator('.ap-path li').count() in (7,12,13),page.locator('.ap-path li').count()
 
     # The Businesses tab is the list; the bakery is one press away.
     page=person('owner')
@@ -121,7 +123,7 @@ def journey(browser,info,sql):
     assert len(barred)==1 and all(w('ap.job.approves') in x for x in barred),barred
     job.locator('#job-kind').select_option('SELLER')
     rights=job.locator('[data-right]')
-    expect(rights).to_have_count(15)
+    expect(rights).to_have_count(16)
     assert not re.search('[A-Za-z]{5,}',rights.first.locator('xpath=..').inner_text()),rights.first.locator('xpath=..').inner_text()
     # What the clerk has already is said, and not given again.
     expect(job.locator('.ap-buy-send')).to_be_visible()
@@ -142,7 +144,7 @@ def journey(browser,info,sql):
     expect(job.locator('[role=alert]')).to_be_in_viewport(); expect(job.locator('.ap-buy-send')).to_be_in_viewport()
     expect(job.locator('[role=alert]')).to_contain_text(w('ws.err.unavailable'))
     given=job.locator('.ap-chip').count()
-    assert had<given<15,(had,given)
+    assert had<given<16,(had,given)
     expect(job.locator('.ap-buy-send')).to_have_text(re.compile('^'+w('ap.job.giveRest').split('{n}')[0]))
     shot(page,'job-stopped')
     keys=[]
@@ -151,10 +153,10 @@ def journey(browser,info,sql):
     job.locator('.ap-buy-send').click()
     expect(job).to_contain_text(w('ap.job.finished'),timeout=60000)
     assert keys[0]==cut[0]['idempotency_key'],(keys,cut)
-    expect(job.locator('.ap-chip')).to_have_count(15)
-    assert len(sent)==15-had and len({(x['action_key'],x.get('place_id')) for x in sent})==len(sent),(had,sent)
+    expect(job.locator('.ap-chip')).to_have_count(16)
+    assert len(sent)==16-had and len({(x['action_key'],x.get('place_id')) for x in sent})==len(sent),(had,sent)
     assert all(x['subject_id']==info['clerk'] and x['effect']=='ALLOW' and x['delegable'] is False for x in sent),sent
-    assert sorted(x['action_key'] for x in sent if 'place_id' not in x)==['AcceptReturn','CancelOrder','RegisterParty'],sent
+    assert sorted(x['action_key'] for x in sent if 'place_id' not in x)==['AcceptReturn','CancelOrder','ManageCashShift','RegisterParty'],sent
     shot(page,'job-done')
     # Again from the start: the server says that all of it is held, and there is nothing to press.
     job.get_by_role('button',name=w('ap.back'),exact=True).click()
@@ -256,10 +258,6 @@ async function serve(socketDir,database) {
     const [{t:tenant}]=await admin`SELECT id t FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const [{id:business}]=await admin`SELECT id FROM org.business WHERE tenant_id=${tenant} AND setup_key='demo-seed/bakery'`;
     const [{id:site}]=await admin`SELECT id FROM org.site WHERE tenant_id=${tenant} AND site_code='DEMO-1'`;
-    // FIXTURE until the list of businesses answers whoever works there; that read comes together with opening_sheet (C10-CONNECT, 8083111307).
-    if (!CONSOLE_OPS.opening_sheet) await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
-      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ConfigureLocation',m.scope_id,now()-interval '1 minute','ALLOW' FROM iam.membership m
-       WHERE m.tenant_id=${tenant} AND m.principal_id=${P.demo_clerk}`;
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;

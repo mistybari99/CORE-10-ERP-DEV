@@ -9,7 +9,7 @@
 //   BC-05  only the same goods at the same place: another place, other goods and another lot are not touched; one counted line holds the whole sheet.
 //   BC-06  the moment: exactly at the count is before it, a moment later is after it.
 //   BC-07  two counts: the settled one holds what is older than it, not what came after it; also the difference of the older count, less or more.
-//   BC-08  materials that come back from production, waste, a reversal, a repeated request, a late receipt.
+//   BC-08  materials that come back from production, waste, a repeated request; a reversal and a late receipt are HELD since 231.
 //   BC-09  a late sheet beside an adjustment that is not finished waits for it and is then HELD.
 //   BC-10  NOT_RUN: what this card leaves, with its re-entry.
 // Fixture rows that no admitted writer can produce yet (legal entity, business, site, location, time zone, valuation method) are direct synthetic
@@ -97,7 +97,7 @@ const I={};for(const k of ['flour','rice','ghee','oil','tea','salt','sugar','mil
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.g,U.kg,'1','1000');
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
 for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.scope);await grantAt(B,'other','SetBusinessItemProfile',BB.scope);
 const setProfile=(who,T,q)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json(q)}, ${key('p')})`);
 const profile=(b,item,over={},who='setter',T=A.T,uom=U.kg)=>setProfile(who,T,{business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
@@ -242,8 +242,8 @@ await test('BC-08',async(o,ok)=>{
   const pl={movement_id:m,reason:'synthetic: written twice',evidence_id:q.evidence_id},ask=await as('clerk',tx=>tx`SELECT * FROM api.request_action(${S('clerk')},${A.T}::uuid,${A.R}::uuid,'ReverseStockMovement'::text,${tx.json(pl)}::jsonb,'synthetic correction'::text,'{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('ask')}::text)`.then(one));let d;
   for(const who of ['rev1','rev2']){const [i]=await admin`SELECT r.version::int v, r.payload_hash::text h, s.id stage, s.stage_key sk, s.policy_version_id route FROM pol.action_request r JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id) WHERE r.id=${ask.request_id} ORDER BY s.stage_order LIMIT 1`;
     d=await as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${A.T}::uuid,${ask.request_id}::uuid,'APPROVE','synthetic independent review','{}'::uuid[],${i.v}::bigint,${i.sk},${i.h},${i.route}::uuid,${i.stage}::uuid,${key('rv')})`.then(one));}
-  x=await nw(()=>as('clerk',tx=>tx`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${tx.json({...pl,review_id:d.review_id})},${key('rev')})`));o.reversal=x.out;ok(x.out==='OK','a reversal is dated today and is not touched');
-  x=await nw(()=>take('LA',I.sugar,50,[[2]],{actual_at:BEFORE}));o.late_receipt=x.out;ok(x.out==='OK','goods received before the count and entered late still come in: not ruled (BC-10)');
+  x=await nw(()=>as('clerk',tx=>tx`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${tx.json({...pl,review_id:d.review_id})},${key('rev')})`));o.reversal=x.out;ok(x.out.startsWith(HOLD)&&shelf(x.changed),'what was written before the count is not taken back after it: HELD (231, Center K-194 (6))');
+  x=await nw(()=>take('LA',I.sugar,50,[[2]],{actual_at:BEFORE}));o.late_receipt=x.out;ok(x.out.startsWith('55000:HELD: RECEIPT_BEFORE_COUNT_HELD')&&shelf(x.changed),'goods received before the count and entered late need an approval of their own: HELD (231, K-194 (5); tests/b04-eng-counted-delivery-postgres.mjs)');
 });
 
 await test('BC-09',async(o,ok)=>{
@@ -257,6 +257,6 @@ await test('BC-09',async(o,ok)=>{
   }finally{go();await s1.end();await s2.end();}
 });
 
-notRun('BC-10','Not ruled, so not built: goods received or made with a date before a settled count, entered after it (the count saw them, the books take them once more); a movement of before a settled count taken back after it. Asked in Center K-194.',['a ruling in K_Corrections']);
+notRun('BC-10','Goods made before a settled count and written down after it have no way of their own: they are HELD in the engine (231). Asked in Center K-204.',['a ruling in K_Corrections on K-204']);
 
 await finish('b04_bc_postgres');

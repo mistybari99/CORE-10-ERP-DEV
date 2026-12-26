@@ -481,7 +481,13 @@ export function salesPage(ctx) {
   const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person','sale_below_cost_stops','return_paper_required','customer_advance_allowed'];
   const validDays=value=>value==='' || /^\d{1,4}$/.test(value) && Number(value)<=3650;
   const choices={
-    load:()=>setupRead(),
+    async load() {
+      await setupRead();
+      // Without a customer there is nothing to choose. Whoever may add one is led to that form; anybody else is told who can.
+      const s=state.setup.settings;
+      if (s && !s.customers.length && !draft.who) state.mayAdd=catalog.ops.my_authority?.outcome!=='SUPPORTED'
+        || (await ask('my_authority',{actions:['RegisterParty']})).rows.some(x=>x.action_key==='RegisterParty' && x.allowed===true);
+    },
     view() {
       const s=state.setup.settings;
       if (!s) return wrap(t('ap.denied'),again());
@@ -490,7 +496,8 @@ export function salesPage(ctx) {
       const limited='return_days_limit' in s;
       if (limited) now.return_days_limit=s.return_days_limit===null ? '' : String(s.return_days_limit);
       const want=draft.want ??= {...now,places:{}};
-      if (!s.customers.length && !draft.who) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B11'},t('ap.screen.B11')),again());
+      if (!s.customers.length && !draft.who) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),
+        state.mayAdd ? ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B10',op:'register_party'},t('ap.sale.addCustomer')) : el('p',{text:t('ap.sale.askCustomer')}),again());
       // The one set now, or the one just chosen, stays on the list whatever the search shows.
       const kept=[draft.chosen,s.walk_in_customer_id && {id:s.walk_in_customer_id,label:s.walk_in_customer_label}].filter(x=>x && !s.customers.some(c=>c.id===x.id));
       const people=[...kept.filter((x,i)=>kept.findIndex(y=>y.id===x.id)===i),...s.customers];

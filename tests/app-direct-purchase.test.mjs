@@ -12,6 +12,8 @@ import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {moneyFixtures, ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {makeFixtures} from './lib-pg-fixtures.mjs';
+import {salesFixtures} from './b05-sales-fixtures.mjs';
 import {validBoughtLines} from '../src/ops-purchasing.ts';
 import {isUuid} from '../src/contract.ts';
 
@@ -29,8 +31,11 @@ if (process.argv.length===2) {
   test('The lines of a purchase are whole, exact and nothing else',()=>{
     const id=randomUUID(),line={line_key:'1',item_id:id,uom_id:id,qty:'1.5',unit_price:'10.25',location_id:id},{location_id:_,...without}=line;
     assert.ok(validBoughtLines([line,{...line,line_key:'2'}],isUuid));
+    // goods kept by lot name their lot, as a receipt does, and nothing half
+    assert.ok(validBoughtLines([{...line,lot_code:'M-1'},{...line,line_key:'2',lot_code:'M-1',expiry_date:'2027-01-31'},{...line,line_key:'3'}],isUuid));
     for(const bad of [[],null,{},[null],Array(1001).fill(line),[line,line],[without],[{...line,location_id:'x'}],[{...line,location_id:null}],[{...line,note:'x'}],[{...line,qty:'0'}],[{...line,qty:1}],
-      [{...line,unit_price:'0'}],[{...line,unit_price:'-1'}],[{...line,item_id:'x'}],[{...line,line_key:'a b'}]])assert.equal(validBoughtLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
+      [{...line,unit_price:'0'}],[{...line,unit_price:'-1'}],[{...line,item_id:'x'}],[{...line,line_key:'a b'}],
+      ...[{expiry_date:'2027-01-31'},{lot_code:''},{lot_code:'two words'},{lot_code:null},{lot_code:7},{lot_code:'L',expiry_date:'2027-02-29'},{lot_code:'L',expiry_date:'soon'},{lot_code:'L',expiry_date:null}].map(x=>[{...line,...x}])])assert.equal(validBoughtLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
   });
   test('Goods are bought at the market, agreed to by another person, received and billed, through the route',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
@@ -58,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='core10-direct-') as tmp:
 async function exercise(socketDir,database) {
   const members=['maker','owner','market','shop','shop2','clerk','nobody',...ROUTE_MEMBERS];
   const H=await uiHarness('dp',[...members,'outsider'],{socketDir,database});
-  const {admin,w,bearer,verify,key,S}=H;
+  const {admin,w,bearer,verify,key,S,P}=H;
   try {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
@@ -98,7 +103,7 @@ async function exercise(socketDir,database) {
     const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
     const flour=(await done('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:kg})).item_id;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'150')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'150') FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile' AND state='HELD'`;
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:flour,expected_revision:0,
       effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
@@ -150,10 +155,10 @@ async function exercise(socketDir,database) {
     const slip=(await done('market','register_purchase_slip',document,one.scope,dk)).artifact_id;
     const again=await send('market','register_purchase_slip',document,one.scope,dk);
     assert.deepEqual([again.body.status,again.body.receipt.artifact_id],['REPLAYED',slip]);
-    const row={slip_id:slip,slip_no:'M-17',supplier_id:trader,supplier_label:'Synthetic trader',site_id:one.id,site_label:'Synthetic ONE'},shown=async(...a)=>(await page(...a)).slips.map(({registered_at,can_withdraw,...x})=>x);
-    assert.deepEqual(await shown(),[{...row,total:'1025.5',currency:'XTS'}]);
-    assert.deepEqual(await shown('maker'),[{...row,total:'1025.5',currency:'XTS'}],'the Owner');
-    assert.deepEqual(await shown('maker',businessScope),[{...row,total:'1025.5',currency:'XTS'}],'the Owner, one business');
+    const row={slip_id:slip,slip_no:'M-17',supplier_id:trader,supplier_label:'Synthetic trader',site_id:one.id,site_label:'Synthetic ONE'},paid={business_id:business,total:'1025.5',currency:'XTS'},shown=async(...a)=>(await page(...a)).slips.map(({registered_at,can_withdraw,...x})=>x);
+    assert.deepEqual(await shown(),[{...row,...paid}]);
+    assert.deepEqual(await shown('maker'),[{...row,...paid}],'the Owner');
+    assert.deepEqual(await shown('maker',businessScope),[{...row,...paid}],'the Owner, one business');
     assert.deepEqual(await shown('shop',one.scope),[row],'a site is not told what was paid');
     assert.deepEqual([await shown('shop2',two.scope),await shown('maker',two.scope)],[[],[]],'only the slips of the own site');
     assert.deepEqual((await page()).places.map(p=>[p.location_code,p.can_receive]),[['STORE-ONE',true],['STORE-TWO',false]],'where he may receive goods is said before others are asked');
@@ -253,6 +258,39 @@ async function exercise(socketDir,database) {
     const later=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pur.direct_note_withdrawal SET created_at=${at} WHERE evidence_id=${slip3}`;});
     const [{was}]=await admin`SELECT created_at was FROM pur.direct_note_withdrawal WHERE evidence_id=${slip3}`;
     await later(now(60000));assert.deepEqual((await taken()).map(x=>x.slip_id),[slip3,slip4],'by when it was withdrawn, not by when it was typed');await later(was);
+
+    // ======================================================================== milk is kept by lot: the page is told so, and the lot is part of what is agreed to
+    const milk=(await done('owner','register_item',{item_name:'Synthetic milk',item_kind:'GOODS',base_uom_id:kg})).item_id;
+    const keep=(expected_revision,tracking_mode,expiry_required)=>done('owner','set_item_settings',{business_id:business,item_id:milk,expected_revision,effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,
+      can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',tracking_mode,expiry_required,stock_cost_per_site:true,stock_uom_id:kg,purchase_uom_id:kg,sales_uom_id:kg},businessScope);
+    await keep(0,'BULK',false);assert.deepEqual((await page()).lot_goods,[]);await wait(400);await keep(1,'LOT',true);await wait(600);
+    await salesFixtures({...H,seedEvidence:makeFixtures(admin,P.maker).seedEvidence},'app-direct').timezone(A,'owner',{id:business,scope:businessScope,E:entity});
+    const kept=[{business_id:business,item_id:milk,expiry_required:true}],day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+    // FIXTURE: another business keeps the same milk by lot and has no slip waiting: its goods are not in the list
+    await admin.begin(async tx=>{const b=randomUUID();await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.business SELECT (jsonb_populate_record(x,jsonb_build_object('id',${b}::text,'name','Synthetic other business','setup_key','synthetic-other'))).* FROM org.business x WHERE x.id=${business}`;
+      const r=await tx`INSERT INTO mdm.business_item_profile SELECT (jsonb_populate_record(x,jsonb_build_object('id',gen_random_uuid(),'command_receipt_id',gen_random_uuid(),'business_id',${b}::text))).* FROM mdm.business_item_profile x WHERE x.business_id=${business} AND x.item_id=${milk} RETURNING 1`;
+      assert.equal(r.length,2);assert.equal((await tx`SELECT tracking_mode m FROM api._stock_tracking(${A.T}::uuid,${b}::uuid,${milk}::uuid)`)[0].m,'LOT');});
+    assert.deepEqual([(await page()).lot_goods,(await page('maker')).lot_goods,(await page('maker',businessScope)).lot_goods],[kept,kept,kept]);
+    assert.deepEqual([(await page('shop',one.scope)).lot_goods,(await page('shop',one.scope)).slips.map(x=>[x.business_id,x.total])],[[],[[undefined,undefined]]],'a site asks for no purchase');
+    const newSlip=async(slip_no,total)=>{const f={supplier_id:trader,slip_no,total},{intent_id}=await done('market','open_purchase_slip',{...f,expires_at:until()},one.scope);
+      return (await done('market','register_purchase_slip',{intent_id,...f,captured_at:now(-100)},one.scope)).artifact_id;};
+    const churn={line_key:'m1',item_id:milk,uom_id:kg,qty:'10',unit_price:'8',location_id:one.place},lotted={supplier_id:trader,slip_id:await newSlip('M-20','130'),bought_at:now(-50),
+      lines:[{...churn,lot_code:'MK-1',expiry_date:day(5)},{...churn,line_key:'m2',qty:'5',lot_code:'MK-2',expiry_date:day(9)},{...line,line_key:'f',qty:'0.2'}]};
+    const [first,second,plain]=lotted.lines,{lot_code:_,...undated}=first,{expiry_date:__,...dateless}=first;
+    await quiet(async()=>{
+      for(const [lines,why] of [[[churn,second,plain],'receipt_lot_required'],[[dateless,second,plain],'receipt_expiry_required'],[[first,second,{...plain,lot_code:'F-1'}],'receipt_lot_not_tracked'],
+        [[{...first,expiry_date:day(-3)},second,plain],'receipt_lot_expired'],[[first,{...second,lot_code:'MK-1'},plain],'receipt_lot_other_expiry']])await refused(ask('market',{...lotted,lines}),422,why);
+      assert.equal((await ask('market',{...lotted,lines:[undated,second,plain]})).status,400);
+    });
+    const asked2=(await done('market','request_direct_purchase_approval',{...lotted,valid_until:until()})).approval_request_id;
+    assert.deepEqual((await read('rev1','review_subject',{request_id:asked2})).document.lines,lotted.lines,'who agrees reads the lot and its date');
+    await reviewBy('rev1',asked2);
+    const again2=(await page()).requests.find(r=>r.request_id===asked2).purchase;assert.deepEqual(again2.lines,lotted.lines,'and it is finished from the open request');
+    await quiet(async()=>assert.notEqual((await send('market','b04_record_direct_purchase',{...again2,lines:[{...first,expiry_date:day(6)},second,plain]})).status,200,'another date was not agreed to'));
+    await done('market','b04_record_direct_purchase',again2);
+    await A.grant('owner','CorrectLotExpiry');
+    assert.deepEqual((await read('owner','lots',{},A.R)).rows.map(l=>[l.lot_code,l.item_label,l.expiry_date,l.quantity]).sort(),[['MK-1','Synthetic milk',day(5),'10'],['MK-2','Synthetic milk',day(9),'5']]);
 
     // ---- a delivery note is of the same kind of document and never a slip
     const dn={po_id:made.result_id,note_no:'DN-1'},seen=(await page()).slips.map(x=>x.slip_id),of=(await done('market','open_delivery_note',{...dn,expires_at:until()},one.scope)).intent_id;

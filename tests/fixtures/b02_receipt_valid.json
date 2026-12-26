@@ -1849,7 +1849,23 @@
    "227_b05_demo_transit_account.sql",
    "228_ui_work_rights.sql",
    "229_b05_ui_shop_day.sql",
-   "230_ui_cash_difference.sql"
+   "230_ui_cash_difference.sql",
+   "231_b04_eng_counted_delivery.sql",
+   "232_b04_eng_item_profile_open.sql",
+   "233_b04_eng_direct_lots.sql",
+   "234_ui_work_orders.sql",
+   "235_ui_method_of_action.sql",
+   "236_ui_ledger_average.sql",
+   "237_ui_recipes.sql",
+   "238_ui_item_settings.sql",
+   "239_ui_lots.sql",
+   "240_ui_counted_before.sql",
+   "241_ui_account_names.sql",
+   "242_ui_ask_again.sql",
+   "243_ui_movement_reasons.sql",
+   "244_ui_home_of_a_day.sql",
+   "245_ui_market_lots.sql",
+   "246_ui_expense_moved.sql"
   ],
   "violations": [],
   "changed": {
@@ -2504,6 +2520,90 @@
     "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "api.ui_cash_drawers(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid)"
+   ],
+   "231_b04_eng_counted_delivery.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.record_direct_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "232_b04_eng_item_profile_open.sql": [],
+   "233_b04_eng_direct_lots.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._direct_purchase_request(p_request jsonb)",
+    "api.record_direct_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "234_ui_work_orders.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_places(p_subject text, p_tenant uuid, p_scope uuid, p_location uuid, p_after uuid)"
+   ],
+   "235_ui_method_of_action.sql": [
+    "api.ui_method_definitions(p_subject text, p_tenant uuid, p_scope uuid)"
+   ],
+   "236_ui_ledger_average.sql": [
+    "api.ui_ledger_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_from timestamp with time zone, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "237_ui_recipes.sql": [],
+   "238_ui_item_settings.sql": [],
+   "239_ui_lots.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_purchase_orders(p_subject text, p_tenant uuid, p_scope uuid, p_po uuid, p_after uuid)",
+    "api.ui_stock_counts(p_subject text, p_tenant uuid, p_scope uuid, p_count uuid, p_after uuid)",
+    "api.ui_stock_places(p_subject text, p_tenant uuid, p_scope uuid, p_location uuid, p_after uuid)"
+   ],
+   "240_ui_counted_before.sql": [
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "241_ui_account_names.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_account_roles(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid)",
+    "api.ui_bank_accounts(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid)",
+    "api.ui_ledger_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_from timestamp with time zone, p_as_of timestamp with time zone, p_page integer, p_snapshot text)",
+    "api.ui_opening_plan(p_subject text, p_tenant uuid, p_scope uuid, p_batch uuid)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)"
+   ],
+   "242_ui_ask_again.sql": [
+    "api._ui_business_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_owner boolean, p_open jsonb)",
+    "api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)",
+    "api.chart_definitions(p_subject text, p_tenant uuid, p_scope uuid, p_artifact uuid)",
+    "api.ui_account_roles(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid)",
+    "api.ui_b04_books(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_b04_treasury(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_bank_accounts(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid)",
+    "api.ui_business_options(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid)",
+    "api.ui_lots(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)",
+    "api.ui_method_definitions(p_subject text, p_tenant uuid, p_scope uuid, p_action text)",
+    "api.ui_my_requests(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_opening_plan(p_subject text, p_tenant uuid, p_scope uuid, p_batch uuid)",
+    "api.ui_recipes(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_item uuid)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)",
+    "api.ui_work_orders(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_after uuid, p_show text)"
+   ],
+   "243_ui_movement_reasons.sql": [
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "244_ui_home_of_a_day.sql": [
+    "api._ui_business_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_owner boolean, p_open jsonb)",
+    "api.ui_business_home(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid)"
+   ],
+   "245_ui_market_lots.sql": [
+    "api.ui_direct_purchases(p_subject text, p_tenant uuid, p_scope uuid)"
+   ],
+   "246_ui_expense_moved.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api._ui_take_back(p_tenant uuid, p_expense uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
    ]
   }
  },
@@ -4737,8 +4837,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 194,
-   "screens": 42,
+   "ops": 222,
+   "screens": 48,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -11123,7 +11223,8 @@
    "ED-11": "PASS",
    "ED-12": "PASS",
    "ED-13": "PASS",
-   "ED-14": "NOT_RUN"
+   "ED-14": "NOT_RUN",
+   "ED-15": "PASS"
   },
   "b04_pim_postgres": "pass",
   "b04_pim_not_run": {
@@ -11856,6 +11957,28 @@
    "TF-13": "PASS",
    "TF-14": "PASS",
    "TF-15": "NOT_RUN"
+  },
+  "b04_cd_postgres": "pass",
+  "b04_cd_not_run": {
+   "CD-13": [
+    "a ruling in K_Corrections on K-204",
+    "the card that takes such a delivery back whole"
+   ]
+  },
+  "b04_cd_cases": {
+   "CD-01": "PASS",
+   "CD-02": "PASS",
+   "CD-03": "PASS",
+   "CD-04": "PASS",
+   "CD-05": "PASS",
+   "CD-06": "PASS",
+   "CD-07": "PASS",
+   "CD-08": "PASS",
+   "CD-09": "PASS",
+   "CD-10": "PASS",
+   "CD-11": "PASS",
+   "CD-12": "PASS",
+   "CD-13": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {

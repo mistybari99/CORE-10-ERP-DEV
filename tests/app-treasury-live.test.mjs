@@ -1,6 +1,5 @@
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 
 test('signed treasury separates budgets, commitments, credit and approvals in all three languages',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -9,9 +8,6 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
-
-# The list says since opening_sheet came (C10-CONNECT, 8083111307) what was approved. Then nobody has to write it a second time.
-TOLD=sys.argv[1]=='told'
 
 def exercise(info,browser,count):
     before=count()
@@ -121,35 +117,21 @@ def exercise(info,browser,count):
     expect(approval).to_contain_text('XTS 900',use_inner_text=True)
     action=approval.locator('a.ap-button')
     action.click()
-    if TOLD:
-        for key in ('entity_id','period_id','purpose_key'): expect(p.locator('#ap-input-'+key)).to_have_count(0)
-        for text in ('Synthetic Trading Ltd','January','ops purchasing'): expect(p.locator('.ap-sheet .ap-desk-facts')).to_contain_text(text)
-    for key,value in [] if TOLD else [('entity_id','Synthetic Trading Ltd'),('period_id','January')]:
-        pick=p.locator('#ap-input-'+key)
-        option=pick.locator('option',has_text=value)
-        expect(option).to_have_count(1)
-        if key=='period_id': expect(option).to_contain_text('Synthetic Trading Ltd')
-        pick.select_option(value=option.get_attribute('value'))
-    for purpose in ('ops.purchasing',) if TOLD else ('ops.other','ops.purchasing'):
-        # A purpose outside the list of names is written under "another value".
-        if not TOLD:
-            p.select_option('#ap-input-purpose_key','*')
-            p.fill('#ap-other-purpose_key',purpose)
-        p.expected=purpose
-        with p.expect_response(endpoint+'publish_budget') as response:
-            p.locator('.ap-sheet button[type=submit]').click()
-        if purpose=='ops.other':
-            expect(p.locator('.ap-sheet [role=status]:visible')).to_contain_text('does not match exactly these values')
-        else:
-            assert response.value.json()['status']=='COMMITTED'
-            expect(p.locator('.ap-sheet [role=status]:visible',has_text='Done')).to_have_count(1)
+    # The list says what was approved, so nobody has to write it a second time.
+    for key in ('entity_id','period_id','purpose_key'): expect(p.locator('#ap-input-'+key)).to_have_count(0)
+    for text in ('Synthetic Trading Ltd','January','ops purchasing'): expect(p.locator('.ap-sheet .ap-desk-facts')).to_contain_text(text)
+    p.expected='ops.purchasing'
+    with p.expect_response(endpoint+'publish_budget') as response:
+        p.locator('.ap-sheet button[type=submit]').click()
+    assert response.value.json()['status']=='COMMITTED'
+    expect(p.locator('.ap-sheet [role=status]:visible',has_text='Done')).to_have_count(1)
     p.reload()
     p.goto(base+'treasury')
     budget=p.locator('li[data-kind=BUDGET] article',has_text='ops.purchasing').filter(has_text='2027-01-01')
     expect(budget).to_contain_text('XTS 900',use_inner_text=True)
     expect(approval).to_have_count(1)
     expect(action).to_have_count(0)
-    assert p.writes==['publish_budget']*(1 if TOLD else 2)
+    assert p.writes==['publish_budget']
     p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
@@ -174,5 +156,5 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
             server.wait(timeout=20)
     finally:
         subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
-`,CONSOLE_OPS.opening_sheet ? 'told' : 'asked'],{stdio:['ignore','inherit','inherit']});
+`],{stdio:['ignore','inherit','inherit']});
 });
