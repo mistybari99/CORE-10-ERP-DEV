@@ -12,6 +12,8 @@
 //   SD-08  what is still open, and how much of it is from earlier days.
 //   SD-09  a day begins and ends at the business's own midnight; a drawer kept over midnight stands on both days.
 //   SD-10  another shop's day is not in it.
+//   SD-11  every row policy asks for the live marker once (232), and the tables a day reads show the same rows as before; the calls do not grow with the rows.
+//   SD-12  the next sale of a drawer works out what is owed only for a bill that got less than its price (233), and still finds each unpaid one.
 //   SD-13  goods on the way between two shops (231): who has to take them in, who still waits for it, and what never arrived, until it is settled.
 // Usage: node tests/b05-shop-day-postgres.mjs local <unix-socket-dir> <database>
 import {harness,ROUTE_MEMBERS,uuid} from './lib-b04.mjs';
@@ -162,6 +164,41 @@ await test('SD-10',async(o,ok)=>{
   ok(own(await shopDay()),'the first shop reads what it read before');ok(r.site_label==='Second shop'&&r.drawers.length===1&&at(r,'CUSTOMERS_IN')==='11'&&r.sales[0].net==='21'&&good(r,cake).left==='48'&&wait(r,'SALE_UNPAID').amount==='10','the second one its own');
   const no=async(label,f)=>{const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),label+': authority held ('+x.out+')');};await no('the bookkeeper of the first shop',()=>shopDay('book',{scope:O.scope,site:O.id}));await no('with their own scope',()=>shopDay('book',{site:O.id}));
 });
+await test('SD-11',async(o,ok)=>{
+  const T=['fin.open_item','fin.open_item_allocation','pay.tender','pay.cash_shift','pay.cash_shift_event','pay.cash_custody','inv.count_session','inv.count_observation','inv.count_discrepancy','inv.count_adjustment_line'];
+  o.pol=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity f, (SELECT jsonb_object_agg(q.polname::text||':'||q.polcmd::text||':'||array_to_string(q.polroles::regrole[],','),coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) p
+    FROM pg_class c WHERE c.oid=ANY(${T}::text[]::regclass[])`;
+  const M='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))',once=M.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');
+  ok(o.pol.length===T.length&&o.pol.every(x=>x.f&&same(Object.entries(x.p).sort(),[['c10_definer_insert:a:c10_definer',M],['c10_definer_select:r:c10_definer',once]])),'the select policy asks once; its name, command and role, the insert policy and forced row security are as they were');
+  o.bare=(await admin`SELECT p.polrelid::regclass::text t FROM pg_policy p WHERE replace(pg_get_expr(p.polqual,p.polrelid),'( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)','') LIKE '%live_synthetic_marker%'`).map(x=>x.t);
+  o.all=(await admin`SELECT count(*)::int n FROM pg_policy p WHERE pg_get_expr(p.polqual,p.polrelid) LIKE '%SELECT sas.live_synthetic_marker()%'`)[0].n;ok(!o.bare.length&&o.all>=50,'no policy asks for it row by row ('+o.bare.join(' ')+')');
+  // what the definer sees of each table in the context of a tenant; the marker is dead where its own table says so, inside a transaction that is rolled back
+  const seen=async(tenant,dead=false)=>{const out={};class Back extends Error{}await admin.begin(async tx=>{if(dead){await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe('CREATE OR REPLACE FUNCTION sas.live_synthetic_marker() RETURNS uuid LANGUAGE sql STABLE AS $f$SELECT NULL::uuid$f$');}
+    await tx`SELECT set_config('c10.aud_tenant',${tenant??''},true)`;await tx`SET LOCAL ROLE c10_definer`;for(const t of T)out[t]=Number((await tx.unsafe('SELECT count(*) n FROM '+t))[0].n);throw new Back();}).catch(e=>{if(!(e instanceof Back))throw e;});return out;};
+  const real={};for(const t of T)real[t]=Number((await admin.unsafe('SELECT count(*) n FROM '+t+" WHERE tenant_id='"+A.T+"'"))[0].n);o.real=real;
+  ok(same(await seen(A.T),real)&&real['pay.tender']>5&&real['inv.count_observation']===3,'every row of the tenant');const none=x=>Object.values(x).every(n=>n===0);
+  ok(none(await seen(worlds.b.T)),'none of them in the context of another tenant');ok(none(await seen(null)),'none without a tenant');ok(none(await seen(A.T,true)),'none without a live marker');
+  // the number of calls of the marker does not grow with the rows
+  const count=async tx=>Number((await tx`SELECT coalesce(sum(calls),0) n FROM pg_stat_xact_user_functions WHERE schemaname='sas' AND funcname='live_synthetic_marker'`)[0].n);
+  const calls=()=>as('owner',async tx=>{await tx`SET LOCAL track_functions='all'`;const was=await count(tx);await tx`SELECT api.ui_shop_day(${S('owner')},${A.T}::uuid,${X.S.scope}::uuid,${X.B.id}::uuid,${X.S.id}::uuid,NULL::date)`;return await count(tx)-was;},admin);
+  const few=await calls();await move(tx=>tx`INSERT INTO pay.tender SELECT r.* FROM generate_series(1,300) n, LATERAL jsonb_populate_record(NULL::pay.tender,(SELECT to_jsonb(z) FROM pay.tender z WHERE z.cash_shift_id=${SH} AND z.direction='INFLOW' ORDER BY z.created_at LIMIT 1)||jsonb_build_object('id',gen_random_uuid(),'tender_slot','more-'||n,'evidence_id',NULL,'cash_shift_id',${GONE}::text)) r`);
+  const many=await calls();o.calls=[few,many];ok(few>0&&many===few,'300 payments more, and the marker is asked as often: '+few+' and '+many);
+});
+
+await test('SD-12',async(o,ok)=>{
+  const sh=await F.openShift(A,X.S,'kash',X.a.CASH,'0');
+  const next=()=>X.order(sh,[[bun,pcs,'1']]),sale=tx=>tx`SELECT * FROM api.commit_order(${S('kash')},${A.T}::uuid,${tx.json(next())}::jsonb,${'sd12-'+uuid()})`;
+  const once=()=>as('kash',async tx=>{await tx`SET LOCAL track_functions='all'`;const n=async()=>Number((await tx`SELECT coalesce(sum(calls),0) n FROM pg_stat_xact_user_functions WHERE schemaname='api' AND funcname='_order_unpaid'`)[0].n),was=await n(),r=(await sale(tx))[0];return [await n()-was,r.order_id];},admin);
+  const [n0,a]=await once();await pay(sh,5,{order_id:a});const more=[];for(let i=0;i<4;i++){const b=await bill(sh,[[bun,1]]);await pay(sh,5,{order_id:b});more.push(b);}
+  const [n5,b]=await once();o.asks=[n0,n5];ok(n5===n0,'five paid bills before it cost it nothing: '+n0+' and '+n5);
+  const stop=async label=>{const x=await nw(()=>bill(sh,[[bun,1]]));ok(x.out==='23514:sale_unpaid_before_next'&&empty(x.changed),label+' ('+x.out+')');};
+  await stop('nothing paid yet');await pay(sh,2,{order_id:b});await stop('2 of 5 paid');
+  await F.takeBack('mina',A,{order_id:b,reason:'Synthetic: not wanted'}).then(()=>o.back=true,e=>o.back=String(e.message));if(o.back===true){const c=await bill(sh,[[bun,1]]);await pay(sh,5,{order_id:c});}else await pay(sh,3,{order_id:b});
+  const d=await bill(sh,[[bun,2]]);await pay(sh,5,{order_id:d});await stop('one bun of two paid');
+  await F.takePart('mina',A,{order_id:d,reason:'Synthetic: one of two',return_lines:[{original_line_id:(await admin`SELECT id FROM com.order_line WHERE order_id=${d}`)[0].id,qty:'1',uom_id:pcs,condition:'GOOD',disposition:'RESTOCK'}]});
+  const last=await bill(sh,[[bun,1]]).then(x=>x,e=>'refused '+e.message);ok(/^[0-9a-f-]{36}$/.test(last),'the bun that was not paid came back: nothing is owed, and the next sale goes on ('+last+')');
+});
+
 // goods between two shops, by their own commands: a paper for every step, and another person's yes for what never arrived
 await test('SD-13',async(o,ok)=>{
   const T2=await F.site(A,'owner',X.B,'Third shop'),l3=await F.location(A,'owner',T2),day=(s=X.S)=>shopDay('owner',{scope:s.scope,site:s.id}),there=()=>day(T2),roads=r=>r.open.filter(x=>x.kind.startsWith('GOODS_')).map(x=>[x.kind,x.count,x.earlier].join(' ')).join();

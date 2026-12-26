@@ -61,7 +61,8 @@ await test('U-01',async(o,ok)=>{
   ok(JSON.stringify(o.triggers)===JSON.stringify(['guard_b03_unit_producer:7:mdm.guard_b03_unit_insert','preserve_b03_unit_history:58:iam.reject_identity_retarget']),'exact triggers: BEFORE INSERT ROW guard, BEFORE UPDATE/DELETE/TRUNCATE STATEMENT history');
   o.policies=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='mdm' AND tablename='unit' ORDER BY 1`).map(r=>r.p);
   const bind='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))';
-  ok(JSON.stringify(o.policies)===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+bind,'c10_definer_select:SELECT:{c10_definer}:'+bind+':']),'exact policies: both bound to the live marker');
+  const once=bind.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');   // the select policy asks for the marker once per statement since 224; the same rows
+  ok(JSON.stringify(o.policies)===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+bind,'c10_definer_select:SELECT:{c10_definer}:'+once+':']),'exact policies: both bound to the live marker');
   o.marker_index=(await admin`SELECT count(*)::int n FROM pg_index i WHERE i.indrelid=to_regclass('mdm.unit') AND i.indkey[0]=(SELECT attnum FROM pg_attribute WHERE attrelid=to_regclass('mdm.unit') AND attname='synthetic_marker_id')`)[0].n;
   ok(o.marker_index>=1,'the marker FK column is indexed');
   const [n]=await admin`SELECT attnotnull FROM pg_attribute WHERE attrelid=to_regclass('mdm.unit') AND attname='synthetic_marker_id'`;ok(n?.attnotnull===true,'marker NOT NULL');

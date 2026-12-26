@@ -161,7 +161,9 @@ await test('PIP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${OPENED}::regclass[])`;
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
-  ok(o.tables.length===4&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})
+  // since 232 these select policies ask for the marker once per statement (the form of 122); the rows they admit are the same
+  const ONCE=MARK.replace('sas.live_synthetic_marker()','( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)');
+  ok(o.tables.length===4&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:ONCE,c10_definer_insert:MARK})
       &&x.guard?.includes('BEFORE INSERT')&&x.guard.includes('FOR EACH ROW')&&x.guard.includes(x.t==='fin.open_item'?`pay.guard_w3_payment_writer_insert('S3', 'and W2')`:`pur.guard_w2_invoice_writer_insert('S7')`)),
     'each of the four opened tables: forced row security, the producer guard before every inserted row, INSERT for the definer only (no update, no delete), one insert and one select policy bound to tenant and live marker, nothing for the app role');
   o.held4=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${HELD4}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t).sort();
