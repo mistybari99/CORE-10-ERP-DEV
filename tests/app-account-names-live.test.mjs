@@ -63,6 +63,8 @@ def journey(browser,info,server):
     page=person('namer')
     page.goto(company+'account_names')
     expect(row(page,'১৩০০')).to_contain_text(w('ap.name.none'))
+    expect(row(page,'১৩০০')).to_contain_text(w('ap.role.INVENTORY'))
+    expect(row(page,'১৩১০')).to_contain_text(w('ap.name.unused'))
     shot(page,'names')
     row(page,'১৩০০').get_by_role('button').click()
     page.locator('#nameBN').fill('গুদামের মাল')

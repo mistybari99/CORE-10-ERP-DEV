@@ -40,7 +40,7 @@ SCRIPT=r"""async(before)=>{
   const [T,E,B,ES,POWER,RENT,STOCK,REQ]=[1,2,3,4,5,6,7,8].map(u), at='2026-12-24T10:00:00Z';
   Object.assign(window,{ids:{T,E,B,ES,POWER,RENT,STOCK,REQ},sent:[],asked:[],world:{may:true,refuse:null,names:{[POWER]:[],[RENT]:[{revision:1,BN:'দোকান ভাড়া',EN:'Shop rent',ENG_BNG:'Shop rent',named_at:at}],[STOCK]:[]}}});
   const list=[[POWER,'5100','EXPENSE'],[RENT,'5200','EXPENSE'],[STOCK,'1300','ASSET']], now=id=>{ const [x]=world.names[id]; return x ? {BN:x.BN,EN:x.EN,ENG_BNG:x.ENG_BNG} : null; };
-  const row=([account_id,account_code,account_kind])=>({account_id,account_code,account_kind,state:'ACTIVE',account_names:now(account_id)});
+  const row=([account_id,account_code,account_kind])=>({account_id,account_code,account_kind,state:'ACTIVE',account_names:now(account_id),used_as:account_id===STOCK ? ['INVENTORY','STOCK_COUNT_DIFFERENCE'] : [],bank_accounts:account_id===RENT ? ['Main bank'] : []});
   const answers={
     hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'}]}),
     status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
@@ -126,6 +126,10 @@ with sync_playwright() as p:
     go('account_names')
     expect(row('৫১০০')).to_contain_text(w('ap.name.none'))
     expect(row('৫২০০')).to_contain_text('৫২০০ · দোকান ভাড়া')
+    # A bare number says nothing: what the account is for stands beside it.
+    expect(row('১৩০০')).to_contain_text(w('ap.name.usedFor').replace('{what}',w('ap.role.INVENTORY')+', '+w('ap.role.STOCK_COUNT_DIFFERENCE')))
+    expect(row('৫২০০')).to_contain_text(w('ap.name.bank').replace('{name}','Main bank'))
+    expect(row('৫১০০')).to_contain_text(w('ap.name.unused'))
     look('list')
     row('৫১০০').get_by_role('button').click()
     tap('ap.desk.save')

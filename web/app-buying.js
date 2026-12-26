@@ -1005,7 +1005,10 @@ export function deskPage(ctx) {
       if (!state.entity) return wrap(ctx.entities.length ? pick : t('ap.empty'));
       if (!state.book) return wrap(pick,again());
       const rows=state.book.rows, x=rows.find(a=>a.account_id===draft.account), kind=a=>has('ws.value.'+a.account_kind) ? t('ws.value.'+a.account_kind) : '';
-      const row=a=>[el('strong',{text:accountText(a)}),el('small',{className:'ap-card-note',text:[kind(a),a.account_names ? '' : t('ap.name.none')].filter(Boolean).join(' · ')})];
+      // Nobody can name a bare number: beside it stands what the books use the account for.
+      const uses=a=>[...(a.used_as ?? []).filter(x=>has('ap.role.'+x)).map(x=>t('ap.role.'+x)),...(a.bank_accounts ?? []).map(x=>t('ap.name.bank',{name:displayName(x)}))].join(', ');
+      const row=a=>[el('strong',{text:accountText(a)}),el('small',{className:'ap-card-note',text:[kind(a),a.account_names ? '' : t('ap.name.none')].filter(Boolean).join(' · ')}),
+        a.used_as ? el('small',{className:'ap-card-note',text:uses(a) ? t('ap.name.usedFor',{what:uses(a)}) : t('ap.name.unused')}) : null];
       if (!x || !on('set_account_name')) return wrap(pick,draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.name.saved')}) : null,el('p',{className:'ap-lead',text:t('ap.name.lead')}),
         rows.length ? el('ul',{className:'ap-rows'},rows.map(a=>el('li',{className:'ap-report-row'},el('div',{},...row(a)),on('set_account_name') ? button(a.account_names ? 'ap.desk.change' : 'ap.name.give',()=>{
           state.draft={entity:draft.entity,account:a.account_id,text:{...a.account_names}}; state.error=null; draw(); },{'aria-label':t(a.account_names ? 'ap.desk.change' : 'ap.name.give')+' · '+accountText(a)}) : null))) : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),again());

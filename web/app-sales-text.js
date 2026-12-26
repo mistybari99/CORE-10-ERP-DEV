@@ -970,5 +970,8 @@ export default {
 "ap.method.recipe":["রেসিপির হিসাব","Recipe-র হিসাব","How recipes are reckoned"],
 "ap.method.recipeLead":["এই নিয়ম চালু থাকলে তবেই রেসিপি চালু করা যায়। ধাপগুলো আলাদা আলাদা মানুষ করেন।","এই method চালু থাকলে তবেই recipe চালু করা যায়। Step-গুলো আলাদা আলাদা মানুষ করেন।","A recipe can start only when this rule is in force. Different people do the steps."],
 "ap.method.recipePaperWhy":["রেসিপির হিসাব কোন নিয়মে হবে, কাগজে তা লেখা থাকে। এক চাপে কাগজ তৈরি হয়ে জমা হয়।","Recipe-র হিসাব কোন method-এ হবে, কাগজে তা লেখা থাকে। এক চাপে কাগজ তৈরি হয়ে জমা হয়।","The paper names the rule by which recipes are reckoned. One press writes and files it."],
-"ap.method.recipeAfter":["এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।","এই method চালুর পরে recipe চালু করা যাবে।","Recipes can start after this rule has started."]
+"ap.method.recipeAfter":["এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।","এই method চালুর পরে recipe চালু করা যাবে।","Recipes can start after this rule has started."],
+"ap.name.usedFor":["যে কাজে লাগে: {what}",0,"Used for: {what}",{"params":{"what":"text"}}],
+"ap.name.unused":["এখনো কোনো কাজে লাগানো হয়নি",0,"Not used for anything yet"],
+"ap.name.bank":["ব্যাংক হিসাব {name}",2,"bank account {name}",{"params":{"name":"text"}}]
 };

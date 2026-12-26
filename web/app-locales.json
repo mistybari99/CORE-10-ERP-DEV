@@ -13866,6 +13866,9 @@
   "ap.method.recipe": {"type": "label", "terms": [], "EN": "How recipes are reckoned", "BN": "রেসিপির হিসাব", "ENG_BNG": "Recipe-র হিসাব"},
   "ap.method.recipeLead": {"type": "label", "terms": [], "EN": "A recipe can start only when this rule is in force. Different people do the steps.", "BN": "এই নিয়ম চালু থাকলে তবেই রেসিপি চালু করা যায়। ধাপগুলো আলাদা আলাদা মানুষ করেন।", "ENG_BNG": "এই method চালু থাকলে তবেই recipe চালু করা যায়। Step-গুলো আলাদা আলাদা মানুষ করেন।"},
   "ap.method.recipePaperWhy": {"type": "label", "terms": [], "EN": "The paper names the rule by which recipes are reckoned. One press writes and files it.", "BN": "রেসিপির হিসাব কোন নিয়মে হবে, কাগজে তা লেখা থাকে। এক চাপে কাগজ তৈরি হয়ে জমা হয়।", "ENG_BNG": "Recipe-র হিসাব কোন method-এ হবে, কাগজে তা লেখা থাকে। এক চাপে কাগজ তৈরি হয়ে জমা হয়।"},
-  "ap.method.recipeAfter": {"type": "label", "terms": [], "EN": "Recipes can start after this rule has started.", "BN": "এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।", "ENG_BNG": "এই method চালুর পরে recipe চালু করা যাবে।"}
+  "ap.method.recipeAfter": {"type": "label", "terms": [], "EN": "Recipes can start after this rule has started.", "BN": "এই নিয়ম চালুর পরে রেসিপি চালু করা যাবে।", "ENG_BNG": "এই method চালুর পরে recipe চালু করা যাবে।"},
+  "ap.name.usedFor": {"type": "label", "terms": [], "params": {"what": "text"}, "EN": "Used for: {what}", "BN": "যে কাজে লাগে: {what}", "ENG_BNG": "যে কাজে লাগে: {what}"},
+  "ap.name.unused": {"type": "label", "terms": [], "EN": "Not used for anything yet", "BN": "এখনো কোনো কাজে লাগানো হয়নি", "ENG_BNG": "এখনো কোনো কাজে লাগানো হয়নি"},
+  "ap.name.bank": {"type": "label", "terms": [], "params": {"name": "text"}, "EN": "bank account {name}", "BN": "ব্যাংক হিসাব {name}", "ENG_BNG": "bank account {name}"}
  }
 }
