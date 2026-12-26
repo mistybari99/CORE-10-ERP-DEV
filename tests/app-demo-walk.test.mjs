@@ -66,6 +66,7 @@ with sync_playwright() as pw:
         page=open_(who,B); press(page,t('ap.home.do'),'link'); return page
     def choose(page,field,name):
         # the option that carries this name; two that do are told apart by the one that ends with it
+        page.locator(field).first.wait_for()   # the page may still be reading: without this the walk was red by chance on a busy machine
         found=[x for x in page.evaluate('s=>[...document.querySelector(s).options].map(o=>o.text)',field) if name in x]; assert found,(field,name)
         page.locator(field).select_option(label=([x for x in found if x.split(' · ')[0].endswith(name)] or found)[0]); calm(page)
     def approve():
