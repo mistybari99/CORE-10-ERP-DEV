@@ -36,7 +36,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   b04_record_operating_expense:'RecordOperatingExpense',
   open_bank_return_advice:'OpenEvidenceIntent',register_bank_return_advice:'RegisterBankPaymentEvidence',
   request_expense_move_approval:'ReclassifyOperatingExpense',b04_reclassify_operating_expense:'ReclassifyOperatingExpense',
-  set_account_name:'SetAccountName',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
+  set_account_name:'SetAccountName',set_item_settings:'SetBusinessItemProfile',set_item_aside:'SetBusinessItemProfile',b04_dispatch_stock:'DispatchStock',b04_confirm_receipt:'ConfirmReceipt',
   release_work_order:'ReleaseWorkOrder',consume_inputs:'ConsumeInputs',return_inputs:'ReturnInputs',request_yield_approval:'RecordYield',record_yield:'RecordYield',
   request_work_order_cancellation:'CancelWorkOrder',cancel_work_order:'CancelWorkOrder',request_yield_reversal_approval:'ReverseYield',reverse_yield:'ReverseYield',
   request_transfer_settlement_approval:'SettleTransfer',b04_settle_transfer:'SettleTransfer',

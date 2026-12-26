@@ -878,6 +878,7 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',withdraw_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market',
   stock_places:'use',open_stock_sheet:'use',register_stock_sheet:'use',b04_issue_stock:'use',request_waste_approval:'waste',b04_record_disposition:'waste',
   account_names:'names',set_account_name:'names',
+  item_settings:'goods',set_item_settings:'goods',set_item_aside:'goods',
   stock_transfers:'transfer',b04_dispatch_stock:'transfer',b04_confirm_receipt:'transfer',request_transfer_settlement_approval:'transfer',b04_settle_transfer:'transfer',
   work_orders:'making',release_work_order:'making',consume_inputs:'making',return_inputs:'making',request_yield_approval:'making',record_yield:'making',
   request_work_order_cancellation:'making',cancel_work_order:'making',request_yield_reversal_approval:'making',reverse_yield:'making',
@@ -896,17 +897,17 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
 export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
-  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],names:['account_names'],counts:['stock_counts'],
+  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],names:['account_names'],goods:['item_settings'],counts:['stock_counts'],
   method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],
   counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
-  advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],names:['O23'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
+  advance:['B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],names:['O23'],goods:['B07','B06'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],
   method:['B12','O23'],cost:['B41','S13'],options:['B58'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
-export const stepOps=Object.freeze(['business_home','set_account_name','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+export const stepOps=Object.freeze(['business_home','set_account_name','set_item_settings','set_item_aside','request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
   'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval',
   'open_purchase_slip','register_purchase_slip','request_direct_purchase_approval','b04_record_direct_purchase',
@@ -917,7 +918,7 @@ export const stepOps=Object.freeze(['business_home','set_account_name','request_
   'sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund','use_customer_advance','request_advance_refund_approval',
   'request_expense_reversal_approval','b04_reverse_operating_expense','open_bank_return_advice','register_bank_return_advice','request_expense_move_approval','b04_reclassify_operating_expense','open_handover_sheet','register_handover_sheet','b04_record_cash_handover','set_business_option','request_business_option']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
-export const placeOps=Object.freeze(['set_account_role','set_account_name','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
+export const placeOps=Object.freeze(['set_account_role','set_account_name','set_item_settings','set_item_aside','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
   'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item','b04_issue_stock','b04_record_count','b04_dispatch_stock','b04_confirm_receipt','release_work_order','consume_inputs','return_inputs','record_yield','reverse_yield','b04_record_operating_expense','b04_reverse_operating_expense','b04_reclassify_operating_expense','register_bank_return_advice',
   'commit_order','use_customer_advance','cancel_order','accept_return','b04_record_verified_refund','b04_record_cash_tender','b04_manage_cash_shift','prepare_price_list','approve_price','set_sales_settings','b04_record_cash_handover','set_business_option']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.

@@ -137,6 +137,10 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-buying.js', 'app-account-names-page', 'O23', {
     account_names: 'ap.read.account_names ap.name.lead ap.name.none',
     set_account_name: 'ap.read.set_account_name ap.name.give ap.name.BN ap.name.EN ap.name.ENG_BNG ap.desk.account ap.desk.save ap.name.saved'}),
+  ...at('task', 'app-buying.js', 'app-goods-use', 'B06 B07', {
+    item_settings: 'ap.read.item_settings ap.goods.lead ap.goods.unsaid ap.goods.next',
+    set_item_settings: 'ap.read.set_item_settings ap.goods.what ap.goods.does ap.goods.buy ap.goods.sell ap.goods.make ap.goods.used ap.goods.pack ap.goods.rent ap.goods.maintain ap.goods.kept ap.goods.cost ap.goods.unit ap.goods.buyUnit ap.goods.sellUnit ws.field.effective_from ap.desk.save ap.goods.again',
+    set_item_aside: 'ap.read.set_item_aside ap.goods.stop ap.goods.stopWhy ap.goods.stopNow ws.field.effective_from'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {
     stock_transfers: 'ap.read.stock_transfers ap.move.lead ap.move.none ap.move.onWay',
     b04_dispatch_stock: 'ap.read.b04_dispatch_stock ap.move.from ap.move.to ap.move.sentAt ap.desk.sheetNo ws.field.item_id ws.field.qty ap.move.saveSend'}),
@@ -241,6 +245,10 @@ export const APP_FIELD_WORDS = Object.freeze({
   withdraw_purchase_slip: Object.freeze({slip_id: 'ap.desk.slipNo'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   set_account_name: Object.freeze({account_id: 'ap.desk.account', names: 'ap.name.BN ap.name.EN ap.name.ENG_BNG', expected_revision: 'ap.name.give'}),
+  set_item_settings: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.set', expected_revision: 'ap.opt.today', roles: 'ap.goods.does', can_buy: 'ap.goods.buy', can_sell: 'ap.goods.sell', can_stock: 'ap.goods.what',
+    can_manufacture: 'ap.goods.make', can_rent: 'ap.goods.rent', can_maintain: 'ap.goods.maintain', accounting_class: 'ap.goods.what', tracking_mode: 'ap.goods.kept', expiry_required: 'ap.goods.kept', stock_cost_per_site: 'ap.goods.cost',
+    stock_uom_id: 'ap.goods.unit', purchase_uom_id: 'ap.goods.buyUnit', sales_uom_id: 'ap.goods.sellUnit'}),
+  set_item_aside: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.stop', expected_revision: 'ap.opt.today'}),
   b04_dispatch_stock: Object.freeze({from_location_id: 'ap.move.from', to_location_id: 'ap.move.to', lines: 'ws.field.item_id ws.field.qty', dispatched_at: 'ap.move.sentAt', sheet_id: 'ap.desk.sheetNo'}),
   b04_confirm_receipt: Object.freeze({transfer_id: 'ap.move.paper', lines: 'ws.field.item_id ap.desk.gotNow', received_at: 'ap.desk.arrived', sheet_id: 'ap.desk.sheetNo'}),
   ...Object.fromEntries(['request_transfer_settlement_approval', 'b04_settle_transfer'].map(op => [op, Object.freeze({transfer_id: 'ap.move.paper', settlement_kind: 'ap.move.became',
@@ -338,6 +346,7 @@ export const APP_SCREENS = Object.freeze({
   business_options: group('B04', 'business_options', 'SetBusinessOption', {set_business_option: ['business_options'], request_business_option: ['business_options']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
   account_names: group('B04', 'account_names', 'SetAccountName', {set_account_name: ['account_names']}),
+  item_settings: group('B03', 'item_settings', 'SetBusinessItemProfile', {set_item_settings: ['item_settings'], set_item_aside: ['item_settings']}),
   production: group('B04', 'work_orders', 'ReleaseWorkOrder ConsumeInputs ReturnInputs RecordYield CancelWorkOrder ReverseYield',
     {release_work_order: ['work_orders'], consume_inputs: ['work_orders'], return_inputs: ['work_orders'], request_yield_approval: ['work_orders'], record_yield: ['work_orders'], request_work_order_cancellation: ['work_orders'], cancel_work_order: ['work_orders'], request_yield_reversal_approval: ['work_orders'], reverse_yield: ['work_orders']}),
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
