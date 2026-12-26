@@ -25,7 +25,8 @@ test('S3 all Center entries have a translated group, title and address', () => {
 });
 test('S3 packs stay designs and explore never grants a task', () => {
   const bakery = menuFor('b', 'T01').find(x => x.id === 'PB5');
-  assert.equal(screenState({ ops: CONSOLE_OPS }, bakery), 'DESIGN');
+  assert.equal(screenState({ ops: CONSOLE_OPS }, bakery), CONSOLE_OPS.stock_transfers ? 'LIVE' : 'DESIGN');      // sending to the showrooms opens with its server
+  assert.equal(screenState({ ops: CONSOLE_OPS }, menuFor('b', 'T01').find(x => x.id === 'PB7')), 'DESIGN');
   assert.ok(!menuFor('b', 'T10').includes(bakery));
   assert.equal(menuFor('b', null, true).length, 31);
   const purchase = MENU.find(x => x.id === 'B15');
