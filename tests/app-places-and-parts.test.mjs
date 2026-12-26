@@ -105,6 +105,21 @@ async function exercise(host) {
     await give('visitor','ManageCashShift');
     assert.deepEqual((await seen(false))[1],[business,other.b].sort());
     await drop();await refused(call('visitor','hierarchy'),403);
+    // ---- every right there is, given at the root: one about the workspace itself opens nothing, every other one the businesses, also one that comes later
+    const people=['AddMember','GrantAuthority','RevokeAuthority','RegisterRoleKey','AssignRoleKey','EnrollDevice','RevokeDevice','GrantSupport','RevokeSupport','ConfigureSupportLifecycle','SwitchContext','SetDemoMembers',
+      'SuspendTenant','ComposeProfile','PreviewActivation','ActivateProfile','RetirePack','ConfigureBusinessReactivation','TransitionCapabilityAssignment','RegisterCapability','ReviewCapabilityRegistration'];
+    const common=['RegisterParty','RegisterPartyContact','RegisterItem','RegisterBarcode','PublishConversion','DefineAttribute','EnableTracking','PublishMasterAttribute','RegisterIdentityCrosswalk','ResolveDuplicate',
+      'RetireMasterIdentity','CaptureOccurrence','PublishPolicy','PublishMetricDefinition','PublishReport','RefreshProjection','ReadScopedProjection','ResolveEffectiveConfiguration','CreateImpactPreview','RunScenario'];
+    const known=await admin`SELECT action_key k, state FROM iam.grantable_action ORDER BY 1`,rights=known.filter(r=>r.state==='SUPPORTED').map(r=>r.k),opened=[];      // a HELD one gives nobody anything
+    assert.deepEqual([...people,...common].filter(k=>!known.some(r=>r.k===k)),[]);
+    for(const right of rights){
+      const [{id}]=await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,valid_to,effect)
+        SELECT gen_random_uuid(),${T},1,now(),now(),m.id,${right},${R},now()-interval '1 minute',NULL,'ALLOW' FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id=${P.visitor} RETURNING id`;
+      const r=await call('visitor','hierarchy');if(r.status===200)opened.push(right);else assert.equal(r.status,403,right+JSON.stringify(r.body));
+      await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${id}`;});
+    }
+    assert.deepEqual(opened,rights.filter(k=>!k.startsWith('approval_settings.')&&![...people,...common].includes(k)));
+    for(const k of ['IssueStock','RecordDirectPurchase','RecordCashTender','PublishRecipeBOM','SetBusinessOption'])assert.ok(opened.includes(k),k);
     // ---- who changes shops still sees everything, as before
     await give('visitor','CreateSite');
     assert.deepEqual(await list('visitor'),await list('owner'));

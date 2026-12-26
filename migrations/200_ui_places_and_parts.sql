@@ -2,7 +2,7 @@
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_business_hierarchy (114): until now only the Owner and whoever may open or change a shop got an answer, so the clerk and the approver had no list to open the
 --     home of the business from. Now also whoever holds a right in a business gets the businesses, their legal entities and the sites where he
---     holds it, and nothing else: no places inside a site, no profiles, no papers. A right at the root counts when it is one of the work in a business. Everybody who got an answer before gets the same one.
+--     holds it, and nothing else: no places inside a site, no profiles, no papers. A right at the root is a right in every business, so it counts too, unless it is only about running the workspace. Everybody who got an answer before gets the same one.
 --   * api.ui_staff_authority (114): a new last column, part, on the rows of members: OWNER, APPROVER, CLERK, REGISTRAR, CHECKER or MEMBER (api._ui_parts, 197), because people
 --     have no names here. A new column needs the function made anew: same arguments, owner and grants. No row and no other column changes.
 --   * api.ui_b04_treasury (114): the row of an approval says what was asked: legal entity, period, purpose, budget, customer and the dates. They were empty; the document of 134 has them.
@@ -19,13 +19,17 @@ DO $check$ BEGIN
         RAISE EXCEPTION '200 requires the home of a business (197) and the documents of requests (134)' USING ERRCODE='55000'; END IF;
 END $check$;
 
--- the places of the signed-in member's current rights: any right given at a company, a business, a shop or a place in it; of those given at the root of the workspace, which
--- are rights in every business, the ones of the home of a business (197), the counter and the drawer. NULL when there is none
+-- the places of the signed-in member's current rights: any right given at a company, a business, a shop or a place in it, and any right given at the root of the workspace,
+-- which is a right in every business, but for the ones named here: they are about the workspace itself (its people, devices, support, profiles, settings and common lists).
+-- A right that comes later counts by itself. NULL when there is none
 CREATE FUNCTION api._ui_work_places(p_subject text, p_tenant uuid) RETURNS uuid[]
 LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT array_agg(DISTINCT g.scope_id) FROM iam._tenant_actor(p_subject, p_tenant) me JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=me.membership_id
-     WHERE (g.scope_id<>me.root_id OR g.action_key = ANY (ARRAY['RegisterRuleDefinition','RecordEvidence','StageOpeningR1','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice',
-               'RegisterBankAccount','RecordManualBankTender','ReviewAction','CommitOrder','ManageCashShift']))
+     WHERE (g.scope_id<>me.root_id OR NOT (g.action_key LIKE 'approval\_settings.%' OR g.action_key = ANY (ARRAY['AddMember','GrantAuthority','RevokeAuthority','RegisterRoleKey','AssignRoleKey',
+               'EnrollDevice','RevokeDevice','GrantSupport','RevokeSupport','ConfigureSupportLifecycle','SwitchContext','SetDemoMembers','SuspendTenant','ComposeProfile','PreviewActivation','ActivateProfile',
+               'RetirePack','ConfigureBusinessReactivation','TransitionCapabilityAssignment','RegisterCapability','ReviewCapabilityRegistration','RegisterParty','RegisterPartyContact','RegisterItem',
+               'RegisterBarcode','PublishConversion','DefineAttribute','EnableTracking','PublishMasterAttribute','RegisterIdentityCrosswalk','ResolveDuplicate','RetireMasterIdentity','CaptureOccurrence',
+               'PublishPolicy','PublishMetricDefinition','PublishReport','RefreshProjection','ReadScopedProjection','ResolveEffectiveConfiguration','CreateImpactPreview','RunScenario'])))
        AND g.effect='ALLOW' AND g.revoked_at IS NULL
        AND (SELECT f.fact FROM iam.resolve_scope_fact(p_subject, p_tenant, g.scope_id, g.action_key) f) IN ('ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT')
 $$;
