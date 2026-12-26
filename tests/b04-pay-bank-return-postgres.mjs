@@ -57,7 +57,7 @@ const back=(who,q,ik=key('bk'))=>as(who,tx=>tx`SELECT * FROM api.reverse_operati
 const undone=async(who,q)=>{await rapprove(who,q);return F.projection(await back(who,q));};
 const lines=async j=>(await admin`SELECT l.account_id a, trim_scale(l.debit_base)::text d, trim_scale(l.credit_base)::text c, l.business_id=${F.BAKERY.id} b, l.site_id=${MAIN.id} s FROM fin.journal_line l WHERE l.journal_id=${j} ORDER BY l.line_no`).map(x=>[x.a,x.d,x.c,x.b,x.s]);
 const RBASE={'fin.expense_reversal':1,'fin.journal':1,'fin.journal_line':2,'pol.effect_enforcement':1,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':1,'pay.tender':1};
-const MIS='23514:expense_reversal_bank_evidence_mismatch',FORM='23514:expense_reversal_request_invalid';
+const MOVED={},MIS='23514:expense_reversal_bank_evidence_mismatch',FORM='23514:expense_reversal_request_invalid';
 
 // ======================================================================== structure
 await test('PBR-01',async(o,ok)=>{
@@ -72,7 +72,7 @@ await test('PBR-02',async(o,ok)=>{
   const t={bank_account_id:uuid(),external_ref:'X-1',amount:'5',actual_at:iso(-50)},body=RTEXT(t),bad=async(text)=>(await admin`SELECT ops.bank_return_advice_violation(${Buffer.from(text)}) v`)[0].v;ok(await bad(body)===null,'a good document');
   for(const [k,text,want] of [['no JSON','x','not_json'],['a list','[]','not_object'],['a member twice',body.slice(0,-1)+',"amount":"6"}','duplicate_member'],['one more member',RTEXT(t,{note:'x'}),'members'],['the schema of a payment',RTEXT(t,{schema:'c261.bank-payment-advice.synthetic.r1'}),'schema'],['no label',RTEXT(t,{label:''}),'label'],['no amount of money',RTEXT(t,{amount:'0'}),'amount: out of range'],['an account that is no id',RTEXT(t,{bank_account_id:'x'}),'bank_account_id'],['a time without a zone',RTEXT(t,{actual_at:'2026-01-01'}),'actual_at']])
     {const x=await bad(text);o[k]=x;ok(x===want,k+' | '+x);}
-  await refused(o,ok,'without a synthetic context',async()=>rartifact('payer',uuid(),body),'55000:HELD: SYNTHETIC_CONTEXT_REQUIRED');
+  await refused(o,ok,'without a synthetic context',async()=>rartifact('payer',uuid(),body),'55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact BANK_RETURN_ADVICE');
 });
 await H.normalMode();await F.open();
 {const acc=(code,kind)=>F.account(A.T,EA.E,code,kind);Object.assign(ACC,{RENT:await acc('5100','EXPENSE'),POWER:await acc('5200','EXPENSE'),OWN:await acc('2300','LIABILITY'),CASH:await acc('1010','ASSET'),LED:await acc('1020','ASSET'),LED2:await acc('1021','ASSET')});}
@@ -82,7 +82,7 @@ await test('PBR-03',async(o,ok)=>{
   const t={bank_account_id:BANKS.ONE,external_ref:'DOC-1',amount:'5',currency:'XTS',actual_at:iso(-50)},text=RTEXT(t),r=(l,f,want)=>refused(o,ok,l,f,want);
   await r('another target',()=>rintent('payer',text,{target_key:'bank_payment'}),'23514:evidence_intent_bank_return_target_invalid');await F.grantAt(A,'payer','OpenEvidenceIntent',MAIN.scope);await r('at a shop',()=>rintent('payer',text,{scope:MAIN.scope}),'23514:evidence_intent_bank_return_scope_not_entity');
   const id=await rintent('payer',text);await r('without the right to register the bank\'s documents',()=>rartifact('buyer',id,text),AUTH);
-  await r('as a document of a payment',()=>F.bankArtifact('payer',A,EA,id,text),'');await r('other bytes',()=>rartifact('payer',id,RTEXT(t,{amount:'6'})),'');
+  await r('as a document of a payment',()=>F.bankArtifact('payer',A,EA,id,text),'23514:bank_payment_advice_invalid');await r('other bytes',()=>rartifact('payer',id,RTEXT(t,{amount:'6'})),'23514:evidence_intent_digest_mismatch');
   const pay=F.adviceText(t),pid=await rintent('payer',pay);await r('a payment\'s document as a return',()=>rartifact('payer',pid,pay),'23514:bank_return_advice_invalid');
   const a=await rartifact('payer',id,text);const [p]=await admin`SELECT p.kind k, p.subject_kind s, p.intent_kind i, t.subject_kind ts, t.subject_ref=${id} r, num_nonnulls(t.bank_return_intent_id)=1 one FROM ops.artifact_provenance p JOIN ops.artifact_typed_subject t ON t.provenance_id=p.id WHERE p.artifact_id=${a}`;
   ok(p.k==='BANK_RETURN_ADVICE'&&p.s==='BANK_RETURN_INTENT'&&p.i==='BANK_RETURN'&&p.ts==='BANK_RETURN_INTENT'&&p.r&&p.one,'registered, with its own kind and intent');
@@ -119,9 +119,14 @@ await test('PBR-06',async(o,ok)=>{
   const [u]=await admin`SELECT external_ref r FROM pay.tender WHERE bank_account_id=${BANKS.ONE} LIMIT 1`;await no('a reference that account has already',of(e,await doc(e,{external_ref:u.r})),'23505:expense_reversal_bank_reference_used');
   const q=of(e,good),plans=t=>rplan(q,t);o.period=await rolled(`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id='${EA.E}'`,plans);ok(o.period==='23514:expense_reversal_period_closed','a closed period | '+o.period);
   o.account=await rolled(`UPDATE fin.account SET state='INACTIVE' WHERE id='${ACC.LED}'`,plans);ok(o.account==='23514:expense_reversal_account_invalid','the account of the bank no longer used | '+o.account);
-  o.scope=await rolled(`UPDATE ops.artifact_provenance SET scope_id='${EA2.L}' WHERE artifact_id='${good}'`,plans);ok(o.scope==='23503:expense_reversal_bank_evidence_unknown','a document of another legal entity | '+o.scope);
+  for(const a of ['RegisterBankPaymentEvidence','OpenEvidenceIntent'])await F.grantAt(A,'payer',a,EA2.L);await no('a document of another legal entity',of(e,await doc(e,{},{scope:EA2.L})),'23503:expense_reversal_bank_evidence_unknown');
+  // the period is the one of the bank's date, not today's: the expense and its document made 40 and 35 days old, one period per side
+  const old=await doc(e,{actual_at:iso(-35*86400_000)}),qo=of(e,old),aged=`UPDATE fin.expense_voucher SET actual_at=now()-interval '40 days' WHERE id='${e.expense_voucher_id}';UPDATE fin.fiscal_period SET `,mine=` WHERE entity_id='${EA.E}'`;
+  o.today=await rolled(aged+`starts_on=current_date-1`+mine,t=>rplan(qo,t));ok(o.today==='23514:expense_reversal_period_closed','a period for today, none for the bank\'s date | '+o.today);o.then=await rolled(aged+`starts_on=current_date-60, ends_on=current_date-30`+mine,t=>rplan(qo,t));ok(o.then==='OK','a period for the bank\'s date, none for today | '+o.then);
   ok((await rplan(q)).effect_digest!==(await rplan(of(e,await doc(e)))).effect_digest,'the approval covers the document');
-  await moveTo(e,ACC.POWER);await no('while it stands on another expense account',q,'23514:expense_reversal_moved');await moveTo(e,ACC.RENT);await undone('boss',q);
+  await moveTo(e,ACC.POWER);await no('while it stands on another expense account',q,'55000:HELD: EXPENSE_BANK_REVERSAL_MOVED: this expense stands on another expense account than the one the bank paid it from; not built');await moveTo(e,ACC.RENT);
+  await no('the bank\'s date is before the move',q,'55000:HELD: EXPENSE_BANK_REVERSAL_BEFORE_MOVE: the bank says that the money came back before this expense was last moved between expense accounts; not built');
+  const late=await doc(e),r=o.late=await undone('boss',of(e,late));MOVED.r=r.expense_reversal_id;const [d]=await admin`SELECT trim_scale(coalesce(sum(l.debit_base-l.credit_base) FILTER (WHERE l.account_id=${ACC.POWER}),0))::text p, trim_scale(coalesce(sum(l.debit_base-l.credit_base) FILTER (WHERE l.account_id=${ACC.RENT}),0))::text r FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id JOIN fin.expense_reversal x ON x.id=${MOVED.r} WHERE j.posted_at<=x.actual_at AND (j.id=${e.journal_id} OR j.id=x.journal_id OR j.id IN (SELECT journal_id FROM fin.expense_reclassification WHERE expense_voucher_id=${e.expense_voucher_id}))`;ok(d.p==='0'&&d.r==='0','back after the move: at the bank\'s date both expense accounts are clean | '+JSON.stringify(d));
 });
 
 // ======================================================================== the second person
@@ -145,7 +150,13 @@ await test('PBR-09',async(o,ok)=>{
   const put=(row,table='fin.expense_reversal')=>refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO ${tx(table)} SELECT * FROM jsonb_populate_record(NULL::${tx(table)}, ${tx.json(row)}::jsonb)`;await tx`SET CONSTRAINTS ALL IMMEDIATE`;throw new Error('accepted, rolled back');}));
   const is=(k,x,want)=>{o[k]=x;ok(x.startsWith(want),k+': '+want+' | '+x);},rows=await admin`SELECT to_jsonb(r) r, to_jsonb(t) t FROM fin.expense_reversal r JOIN pay.tender t ON t.id=r.tender_id WHERE t.bank_account_id IS NOT NULL ORDER BY r.created_at`,{r,t}=rows[0],r1=rows[1].r,T='pay.tender';
   is('without the money',await put({...r,id:uuid(),tender_id:null}),'23514:expense_reversal_voucher_mismatch');is('the money of another return',await put({...r,id:uuid(),tender_id:r1.tender_id}),'23514:expense_reversal_tender_mismatch');
-  const O=uuid(),[oc]=await admin`SELECT * FROM ops.occurrence WHERE id=${t.occurrence_id}`;await admin`INSERT INTO ops.occurrence ${admin({...oc,id:O,origin_id:O})}`;const n={...t,id:uuid(),occurrence_id:O,external_ref:'NEW-1',expense_reversal_id:uuid()};
+  const O=uuid(),[oc]=await admin`SELECT * FROM ops.occurrence WHERE id=${t.occurrence_id}`;await admin`INSERT INTO ops.occurrence ${admin({...oc,id:O,origin_id:O})}`;const n={...t,id:uuid(),occurrence_id:O,external_ref:'NEW-1',evidence_id:await doc({amount:'1'}),expense_reversal_id:uuid()};is('one document for two returns',await put({...n,evidence_id:t.evidence_id},T),'23505:');
+  // the whole consistent set taken out and put in again, each time with one thing wrong; with nothing wrong it goes in
+  const again=async(x,sql)=>refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM fin.expense_reversal WHERE id=${x.id}`;if(sql)await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+    await tx`INSERT INTO fin.expense_reversal SELECT * FROM jsonb_populate_record(NULL::fin.expense_reversal, ${tx.json(x)}::jsonb)`;throw new Error('accepted, rolled back');}));
+  const set=c=>`UPDATE pay.tender SET ${c} WHERE id='${t.id}'`,[pay]=await admin`SELECT p.evidence_id id FROM pay.tender p JOIN fin.expense_voucher v ON v.tender_id=p.id WHERE v.id=${r.expense_voucher_id}`,MM='23514:expense_reversal_tender_mismatch';
+  o.whole=await again(r);ok(o.whole.includes('accepted'),'with nothing wrong it goes in | '+o.whole);is('into another bank account',await again(r,set(`bank_account_id='${BANKS.TWO}'`)),MM);is('into another ledger account',await again(r,set(`bank_ledger_account_id='${ACC.LED2}'`)),MM);is('with the document of the payment',await again(r,set(`evidence_id='${pay.id}'`)),MM);
+  const [mv]=await admin`SELECT to_jsonb(x) r FROM fin.expense_reversal x WHERE id=${MOVED.r}`;o.mw=await again(mv.r);ok(o.mw.includes('accepted'),'a moved one, put back before the bank\'s date, goes in | '+o.mw);is('dated before a move',await again(mv.r,`UPDATE fin.expense_reclassification SET actual_at=now() WHERE expense_voucher_id='${mv.r.expense_voucher_id}'`),'23514:expense_reversal_before_move');
   is('money without its reversal',await put(n,T),'23503:insert or update on table "tender" violates foreign key constraint "tender_has_its_expense_reversal"');is('money that goes out for it',await put({...n,direction:'OUTFLOW'},T),'23514:');is('with a payee',await put({...n,party_id:F.TRADER},T),'23514:');is('without the bank\'s document',await put({...n,evidence_id:null},T),'23514:');
   is('without a direction',await put({...n,direction:null},T),'23514:');is('without its time',await put({...n,actual_at:null},T),'23514:');is('money in for nothing',await put({...n,expense_reversal_id:null},T),'23514:');is('with a drawer',await put({...n,cash_shift_id:uuid()},T),'23514:');is('the bank\'s reference twice',await put({...n,external_ref:t.external_ref},T),'23505:');
 });
@@ -157,7 +168,7 @@ await test('PBR-10',async(o,ok)=>{
   ok(z.n>=6&&z.net==='0','all books balance | '+z.n);ok(await F.balance(ACC.LED)===z.bank,'the bank account holds exactly its money in and out | '+z.bank);ok(String(Number(await F.balance(ACC.RENT))+Number(await F.balance(ACC.POWER)))===z.stands,'the expense accounts hold exactly what stands | '+z.stands);
 });
 
-notRun('PBR-11','Not built in r1: a part that comes back; money that comes back into another bank account or in cash; money that a supplier sends back; the page for the bank\'s document; the shop\'s list of running costs still offers no button for it.',
+notRun('PBR-11','Not built in r1: money that came back before the expense was moved to another expense account (HELD); a bank that repeats the payment\'s reference; a part that comes back; money that comes back into another bank account or in cash; money that a supplier sends back; the page for the bank\'s document; the shop\'s list of running costs still offers no button for it.',
   ['a partial return of an expense','C10-CONNECT and C10-SCREENS: the document and the button','Operational Activation']);
 
 await finish('b04_pbr_postgres');

@@ -10,8 +10,12 @@
 -- 2. C-324 for an expense that a bank account paid. The request names the document (bank_evidence_id) and nothing else of the bank; everything comes from the document:
 --    the same bank account that paid, the whole amount, the same currency, not before the expense and not in the future. The document's reference is new at that account.
 --    The reversal mirrors the expense's journal, dated when the bank says that the money came in; the money is a tender INFLOW of that account.
---    A vote of the person who registered the document does not count either. For the other sources nothing changes, word for word.
--- Not here: a part that comes back; money that comes back into another account or in cash; what a bank account paid to a supplier (149, C-261).
+--    A vote of the person who registered the document does not count either. For the other sources the money, the journal, the approval and the stored
+--    answer stay as they were; only a bank_evidence_id sent for one of them is now refused after the right is checked, and an empty one (null) is read as none, like custodian_id.
+-- 3. DATED BY THE BANK, so never before a move of the expense to another expense account (196): HELD, because an opposite of the earlier date would leave both accounts wrong until the move back.
+--    An expense that stands on another account now is HELD for the same reason: every move back comes after the bank's date.
+-- Not here: that case; a part that comes back; money that comes back into another account or in cash; a bank that puts the reference of the payment on the money that comes back (refused as
+--    used); what a bank account paid to a supplier (149, C-261).
 -- Lock order: as 172, then the bank account (the lock of 144 and 167).
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (187), api._expense_reversal_request and fin.check_expense_reversal (172), api._expense_reversal_plan (196) and
 --   api.reverse_operating_expense (195), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 197.
@@ -102,6 +106,9 @@ ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source,
                   ELSE party_id IS NOT NULL AND num_nonnulls(approver_id, refund_of_allocation_id, refund_of_advance_id) = 0 END
         ELSE kind NOT IN ('MANUAL_BANK','MANUAL_CASH') AND num_nonnulls(party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id, actor_id, approver_id, expense_account_id, expense_reversal_id, refund_of_allocation_id, refund_of_advance_id) = 0 END);
 
+-- one document of a return is the evidence of one return
+CREATE UNIQUE INDEX tender_bank_return_document_once ON pay.tender (tenant_id, evidence_id) WHERE bank_account_id IS NOT NULL AND expense_reversal_id IS NOT NULL;
+
 -- the reversal against what it says was written (the body of 172 and the bank's side)
 CREATE OR REPLACE FUNCTION fin.check_expense_reversal() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -116,8 +123,12 @@ BEGIN
     -- 197: what a bank account paid comes back into that account
     IF v.paid_from = 'BANK' AND NOT EXISTS (SELECT FROM pay.tender t JOIN pay.tender p ON p.tenant_id = t.tenant_id AND p.id = v.tender_id AND p.bank_account_id = t.bank_account_id
                      WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.occurrence_id = NEW.occurrence_id AND t.expense_reversal_id = NEW.id AND t.direction = 'INFLOW' AND t.amount = NEW.amount
-                       AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND t.bank_ledger_account_id = v.credit_account_id) THEN
+                       AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND t.bank_ledger_account_id = v.credit_account_id
+                       AND EXISTS (SELECT FROM ops.artifact_provenance d WHERE d.tenant_id = t.tenant_id AND d.artifact_id = t.evidence_id AND d.kind = 'BANK_RETURN_ADVICE')) THEN
         RAISE EXCEPTION 'expense_reversal_tender_mismatch' USING ERRCODE='23514'; END IF;
+    -- 197: dated by the bank, it may not stand before a move of the expense to another account: the two accounts would be wrong in between
+    IF v.paid_from = 'BANK' AND EXISTS (SELECT FROM fin.expense_reclassification c WHERE c.tenant_id = NEW.tenant_id AND c.expense_voucher_id = v.id AND c.actual_at > NEW.actual_at) THEN
+        RAISE EXCEPTION 'expense_reversal_before_move' USING ERRCODE='23514'; END IF;
     IF v.paid_from = 'CASH' AND NOT EXISTS (SELECT FROM pay.tender t JOIN pay.cash_shift s ON s.tenant_id = t.tenant_id AND s.id = t.cash_shift_id
                      WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.occurrence_id = NEW.occurrence_id AND t.expense_reversal_id = NEW.id AND t.direction = 'INFLOW' AND t.amount = NEW.amount
                        AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND s.site_id = v.site_id AND s.cash_ledger_account_id = v.credit_account_id) THEN
@@ -457,7 +468,8 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. C-324: the request, the plan and the command
 -- New refusals, after 23514 expense_reversal_moved: 23514 expense_reversal_request_invalid [bank_evidence_id] (missing, or for what no bank paid); 23503 expense_reversal_bank_evidence_unknown;
---   23514 expense_reversal_bank_evidence_mismatch (DETAIL the facts that differ: actual_at, amount, bank_account_id, currency); 23505 expense_reversal_bank_reference_used.
+--   23514 expense_reversal_bank_evidence_mismatch (DETAIL the facts that differ: actual_at, amount, bank_account_id, currency); 23505 expense_reversal_bank_reference_used;
+--   55000 HELD: EXPENSE_BANK_REVERSAL_MOVED (in place of expense_reversal_moved) and HELD: EXPENSE_BANK_REVERSAL_BEFORE_MOVE.
 CREATE OR REPLACE FUNCTION api._expense_reversal_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; bad text;
@@ -490,6 +502,8 @@ BEGIN
     IF (v.paid_from = 'CASH') <> (q ? 'custodian_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='custodian_id'; END IF;
     IF (v.paid_from = 'BANK') <> (q ? 'bank_evidence_id') THEN RAISE EXCEPTION 'expense_reversal_request_invalid' USING ERRCODE='23514', DETAIL='bank_evidence_id'; END IF;   -- 197
     IF EXISTS (SELECT FROM fin.expense_reversal r WHERE r.tenant_id = p_tenant AND r.expense_voucher_id = v.id) THEN RAISE EXCEPTION 'expense_reversal_already' USING ERRCODE='23505'; END IF;
+    IF v.paid_from = 'BANK' AND fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN   -- 197: a move back would come after the bank's date
+        RAISE EXCEPTION 'HELD: EXPENSE_BANK_REVERSAL_MOVED: this expense stands on another expense account than the one the bank paid it from; not built' USING ERRCODE='55000'; END IF;
     IF fin.expense_account_now(p_tenant, v.id) <> v.expense_account_id THEN RAISE EXCEPTION 'expense_reversal_moved' USING ERRCODE='23514'; END IF;   -- 175: put it back on its first account first
     SELECT j.entity_id INTO ent FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.id = v.journal_id;
     -- 197: what a bank account paid: the bank's own document of money that came back, registered at that legal entity, and nothing of it is typed again
@@ -504,6 +518,9 @@ BEGIN
         k := concat_ws(',', CASE WHEN back_at < v.actual_at OR back_at > clock_timestamp() THEN 'actual_at' END, CASE WHEN (doc->>'amount')::numeric <> v.amount THEN 'amount' END,
                             CASE WHEN (doc->>'bank_account_id')::uuid <> ba THEN 'bank_account_id' END, CASE WHEN doc->>'currency' <> v.currency THEN 'currency' END);
         IF k <> '' THEN RAISE EXCEPTION 'expense_reversal_bank_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
+        -- the money came back before the expense was moved to another account: an opposite of that date would leave both accounts wrong until the move back
+        IF EXISTS (SELECT FROM fin.expense_reclassification c WHERE c.tenant_id = p_tenant AND c.expense_voucher_id = v.id AND c.actual_at > back_at) THEN
+            RAISE EXCEPTION 'HELD: EXPENSE_BANK_REVERSAL_BEFORE_MOVE: the bank says that the money came back before this expense was last moved between expense accounts; not built' USING ERRCODE='55000'; END IF;
         IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_account_id = ba AND x.external_ref = doc->>'external_ref') THEN
             RAISE EXCEPTION 'expense_reversal_bank_reference_used' USING ERRCODE='23505'; END IF;
     END IF;
@@ -534,7 +551,8 @@ BEGIN
     plan := jsonb_build_object('entity_id', ent, 'business_id', v.business_id, 'site_id', v.site_id, 'paid_from', v.paid_from, 'original_journal_id', v.journal_id, 'cash_shift_id', sid)
          || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_account_id', ba, 'bank_ledger_account_id', v.credit_account_id, 'external_ref', doc->'external_ref', 'came_back_at', doc->'actual_at') ELSE '{}'::jsonb END;   -- 197
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN plan || jsonb_build_object('recorded_by', v.actor_id, 'voucher_by', v.registrar, 'paid_by', paid, 'bank_document_by', bank_by, 'amount', trim_scale(v.amount)::text, 'currency', v.currency,
+    RETURN plan || CASE WHEN v.paid_from = 'BANK' THEN jsonb_build_object('bank_document_by', bank_by) ELSE '{}'::jsonb END   -- 197
+        || jsonb_build_object('recorded_by', v.actor_id, 'voucher_by', v.registrar, 'paid_by', paid, 'amount', trim_scale(v.amount)::text, 'currency', v.currency,
              'effect_digest', api._payload_hash(jsonb_build_object('action', 'ReverseOperatingExpense', 'contract', 'k167.reverse-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan,
                                                                    'amount', trim_scale(v.amount)::text, 'currency', v.currency)));
 END $$;
