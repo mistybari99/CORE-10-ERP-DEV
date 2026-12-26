@@ -274,7 +274,10 @@ async function tenEightTwo(H,W,sender,other,{item,value:[sent,came,open],end}) {
   assert.deepEqual([await goods(),await book('91'),await book('91',from),await book('91',to)],[[start[0]-10,start[1]+8],Number(open),Number(open),0],'8 are on the other shelf, and 2 with their value wait at the shop they left');
   assert.equal(await book(inventory)-stock0,Number(came)-Number(sent));
   const seen=await mine(from),[left]=seen.lines;assert.deepEqual([seen.state,left.sent_qty,left.received_qty,left.on_the_way_qty],['PART_RECEIVED','10','8','2'],JSON.stringify(seen));
-  assert.ok(!JSON.stringify(seen).includes(open),'the read shows no money');
+  // An id, a time, a name and the number of a paper are made up anew on every run and may hold these digits by chance: they are left out, everything else is looked at, the names of the fields too.
+  const fields=new Set(),shown=JSON.stringify(seen,(k,v)=>{fields.add(k);return /_id$|_at$|_name$|^sheet_no$/.test(k)?undefined:v;});
+  for(const money of [sent,came,open])assert.ok(!shown.includes(money),'the read shows no money: '+shown);
+  assert.deepEqual([...fields].filter(k=>/value|cost|price|amount|worth|currency|debit|credit/.test(k)),[],'the read has no field for money');
   const again=await arrived(taker,'2');await refused('transfer_already_received',()=>call('confirm_receipt',taker,again));
   // ---- the 2: one person says what became of them, another agrees to exactly that
   const last={transfer_id,settlement_kind:end,lines:[line('2',{source_line_id})],reason:'কাল্পনিক: দুজনে মিলে খুঁজে দেখা হয়েছে',actual_at:now(-5),evidence_ids:[await sheet(sender,from,'TRANSFER_SETTLE')]};
