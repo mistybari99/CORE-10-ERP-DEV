@@ -195,5 +195,5 @@ await test('PRA-11',async(o,ok)=>{
 });
 
 notRun('PRA-12','Not built: a payment recorded with a wrong amount, or one that never happened (the money itself is not corrected here); a part of an allocation; taking back the use of an advance; what a customer paid; what the application reads to ask for the approval (api.ui_b04_effect_basis, api._ui_involved) and a screen; real papers.',
-  ['a control ruling on correcting a payment itself','PAYMENT_PARTIAL_REVERSAL_HELD','ADVANCE_USE_REVERSAL_HELD','C-219 and B05','C10-CONNECT and lane L3','Operational Activation']);
+  ['a control ruling on correcting a payment itself','PAYMENT_PARTIAL_REVERSAL_HELD','ADVANCE_USE_REVERSAL_HELD','C-262 RecordVerifiedRefund (B05)','C10-CONNECT and lane L3','Operational Activation']);
 await finish('b04_pra_postgres');

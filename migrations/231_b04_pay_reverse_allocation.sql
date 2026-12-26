@@ -51,7 +51,7 @@ BEGIN
     IF p_q->>'allocation_kind' <> 'FIN_OPEN_ITEM' THEN
         RAISE EXCEPTION 'HELD: PAYMENT_TENDER_LINE_HELD: a PAY_TENDER_LINE belongs to a customer order (B05); re-entry its writer' USING ERRCODE='55000'; END IF;
     IF o.direction IS DISTINCT FROM 'OUTFLOW' OR api._open_item_position(p_tenant, o.open_item_id)->>'side' IS DISTINCT FROM 'PAYABLE' THEN
-        RAISE EXCEPTION 'HELD: CUSTOMER_CASH_REVERSAL_HELD: only what was paid of a supplier''s bill is taken back here; re-entry ReverseTenderAllocation (C-219)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'HELD: CUSTOMER_CASH_REVERSAL_HELD: only what was paid of a supplier''s bill is taken back here; re-entry ReverseTenderAllocation (C-263)' USING ERRCODE='55000'; END IF;
     IF o.occurrence_id <> o.paid_in THEN
         RAISE EXCEPTION 'HELD: ADVANCE_USE_REVERSAL_HELD: the use of an advance is not taken back in r1; re-entry ReverseTenderAllocation (C-263)' USING ERRCODE='55000'; END IF;
     IF o.evidence_id IS DISTINCT FROM (p_q->>'evidence_id')::uuid THEN RAISE EXCEPTION 'allocation_reversal_evidence_not_of_payment' USING ERRCODE='23514'; END IF;
