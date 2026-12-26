@@ -106,6 +106,8 @@ await test('SD-06',async(o,ok)=>{
   // what a transformation takes from the shelf is not what it makes
   const as2=(from,to)=>move(tx=>tx`UPDATE ops.occurrence SET origin_namespace=${to} WHERE tenant_id=${A.T} AND origin_namespace=${from}`);await as2('com.customer_order','mfg.transformation');const t=await shopDay();ok(went(t,bun,'FOR_MAKING')==='-2'&&!went(t,bun,'MADE')&&!went(t,bun,'SOLD'),'a transformation takes');
   await move(tx=>tx`UPDATE ops.occurrence o SET origin_namespace='com.customer_order' WHERE o.tenant_id=${A.T} AND o.origin_namespace='mfg.transformation' AND EXISTS (SELECT FROM inv.movement m WHERE m.occurrence_id=o.id AND m.from_account_id IS NOT NULL)`);
+  // goods that may not be sold are not on the shelf
+  const shelf=status=>move(tx=>tx`UPDATE inv.stock_account SET status=${status} WHERE item_id=${bun}`);await shelf('QUARANTINE');const held=await shopDay();ok(!good(held,bun)&&good(held,cake).left===good(r,cake).left,'what is put aside is not counted as left to sell');await shelf('AVAILABLE');
   const h=await onHand();ok(h.length===r.stock.length&&h.every(x=>good(r,x.item_id).left===x.quantity),'what is left is what stock_on_hand says');for(const g of r.stock)ok(Number(g.began)+g.moves.reduce((n,x)=>n+Number(x.qty),0)===Number(g.left),g.item_label+': it adds up');
   await move(tx=>tx`UPDATE inv.movement SET occurred_at=occurred_at-interval '1 day' WHERE id=${m0.movement_id??m0}`);r=await shopDay();ok(good(r,cake).began==='1000'&&went(r,cake,'OTHER')==='7'&&good(r,cake).left==='1098','what came yesterday is what today began with');
   const y=await shopDay('owner',{day:ago(DAY,1)});ok(y.stock.length===1&&good(y,cake).began==='0'&&good(y,cake).left==='1000'&&y.over===true,'and yesterday ended with it');
@@ -147,6 +149,9 @@ await test('SD-09',async(o,ok)=>{
   await move(tx=>tx`UPDATE pay.cash_shift SET opened_at=${new Date(+a-36e5)} WHERE id=${SH}`);const z=o.z=await shopDay('owner',{day:y});ok(at(z,'CUSTOMERS_IN')==='60'&&z.cash_agrees&&z.sales[0].advance_in==='60'&&z.sales[0].orders===0,'yesterday has it, on both sides');
   ok(z.drawers.map(x=>x.cash_shift_id).join()===SH&&(await shopDay()).drawers.some(x=>x.cash_shift_id===SH),'the drawer kept over midnight stands on both days');ok((await shopDay('owner',{day:ago(DAY,2)})).state==='NO_DRAWER','and not on the day before that');
   await move(tx=>tx`UPDATE pay.cash_shift_event SET shift_id=${GONE} WHERE shift_id=${SH} AND kind='DIFFERENCE'`);const w=await shopDay();ok(w.state==='OPEN'&&wait(w,'DIFFERENCE_NOT_POSTED').earlier===0,'its difference belongs to the day it was counted');await move(tx=>tx`UPDATE pay.cash_shift_event SET shift_id=${SH} WHERE shift_id=${GONE}`);
+  // counted before midnight, it is no drawer of the next day
+  const close=t=>move(tx=>tx`UPDATE pay.cash_shift_event SET actual_at=${t} WHERE shift_id=${SH} AND kind='CLOSE'`),[{was}]=await admin`SELECT actual_at was FROM pay.cash_shift_event WHERE shift_id=${SH} AND kind='CLOSE'`,on=async day=>(await shopDay('owner',{day})).drawers.some(x=>x.cash_shift_id===SH);
+  await close(new Date(+a-1));ok(!await on(null)&&await on(y),'a drawer counted a moment before midnight is only on the day before');await close(new Date(+a));ok(await on(null)&&await on(y),'counted at midnight, it is on both');await close(was);
 });
 
 await test('SD-10',async(o,ok)=>{

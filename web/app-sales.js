@@ -609,8 +609,12 @@ export function salesPage(ctx) {
   }
 
   // ------------------------------------------------------------------ S13, B43: the day of a shop, to close it (209). It only tells; each step has its own page.
+  const sums=pairs=>{ const x=facts(pairs); x.classList.add('ap-sums'); return x; };   // amounts: the word makes room for the number
   const signed=(n,cur)=>(n.startsWith('-')?'−':'')+money(n.replace('-',''),cur);
   const plus=(n,cur)=>n && whole(n.replace('-','')) ? signed(n,cur) : '';
+  // Where each thing that is still open is done.
+  const ways=[['DRAWER_RUNNING DRAWER_HELD','cash_drawers','MONEY','S13','b04_manage_cash_shift'],['DIFFERENCE_NOT_POSTED OPENING_DIFFERENCE_NOT_POSTED','cash_drawers','MONEY','S13','b04_manage_cash_shift','ap.sale.off.title'],['SALE_UNPAID','sales_counter','MONEY','S12','b04_record_cash_tender'],
+    ['MONEY_TO_GIVE_BACK','sales_counter','SALES','S12','commit_order'],['COUNT_NOT_SETTLED','stock_counts','STOCK','S11','stock_counts']];
   const day={
     async load() {
       Object.assign(state,{ready:true,site:oneSite(),scope:null,book:null});
@@ -629,24 +633,25 @@ export function salesPage(ctx) {
       const quiet=word=>el('p',{className:'ap-card-note',text:t(word)});
       const picked=field('day',t('ap.close.which'),el('input',{id:'day',type:'date',max:b.today,value:b.day,onchange:e=>{ if (!e.target.value || e.target.value>b.today) return; draft.day=e.target.value; void work(()=>day.load()); }}));
       const waits=b.open.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('span',{text:t('ap.close.wait.'+x.kind,{n:num(x.count)})}),x.earlier ? el('small',{className:'ap-card-note',text:t('ap.close.earlier',{n:num(x.earlier)})}) : null),x.amount ? el('strong',{text:money(x.amount,cur)}) : null));
-      const sold=x=>[el('p',{className:'ap-card-note',text:t('ap.sale.orders',{n:num(x.orders)})}),facts([['ap.desk.total',money(x.net,x.currency)],['ap.sale.discount',plus(x.discount,x.currency)],['ap.sale.received',money(x.received,x.currency)],['ap.desk.open',plus(x.owed,x.currency)],
+      const sold=x=>[el('p',{className:'ap-card-note',text:t('ap.sale.orders',{n:num(x.orders)})}),sums([['ap.desk.total',money(x.net,x.currency)],['ap.sale.discount',plus(x.discount,x.currency)],['ap.sale.received',money(x.received,x.currency)],['ap.desk.open',plus(x.owed,x.currency)],
         ['ap.sale.takenBack',plus(x.back_net,x.currency)],['ap.sale.did.GIVEN',plus(x.given_back,x.currency)],['ap.sale.kind.ADVANCE',plus(x.advance_in,x.currency)],['ap.sale.kind.ADVANCE_BACK',plus(x.advance_back,x.currency)],['ap.sale.kind.FROM_ADVANCE',plus(x.from_advance,x.currency)],
         ['ap.sale.cost',x.cost && money(x.cost,x.currency)],['ap.sale.costBack',plus(x.back_cost,x.currency)],['ap.sale.waste',plus(x.back_waste,x.currency)]])];
       const posted=d=>[[d.difference,d.difference_posted],[d.opening_difference,d.opening_difference_posted]].filter(([n])=>plus(n,cur)).map(([,done])=>done);
       const drawerRow=d=>el('li',{},el('div',{className:'ap-report-row'},el('div',{},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),el('small',{className:'ap-card-note',text:stamp(d.opened_at)+(d.counted_at?' – '+stamp(d.counted_at):'')})),el('span',{className:'ap-chip',text:t('ap.sale.till.'+d.state)})),
-        !d.counted_at ? quiet('ap.close.running') : [facts([['ap.close.began',money(d.opening,cur)],['ap.close.in',plus(d.tenders_in,cur)],['ap.close.out',plus(d.tenders_out,cur)],['ap.close.handIn',plus(d.handovers_in,cur)],['ap.close.handOut',plus(d.handovers_out,cur)],
+        !d.counted_at ? quiet('ap.close.running') : [sums([['ap.close.began',money(d.opening,cur)],['ap.close.in',plus(d.tenders_in,cur)],['ap.close.out',plus(d.tenders_out,cur)],['ap.close.handIn',plus(d.handovers_in,cur)],['ap.close.handOut',plus(d.handovers_out,cur)],
           ['ap.sale.expected',money(d.expected,cur)],['ap.sale.counted',money(d.counted,cur)],['ap.sale.difference',plus(d.difference,cur)],['ap.close.openingOff',plus(d.opening_difference,cur)]]),
           quiet(!posted(d).length ? 'ap.close.even' : posted(d).every(Boolean) ? 'ap.close.posted' : 'ap.close.notPosted')]);
       const amount=(n,unit)=>(n.startsWith('-')?'−':'')+digits(n.replace('-',''))+' '+unitName(unit);
       const goods=x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.item_label)}),el('small',{className:'ap-card-note',text:[[ 'ap.close.began',x.began],...x.moves.map(m=>['ap.close.move.'+m.kind,m.qty])].map(([k,n])=>t(k)+' '+amount(n,x.unit)).join(' · ')})),
-        el('strong',{text:t('ap.close.left')+' '+amount(x.left,x.unit)}));
+        el('strong',{text:t(b.over?'ap.close.leftThen':'ap.close.left')+' '+amount(x.left,x.unit)}));
       const rows=list=>el('ul',{className:'ap-rows'},list);
       return wrap(siteField(),picked,again(),
         el('section',{className:'ap-card',role:'status'},el('span',{className:'ap-chip',text:t('ap.close.state.'+b.state)}),el('p',{text:t('ap.close.why.'+b.state)}),b.over ? null : quiet('ap.close.soFar')),
         part('ap.close.open',waits.length ? rows(waits) : quiet('ap.close.nothing'),
-          b.open.some(x=>x.kind.startsWith('DRAWER_')) && catalog.ops.cash_drawers ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null),
+          ways.filter(([kinds,read])=>catalog.ops[read] && b.open.some(x=>kinds.split(' ').includes(x.kind)))
+            .filter((x,i,all)=>all.findIndex(y=>y[4]===x[4])===i).map(([,,hub,screen,op,word])=>ctx.open({level:'s',business:r.business,site:state.site,hub,screen,op},t(word ?? 'ap.read.'+op)))),
         part('ap.close.sales',b.sales.length ? b.sales.flatMap(sold) : quiet('ap.close.noSales')),
-        part('ap.close.cash',b.cash_agrees ? null : el('p',{className:'ap-note',text:t('ap.close.disagree')}),b.cash.length ? facts([...b.cash.map(x=>['ap.close.cash.'+x.kind,signed(x.amount,x.currency)]),['ap.close.net',signed(b.cash_net,cur)]]) : quiet('ap.close.noCash')),
+        part('ap.close.cash',b.cash_agrees ? null : el('p',{className:'ap-note',text:t('ap.close.disagree')}),b.cash.length ? sums([...b.cash.map(x=>['ap.close.cash.'+x.kind,signed(x.amount,x.currency)]),['ap.close.net',signed(b.cash_net,cur)]]) : quiet('ap.close.noCash')),
         b.drawers.length ? part('ap.close.drawers',rows(b.drawers.map(drawerRow))) : null,
         part('ap.close.stock',b.stock.length ? rows(b.stock.map(goods)) : quiet('ap.close.noStock'),b.complete ? null : quiet('ap.close.cut')));
     }};
