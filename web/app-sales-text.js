@@ -1054,5 +1054,8 @@ export default {
 "ap.chart.purposeLong":["একবারে এত হিসাব নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","একবারে এত account নেওয়া যায় না। এখন কয়েকটা দিন, বাকিগুলো পরে।","That is too much for one time. Ask for fewer new accounts now and the rest later."],
 "ap.chart.unsaid":["কীসের হিসাব, তা লেখা নেই। রাজি হওয়ার আগে জেনে নিন।","কীসের account, তা লেখা নেই। Approve করার আগে জেনে নিন।","Nobody wrote what it is for. Ask before you agree."],
 "ap.chart.newWhy":["“নতুন” লেখা হিসাবগুলো সংস্করণ {n}-এ নেই।","“New” লেখা account-গুলো version {n}-এ নেই।","Accounts marked “New” are not in version {n}.",{"params":{"n":"text"}}],
-"ap.chart.newBooks":["“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।","“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।","Accounts marked “New” are not in the books of the company yet."]
+"ap.chart.newBooks":["“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।","“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।","Accounts marked “New” are not in the books of the company yet."],
+"ap.make.whichOrder":["কোন অর্ডার","কোন Order","Order"],
+"ap.make.whichMade":["যা লেখা হয়েছিল",0,"What was written down"],
+"ap.make.askedWhy":["যা তৈরি হয়েছে তা রেসিপি মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","যা তৈরি হয়েছে তা recipe মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।","What came out does not follow the recipe, or something was spoiled. Compare what was taken with what was needed."]
 };

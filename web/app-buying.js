@@ -589,7 +589,10 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',
   disposition_kind:'ap.desk.conditionTitle',settlement_kind:'ap.move.became',transfer_id:'ap.move.paper',count_id:'ap.desk.countOf',site_id:'ap.site',
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
-  expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version'});
+  expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version',
+  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',cost_evidence_ids:'ap.desk.papers'});
+// Goods that were made: the good ones and the spoiled ones are two lists, and nobody ordered them.
+const SUBJECT_LISTS=Object.freeze({output_lines:'ap.make.goodQty',waste_lines:'ap.make.badQty'});
 // Why a cost cannot be taken back, or why an approval for it is of no use any more, as the server says it.
 const BACK_WHY={BANK_DOCUMENT:'ap.no.backBank',PAID:'ap.no.backPaid',NO_DRAWER:'ap.no.backDrawer',DRAWER_CHANGED:'ap.no.backChanged',
   BANK_DOCUMENT_CHANGED:'ap.no.backPaper',BANK_BEFORE_MOVE:'ap.no.backBefore',BANK_MOVED:'ap.no.backMoved',MOVED:'ap.no.backMoved',MOVED_SINCE:'ap.no.moveSince',ACCOUNT_CLOSED:'ap.no.moveClosed'};
@@ -612,7 +615,7 @@ export function optionText({t,money,code},kind,value,currency) {
 export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\d{0,8})$/,AMOUNT:/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/,PERCENT:/^(100(\.0{1,4})?|[1-9]?\d(\.\d{1,4})?)$/})[kind]?.test(value ?? '') ?? false;
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
-const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
+const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
 export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
@@ -629,6 +632,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // A running cost still owed has no number either: its label is what the voucher says.
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
+    if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
+      /[1-9]/.test(x.spoiled ?? '') ? t('ap.make.badQty')+' '+code(decimalText(x.spoiled))+' '+unitName(x.unit) : ''].filter(Boolean).join(' · ');
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
     if (x.kind==='TRANSFER') return [code(x.label),[publicName(x.from_label),publicName(x.to_label)].filter(Boolean).join(' → '),stamp(x.sent_at)].filter(Boolean).join(' · ');
@@ -645,7 +650,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // Without a drawer of that person at the shop there is no name. The page says so, and the reference is behind the information button.
     if (key==='custodian_id' && !nameFor(value)) { refs.push('custodian_id: '+value); return t('ap.cost.unnamed'); }
     if (uuid.test(value)) return nameFor(value);
-    if (['external_ref','account_alias','currency'].includes(key)) return code(value) || null;
+    if (['external_ref','account_alias','currency','lot_code'].includes(key)) return code(value) || null;
     if (key==='masked_reference') return code(value.replace(/^[* ]+/,'')) || null;
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
     if (['condition','disposition_kind'].includes(key)) return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
@@ -659,7 +664,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (has('ws.value.'+value)) return t('ws.value.'+value);
     return key==='reason' ? value : null;
   };
-  const wordOf=key=>key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
@@ -682,7 +687,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:[displayName(x.label),x.lot_code ? t('ap.move.lot')+' '+code(x.lot_code) : ''].filter(Boolean).join(' · ')}),el('small',{className:'ap-card-note',text:t('ap.desk.counted')+' '+code(decimalText(x.counted))+' '+unitName(x.unit)})),
       el('strong',{text:signed(x.difference,code)+' '+unitName(x.unit)}));
   };
-  const line=x=>{
+  const line=(x,plain)=>{
     const from=names.get(x.po_line_id ?? x.original_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
     const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
@@ -694,7 +699,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
         t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
       el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
-    const amount=t(doc.settlement_kind ? 'ap.move.kind.'+doc.settlement_kind : doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
+    const amount=(plain ? '' : t(doc.settlement_kind ? 'ap.move.kind.'+doc.settlement_kind : doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' ')+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
       el('small',{className:'ap-card-note',text:[from?.ordered===undefined ? '' : t('ap.desk.ordered')+' '+code(decimalText(from.ordered))+' '+unitName(from.unit),amount].filter(Boolean).join(' · ')}),
       facts(x,['item_id','po_line_id','source_line_id','qty','qty_received'])),total ? el('strong',{text:money(total,currency)}) : null);
@@ -717,7 +722,15 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const kept=names.get(doc.refund_id);
     if (Number(kept?.owes)>0) parts.push(el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(kept.owes,kept.currency)})}));
     if (doc.disposition_kind || doc.settlement_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
-    for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
+    for (const [key,rows] of lists) {
+      const title=SUBJECT_LISTS[key];
+      parts.push(title ? el('h3',{className:'ap-h',text:t(title)}) : null,el('ul',{className:'ap-rows'},rows.map(x=>line(x,!!title))));
+    }
+    // Whoever agrees that goods were made otherwise than the recipe says sees what went in beside what the recipe asks for.
+    const pot=doc.output_lines && names.get(doc.work_order_id), much=(qty,unit)=>code(decimalText(qty))+' '+unitName(unit);
+    if (Array.isArray(pot?.materials) && pot.materials.length) parts.push(el('h3',{className:'ap-h',text:t('ap.make.materials')}),el('ul',{className:'ap-rows'},pot.materials.map(m=>el('li',{className:'ap-report-row'},
+      el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
+      el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
     const rest=doc.allocations && decimalLess(doc.amount,decimalSum(doc.allocations.map(a=>a.amount)));

@@ -14004,6 +14004,9 @@
   "ap.chart.unsaid": {"type": "label", "terms": [], "EN": "Nobody wrote what it is for. Ask before you agree.", "BN": "কীসের হিসাব, তা লেখা নেই। রাজি হওয়ার আগে জেনে নিন।", "ENG_BNG": "কীসের account, তা লেখা নেই। Approve করার আগে জেনে নিন।"},
   "ap.chart.newWhy": {"type": "label", "terms": [], "params": {"n": "text"}, "EN": "Accounts marked “New” are not in version {n}.", "BN": "“নতুন” লেখা হিসাবগুলো সংস্করণ {n}-এ নেই।", "ENG_BNG": "“New” লেখা account-গুলো version {n}-এ নেই।"},
   "ap.home.task.GIVE_CASH": {"type": "label", "terms": [], "EN": "give the customer’s money back", "BN": "ক্রেতার টাকা ফেরত দেওয়া", "ENG_BNG": "Customer-এর টাকা ফেরত দেওয়া"},
-  "ap.chart.newBooks": {"type": "label", "terms": [], "EN": "Accounts marked “New” are not in the books of the company yet.", "BN": "“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।", "ENG_BNG": "“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।"}
+  "ap.chart.newBooks": {"type": "label", "terms": [], "EN": "Accounts marked “New” are not in the books of the company yet.", "BN": "“নতুন” লেখা হিসাবগুলো কোম্পানির বইয়ে এখনো নেই।", "ENG_BNG": "“New” লেখা account-গুলো কোম্পানির books-এ এখনো নেই।"},
+  "ap.make.whichOrder": {"type": "label", "terms": [], "EN": "Order", "BN": "কোন অর্ডার", "ENG_BNG": "কোন Order"},
+  "ap.make.whichMade": {"type": "label", "terms": [], "EN": "What was written down", "BN": "যা লেখা হয়েছিল", "ENG_BNG": "যা লেখা হয়েছিল"},
+  "ap.make.askedWhy": {"type": "label", "terms": [], "EN": "What came out does not follow the recipe, or something was spoiled. Compare what was taken with what was needed.", "BN": "যা তৈরি হয়েছে তা রেসিপি মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।", "ENG_BNG": "যা তৈরি হয়েছে তা recipe মতো নয়, বা কিছু নষ্ট হয়েছে। কত লাগার কথা আর কত নেওয়া হয়েছে মিলিয়ে দেখুন।"}
  }
 }
