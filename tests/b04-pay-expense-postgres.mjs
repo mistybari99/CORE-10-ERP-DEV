@@ -75,7 +75,7 @@ await test('PEX-03',async(o,ok)=>{
   o.taken=await why(()=>role('OWNER_SUSPENSE',F.ACC.a.AP));ok(o.taken==='23514:account_role_account_has_another_role','nor the suppliers\' account | '+o.taken);
   await role('OWNER_SUSPENSE',ACC.OWN);await role('CASH_ON_HAND',ACC.CASH);await role('COST_OF_GOODS',ACC.COST);
   o.back=await why(()=>role('SUPPLIER_PAYABLE',ACC.OWN,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the owner\'s account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok((t.match(/'[A-Z_]+'/g)??[]).length===16,'sixteen roles, with the four of a sale (174, 189) and the one of making goods (200)');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok((t.match(/'[A-Z_]+'/g)??[]).length===17,'seventeen roles, with the four of a sale (174, 189), the one of making goods (200) and the one of goods on the way (209)');
   BANK=(await F.newBank('setter',A,F.bankReq(EA,ACC.LED))).result_id;ok(BANK,'the bank account');
 });
 
