@@ -66,7 +66,7 @@
 // _adopt_request gateway through a cut-down owning writer (CB-05), R-10 (CB-06) and the gateway call of DefineFiscalPeriod (CB-07). The other
 // adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_master_attribute, api.publish_budget,
 // api.publish_credit_policy, api.reserve_headroom, api.transition_platform_subscription, api.publish_locale_policy, api.register_bank_account,
-// api.record_manual_bank_tender, api.allocate_open_item, api.manage_cash_shift (ADOPT; the last four are driven by their own B04 suites); api.activate_profile,
+// api.record_manual_bank_tender, api.allocate_open_item, api.manage_cash_shift, api.pay_supplier_in_cash (ADOPT; the last five are driven by their own B04 suites); api.activate_profile,
 // api.transition_capability_assignment, api.post_journal (HELD); the PLATFORM_CONSUMER paths; and the trigger predicates not driven by CB-03..05.
 // A dead branch around their gate is not detected here. Likewise the K-130 helper iam._promote_grantable_action is pinned in text only (CF-05):
 // an ENABLE inside a dead branch is not detected here; tests/b03-c168-postgres.mjs C-01/C-06 check the trigger is enabled after the real promotion.
@@ -378,6 +378,7 @@ const ADOPT={
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
+  'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 222 K-212: a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   // 167 C-318: always with an approval; a vote of an involved person does not count
   'api.record_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_same_person'/},
@@ -420,7 +421,7 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
   'api._reverse_supplier_payment_allocation/6':[],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],
-  'api._post_supplier_cash_payment/8':[],'api._w3_advance_item/6':['api._post_payment_effects/13','api._reverse_supplier_payment_allocation/6'],'api._use_customer_advance/6':['api.allocate_open_item/4']};
+  'api._post_supplier_cash_payment/8':['api.pay_supplier_in_cash/4'],'api._w3_advance_item/6':['api._post_payment_effects/13','api._reverse_supplier_payment_allocation/6'],'api._use_customer_advance/6':['api.allocate_open_item/4']};
 // these four run as their caller (SECURITY INVOKER) and leave the live marker to it, or to the caller of that caller; every other writer refuses outside a live marker itself
 const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13','api._use_customer_advance/6','api._w3_advance_item/6'];
 const PRIMITIVE_CALLERS={
