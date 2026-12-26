@@ -201,7 +201,7 @@ await test('LD-01',async(o,ok)=>{
   o.kinds=(await admin`SELECT ops.stock_sheet_schema()->'sheet_kinds' k`)[0].k;ok(o.kinds.slice(0,4).join()==='ISSUE,WASTE,COUNT,LOT_DATE','one more kind of paper');
   // nobody reads the date of a lot past api._lot_expiry, except where it is written and shown as it was typed
   o.readers=(await admin`SELECT p.oid::regprocedure::text s FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','inv','pur','mfg','com') AND p.prosrc ~ 'inv\\.stock_lot' AND p.prosrc ~ '\\m(g|z)\\.expiry_date' `).map(r=>r.s).sort();
-  ok(o.readers.join('|')==='api._direct_purchase_plan(uuid,jsonb,timestamp with time zone)|api._goods_receipt_plan(uuid,jsonb,timestamp with time zone)|api._lot_expiry(uuid,uuid)|api.lot_expiry_dates(text,uuid,uuid)','who names the typed date: '+o.readers.join(' | '));
+  ok(o.readers.join('|')==='api._direct_purchase_plan(uuid,jsonb,timestamp with time zone)|api._goods_receipt_plan(uuid,jsonb,timestamp with time zone)|api._lot_expiry(uuid,uuid)|api.lot_expiry_dates(text,uuid,uuid)|api.ui_lots(text,uuid,uuid,uuid)','who names the typed date: '+o.readers.join(' | '));
 });
 
 // ======================================================================== who may ask
