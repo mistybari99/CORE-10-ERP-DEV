@@ -4037,7 +4037,10 @@
         "196": "B05-1-RECIPE",
         "197": "UI-BUSINESS-HOME",
         "198": "UI-W4-EXPENSE-BACK",
-        "199": "B04-W4-OPTIONS"
+        "199": "B04-W4-OPTIONS",
+        "200": "B05-2-ORDER",
+        "201": "B05-2-YIELD",
+        "202": "B05-2-TRANSFORM"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4529,6 +4532,11 @@
             "from": "B05-SALE-ROLES",
             "to": "B05-ADVANCE-CHOICE",
             "reason": "L2-sale (K-149, H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the role CUSTOMER_ADVANCE is added, a liability with an account of its own; every other role is unchanged"
+          },
+          {
+            "from": "B05-ADVANCE-CHOICE",
+            "to": "B05-2-ORDER",
+            "reason": "Center K-174, K-150 (ruled 2026-12-25): the account role WORK_IN_PROGRESS may be set. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.record_manual_bank_tender": {
@@ -4749,6 +4757,16 @@
           "from": "B04-W4-CASH-COMMANDS",
           "to": "B04-W4-OPTIONS",
           "reason": "W4 (K-188): this migration continues the same function in number order (hash-checked); the two limits of a cash difference come from the business's own options, and without one every answer is as before"
+        },
+        "ops.stock_sheet_schema": {
+          "from": "B04-ENG-LOT-DATE",
+          "to": "B05-2-ORDER",
+          "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "ops.stock_sheet_violation": {
+          "from": "B04-ENG-LOT-DATE",
+          "to": "B05-2-ORDER",
+          "reason": "Center K-174, K-150 (ruled 2026-12-25): the papers of the kitchen (materials, yield, transformation) are kinds of the stock sheet. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -5254,6 +5272,14 @@
           "api._operating_expense_plan",
           "api.manage_cash_shift",
           "api.register_bank_account"
+        ],
+        "B05-2-ORDER": [
+          "api.set_account_role",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
+        ],
+        "B05-2-YIELD": [
+          "api._work_order_state"
         ]
       },
       "lane_number_map": {
