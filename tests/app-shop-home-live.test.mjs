@@ -137,6 +137,9 @@ def journey(browser,info):
     page.route('**/api/v1/workspace/grant_authority*',drop)
     job.locator('.ap-buy-send').click()
     expect(job.locator('[role=alert]')).to_be_visible(timeout=60000)
+    # Where it stopped and how to go on is in sight without looking for it.
+    expect(job.locator('[role=alert]')).to_be_in_viewport(); expect(job.locator('.ap-buy-send')).to_be_in_viewport()
+    expect(job.locator('[role=alert]')).to_contain_text(w('ws.err.unavailable'))
     given=job.locator('.ap-chip').count()
     assert had<given<15,(had,given)
     expect(job.locator('.ap-buy-send')).to_have_text(re.compile('^'+w('ap.job.giveRest').split('{n}')[0]))

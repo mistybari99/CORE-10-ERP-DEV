@@ -738,15 +738,15 @@ export function jobSheet(ctx) {
     sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; }})),
-    rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
-      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')}) : null)))] : null,
     job.loading ? el('p',{role:'status',text:t('ap.loading')}) : null,
     rights.length && !job.loading && (job.busy || given && left.length) ? el('p',{role:'status',text:t('ap.job.progress',{n:num(given),all:num(rights.length)})}) : null,
     job.error ? el('div',{className:'ap-note',role:'alert'},el('p',{text:job.error.word ? t(job.error.word) : t('ap.job.stopped',{right:rightName(job.error.right.action_key)})}),
-      job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : ''))}) : null,
+      job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
       job.error.reason ? info(String(job.error.reason)) : null) : null,
     rights.length && !left.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
     left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
+    rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')}) : null)))] : null,
     el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{ delete state.job; (job.done?.size ? ctx.reload : redraw)(); }}));
 }
 
