@@ -81,10 +81,14 @@ SCRIPT=r"""async(before)=>{
     b04_record_receipt_evidence:()=>world.refuse ? no(422,world.refuse) : ok(),
     stock_places:({location_id},scope)=>{
       const root=scope===T; if (root && !world.root) return shut;
-      return {as_of:at,places:[{location_id:P1,location_code:'STORE',location_kind:'STORE',site_id:S1,site_label:'Mirpur shop'}],sheets:[],requests:[],next_after:null,
-        rows:location_id ? [shelf(root,MILK,'Milk',M1,{lot_code:'M-1',expiry_date:'2027-03-31'}),shelf(root,MILK,'Milk',M2,{lot_code:'M-2',expiry_date:'2026-12-20'}),...(world.onlyLots?[]:[shelf(root,SUGAR,'Sugar',E1)])] : []};
+      const waste=root && world.waste ? [{request_id:REQ,mine:true,asked_at:at,valid_until:'2036-01-01T00:00:00Z',can_finish:world.wasteState==='APPROVED',state:world.wasteState,currency:'BDT',approved_limit:world.waste.approved_limit,sheet_no:'W-1',
+        site_id:S1,site_label:'Mirpur shop',location_code:'STORE',item_label:'Milk',lot_code:'M-2',expiry_date:'2026-12-20',unit:'kg',waste:world.waste.goods}] : [];
+      return {as_of:at,...(world.byLots ? {waste_by_lot:true} : {}),places:[{location_id:P1,location_code:'STORE',location_kind:'STORE',site_id:S1,site_label:'Mirpur shop'}],sheets:[],requests:waste,next_after:null,
+        rows:location_id ? [shelf(root,MILK,'Milk',M1,{lot_id:M1,lot_code:'M-1',expiry_date:'2027-03-31'}),shelf(root,MILK,'Milk',M2,{lot_id:M2,lot_code:'M-2',expiry_date:'2026-12-20'}),...(world.onlyLots?[]:[shelf(root,SUGAR,'Sugar',E1)])] : []};
     },
     b04_record_count:()=>ok(),b04_issue_stock:()=>ok(),
+    request_waste_approval:({valid_until,approved_limit,...goods})=>world.refuse ? no(422,world.refuse) : (world.waste={goods,approved_limit},world.wasteState='SUBMITTED',ok({approval_request_id:REQ,currency:'BDT'})),
+    b04_record_disposition:input=>JSON.stringify(input)===JSON.stringify(world.waste?.goods) ? (world.waste=null,ok({result_id:REQ})) : no(409,'DISPOSITION_APPROVAL_HELD'),
     stock_counts:({count_id})=>({as_of:at,next_after:null,requests:[],rows:count_id ? [{count_id:PO,discrepancy_id:M2,item_label:'Milk',lot_code:'M-2',expiry_date:'2026-12-20',unit:'kg',base_unit:'kg',counted:'5',books:'6',difference:'-1',differs:true}]
       : [{count_id:PO,sheet_no:'C-1',site_id:S1,site_label:'Mirpur shop',location_code:'STORE',counted_at:at,open:1,differences:1}],...(count_id ? {count_id:PO,sheet_no:'C-1',site_id:S1,site_label:'Mirpur shop',location_code:'STORE',counted_at:at,mine:true} : {})})};
   if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }
@@ -224,6 +228,57 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.lot.noWaste').replace('{names}','Milk'))
     assert page.locator('#item option').count()==2
     look('waste')
+    # A server that takes the lot: each lot stands for itself, and the one that ended can go out. Nothing decides an order here.
+    page.evaluate('world.byLots=true')
+    go('b04_record_disposition','B27')
+    page.get_by_role('button',name=w('ap.desk.newWaste'),exact=True).click()
+    assert w('ap.lot.noWaste').split('{')[0] not in app.inner_text()
+    says('ap.lot.wasteWhich')
+    expect(page.locator('#item option')).to_have_count(4)
+    page.locator('#item').select_option(ids['SUGAR'])
+    page.locator('#item').select_option(ids['M1'])
+    expect(page.locator('#item option:checked')).to_contain_text(bn('M-1'))
+    put('qty','5')
+    page.locator('#kind').select_option('EXPIRED')
+    page.locator('#reason').fill('Synthetic: past its date')
+    put('sheetNo','W-1')
+    page.evaluate("world.refuse='disposition_lot_not_expired'")
+    tap('ap.desk.ask')
+    says('ap.no.lotFresh')
+    page.evaluate('world.refuse=null')
+    page.locator('#item').select_option(ids['M2'])
+    look('waste-lot')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    out=page.evaluate("sent.filter(x=>x.op==='request_waste_approval').at(-1).input")
+    assert (out['item_id'],out['lot_id'],out['qty'],out['disposition_kind'])==(ids['MILK'],ids['M2'],'5','EXPIRED'),out
+    expect(app).to_contain_text(bn('M-2'))
+    look('waste-lot-waiting')
+    go('b04_record_disposition','B27')
+    expect(page.locator('.ap-desk-asked')).to_contain_text(bn('M-2'))
+    page.locator('.ap-desk-asked button').click()
+    tap('ap.desk.askNew')
+    expect(page.locator('#item option:checked')).to_contain_text(bn('M-2'))
+    page.evaluate("world.wasteState='APPROVED'")
+    go('b04_record_disposition','B27')
+    page.locator('.ap-desk-asked button').click()
+    tap('ap.desk.saveWaste')
+    says('ap.desk.wasteSaved')
+    assert page.evaluate("sent.filter(x=>x.op==='b04_record_disposition').at(-1).input.lot_id")==ids['M2']
+    # Goods without a lot name none.
+    go('b04_record_disposition','B27')
+    page.get_by_role('button',name=w('ap.desk.newWaste'),exact=True).click()
+    page.locator('#item').select_option(ids['M2'])
+    page.locator('#item').select_option(ids['SUGAR'])
+    put('qty','1')
+    page.locator('#kind').select_option('SPOILED')
+    page.locator('#reason').fill('Synthetic: wet bag')
+    put('sheetNo','W-2')
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    out=page.evaluate("sent.filter(x=>x.op==='request_waste_approval').at(-1).input")
+    assert out['item_id']==ids['SUGAR'] and 'lot_id' not in out,out
+    page.evaluate('Object.assign(world,{byLots:false,waste:null})')
 
     # ------------------------------------------------ the lots of the business
     go('lots')

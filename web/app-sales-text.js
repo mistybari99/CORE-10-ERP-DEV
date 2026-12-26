@@ -1044,5 +1044,8 @@ export default {
 "ap.chart.takeNow":["বইয়ে নিন","Books-এ নিন","Take it into the books"],
 "ap.chart.nameNext":["এবার নতুন হিসাবগুলোর নাম দিন, যাতে সবাই চিনতে পারেন।","এবার নতুন account-গুলোর নাম দিন, যাতে সবাই চিনতে পারেন।","Now give the new accounts names, so that people know them."],
 "ap.no.chartOther":["এই নম্বরগুলোর একটা কোম্পানির বইয়ে অন্য রকম হিসাব হিসেবে আছে। অন্য নম্বর দিন।","এই number-গুলোর একটা কোম্পানির books-এ অন্য রকম account হিসেবে আছে। অন্য number দিন।","The books have an account with one of these numbers that is something else. Use another number."],
-"ap.chart.waits":["অনুমোদনের অপেক্ষায়","Approval-এর অপেক্ষায়","Waiting for approval"]
+"ap.chart.waits":["অনুমোদনের অপেক্ষায়","Approval-এর অপেক্ষায়","Waiting for approval"],
+"ap.no.lotFresh":["এই লটের মেয়াদ এখনো শেষ হয়নি, তাই মেয়াদ শেষ বলে বাদ দেওয়া যাবে না। নষ্ট বা পচা বেছে নিন। তারিখটাই ভুল হলে আগে লটের মেয়াদ ঠিক করুন।","Ei lot-er meyad ekhono shesh hoyni, tai meyad shesh bole bad deoya jabe na. Noshto ba pocha beche nin. Tarikh-tai bhul hole age lot-er meyad thik korun.","This lot is not past its date, so it cannot go out as expired. Choose damaged or spoiled. If the date itself is wrong, correct the date of the lot first."],
+"ap.lot.wasteWhich":["লটের পণ্য এখানে প্রতি লটে আলাদা করে আছে। যে লটটা নষ্ট, সেটাই বাছুন।","Lot-er ponno ekhane proti lot-e alada kore ache. Je lot-ta noshto, setai bachun.","Goods kept by lot stand here once for each lot. Choose the lot that is spoiled."],
+"ap.lot.until":["মেয়াদ {day} পর্যন্ত","meyad {day} porjonto","good until {day}",{"params":{"day":"text"}}]
 };

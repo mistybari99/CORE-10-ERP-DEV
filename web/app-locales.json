@@ -13991,6 +13991,9 @@
   "ap.home.task.TAKE_CASH": {"type": "label", "terms": [], "EN": "take the customer’s money", "BN": "ক্রেতার টাকা নেওয়া", "ENG_BNG": "Customer-এর টাকা নেওয়া"},
   "ap.home.why.REVIEW_ROUTE_MISSING": {"type": "label", "terms": [], "EN": "It is not settled yet who approves this.", "BN": "এটা কে অনুমোদন দেবেন তা এখনো ঠিক হয়নি।", "ENG_BNG": "এটা কে Approve করবেন তা এখনো ঠিক হয়নি।"},
   "ap.home.why.SALE_POLICY_HELD": {"type": "label", "terms": [], "EN": "Selling is not switched on for this business yet.", "BN": "এই ব্যবসায় বিক্রি এখনো চালু হয়নি।", "ENG_BNG": "এই business-এ বিক্রি এখনো চালু হয়নি।"},
-  "ap.home.why.BUSINESS_TIMEZONE_HELD": {"type": "label", "terms": [], "EN": "The time zone of the business is not set yet.", "BN": "ব্যবসার সময়-অঞ্চল এখনো ঠিক করা হয়নি।", "ENG_BNG": "Business-এর time zone এখনো ঠিক করা হয়নি।"}
+  "ap.home.why.BUSINESS_TIMEZONE_HELD": {"type": "label", "terms": [], "EN": "The time zone of the business is not set yet.", "BN": "ব্যবসার সময়-অঞ্চল এখনো ঠিক করা হয়নি।", "ENG_BNG": "Business-এর time zone এখনো ঠিক করা হয়নি।"},
+  "ap.no.lotFresh": {"type": "label", "terms": [], "EN": "This lot is not past its date, so it cannot go out as expired. Choose damaged or spoiled. If the date itself is wrong, correct the date of the lot first.", "BN": "এই লটের মেয়াদ এখনো শেষ হয়নি, তাই মেয়াদ শেষ বলে বাদ দেওয়া যাবে না। নষ্ট বা পচা বেছে নিন। তারিখটাই ভুল হলে আগে লটের মেয়াদ ঠিক করুন।", "ENG_BNG": "Ei lot-er meyad ekhono shesh hoyni, tai meyad shesh bole bad deoya jabe na. Noshto ba pocha beche nin. Tarikh-tai bhul hole age lot-er meyad thik korun."},
+  "ap.lot.wasteWhich": {"type": "label", "terms": [], "EN": "Goods kept by lot stand here once for each lot. Choose the lot that is spoiled.", "BN": "লটের পণ্য এখানে প্রতি লটে আলাদা করে আছে। যে লটটা নষ্ট, সেটাই বাছুন।", "ENG_BNG": "Lot-er ponno ekhane proti lot-e alada kore ache. Je lot-ta noshto, setai bachun."},
+  "ap.lot.until": {"type": "label", "terms": [], "params": {"day": "text"}, "EN": "good until {day}", "BN": "মেয়াদ {day} পর্যন্ত", "ENG_BNG": "meyad {day} porjonto"}
  }
 }

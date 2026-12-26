@@ -486,7 +486,8 @@ const REFUSALS={
   beforeCount:'STOCK_BEFORE_COUNT_HELD',
   earlierMonth:'STOCK_BACKDATED_HELD',
   voterLeft:'approval_reviewer_no_longer_authorized',
-  lotNeeded:'made_lot_required STOCK_LOT_REQUIRED receipt_lot_required',
+  lotNeeded:'made_lot_required STOCK_LOT_REQUIRED stock_lot_required receipt_lot_required',
+  lotFresh:'disposition_lot_not_expired',
   lotDate:'made_expiry_required made_lot_other_expiry receipt_expiry_required receipt_lot_other_expiry',
   lotExpired:'receipt_lot_expired',
   lotSame:'lot_expiry_nothing_to_change',
@@ -834,7 +835,7 @@ export function deskPage(ctx) {
   const digits=value=>code(decimalText(value));
   const accountText=x=>accountWords(x.account_code,x.account_names,ctx);
   const untilDay=date=>date ? ctx.day(date) : t('ap.lot.noDate');
-  const lotText=x=>x.lot_code ? [t('ap.move.lot')+' '+code(x.lot_code),x.expiry_date ? t('ap.make.expiry')+' '+ctx.day(x.expiry_date) : ''].filter(Boolean).join(' · ') : '';
+  const lotText=x=>x.lot_code ? [t('ap.move.lot')+' '+code(x.lot_code),x.expiry_date ? t('ap.lot.until',{day:ctx.day(x.expiry_date)}) : ''].filter(Boolean).join(' · ') : '';
   if (options.languagePicker) bar.append(options.languagePicker());
   const alert=el('div',{role:'alert'});
   const wrap=(...children)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
@@ -2278,33 +2279,37 @@ export function deskPage(ctx) {
       if (!places.some(x=>x.location_id===state.draft.place)) delete state.draft.place;
       if (state.draft.place) state.shelf=await readShelf(ws.scope_id);
     },
-    summary:(x,about)=>el('section',{className:'ap-card'},facts([['ws.field.item_id',displayName(about.item_label)],['ws.field.qty',amountOf(x.qty,about.unit)],
+    summary:(x,about)=>el('section',{className:'ap-card'},facts([['ws.field.item_id',lotOf(about)],['ws.field.qty',amountOf(x.qty,about.unit)],
       ['ap.desk.conditionTitle',t('ap.desk.condition.'+x.disposition_kind)],['ap.site',publicName(about.site_label)],['ap.desk.store',placeText(about)],['ap.desk.sheetNo',code(about.sheet_no)],
       ['ws.field.reason',x.reason],['ap.desk.worth',money(about.approved_limit,about.currency)]])),
     view() {
       if (state.done) return done(state.doneWord,state.done,ctx.open({...r,hub:'STOCK',screen:r.site ? 'S06' : 'B22',op:undefined,record:undefined},t(r.site ? 'ap.screen.S06' : 'ap.screen.B22')),fresh('ap.read.b04_record_disposition'));
       if (!state.book) return nowhere();
       if (draft.asked) return settle(waste.summary(draft.asked,draft.about),'ap.desk.saveWaste','b04_record_disposition','ap.desk.wasteSaved',({asked:x,about})=>({fresh:true,place:x.location_id,
-        item:x.item_id,unit:x.uom_id,qty:x.qty,kind:x.disposition_kind,reason:x.reason,sheet:x.sheet_id,limit:about.approved_limit}));
+        item:x.item_id,lot:x.lot_id,unit:x.uom_id,qty:x.qty,kind:x.disposition_kind,reason:x.reason,sheet:x.sheet_id,limit:about.approved_limit}));
       const places=state.book.places.filter(ofHere), back=button('ap.back',()=>{ state.draft={site:draft.site}; Object.assign(state,{error:null,shelf:null}); draw(); });
       if (draft.fresh) {
         if (!places.length) return wrap(el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         const place=places.find(x=>x.location_id===draft.place), sites=new Set(places.map(x=>x.site_id));
         const where=places.length>1 ? field('place',t('ap.desk.store'),select('place',places.map(x=>[x.location_id,[sites.size>1 ? publicName(x.site_label) : '',placeText(x)].filter(Boolean).join(' · ')]),draft.place,
-          id=>{ for (const x of ['item','unit','sheet']) delete draft[x]; draft.place=id; void work(waste.load); })) : null;
+          id=>{ for (const x of ['item','lot','unit','sheet']) delete draft[x]; draft.place=id; void work(waste.load); })) : null;
         if (!place || !state.shelf) return wrap(where,back);
         if (!state.shelf.length) return wrap(where,el('p',{className:'ap-note',text:t('ap.desk.shelfEmpty')}),back);
-        // The command has no field for a lot, so the server would refuse these goods. The page says so before anything is written.
-        const loose=state.shelf.filter(x=>!x.lot_code), byLot=kinds(state.shelf.filter(x=>x.lot_code));
+        // Waste names the lot itself: no order of dates decides here. A server that takes no lot yet would refuse these goods, and the page says so before anything is written.
+        const byLots=state.book.waste_by_lot===true, loose=state.shelf.filter(x=>byLots || !x.lot_code), byLot=byLots ? [] : kinds(state.shelf.filter(x=>x.lot_code));
         const noLots=byLot.length ? el('p',{className:'ap-note',text:t('ap.lot.noWaste',{names:byLot.map(x=>displayName(x.item_label)).join(', ')})}) : null;
         if (!loose.length) return wrap(where,noLots,back);
-        const g=loose.find(x=>x.item_id===draft.item), currency=currencyHere();
+        const keyOf=x=>x.lot_id ?? x.item_id, g=loose.find(x=>keyOf(x)===(draft.lot ?? draft.item)), currency=currencyHere();
         // The average cost is per base unit. In another unit the page does not guess.
         const worth=()=>g && draft.unit===g.base_uom_id && g.average_cost && validRequestQuantity(draft.qty) ? approvalLimit(orderTotal([{qty:draft.qty,unit_price:g.average_cost}]),2) : null;
         const limit=ceiling(worth(),currency), hint=limit.querySelector('small');
         const reckon=()=>{ const n=worth(); hint.textContent=[n ? t('ap.desk.worthNow',{amount:money(n,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '); };
         return wrap(el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),where,noLots,
-          field('item',t('ws.field.item_id'),select('item',loose.map(x=>[x.item_id,displayName(x.item_label)]),draft.item,id=>{ draft.item=id; draft.unit=state.shelf.find(x=>x.item_id===id)?.base_uom_id; draw(); })),
+          field('item',t('ws.field.item_id'),select('item',loose.map(x=>[keyOf(x),lotOf(x)]),draft.lot ?? draft.item,id=>{
+            const x=loose.find(x=>keyOf(x)===id);
+            Object.assign(draft,{item:x?.item_id,lot:x?.lot_id ?? undefined,unit:x?.base_uom_id});
+            draw();
+          }),loose.some(x=>x.lot_code) ? t('ap.lot.wasteWhich') : undefined),
           g && g.units.length>1 ? field('unit',t('ap.desk.unit'),select('unit',shelfUnits(g),draft.unit,id=>{ draft.unit=id; reckon(); })) : null,
           field('qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric('qty',draft.qty,value=>{ draft.qty=value; reckon(); })),
           field('kind',t('ap.desk.conditionTitle'),select('kind',['DAMAGED','EXPIRED','SPOILED'].map(x=>[x,t('ap.desk.condition.'+x)]),draft.kind,x=>{ draft.kind=x; })),
@@ -2321,10 +2326,10 @@ export function deskPage(ctx) {
               const sheet_no=paper.number('WASTE',place.site_id), scope=await scopeOf('SITE',place.site_id);
               if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
               const sheet_id=await paper.keep('WASTE',place.site_id,scope);
-              const input={item_id:g.item_id,uom_id:unit.uom_id,location_id:place.location_id,qty:draft.qty,disposition_kind:draft.kind,reason,sheet_id};
+              const input={item_id:g.item_id,...(g.lot_id ? {lot_id:g.lot_id} : {}),uom_id:unit.uom_id,location_id:place.location_id,qty:draft.qty,disposition_kind:draft.kind,reason,sheet_id};
               const body=once(JSON.stringify([input,approved_limit,later('until')]),()=>({...input,approved_limit,valid_until:later('until')}));
               const receipt=await send('request_waste_approval',body);
-              state.draft={asked:input,request:receipt.approval_request_id,about:{...place,item_label:g.item_label,unit:unit.unit,sheet_no,approved_limit,currency:receipt.currency ?? currency}};
+              state.draft={asked:input,request:receipt.approval_request_id,about:{...place,item_label:g.item_label,lot_code:g.lot_code,expiry_date:g.expiry_date,unit:unit.unit,sheet_no,approved_limit,currency:receipt.currency ?? currency}};
               Object.assign(state,{once:{},request:null});
             });
           }),back);
@@ -2341,7 +2346,7 @@ export function deskPage(ctx) {
         })];
       return wrap(state.wide ? null : siteChoice(),draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.sheetSaved')}) : null,
         el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),
-        askedCards('ap.desk.askedWaste',asked,x=>[el('strong',{text:displayName(x.item_label)}),' · ',amountOf(x.waste.qty,x.unit),
+        askedCards('ap.desk.askedWaste',asked,x=>[el('strong',{text:lotOf(x)}),' · ',amountOf(x.waste.qty,x.unit),
           el('small',{className:'ap-card-note',text:[t('ap.desk.condition.'+x.waste.disposition_kind),publicName(x.site_label),stamp(x.asked_at)].filter(Boolean).join(' · ')})],x=>{
             state.draft={asked:x.waste,about:x,request:x.request_id};
             Object.assign(state,{request:x,error:null});
@@ -2976,7 +2981,7 @@ export function deskPage(ctx) {
         const plain=x=>latinDigits(x).trim().toLowerCase(), wanted=plain(draft.find ?? ''), found=mine.filter(x=>plain(displayName(x.item_label)+' '+x.lot_code).includes(wanted)), few=state.all ? found : found.slice(0,25);
         box.replaceChildren(few.length ? el('ul',{className:'ap-cards'},few.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>lots.show(x.lot_id)},
             el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.item_label)+' · '+t('ap.move.lot')+' '+code(x.lot_code)}),
-              el('small',{className:'ap-card-note',text:[t('ap.make.expiry')+' '+untilDay(x.expiry_date),lots.left(x),lots.places(x)].filter(Boolean).join(' · ')})),lots.chip(x)))))
+              el('small',{className:'ap-card-note',text:[x.expiry_date ? t('ap.lot.until',{day:untilDay(x.expiry_date)}) : t('ap.lot.noDate'),lots.left(x),lots.places(x)].filter(Boolean).join(' · ')})),lots.chip(x)))))
           : el('p',{className:'ap-note',text:t(mine.length ? 'ap.empty' : 'ap.lot.none')}),...(found.length>few.length ? [button('ap.moreRows',()=>{ state.all=true; show(); },{text:t('ap.moreRows',{n:found.length-few.length})})] : []));
       };
       show();
