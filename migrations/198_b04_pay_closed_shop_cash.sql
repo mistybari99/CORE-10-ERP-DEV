@@ -9,10 +9,11 @@
 --   23514 expense_reversal_request_invalid, DETAIL drawer_site_id.
 -- THE COST is taken off the closed shop: the journal is the linked opposite of the expense's own, as always. THE RECEIPT names both shops (site_id, drawer_site_id), the approval was given
 --   for both, and the money stands in the count of the drawer that got it.
--- THE CASH LINE of that journal therefore names the closed shop, not the shop whose drawer got the money: the account and the legal entity are right, a split of the cash account by shop is
---   not. Where the cash of a shop is asked, its drawers say it.
+-- THE CASH LINE of that journal therefore names the closed shop, not the shop whose drawer got the money: the account, the legal entity and the business are right. The ledger's cash
+--   by shop is not: the ledger report (120) of the closed shop keeps that amount on the cash account, and the shop that got it does not show it there. The drawers have it right. Only a second
+--   journal between the two shops would move it, and no ruling gives one (put to control).
 -- Whose right counts, the second person, whose vote does not count, the open period, the stored answer: unchanged.
--- Not here: a drawer of another business or on another cash account; a part; the money of a closed shop that somebody still holds outside any drawer.
+-- Not here: that journal; a drawer of another business or on another cash account; a part; the money of a closed shop that somebody still holds outside any drawer.
 -- K-3: replaces api._expense_reversal_request, api._expense_reversal_plan and fin.check_expense_reversal (197), each checked by hash first; signature, owner and ACL unchanged, the changed
 --   lines are marked 198. No table, no key, no right.
 -- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-cash-postgres.mjs (receipt key b04_pcc_postgres).
@@ -74,9 +75,10 @@ BEGIN
     IF v.paid_from = 'CASH' AND NOT EXISTS (SELECT FROM pay.tender t JOIN pay.cash_shift s ON s.tenant_id = t.tenant_id AND s.id = t.cash_shift_id
                      WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.occurrence_id = NEW.occurrence_id AND t.expense_reversal_id = NEW.id AND t.direction = 'INFLOW' AND t.amount = NEW.amount
                        AND t.currency = NEW.currency AND t.actual_at = NEW.actual_at AND s.cash_ledger_account_id = v.credit_account_id
-                       -- 198: a drawer of the shop itself; of a shop that has closed, a drawer of another shop of the same business
+                       -- 198: a drawer of the shop itself; of a shop that has closed, a drawer of another shop of the same business that works
                        AND (s.site_id = v.site_id OR (org.site_state(v.tenant_id, v.site_id, clock_timestamp()) = 'CLOSED'
-                            AND EXISTS (SELECT FROM org.site o WHERE o.tenant_id = v.tenant_id AND o.id = s.site_id AND o.business_id = v.business_id)))) THEN
+                            AND EXISTS (SELECT FROM org.site o JOIN org.business b ON b.tenant_id = o.tenant_id AND b.id = o.business_id AND b.state = 'ACTIVE'
+                                         WHERE o.tenant_id = v.tenant_id AND o.id = s.site_id AND o.business_id = v.business_id AND org.site_state(o.tenant_id, o.id, clock_timestamp()) = 'ACTIVE')))) THEN
         RAISE EXCEPTION 'expense_reversal_tender_mismatch' USING ERRCODE='23514'; END IF;
     IF v.open_item_id IS NOT NULL THEN                                               -- under the bill's own lock (087): no payment comes in between
         PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||NEW.tenant_id::text||':'||v.open_item_id::text, 0));

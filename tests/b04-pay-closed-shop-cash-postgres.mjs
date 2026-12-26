@@ -3,7 +3,7 @@
 //   PCC-01 structure   PCC-02 the request   PCC-03 the shop is still open   PCC-04 the money comes back   PCC-05 which shop, which drawer   PCC-06 whose right, whose vote
 //   PCC-07 asked again   PCC-08 at the same time   PCC-09 below the command   PCC-10 the books at the end   PCC-11 NOT_RUN
 // Usage: node tests/b04-pay-closed-shop-cash-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,fmt,one,ROUTE_MEMBERS,purchaseWorld,iso,sha,sleep} from './lib-b04.mjs';
+import {harness,uuid,fmt,one,ROUTE_MEMBERS,purchaseWorld,iso,sha} from './lib-b04.mjs';
 
 const H=await harness('b04pcc',['karim','salma','boss','setter','buyer','shop','head','branch','elder','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
@@ -48,7 +48,7 @@ await H.normalMode();await F.open();
 for(const [r,a] of [['OWNER_SUSPENSE',ACC.OWN],['CASH_ON_HAND',ACC.CASH],['CASH_OVER_SHORT',ACC.OS]])await F.role('setter',A,EA,r,a);
 const E={};
 for(const [who,s,names] of [['karim',SHUT,['a','b','c','d','e','f','g','h','i']],['salma',SHUT2,['z']]]){let sum=0;await act(who,'OPEN',who,1000,s);for(const n of names){const amount=10+sum%7;sum+=amount;E[n]=await spent('CASH',amount,s,{custodian_id:P[who]});E[n].n=amount;}
-  if(s===SHUT){E.own=await spent('OWNER',40,s);E.sum=sum;}await act('boss','CLOSE',who,1000-sum,s);}
+  if(s===SHUT){E.own=await spent('OWNER',40,s);E.bill=await spent('PAYABLE',41,s,{party_id:F.TRADER});E.sum=sum;}await act('boss','CLOSE',who,1000-sum,s);}
 const D={};for(const [who,s] of [['karim',NEXT],['salma',NEXT],['karim',SWEET],['karim',REST]])D[who+s.id]=(await act(who,'OPEN',who,200,s)).result_id;
 const to=(e,who='karim',s=NEXT,over={})=>of(e,{custodian_id:P[who],drawer_site_id:s.id,...over});
 
@@ -65,7 +65,7 @@ await test('PCC-03',async(o,ok)=>{
   await refused(o,ok,'another shop, while this one is open',()=>back('boss',to(E.a)),BAD);await refused(o,ok,'this shop, named',()=>back('boss',to(E.a,'karim',SHUT)),BAD);
   await act('karim','OPEN','karim',1000-E.sum,SHUT);const r=await F.projection(await back('boss',await agreed('boss',of(E.i,{custodian_id:P.karim}))));ok(r.site_id===SHUT.id&&!('drawer_site_id' in r),'its own drawer, as before');await act('boss','CLOSE','karim',1000-E.sum+E.i.n,SHUT);
   await pause(SHUT);await refused(o,ok,'a paused shop is not a closed one',()=>back('boss',to(E.a)),BAD);
-  E.waiting=to(E.a);for(const s of [SHUT,SHUT2]){o['close '+s.id.slice(0,4)]=await why(()=>closeSite(s));ok(await siteState(s)==='CLOSED','(closed)');}
+  for(const s of [SHUT,SHUT2]){o['close '+s.id.slice(0,4)]=await why(()=>closeSite(s));ok(await siteState(s)==='CLOSED','(closed)');}
 });
 
 // ======================================================================== the money comes back into a drawer of another shop
@@ -88,7 +88,7 @@ await test('PCC-05',async(o,ok)=>{
   await refused(o,ok,'no such shop',()=>back('head',to(E.c,'karim',{id:uuid()})),NOSHOP);await refused(o,ok,'a shop of another tenant',()=>back('head',to(E.c,'karim',F.SB)),NOSHOP);
   await pause(REST);await refused(o,ok,'a paused shop',()=>back('head',to(E.c,'karim',REST)),NOSHOP);
   await refused(o,ok,'nobody runs a drawer there',()=>back('head',to(E.c,'karim',MAIN)),'23503:expense_reversal_no_shift');await refused(o,ok,'a person without a drawer there',()=>back('head',to(E.c,'boss')),'23503:expense_reversal_no_shift');
-  await refused(o,ok,'what the owner paid needs no drawer',()=>back('head',of(E.own,{drawer_site_id:NEXT.id})),BAD);
+  await refused(o,ok,'what the owner paid needs no drawer',()=>back('head',of(E.own,{drawer_site_id:NEXT.id})),BAD);await refused(o,ok,'nor what is still owed',()=>back('head',of(E.bill,{drawer_site_id:NEXT.id})),BAD);
   await act('boss','HOLD','salma',undefined,NEXT,{});await refused(o,ok,'a drawer that is held',()=>back('head',to(E.c,'salma')),'23514:expense_reversal_shift_state [HELD]');
   const under=async sql=>{let e;try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;e=await why(()=>tx.savepoint(t=>t`SELECT api._expense_reversal_plan(${A.T}::uuid,api._expense_reversal_request(${t.json(to(E.c))}::jsonb))`));throw new Error('undo');});}catch(x){if(x.message!=='undo')throw x;}return e;};
   o.account=await under(`UPDATE pay.cash_shift SET cash_ledger_account_id='${ACC.CASH2}' WHERE id='${D['karim'+NEXT.id]}'`);ok(o.account==='23514:expense_reversal_cash_account','a drawer on another cash account | '+o.account);
@@ -110,6 +110,8 @@ await test('PCC-06',async(o,ok)=>{
 // ======================================================================== asked again
 await test('PCC-07',async(o,ok)=>{
   const q=await agreed('head',to(E.e)),k=key('again'),r=await back('head',q,k),x=await nw(()=>back('head',q,k)),y=await back('head',q,k);ok(x.out==='OK'&&empty(writes(x.changed))&&y.replayed&&y.result_id===r.result_id,'the same key: the stored answer, nothing written | '+x.out);
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business SET state='PAUSED' WHERE id=${F.BAKERY.id}`;});const late=await why(async()=>{const z=await back('head',q,k);if(z.result_id!==r.result_id)throw new Error('another answer');});
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business SET state='ACTIVE' WHERE id=${F.BAKERY.id}`;});ok(late==='OK','asked again after the business was paused: the same answer | '+late);
   await refused(o,ok,'the same key, another shop',()=>back('head',to(E.e,'karim',MAIN),k),'23505:idempotency_key_reused_with_different_payload');
 });
 
@@ -129,7 +131,8 @@ await test('PCC-09',async(o,ok)=>{
     await tx`INSERT INTO fin.expense_reversal SELECT * FROM jsonb_populate_record(NULL::fin.expense_reversal, ${tx.json(r)}::jsonb)`;throw new Error('accepted, rolled back');}));
   const is=(k,x,want)=>{o[k]=x;ok(x.includes(want),k+': '+want+' | '+x);},NO='23514:expense_reversal_tender_mismatch';
   is('as it was written',await put(''),'accepted, rolled back');is('a drawer of another business',await put(`UPDATE pay.cash_shift SET site_id='${SWEET.id}' WHERE id='${shift}'`),NO);
-  is('the shop of the expense is open',await put(`DELETE FROM org.site_lifecycle WHERE site_id='${SHUT.id}' AND kind='CLOSE'`),NO);is('another cash account',await put(`UPDATE pay.cash_shift SET cash_ledger_account_id='${ACC.CASH2}' WHERE id='${shift}'`),NO);
+  is('the shop of the expense is only paused',await put(`DELETE FROM org.site_lifecycle WHERE site_id='${SHUT.id}' AND kind='CLOSE'`),NO);is('the shop of the expense is open',await put(`DELETE FROM org.site_lifecycle WHERE site_id='${SHUT.id}'`),NO);
+  is('a paused shop',await put(`UPDATE pay.cash_shift SET site_id='${REST.id}' WHERE id='${shift}'`),NO);is('a paused business',await put(`UPDATE org.business SET state='PAUSED' WHERE id='${F.BAKERY.id}'`),NO);is('another cash account',await put(`UPDATE pay.cash_shift SET cash_ledger_account_id='${ACC.CASH2}' WHERE id='${shift}'`),NO);
 });
 
 // ======================================================================== the books at the end
@@ -139,7 +142,7 @@ await test('PCC-10',async(o,ok)=>{
       (SELECT count(*)::int FROM fin.expense_reversal r JOIN fin.expense_voucher v ON v.id=r.expense_voucher_id JOIN pay.tender t ON t.id=r.tender_id JOIN pay.cash_shift s ON s.id=t.cash_shift_id WHERE s.site_id<>v.site_id) moved`;
   ok(z.net==='0'&&await F.balance(ACC.RENT)===z.stands,'all books balance; the expense account holds exactly the vouchers that stand | '+z.stands);ok(z.moved>=3,'(expenses that came back in another shop | '+z.moved+')');
 });
-notRun('PCC-11','Not built in r1: a drawer of another business or on another cash account; money of a closed shop that somebody still holds outside any drawer; a list of a closed shop\'s expenses for whoever has only the right at the legal entity (K-193 (5), with the page).',
+notRun('PCC-11','Not built in r1: the ledger\'s cash by shop (the cash line stays with the closed shop; a journal between shops needs a ruling); a drawer of another business or on another cash account; money of a closed shop that somebody still holds outside any drawer; a list of a closed shop\'s expenses for whoever has only the right at the legal entity (K-193 (5), with the page).',
   ['a screen card of C10-CONNECT','a card for moving the cash account (K-164 (6))','Operational Activation']);
 
 await finish('b04_pcc_postgres');
