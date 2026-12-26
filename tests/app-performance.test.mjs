@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
+import later from '../web/app-sales-text.js';
 import {unpackBundle} from '../web/app-main.js';
+import {deskOps,salesPages,stepOps} from '../web/app-actions.js';
 
 test('P0 signed-in static pack matches both locale sources and stays below 160 KiB',()=>{
   assert.ok(text.length<160*1024);
@@ -14,10 +16,19 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
   // Only the old console's own words are left out, and nothing the app loads names one of them.
   const consoleOnly=/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/, web=new URL('../web/',import.meta.url);
-  const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
+  const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-sales-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
   assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
+  const [app,shared]=JSON.parse(gunzipSync(Buffer.from(text,'base64')));
+  // A word waits for the pages of buying and selling only when nothing else names it, in full or by its beginning, or when it is a step inside a sales page.
+  const steps=stepOps.filter(op=>salesPages.includes(deskOps[op])).map(op=>'ap.read.'+op);
+  const rest=[...code.filter(([f])=>!['app-buying.js','app-sales.js'].includes(f)).map(([,x])=>x),readFileSync(new URL('../web/preview-registry.json',import.meta.url),'utf8')].join('\n');
+  const early=x=>["'",'"','`'].some(q=>rest.includes(q+x));
+  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages),[],'a word is in one place only');
+  assert.deepEqual(Object.keys(later).filter(key=>!key.startsWith('ap.') || !steps.includes(key) && (early(key+"'") || early(key+'"') || early(key+'`') ||
+    key.split('.').some((_,n,parts)=>n && ["'",'"','`','${'].some(end=>early(parts.slice(0,n).join('.')+'.'+end))))),[],'a page that is there from the start names this word');
+  Object.assign(app.messages,later);
   assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
-  const packed=JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle);
+  const packed=[app,shared].map(unpackBundle);
   // A word is left out only when nothing names it: neither in full, nor by a beginning that ends at one of its dots.
   const src=new URL('../src/',import.meta.url);
   const all=[...code.map(([,x])=>x),...readdirSync(src).map(f=>readFileSync(new URL(f,src),'utf8')),readFileSync(new URL('../web/preview-registry.json',import.meta.url),'utf8')].join('\n');
@@ -78,7 +89,7 @@ def measure(info,browser,lang,width,slow):
         result.update({v['name']:round(v['value']*1000) for v in cdp.send('Performance.getMetrics')['metrics'] if v['name'] in ['ScriptDuration','LayoutDuration','TaskDuration']})
         print(json.dumps(result),flush=True)
         requests=[row[0] for row in result['waterfall']]
-        assert not set(requests).intersection({'app-buying.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
+        assert not set(requests).intersection({'app-buying.js','app-sales.js','app-sales-text.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
           'app-activation.js','app-reactivation.js','preview-registry.json','workspace-locales.json','app-locales.json'})
         for key in ('session','app-text.js','catalog','hierarchy','status','locales.json'):
             assert requests.count(key)==1, key
