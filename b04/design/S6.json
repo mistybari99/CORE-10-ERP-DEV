@@ -473,15 +473,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "fefo_exception_order_id_fkey",
+     "columns": [
+      "tenant_id",
+      "order_id"
+     ],
+     "target": "com.customer_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "177"
     }
    ],
    "closed_links": [],
-   "forward_required": [
-    [
-     "order_id",
-     "com.customer_order"
-    ]
-   ],
+   "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
     [

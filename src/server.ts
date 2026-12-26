@@ -29,6 +29,8 @@ const resources = new Map([
   ['/app-subjects.js', ['app-subjects.js','text/javascript; charset=utf-8']],
   ['/app-activation.js', ['app-activation.js','text/javascript; charset=utf-8']],
   ['/app-evidence.js', ['app-evidence.js','text/javascript; charset=utf-8']],
+  ['/app-sales.js', ['app-sales.js','text/javascript; charset=utf-8']],
+  ['/app-sales-text.js', ['app-sales-text.js','text/javascript; charset=utf-8']],
   ['/app-buying.js', ['app-buying.js','text/javascript; charset=utf-8']],
   ['/app-actions.js', ['app-actions.js','text/javascript; charset=utf-8']],
   ['/app.css', ['app.css','text/css']],

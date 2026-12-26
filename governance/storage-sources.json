@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 78,
+    "count": 83,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1684,6 +1684,101 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-pay-expense-back-postgres.mjs"
+        ]
+      },
+      "com.sales_setting": {
+        "migration": "migrations/175_b05_com_sales_settings.sql",
+        "line": 43,
+        "purpose": "Append-only revisions of how a business sells: its walk-in customer and the options of a sale, each with a default",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): a choice that may go two ways is an option with a default; one walk-in customer per business",
+          "SetSalesSettings (not a Master command index), K-1 iam.grantable_action registry row SUPPORTED at birth, synthetic marker required"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.set_sales_settings"
+        ],
+        "sole_writer": "api.set_sales_settings",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-sales-settings-postgres.mjs",
+          "tests/app-sales.test.mjs"
+        ]
+      },
+      "com.sales_setting_site": {
+        "migration": "migrations/175_b05_com_sales_settings.sql",
+        "line": 73,
+        "purpose": "The shelf each site of a business sells from, as one part of a sales setting revision",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): the shelf is named once in the settings, never by the person who sells",
+          "SetSalesSettings, as com.sales_setting"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.set_sales_settings"
+        ],
+        "sole_writer": "api.set_sales_settings",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-sales-settings-postgres.mjs",
+          "tests/b05-counter-sale-postgres.mjs"
+        ]
+      },
+      "com.price_draft": {
+        "migration": "migrations/176_b05_com_price_list.sql",
+        "line": 47,
+        "purpose": "Append-only: a whole price list as prepared, with its digest, before anyone approves it",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): the proof that ApprovePrice (C-041) names is derived by the server from this draft",
+          "PreparePriceList (not a Master command index), K-1 iam.grantable_action registry row SUPPORTED at birth, synthetic marker required"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.prepare_price_list"
+        ],
+        "sole_writer": "api.prepare_price_list",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-price-list-postgres.mjs",
+          "tests/app-sales.test.mjs"
+        ]
+      },
+      "com.price_line": {
+        "migration": "migrations/176_b05_com_price_list.sql",
+        "line": 75,
+        "purpose": "One price of one item in one unit, as a part of a prepared price list",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): the lines of the list that Master table com.price_rule (T-074) approves as a whole",
+          "PreparePriceList, as com.price_draft"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.prepare_price_list"
+        ],
+        "sole_writer": "api.prepare_price_list",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-price-list-postgres.mjs",
+          "tests/app-sales.test.mjs"
+        ]
+      },
+      "com.order_cancellation": {
+        "migration": "migrations/180_b05_com_sale_taken_back.sql",
+        "line": 35,
+        "purpose": "Append-only: one row per whole sale taken back, with the reason, who approved it and the links to the journal and the bill",
+        "master_basis": [
+          "CancelOrder (Master C-268): the Master names the command and no table for it; the sale itself stays as it was sold",
+          "C10-OWNER-MASTER K_Corrections K-170 (lane L2-sale)"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.cancel_order"
+        ],
+        "sole_writer": "api.cancel_order",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-sale-return-postgres.mjs",
+          "tests/app-sales.test.mjs"
         ]
       }
     }

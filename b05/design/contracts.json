@@ -258,12 +258,69 @@
    "note": "Deviation from the B5-0 proposal: ReleaseWorkOrder and mfg.work_order are added because WIP (ConsumeInputs into mfg.wip_record / mfg.wip_input_line) needs a released work order, and the Center pack map groups ReleaseWorkOrder with ConsumeInputs, RecordYield and ReturnInputs in the bakery production pack PB2; mfg.cost_allocation_evidence is added because TransformLot carries cost_evidence_ids (Center preview field list). Stock moves only through the B04 E2 writer and money only through the E1 journal; B5-2 never inserts into inv.* or fin.* directly."
   },
   {
+   "card": "B5-5",
+   "title": "B5-5 price list",
+   "lane": "L2-sale",
+   "state": "BUILT",
+   "actions": ["ApprovePrice"],
+   "functions": ["api.approve_price"],
+   "tables": {
+    "com.price_rule": {
+     "fk_columns": [
+      ["proof_ref", "ops.evidence_artifact"],
+      ["scope_id", "iam.scope_registry"],
+      ["tenant_id", "sas.tenant"]
+     ]
+    }
+   },
+   "forward_edges": [
+    {"fe": "FE-093", "table": "ops.configuration_source_member", "column": "com_price_rule_id", "target": "com.price_rule"}
+   ],
+   "suite": "tests/b05-price-list-postgres.mjs",
+   "receipt_key": "b05_price_list_postgres",
+   "integrity_cases": [
+    {"id": "B5-5-INT-02", "item": "I-02"},
+    {"id": "B5-5-INT-03", "item": "I-03"},
+    {"id": "B5-5-INT-10", "item": "I-10"},
+    {"id": "B5-5-INT-11", "item": "I-11"},
+    {"id": "B5-5-INT-12", "item": "I-12"},
+    {"id": "B5-5-INT-13", "item": "I-13"},
+    {"id": "B5-5-INT-15", "item": "I-15"},
+    {"id": "B5-5-INT-16", "item": "I-16"},
+    {"id": "B5-5-INT-17", "item": "I-17"}
+   ],
+   "integrity_not_applicable": [
+    {"item": "I-01", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-04", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-05", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-06", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-08", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-09", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-14", "reason": "This card posts nothing and moves nothing: a price list is a decision, not an effect."},
+    {"item": "I-07", "reason": "No quantity is converted. A price is given per unit, and a unit without an exact conversion to the item's own unit is refused."},
+    {"item": "I-18", "reason": "A price list has no totals and no ledger rows."}
+   ],
+   "depends_on": {
+    "cards": [],
+    "packages": [
+     {
+      "package": "B03",
+      "role": "items, units and conversions",
+      "actions": ["RegisterItem", "PublishConversion"]
+     }
+    ]
+   },
+   "exit_gate_clauses": ["duplicate protection"],
+   "needs_control": [],
+   "note": "Split from B5-3 (lane L2-sale, K-163): one published price list per business, whole and effective-dated, is the price source of CommitOrder. That answers the old PRICE_SOURCE_UNPINNED. PreparePriceList, com.price_draft and com.price_line are not in the Master; they carry the proof ApprovePrice needs."
+  },
+  {
    "card": "B5-3",
-   "title": "B5-3 order/POS",
-   "lane": "L5",
-   "state": "DESIGN",
-   "actions": ["CancelOrder", "CommitOrder", "PublishMenu", "VoidPreparedOrder"],
-   "functions": ["api.cancel_order", "api.commit_order", "api.publish_menu", "api.void_prepared_order"],
+   "title": "B5-3 counter sale",
+   "lane": "L2-sale",
+   "state": "BUILT",
+   "actions": ["CommitOrder"],
+   "functions": ["api.commit_order"],
    "tables": {
     "com.customer_order": {
      "fk_columns": [
@@ -273,55 +330,22 @@
       ["tenant_id", "sas.tenant"]
      ]
     },
-    "com.menu_item_version_binding": {
-     "fk_columns": [
-      ["item_id", "mdm.item"],
-      ["kitchen_scope_id", "iam.scope_registry"],
-      ["modifier_version_id", "pol.registered_definition"],
-      ["publication_occurrence_id", "ops.occurrence"]
-     ],
-     "note": "The Master FK map lists no tenant_id -> sas.tenant edge for this table; the BUILT checker still requires a tenant_id column, forced RLS and a same-tenant key (H-21.5 tenant RLS)."
-    },
-    "com.menu_version": {
-     "fk_columns": [
-      ["modifier_ref", "pol.registered_definition"],
-      ["occurrence_id", "ops.occurrence"],
-      ["scope_id", "iam.scope_registry"],
-      ["tenant_id", "sas.tenant"]
-     ]
-    },
     "com.order_line": {
      "fk_columns": [
       ["item_id", "mdm.item"],
       ["tenant_id", "sas.tenant"],
       ["uom_id", "mdm.unit"]
      ]
-    },
-    "com.order_line_menu_snapshot": {
-     "fk_columns": [
-      ["kitchen_scope_id", "iam.scope_registry"],
-      ["modifier_version_id", "pol.registered_definition"],
-      ["order_occurrence_id", "ops.occurrence"]
-     ],
-     "note": "The Master FK map lists no tenant_id -> sas.tenant edge for this table; the BUILT checker still requires a tenant_id column, forced RLS and a same-tenant key (H-21.5 tenant RLS)."
-    },
-    "com.prepared_void": {
-     "fk_columns": [
-      ["occurrence_id", "ops.occurrence"],
-      ["review_id", "pol.review_decision"],
-      ["tenant_id", "sas.tenant"],
-      ["waste_evidence_id", "ops.evidence_artifact"]
-     ]
     }
    },
    "forward_edges": [
     {"fe": "FE-009", "table": "inv.fefo_exception", "column": "order_id", "target": "com.customer_order"},
-    {"fe": "FE-083", "table": "ops.artifact_typed_subject", "column": "order_id", "target": "com.customer_order"},
-    {"fe": "FE-091", "table": "ops.configuration_source_member", "column": "com_menu_version_id", "target": "com.menu_version"},
+    {"fe": "FE-013", "table": "pay.tender_allocation", "column": "order_id", "target": "com.customer_order"},
+    {"fe": "FE-014", "table": "pay.tender_allocation_line", "column": "order_id", "target": "com.customer_order"},
     {"fe": "FE-092", "table": "ops.configuration_source_member", "column": "com_order_line_id", "target": "com.order_line"}
    ],
-   "suite": "tests/b05-order-postgres.mjs",
-   "receipt_key": "b05_order_postgres",
+   "suite": "tests/b05-counter-sale-postgres.mjs",
+   "receipt_key": "b05_counter_sale_postgres",
    "integrity_cases": [
     {"id": "B5-3-INT-01", "item": "I-01"},
     {"id": "B5-3-INT-02", "item": "I-02"},
@@ -344,7 +368,7 @@
    ],
    "integrity_not_applicable": [],
    "depends_on": {
-    "cards": [],
+    "cards": ["B5-5"],
     "packages": [
      {
       "package": "B04",
@@ -368,11 +392,246 @@
      }
     ]
    },
-   "exit_gate_clauses": ["order to close", "WIP and loss", "duplicate protection"],
-   "needs_control": [
-    {"code": "PRICE_SOURCE_UNPINNED", "text": "The Center preview field list gives CommitOrder a required price_version_id; the Master does not say whether it is a published menu version or com.price_rule (ApprovePrice, WF-PRICE, not in a B5 card). B5-3 must not invent a price table; the Center pins the source before B5-3 is built."}
+   "exit_gate_clauses": ["order to close", "duplicate protection"],
+   "needs_control": [],
+   "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business. Whether a sale below cost is stopped is one of those options (183, suite tests/b05-below-cost-postgres.mjs)."
+  },
+  {
+   "card": "B5-7",
+   "title": "B5-7 whole counter sale taken back",
+   "lane": "L2-sale",
+   "state": "BUILT",
+   "actions": ["CancelOrder"],
+   "functions": ["api.cancel_order"],
+   "tables": {},
+   "forward_edges": [],
+   "suite": "tests/b05-sale-return-postgres.mjs",
+   "receipt_key": "b05_sale_return_postgres",
+   "integrity_cases": [
+    {"id": "B5-7-INT-01", "item": "I-01"},
+    {"id": "B5-7-INT-02", "item": "I-02"},
+    {"id": "B5-7-INT-03", "item": "I-03"},
+    {"id": "B5-7-INT-04", "item": "I-04"},
+    {"id": "B5-7-INT-05", "item": "I-05"},
+    {"id": "B5-7-INT-06", "item": "I-06"},
+    {"id": "B5-7-INT-10", "item": "I-10"},
+    {"id": "B5-7-INT-11", "item": "I-11"},
+    {"id": "B5-7-INT-12", "item": "I-12"},
+    {"id": "B5-7-INT-13", "item": "I-13"},
+    {"id": "B5-7-INT-14", "item": "I-14"},
+    {"id": "B5-7-INT-15", "item": "I-15"},
+    {"id": "B5-7-INT-16", "item": "I-16"},
+    {"id": "B5-7-INT-17", "item": "I-17"},
+    {"id": "B5-7-INT-18", "item": "I-18"}
    ],
-   "note": "Guest checks and table sessions are not in B5-3: the Master extract has no cross-package FK tying them to com.customer_order (intra-B05 FKs are not in the extract) and the Center pack map puts ManageTableSession, MergeGuestChecks and PartitionGuestCheck in the restaurant pack PR2. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). VoidPreparedOrder records prepared-goods loss with waste evidence; it needs no kitchen ticket (no Master FK to com.kitchen_ticket)."
+   "integrity_not_applicable": [
+    {"item": "I-07", "reason": "No quantity is converted: each movement goes back by link with the quantity and the value it left with."},
+    {"item": "I-08", "reason": "Goods only come back in; nothing leaves the shelf."},
+    {"item": "I-09", "reason": "No lot is chosen: every lot gets back exactly what left it (SR-02)."}
+   ],
+   "depends_on": {
+    "cards": ["B5-3"],
+    "packages": [
+     {
+      "package": "B04",
+      "engine": "E1 journal",
+      "actions": ["PostJournal", "ReverseJournal"]
+     },
+     {
+      "package": "B04",
+      "engine": "E2 stock writer",
+      "actions": ["ReverseStockMovement"]
+     },
+     {
+      "package": "B04",
+      "engine": "W4 cash shift",
+      "actions": ["ManageCashShift"]
+     },
+     {
+      "package": "B04",
+      "role": "period",
+      "actions": ["ClosePeriod"]
+     }
+    ]
+   },
+   "exit_gate_clauses": ["refund", "duplicate protection"],
+   "needs_control": [],
+   "note": "Split from B5-6 (lane L2-sale, K-170): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (181, suite tests/b05-cash-refund-postgres.mjs). A part of a sale comes back by AcceptReturn (B5-8). Two choices of the business hold for both (K-170 (3) and (5), 187 and 188, suite tests/b05-return-choices-postgres.mjs): a slip signed by the customer (default: not required) and a number of days to ask in (default: no limit)."
+  },
+  {
+   "card": "B5-8",
+   "title": "B5-8 part of a counter sale returned",
+   "lane": "L2-sale",
+   "state": "BUILT",
+   "actions": ["AcceptReturn"],
+   "functions": ["api.accept_return"],
+   "tables": {
+    "com.return_case": {
+     "fk_columns": [
+      ["occurrence_id", "ops.occurrence"],
+      ["tenant_id", "sas.tenant"]
+     ]
+    },
+    "com.return_line": {
+     "fk_columns": [
+      ["tenant_id", "sas.tenant"],
+      ["uom_id", "mdm.unit"]
+     ]
+    }
+   },
+   "forward_edges": [
+    {"fe": "FE-132", "table": "pay.refund_case", "column": "return_id", "target": "com.return_case"}
+   ],
+   "suite": "tests/b05-part-return-postgres.mjs",
+   "receipt_key": "b05_part_return_postgres",
+   "integrity_cases": [
+    {"id": "B5-8-INT-01", "item": "I-01"},
+    {"id": "B5-8-INT-02", "item": "I-02"},
+    {"id": "B5-8-INT-03", "item": "I-03"},
+    {"id": "B5-8-INT-04", "item": "I-04"},
+    {"id": "B5-8-INT-05", "item": "I-05"},
+    {"id": "B5-8-INT-06", "item": "I-06"},
+    {"id": "B5-8-INT-07", "item": "I-07"},
+    {"id": "B5-8-INT-10", "item": "I-10"},
+    {"id": "B5-8-INT-11", "item": "I-11"},
+    {"id": "B5-8-INT-12", "item": "I-12"},
+    {"id": "B5-8-INT-13", "item": "I-13"},
+    {"id": "B5-8-INT-14", "item": "I-14"},
+    {"id": "B5-8-INT-15", "item": "I-15"},
+    {"id": "B5-8-INT-16", "item": "I-16"},
+    {"id": "B5-8-INT-17", "item": "I-17"},
+    {"id": "B5-8-INT-18", "item": "I-18"}
+   ],
+   "integrity_not_applicable": [
+    {"item": "I-08", "reason": "Goods only come back in; nothing leaves the shelf."},
+    {"item": "I-09", "reason": "No lot is chosen for goods that go out. What comes back goes to the lots it left, in the order it left them (PB-05)."}
+   ],
+   "depends_on": {
+    "cards": ["B5-3", "B5-7"],
+    "packages": [
+     {
+      "package": "B04",
+      "engine": "E1 journal",
+      "actions": ["PostJournal"]
+     },
+     {
+      "package": "B04",
+      "engine": "E2 stock writer",
+      "actions": ["RecordReceiptEvidence"]
+     },
+     {
+      "package": "B04",
+      "engine": "W4 cash shift",
+      "actions": ["ManageCashShift"]
+     },
+     {
+      "package": "B04",
+      "role": "period",
+      "actions": ["ClosePeriod"]
+     }
+    ]
+   },
+   "exit_gate_clauses": ["refund", "duplicate protection"],
+   "needs_control": [],
+   "note": "Lane L2-sale, K-175: some of the goods of a counter sale come back, to stock or to waste, after another person approved it. The customer's cash for them goes back by the B04 command RecordVerifiedRefund (185, the same suite). Serial numbers, a delivery line, quarantine and more than one paper stay HELD."
+  },
+  {
+   "card": "B5-6",
+   "title": "B5-6 menu and prepared goods",
+   "lane": "L5",
+   "state": "DESIGN",
+   "actions": ["PublishMenu", "VoidPreparedOrder"],
+   "functions": ["api.publish_menu", "api.void_prepared_order"],
+   "tables": {
+    "com.menu_item_version_binding": {
+     "fk_columns": [
+      ["item_id", "mdm.item"],
+      ["kitchen_scope_id", "iam.scope_registry"],
+      ["modifier_version_id", "pol.registered_definition"],
+      ["publication_occurrence_id", "ops.occurrence"]
+     ],
+     "note": "The Master FK map lists no tenant_id -> sas.tenant edge for this table; the BUILT checker still requires a tenant_id column, forced RLS and a same-tenant key (H-21.5 tenant RLS)."
+    },
+    "com.menu_version": {
+     "fk_columns": [
+      ["modifier_ref", "pol.registered_definition"],
+      ["occurrence_id", "ops.occurrence"],
+      ["scope_id", "iam.scope_registry"],
+      ["tenant_id", "sas.tenant"]
+     ]
+    },
+    "com.order_line_menu_snapshot": {
+     "fk_columns": [
+      ["kitchen_scope_id", "iam.scope_registry"],
+      ["modifier_version_id", "pol.registered_definition"],
+      ["order_occurrence_id", "ops.occurrence"]
+     ],
+     "note": "The Master FK map lists no tenant_id -> sas.tenant edge for this table; the BUILT checker still requires a tenant_id column, forced RLS and a same-tenant key (H-21.5 tenant RLS)."
+    },
+    "com.prepared_void": {
+     "fk_columns": [
+      ["occurrence_id", "ops.occurrence"],
+      ["review_id", "pol.review_decision"],
+      ["tenant_id", "sas.tenant"],
+      ["waste_evidence_id", "ops.evidence_artifact"]
+     ]
+    }
+   },
+   "forward_edges": [
+    {"fe": "FE-083", "table": "ops.artifact_typed_subject", "column": "order_id", "target": "com.customer_order"},
+    {"fe": "FE-091", "table": "ops.configuration_source_member", "column": "com_menu_version_id", "target": "com.menu_version"}
+   ],
+   "suite": "tests/b05-order-postgres.mjs",
+   "receipt_key": "b05_order_postgres",
+   "integrity_cases": [
+    {"id": "B5-6-INT-01", "item": "I-01"},
+    {"id": "B5-6-INT-02", "item": "I-02"},
+    {"id": "B5-6-INT-03", "item": "I-03"},
+    {"id": "B5-6-INT-04", "item": "I-04"},
+    {"id": "B5-6-INT-05", "item": "I-05"},
+    {"id": "B5-6-INT-06", "item": "I-06"},
+    {"id": "B5-6-INT-07", "item": "I-07"},
+    {"id": "B5-6-INT-08", "item": "I-08"},
+    {"id": "B5-6-INT-09", "item": "I-09"},
+    {"id": "B5-6-INT-10", "item": "I-10"},
+    {"id": "B5-6-INT-11", "item": "I-11"},
+    {"id": "B5-6-INT-12", "item": "I-12"},
+    {"id": "B5-6-INT-13", "item": "I-13"},
+    {"id": "B5-6-INT-14", "item": "I-14"},
+    {"id": "B5-6-INT-15", "item": "I-15"},
+    {"id": "B5-6-INT-16", "item": "I-16"},
+    {"id": "B5-6-INT-17", "item": "I-17"},
+    {"id": "B5-6-INT-18", "item": "I-18"}
+   ],
+   "integrity_not_applicable": [],
+   "depends_on": {
+    "cards": ["B5-3"],
+    "packages": [
+     {
+      "package": "B04",
+      "engine": "E1 journal",
+      "actions": ["PostJournal", "ReverseJournal"]
+     },
+     {
+      "package": "B04",
+      "engine": "E2 stock writer",
+      "actions": ["IssueStock", "ReverseStockMovement", "ReserveStock", "ReleaseReservation", "ApproveFEFOException"]
+     },
+     {
+      "package": "B04",
+      "engine": "W4 cash shift",
+      "actions": ["ManageCashShift"]
+     },
+     {
+      "package": "B04",
+      "role": "period",
+      "actions": ["ClosePeriod"]
+     }
+    ]
+   },
+   "exit_gate_clauses": ["WIP and loss", "duplicate protection"],
+   "needs_control": [],
+   "note": "What B5-3 held besides the counter sale and its return (B5-7). Guest checks and table sessions are not in this card: the Master extract has no cross-package FK tying them to com.customer_order (intra-B05 FKs are not in the extract) and the Center pack map puts ManageTableSession, MergeGuestChecks and PartitionGuestCheck in the restaurant pack PR2. VoidPreparedOrder records prepared-goods loss with waste evidence; it needs no kitchen ticket (no Master FK to com.kitchen_ticket). FE-083 waits for a column: ops.artifact_typed_subject has no order_id yet."
   },
   {
    "card": "B5-4",
@@ -382,10 +641,7 @@
    "actions": [],
    "functions": [],
    "tables": {},
-   "forward_edges": [
-    {"fe": "FE-013", "table": "pay.tender_allocation", "column": "order_id", "target": "com.customer_order"},
-    {"fe": "FE-014", "table": "pay.tender_allocation_line", "column": "order_id", "target": "com.customer_order"}
-   ],
+   "forward_edges": [],
    "suite": "tests/b05-tender-close-postgres.mjs",
    "receipt_key": "b05_tender_close_postgres",
    "integrity_cases": [
@@ -432,9 +688,9 @@
    },
    "exit_gate_clauses": ["order to close", "duplicate protection"],
    "needs_control": [
-    {"code": "MASTER_CONTRACT_GAP", "text": "The B05 Master has no tender or day-close action and no tender/day-close table. Tender is B04 (W4: RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, RecordManualBankTender) and shift close is B04 ManageCashShift; there is no Master \"day close\" action. B5-4 therefore owns no B05 action or table: it closes the tender forward links FE-013/FE-014 into com.customer_order and proves order-to-close through the B04 W4 writers. Whether day close is ManageCashShift close plus a read, or needs a Master amendment (G1 gate A1), is a Center decision; nothing is invented here."}
+    {"code": "MASTER_CONTRACT_GAP", "text": "The B05 Master has no tender or day-close action and no tender/day-close table. Tender is B04 (W4: RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, RecordManualBankTender) and shift close is B04 ManageCashShift; there is no Master \"day close\" action. B5-4 therefore owns no B05 action or table: it proves order-to-close through the B04 W4 writers. Whether day close is ManageCashShift close plus a read, or needs a Master amendment (G1 gate A1), is a Center decision; nothing is invented here."}
    ],
-   "note": "At the base commit 5f1ecee the B04 writers this card needs (ManageCashShift, RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, PostJournal, ReverseJournal, ClosePeriod) are HELD stubs (migrations 084-093 raise 55000 HELD): B5-4 cannot be BUILT before B04 W4 and E1 lift them."
+   "note": "At the base commit 5f1ecee the B04 writers this card needs (ManageCashShift, RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, PostJournal, ReverseJournal, ClosePeriod) are HELD stubs (migrations 084-093 raise 55000 HELD): B5-4 cannot be BUILT before B04 W4 and E1 lift them. Since then ManageCashShift (C10-PURCHASE) and RecordCashTender (L2-sale) are lifted, and B5-3 closes FE-013 and FE-014; the others are still HELD. A customer's money that no bill takes stays as an advance in the customer's name (189 to 192, suites tests/b05-customer-advance-postgres.mjs and tests/b05-customer-advance-reads-postgres.mjs): RecordCashTender takes it, AllocateOpenItem uses it for a bill at the same shop, and RecordVerifiedRefund gives the rest back after another person approved it. A choice of the business, default yes."
   }
  ],
  "exit_gate": {
@@ -446,7 +702,7 @@
    },
    {
     "clause": "WIP and loss",
-    "served_by": ["B5-2", "B5-3"]
+    "served_by": ["B5-2", "B5-6"]
    },
    {
     "clause": "recall",
@@ -457,14 +713,14 @@
    },
    {
     "clause": "refund",
-    "served_by": [],
+    "served_by": ["B5-7", "B5-8"],
     "needs_control": [
-     {"code": "CARD_PLAN_GAP", "text": "Refund needs AcceptReturn / AuthorizeRemedy (com.return_case, com.customer_remedy; B04 AuthorizeRefund via FE-012/FE-132); no H-21.4 card owns them."}
+     {"code": "CARD_PLAN_GAP", "text": "B5-7 gives back a whole counter sale and B5-8 a part of one. Money without goods coming back needs AuthorizeRemedy (com.customer_remedy; B04 AuthorizeRefund via FE-012); no H-21.4 card owns it."}
     ]
    },
    {
     "clause": "duplicate protection",
-    "served_by": ["B5-1", "B5-2", "B5-3", "B5-4"]
+    "served_by": ["B5-1", "B5-2", "B5-5", "B5-3", "B5-7", "B5-8", "B5-6", "B5-4"]
    },
    {
     "clause": "digital entitlement separate from platform",
@@ -480,7 +736,7 @@
   {"contract": "PublishQuote@0.22r-source-and-consumption-design-candidate", "state": "HELD"}
  ],
  "not_in_b5_cards": {
-  "actions": {"AcceptReturn": "Customer return and refund (refund exit-gate clause; pairs with B04 AuthorizeRefund via FE-012/FE-132): no B5 card in H-21.4; recorded as an exit-gate gap.", "AdvanceOpportunity": "CRM pipeline (pack B38): not part of the order-to-close slice; later B05 work.", "AmendCustomerSubscription": "Subscriptions and digital entitlement (pack PT1): the separate digital-entitlement clause, no B5 card; recorded as an exit-gate gap.", "ApprovePrice": "Price approval (WF-PRICE, pack B32): not in H-21.4 cards; B5-3 records the price source as needs-control PRICE_SOURCE_UNPINNED.", "AuthorizeRemedy": "Customer remedy (refund exit-gate clause, FE-012): no B5 card; recorded as an exit-gate gap.", "BuildAudience": "Marketing audience (pack B38): later B05 work.", "CompleteTrial": "Production trial needs sim.scenario (FE-142, B07): cannot be built before B07.", "DispatchKitchenTicket": "Kitchen ticket routing (restaurant pack PR3): not part of the bakery counter slice; later restaurant card.", "EscalateSupportCase": "Support (pack PT2/B39): later B05 work.", "GrantCustomerEntitlement": "Digital entitlement (pack PT1): the separate digital-entitlement clause, no B5 card; recorded as an exit-gate gap.", "ManageTableSession": "Table service (restaurant pack PR2): the Master ties no table session to com.customer_order; later restaurant card.", "MergeGuestChecks": "Guest check merge (restaurant pack PR2); tender links into guest checks (FE-133, FE-011) wait for that card.", "OpenSupportCase": "Held contract OpenSupportCase@0.22r-source-and-consumption-design-candidate: stays HELD.", "PartitionGuestCheck": "Guest check split (restaurant pack PR2); tender links into guest checks (FE-133, FE-011) wait for that card.", "PublishBenefit": "Loyalty benefit (pack B33): later B05 work.", "PublishChannelPage": "Online channel page (pack PE1): later B05 work.", "PublishQuote": "Held contract PublishQuote@0.22r-source-and-consumption-design-candidate: stays HELD.", "RecordConsent": "Consent record (CRM/HR, FE-032/033/081): later B05 work.", "RecordDealerRebate": "Dealer rebate needs agr.agreement_version (FE-030, B07): cannot be built before B07.", "RecordDelivery": "Delivery and custody (packs PB6/PE2; recall target FE-010): no B5 card; customer-side recall recorded as an exit-gate gap.", "RecordDowntime": "Manufacturing downtime (pack PM2): not part of the bakery slice; later manufacturing work.", "RecordLead": "CRM lead (pack B38): later B05 work.", "RecordOperationProgress": "Manufacturing operation progress (pack PM2): later manufacturing work.", "RecordSubcontractIssue": "Subcontracting needs agr.agreement_version (FE-031, B07) (pack PM3): cannot be built before B07.", "RecordSubcontractReceipt": "Subcontracting (pack PM3): follows RecordSubcontractIssue; later manufacturing work.", "RenewCustomerContract": "Customer contract renewal (pack PT1): digital-entitlement clause, no B5 card.", "RevokeCustomerEntitlement": "Digital entitlement revocation (pack PT1): digital-entitlement clause, no B5 card.", "RollbackChannelPage": "Online channel page rollback (pack PE1): later B05 work.", "ScheduleOperation": "Manufacturing scheduling and routing (pack PM1): later manufacturing work.", "TransitionKitchenTicketLine": "Kitchen ticket line state (restaurant pack PR3): later restaurant card."},
-  "tables": {"com.audience_version": "BuildAudience (marketing): later B05 work.", "com.benefit": "PublishBenefit (loyalty): later B05 work.", "com.campaign": "Marketing campaign (dispatched by B08 DispatchCampaign): later work.", "com.channel_page": "PublishChannelPage / RollbackChannelPage (pack PE1): later B05 work.", "com.check_allocation_slice": "PartitionGuestCheck (restaurant pack PR2): tender slice of a guest check (FE-011); later restaurant card.", "com.check_partition": "PartitionGuestCheck (restaurant pack PR2): later restaurant card.", "com.consent_record": "RecordConsent (CRM/HR): later B05 work.", "com.customer_entitlement": "GrantCustomerEntitlement (digital entitlement): exit-gate gap, no B5 card.", "com.customer_remedy": "AuthorizeRemedy (refund): exit-gate gap, no B5 card.", "com.customer_subscription": "AmendCustomerSubscription (needs agr.agreement_version, FE-029, B07): later work.", "com.dealer_rebate": "RecordDealerRebate (needs agr.agreement_version, FE-030, B07): later work.", "com.delivery_custody_link": "RecordDelivery (delivery custody): no B5 card; customer-side recall gap.", "com.delivery_line": "RecordDelivery (recall target FE-010): no B5 card; customer-side recall gap.", "com.guest_check": "Guest check (restaurant pack PR2; tender target FE-133): later restaurant card.", "com.guest_check_line": "Guest check lines (restaurant pack PR2): later restaurant card.", "com.guest_check_merge": "MergeGuestChecks (restaurant pack PR2): later restaurant card.", "com.guest_check_merge_source": "MergeGuestChecks (restaurant pack PR2): later restaurant card.", "com.kitchen_ticket": "DispatchKitchenTicket (restaurant pack PR3): later restaurant card.", "com.kitchen_ticket_assignment": "DispatchKitchenTicket (restaurant pack PR3): later restaurant card.", "com.kitchen_ticket_line_event": "TransitionKitchenTicketLine (restaurant pack PR3): later restaurant card.", "com.lead": "RecordLead (CRM): later B05 work.", "com.opportunity": "AdvanceOpportunity (CRM): later B05 work.", "com.price_rule": "ApprovePrice (WF-PRICE): not in a B5 card; see B5-3 needs-control PRICE_SOURCE_UNPINNED.", "com.quote": "PublishQuote is a held contract: stays HELD.", "com.quote_conversion": "Quote to order conversion follows the held PublishQuote: stays HELD with it.", "com.quote_line": "PublishQuote is a held contract: stays HELD.", "com.quote_line_menu_snapshot": "PublishQuote is a held contract: stays HELD.", "com.restaurant_table": "ManageTableSession (restaurant pack PR2): later restaurant card.", "com.return_case": "AcceptReturn (refund, FE-132): exit-gate gap, no B5 card.", "com.return_line": "AcceptReturn (refund): exit-gate gap, no B5 card.", "com.return_line_custody_link": "AcceptReturn custody (FE-131 recall disposition): exit-gate gap, no B5 card.", "com.serial_customer_return_link": "AcceptReturn of serial goods: exit-gate gap, no B5 card.", "com.serial_delivery_link": "RecordDelivery of serial goods (FE-082): no B5 card.", "com.shipment_promise": "RecordDelivery promise (online channel): no B5 card.", "com.support_case": "OpenSupportCase is a held contract: stays HELD.", "com.support_warranty_binding": "Support warranty binding follows the held OpenSupportCase: stays HELD with it.", "com.table_session": "ManageTableSession (restaurant pack PR2): later restaurant card.", "mfg.downtime_record": "RecordDowntime (pack PM2): later manufacturing work.", "mfg.operation_progress": "RecordOperationProgress (pack PM2): later manufacturing work.", "mfg.operation_schedule": "ScheduleOperation (pack PM1): later manufacturing work.", "mfg.production_resource": "Production resource for scheduling (pack PM1): later manufacturing work.", "mfg.routing_operation": "Routing (pack PM1); see B5-1 needs-control ROUTING_REF_UNPINNED.", "mfg.subcontract_issue": "RecordSubcontractIssue (needs agr.agreement_version, FE-031, B07): later work.", "mfg.subcontract_receipt": "RecordSubcontractReceipt (pack PM3): later manufacturing work.", "mfg.trial": "CompleteTrial (needs sim.scenario, FE-142, B07): cannot be built before B07."}
+  "actions": {"AdvanceOpportunity": "CRM pipeline (pack B38): not part of the order-to-close slice; later B05 work.", "AmendCustomerSubscription": "Subscriptions and digital entitlement (pack PT1): the separate digital-entitlement clause, no B5 card; recorded as an exit-gate gap.", "AuthorizeRemedy": "Customer remedy (refund exit-gate clause, FE-012): no B5 card; recorded as an exit-gate gap.", "BuildAudience": "Marketing audience (pack B38): later B05 work.", "CompleteTrial": "Production trial needs sim.scenario (FE-142, B07): cannot be built before B07.", "DispatchKitchenTicket": "Kitchen ticket routing (restaurant pack PR3): not part of the bakery counter slice; later restaurant card.", "EscalateSupportCase": "Support (pack PT2/B39): later B05 work.", "GrantCustomerEntitlement": "Digital entitlement (pack PT1): the separate digital-entitlement clause, no B5 card; recorded as an exit-gate gap.", "ManageTableSession": "Table service (restaurant pack PR2): the Master ties no table session to com.customer_order; later restaurant card.", "MergeGuestChecks": "Guest check merge (restaurant pack PR2); tender links into guest checks (FE-133, FE-011) wait for that card.", "OpenSupportCase": "Held contract OpenSupportCase@0.22r-source-and-consumption-design-candidate: stays HELD.", "PartitionGuestCheck": "Guest check split (restaurant pack PR2); tender links into guest checks (FE-133, FE-011) wait for that card.", "PublishBenefit": "Loyalty benefit (pack B33): later B05 work.", "PublishChannelPage": "Online channel page (pack PE1): later B05 work.", "PublishQuote": "Held contract PublishQuote@0.22r-source-and-consumption-design-candidate: stays HELD.", "RecordConsent": "Consent record (CRM/HR, FE-032/033/081): later B05 work.", "RecordDealerRebate": "Dealer rebate needs agr.agreement_version (FE-030, B07): cannot be built before B07.", "RecordDelivery": "Delivery and custody (packs PB6/PE2; recall target FE-010): no B5 card; customer-side recall recorded as an exit-gate gap.", "RecordDowntime": "Manufacturing downtime (pack PM2): not part of the bakery slice; later manufacturing work.", "RecordLead": "CRM lead (pack B38): later B05 work.", "RecordOperationProgress": "Manufacturing operation progress (pack PM2): later manufacturing work.", "RecordSubcontractIssue": "Subcontracting needs agr.agreement_version (FE-031, B07) (pack PM3): cannot be built before B07.", "RecordSubcontractReceipt": "Subcontracting (pack PM3): follows RecordSubcontractIssue; later manufacturing work.", "RenewCustomerContract": "Customer contract renewal (pack PT1): digital-entitlement clause, no B5 card.", "RevokeCustomerEntitlement": "Digital entitlement revocation (pack PT1): digital-entitlement clause, no B5 card.", "RollbackChannelPage": "Online channel page rollback (pack PE1): later B05 work.", "ScheduleOperation": "Manufacturing scheduling and routing (pack PM1): later manufacturing work.", "TransitionKitchenTicketLine": "Kitchen ticket line state (restaurant pack PR3): later restaurant card."},
+  "tables": {"com.audience_version": "BuildAudience (marketing): later B05 work.", "com.benefit": "PublishBenefit (loyalty): later B05 work.", "com.campaign": "Marketing campaign (dispatched by B08 DispatchCampaign): later work.", "com.channel_page": "PublishChannelPage / RollbackChannelPage (pack PE1): later B05 work.", "com.check_allocation_slice": "PartitionGuestCheck (restaurant pack PR2): tender slice of a guest check (FE-011); later restaurant card.", "com.check_partition": "PartitionGuestCheck (restaurant pack PR2): later restaurant card.", "com.consent_record": "RecordConsent (CRM/HR): later B05 work.", "com.customer_entitlement": "GrantCustomerEntitlement (digital entitlement): exit-gate gap, no B5 card.", "com.customer_remedy": "AuthorizeRemedy (refund): exit-gate gap, no B5 card.", "com.customer_subscription": "AmendCustomerSubscription (needs agr.agreement_version, FE-029, B07): later work.", "com.dealer_rebate": "RecordDealerRebate (needs agr.agreement_version, FE-030, B07): later work.", "com.delivery_custody_link": "RecordDelivery (delivery custody): no B5 card; customer-side recall gap.", "com.delivery_line": "RecordDelivery (recall target FE-010): no B5 card; customer-side recall gap.", "com.guest_check": "Guest check (restaurant pack PR2; tender target FE-133): later restaurant card.", "com.guest_check_line": "Guest check lines (restaurant pack PR2): later restaurant card.", "com.guest_check_merge": "MergeGuestChecks (restaurant pack PR2): later restaurant card.", "com.guest_check_merge_source": "MergeGuestChecks (restaurant pack PR2): later restaurant card.", "com.kitchen_ticket": "DispatchKitchenTicket (restaurant pack PR3): later restaurant card.", "com.kitchen_ticket_assignment": "DispatchKitchenTicket (restaurant pack PR3): later restaurant card.", "com.kitchen_ticket_line_event": "TransitionKitchenTicketLine (restaurant pack PR3): later restaurant card.", "com.lead": "RecordLead (CRM): later B05 work.", "com.opportunity": "AdvanceOpportunity (CRM): later B05 work.", "com.quote": "PublishQuote is a held contract: stays HELD.", "com.quote_conversion": "Quote to order conversion follows the held PublishQuote: stays HELD with it.", "com.quote_line": "PublishQuote is a held contract: stays HELD.", "com.quote_line_menu_snapshot": "PublishQuote is a held contract: stays HELD.", "com.restaurant_table": "ManageTableSession (restaurant pack PR2): later restaurant card.", "com.return_line_custody_link": "AcceptReturn custody (FE-131 recall disposition): which lot a returned piece came from is taken from the sale (B5-8); a named custody link comes with recall.", "com.serial_customer_return_link": "AcceptReturn of serial goods: exit-gate gap, no B5 card.", "com.serial_delivery_link": "RecordDelivery of serial goods (FE-082): no B5 card.", "com.shipment_promise": "RecordDelivery promise (online channel): no B5 card.", "com.support_case": "OpenSupportCase is a held contract: stays HELD.", "com.support_warranty_binding": "Support warranty binding follows the held OpenSupportCase: stays HELD with it.", "com.table_session": "ManageTableSession (restaurant pack PR2): later restaurant card.", "mfg.downtime_record": "RecordDowntime (pack PM2): later manufacturing work.", "mfg.operation_progress": "RecordOperationProgress (pack PM2): later manufacturing work.", "mfg.operation_schedule": "ScheduleOperation (pack PM1): later manufacturing work.", "mfg.production_resource": "Production resource for scheduling (pack PM1): later manufacturing work.", "mfg.routing_operation": "Routing (pack PM1); see B5-1 needs-control ROUTING_REF_UNPINNED.", "mfg.subcontract_issue": "RecordSubcontractIssue (needs agr.agreement_version, FE-031, B07): later work.", "mfg.subcontract_receipt": "RecordSubcontractReceipt (pack PM3): later manufacturing work.", "mfg.trial": "CompleteTrial (needs sim.scenario, FE-142, B07): cannot be built before B07."}
  }
 }

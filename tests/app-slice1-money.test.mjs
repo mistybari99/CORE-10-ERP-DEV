@@ -59,7 +59,7 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r'''async()=>{
+SCRIPT=r'''async(before)=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,ES,B,S,S2,SUP,KG]=[1,2,3,4,5,6,7,8].map(u), id=x=>'a'+String(x).repeat(7)+'-0000-4000-8000-000000000000';
@@ -113,6 +113,7 @@ SCRIPT=r'''async()=>{
     b04_allocate_open_item:(input,scope)=>scope!==ES?no(403,'forbidden'):world.approved&&same(input,world.ask.use)?(world.used=true,world.ask=null,ok({result_id:REQ})):no(409,'not_approved','APPROVAL_INVALID'),
     supplier_bills:input=>list(input,[]),supplier_payables:input=>list(input,[]),
     supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'100.25',kind:'ADVANCE_USED',paid_at:at,bank_reference:'TXN-1',bill_number:'INV-2'}])};
+  if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }      // what a reload keeps, before the page asks for anything
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
@@ -153,8 +154,7 @@ with sync_playwright() as p:
     def reopen():
         world,done=page.evaluate('[world,sent]')
         page.reload()
-        page.evaluate(SCRIPT)
-        page.evaluate('([w,s])=>{ Object.assign(world,w); sent.push(...s); }',[world,done])
+        page.evaluate(SCRIPT,[world,done])
     def look(name):
         for lang in ('EN','ENG_BNG','BN'):
             page.evaluate('l=>front.setProfile(l)',lang)
