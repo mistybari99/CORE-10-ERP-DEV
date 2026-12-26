@@ -43,7 +43,7 @@ const B04_HELD=[
   'b04_trace_lot_genealogy','b04_validate_material_compatibility','b04_approve_supplier_qualification',
   'b04_certify_grower_delivery','b04_close_purchase_order','b04_publish_rfq',
   'b04_record_supplier_quote','b04_record_trade_document','b04_register_trade_shipment','b04_resolve_advance','b04_return_supplier_goods',
-  'b04_record_purchase_request','b04_register_non_invoice_supplier_credit_basis','b04_record_cash_handover',
+  'b04_record_purchase_request','b04_register_non_invoice_supplier_credit_basis',
   'b04_record_verified_capture','b04_resolve_diversion','b04_authorize_refund',
   'b04_import_bank_statement','b04_match_settlement','b04_record_payroll_payment','b04_reverse_payroll_payment',
   'b04_split_tender','b04_match_bank_statement','b04_allocate_cost','b04_allocate_landed_cost','b04_execute_period_allocation_slot',
@@ -160,7 +160,7 @@ try{
     const ops=Object.entries(CONSOLE_OPS).filter(([k,s])=>k.startsWith('b04_')&&s.outcome==='HELD');o.count=ops.length;
     ok(JSON.stringify(ops.map(([k])=>k))===JSON.stringify(B04_HELD),'the named list is exactly the route\'s held B04 commands');
     const bad=[];for(const [op,s] of ops){const x={};if(!await held('owner',op,s.reason,x))bad.push(op);}o.bad=bad;
-    ok(ops.length===59&&bad.length===0,'every other B04 command is held with its key, nothing written');
+    ok(ops.length===58&&bad.length===0,'every other B04 command is held with its key, nothing written');
     const c=await census();const v=await cmd('viewer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.x',approved_amount:'1',valid_until:iso(Date.now()+DAY)});
     o.viewer=v.body;ok(v.body.code==='not_authorized'&&empty(delta(c,await census())),'no action: refused, nothing written');
   });

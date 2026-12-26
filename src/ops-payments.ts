@@ -17,11 +17,11 @@ export const paysOneThing=(i:Record<string,unknown>)=>(i.site_id===undefined)===
 // 167: a shop's running cost. Which of the last six fields belong to it follows from paid_from; the server refuses the others by name.
 const expense={site_id:'uuid',expense_account_id:'uuid',amount:'decimal',currency:'key',actual_at:'expiry',paid_from:['CASH','BANK','PAYABLE','OWNER'],description:'text',party_id:'uuid?',
   custodian_id:'uuid?',bank_account_id:'uuid?',external_ref:'key?',bank_evidence_id:'uuid?',due_date:'date?'} as const;
+// C-052 (152, K-155): cash from one holder to another at one shop. A holder is a person with a running drawer there, or a safe; the server refuses the rest.
+const handover={from_custodian_id:'uuid',to_custodian_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant'} as const;
 const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'} as const;
 
 export const PAYMENTS_OPS = {
-  // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
-  b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
   // B40, S12 (178): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe.
   // advance_amount (190): what is left over and stays in the customer's name, said exactly; a pure advance names the customer and no bill.
   b04_record_cash_tender:{...C('RecordCashTender',{cash_shift_id:'uuid',order_id:'uuid?',party_id:'uuid?',amount:'decimal',currency:'key',actual_at:'instant?',evidence_id:'uuid?',advance_amount:'decimal?'}),
@@ -63,6 +63,10 @@ export const PAYMENTS_OPS = {
   open_cash_sheet:{...C('OpenEvidenceIntent',{...drawerStep,expires_at:'instant'}),requiresReads:['cash_drawers']},
   register_cash_sheet:{...C('RegisterCashCountEvidence',{...drawerStep,intent_id:'uuid',captured_at:'instant'}),requiresReads:['cash_drawers']},
   b04_manage_cash_shift:{...C('ManageCashShift',{...drawerStep,sheet_id:'uuid'}),requiresReads:['cash_drawers']},
+  // S13 (152, 200): cash handed over. Its paper is a count sheet too, opened and registered with the same facts; one of the two holders records it.
+  open_handover_sheet:{...C('OpenEvidenceIntent',{...handover,expires_at:'instant'}),requiresReads:['cash_drawers']},
+  register_handover_sheet:{...C('RegisterCashCountEvidence',{...handover,intent_id:'uuid',captured_at:'instant'}),requiresReads:['cash_drawers']},
+  b04_record_cash_handover:{...C('RecordCashHandover',{...handover,sheet_id:'uuid'}),requiresReads:['cash_drawers']},
   // UI-B04-S9 (075): every command HELD by its writer; the key is the writer's own hold key
   b04_authorize_refund:H('AuthorizeRefund','FORWARD_LINK_HELD'),
   b04_import_bank_statement:H('ImportBankStatement','EVIDENCE_PRODUCER_HELD'),

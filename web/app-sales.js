@@ -16,7 +16,8 @@ const REFUSALS={
   unpaid:'sale_unpaid_before_next',
   drawer:'sale_shift_not_open cash_tender_shift_state cash_refund_shift_state cash_shift_state cash_shift_none',
   other:'cash_tender_not_your_drawer cash_refund_not_your_drawer cash_shift_not_your_drawer CASH_TENDER_OTHER_SITE_HELD CASH_REFUND_OTHER_SITE_HELD',
-  till:'cash_refund_not_enough_cash',
+  till:'cash_refund_not_enough_cash cash_shift_not_enough_cash',
+  hand:'cash_handover_party_not_here cash_handover_party_unknown cash_handover_not_a_party CASH_HANDOVER_WITHOUT_SHIFT_HELD CASH_HANDOVER_BETWEEN_SITES_HELD CASH_HANDOVER_SEVERAL_SHIFTS_HELD cash_shift_currency_mismatch',
   more:'CUSTOMER_ADVANCE_HELD CUSTOMER_ADVANCE_OFF cash_tender_nothing_owed',
   owes:'cash_tender_bills_owed',
   named:'cash_tender_advance_without_name cash_tender_not_a_customer',
@@ -511,6 +512,33 @@ export function salesPage(ctx) {
     state.last=d?.cash_shift_id;
     go('open_cash_sheet',{...said,expires_at:clock(3600000)},state.scope);
   };
+  // Cash goes from one holder to another at the same shop: between this person's running drawer and a safe, or into another running drawer. What
+  // somebody else gives is recorded by the one who gives it.
+  const handOps=['open_handover_sheet','register_handover_sheet','b04_record_cash_handover'];
+  const safeName=x=>t('ap.key.SAFE')+' '+code(x);
+  const handSides=(book,mine)=>[
+    ...(book.safes ?? []).map(x=>({key:'to/'+x.id,to:x.id,text:t('ap.sale.handTo',{name:safeName(x.location_code)})})),
+    ...book.drawers.filter(d=>!d.mine && d.state==='OPEN' && d.currency===mine.currency).map(d=>({key:'to/'+d.custodian_id,to:d.custodian_id,text:t('ap.sale.handTo',{name:tillName(d)})})),
+    ...(book.safes ?? []).map(x=>({key:'from/'+x.id,from:x.id,text:t('ap.sale.handFrom',{name:safeName(x.location_code)})}))];
+  function handForm(book,mine) {
+    if (!handOps.every(on)) return [];
+    const sides=handSides(book,mine);
+    if (!draft.hand) return [button('ap.sale.hand',()=>{ draft.hand={}; state.done=null; draw(); })];
+    const back=button('ap.back',()=>{ delete draft.hand; draw(); });
+    if (!sides.length) return [el('p',{className:'ap-note',text:t('ap.sale.handNone')}),back];
+    const hand=draft.hand, side=sides.find(x=>x.key===hand.side);
+    return [field('hand',t('ap.sale.handWho'),select('hand',sides.map(x=>[x.key,x.text]),side?.key,key=>{ hand.side=key; })),
+      field('handed',t('ap.sale.handAmount')+' · '+mine.currency,numeric('handed',hand.amount,value=>{ hand.amount=value; }),t('ap.sale.handCheck')),
+      submit(t('ap.sale.do.HAND'),()=>{
+        if (!sides.some(x=>x.key===hand.side)) return say('ap.sale.handWhoRule');
+        if (!validMoney(hand.amount)) return say('ap.sale.amountRule');
+        hand.sure=true;
+        draw();
+      }),back];
+  }
+  const handed=d=>d.handovers?.length ? el('details',{},el('summary',{text:t('ap.sale.handed',{n:num(d.handovers.length)})}),el('ul',{className:'ap-rows'},d.handovers.map(h=>el('li',{className:'ap-report-row'},
+    el('div',{},el('strong',{text:t(h.out?'ap.sale.handTo':'ap.sale.handFrom',{name:h.safe ? safeName(h.safe) : t(h.drawer_mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')+' · '+stamp(h.drawer_opened_at)})}),
+      el('small',{className:'ap-card-note',text:stamp(h.at)})),el('strong',{text:(h.out?'−':'+')+money(h.amount,h.currency)}))))) : null;
   const drawer={
     load:()=>shopRead('cash_drawers'),
     view() {
@@ -526,6 +554,16 @@ export function salesPage(ctx) {
         return wrap(el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.sure.'+action)}),amount==null ? el('p',{text:t('ap.sale.holdWhy')}) : el('p',{className:'ap-desk-total ap-kpi-n',text:money(amount,d?.currency ?? book.currency)})),
           submit(t('ap.sale.do.'+action),()=>{ delete draft.sure; act(d,action,amount); }),button(amount==null?'ap.back':'ap.sale.countAgain',()=>{ delete draft.sure; draw(); }));
       }
+      // Both sides were looked at once more before the money changes hands. Whoever closed the other drawer meanwhile takes the question away.
+      const side=draft.hand?.sure && mine?.state==='OPEN' && handSides(book,mine).find(x=>x.key===draft.hand.side);
+      if (side) return wrap(el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.sure.HAND')}),el('p',{text:side.text}),el('p',{className:'ap-desk-total ap-kpi-n',text:money(draft.hand.amount,mine.currency)}),
+          el('p',{className:'ap-card-note',text:t('ap.sale.handCheck')})),
+        submit(t('ap.sale.do.HAND'),()=>{
+          delete draft.hand.sure;
+          draft.facts={from_custodian_id:side.from ?? mine.custodian_id,to_custodian_id:side.to ?? mine.custodian_id,amount:draft.hand.amount,currency:mine.currency,actual_at:clock()};
+          go('open_handover_sheet',{...draft.facts,expires_at:clock(3600000)},state.scope);
+        }),button('ap.back',()=>{ delete draft.hand.sure; draw(); }));
+      if (draft.hand) delete draft.hand.sure;
       const count=(d,action)=>[field('count',t('ap.sale.count.'+action)+' · '+(d?.currency ?? book.currency),numeric('count',draft.count,value=>{ draft.count=value; }),t('ap.sale.countHint.'+action)),
         submit(t('ap.sale.do.'+action),()=>validMoney(draft.count,true) ? (draft.sure={id:d?.cash_shift_id,action,amount:draft.count},state.done=null,draw()) : say('ap.sale.countRule'))];
       const holdButton=d=>button('ap.sale.do.HOLD',()=>{ draft.sure={id:d.cash_shift_id,action:'HOLD'}; state.done=null; draw(); });
@@ -533,13 +571,13 @@ export function salesPage(ctx) {
         el('span',{className:'ap-chip',text:t('ap.sale.till.'+d.state)}),facts([['ap.sale.openedAt',stamp(d.opened_at)+' · '+t('ap.dhaka')]]),
         d.unpaid_sales ? el('p',{className:'ap-note',text:t('ap.sale.unpaidFirst',{n:num(d.unpaid_sales)})}) : null,
         d.state==='HELD' ? [el('p',{text:t('ap.sale.held.'+d.held_for)}),counted(d),can && d.can_release ? submit(t('ap.sale.do.RELEASE'),()=>act(d,'RELEASE')) : el('p',{className:'ap-card-note',text:t('ap.sale.otherReleases')})]
-          : !can ? null : draft.closing===d.cash_shift_id || d.mine ? [...count(d,'CLOSE'),holdButton(d)]
-          : [button('ap.sale.do.CLOSE',()=>{ draft.closing=d.cash_shift_id; delete draft.count; draw(); }),holdButton(d)]);
+          : !can ? null : draft.closing===d.cash_shift_id || d.mine ? (d.mine && draft.hand ? handForm(book,d) : [...count(d,'CLOSE'),...(d.mine ? handForm(book,d) : []),holdButton(d)])
+          : [button('ap.sale.do.CLOSE',()=>{ draft.closing=d.cash_shift_id; delete draft.count; draw(); }),holdButton(d)],handed(d));
       return wrap(siteField(),state.done ? good('ap.sale.did.'+state.done,{},state.done==='CLOSE' && past.some(d=>d.cash_shift_id===state.last) ? counted(past.find(d=>d.cash_shift_id===state.last)) : null) : null,again(),lacking(book.missing),
         !mine && can && !book.missing.length && !draft.closing ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.openMine')}),...count(null,'OPEN')) : null,
         !can ? el('p',{className:'ap-note',text:t('ap.denied')}) : null,live.map(card),
         past.length ? el('details',{},el('summary',{text:t('ap.sale.closed',{n:num(past.length)})}),el('ul',{className:'ap-rows'},past.map(d=>el('li',{className:'ap-report-row'},
-          el('div',{},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),el('small',{className:'ap-card-note',text:stamp(d.closed_at)})),counted(d))))) : null);
+          el('div',{},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),el('small',{className:'ap-card-note',text:stamp(d.closed_at)})),counted(d),handed(d))))) : null);
     }};
 
   // ------------------------------------------------------------------ B31: one sale
@@ -691,7 +729,10 @@ export function salesPage(ctx) {
     async set_sales_settings() { delete draft.want; state.done=true; await setupRead(); },
     async open_cash_sheet(receipt,input,scope) { await step('register_cash_sheet',{...draft.facts,intent_id:receipt.intent_id,captured_at:clock()},scope); },
     async register_cash_sheet(receipt,input,scope) { await step('b04_manage_cash_shift',{...draft.facts,sheet_id:receipt.artifact_id},scope); },
-    async b04_manage_cash_shift(receipt,input) { for (const k of ['facts','count','closing']) delete draft[k]; state.done=input.action; await drawer.load(); }
+    async b04_manage_cash_shift(receipt,input) { for (const k of ['facts','count','closing']) delete draft[k]; state.done=input.action; await drawer.load(); },
+    async open_handover_sheet(receipt,input,scope) { await step('register_handover_sheet',{...draft.facts,intent_id:receipt.intent_id,captured_at:clock()},scope); },
+    async register_handover_sheet(receipt,input,scope) { await step('b04_record_cash_handover',{...draft.facts,sheet_id:receipt.artifact_id},scope); },
+    async b04_record_cash_handover() { delete draft.facts; delete draft.hand; state.done='HAND'; await drawer.load(); }
   };
   const PAGES={counter,money:moneyPage,prices,choices,drawer,voucher};
 
