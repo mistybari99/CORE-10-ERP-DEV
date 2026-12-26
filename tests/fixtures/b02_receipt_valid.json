@@ -1865,7 +1865,12 @@
    "243_ui_movement_reasons.sql",
    "244_ui_home_of_a_day.sql",
    "245_ui_market_lots.sql",
-   "246_ui_expense_moved.sql"
+   "246_ui_expense_moved.sql",
+   "247_ui_transformations.sql",
+   "248_b04_pay_reverse_allocation.sql",
+   "249_ui_payment_off_a_bill.sql",
+   "250_ui_home_takes_cash.sql",
+   "251_b05_shop_day_on_the_way.sql"
   ],
   "violations": [],
   "changed": {
@@ -2604,6 +2609,28 @@
     "api._ui_take_back(p_tenant uuid, p_expense uuid)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)"
+   ],
+   "247_ui_transformations.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "248_b04_pay_reverse_allocation.sql": [
+    "api.reverse_tender_allocation(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "249_ui_payment_off_a_bill.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "250_ui_home_takes_cash.sql": [
+    "api._ui_day_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_shops uuid[], p_open jsonb, p_goods boolean)",
+    "api._ui_step(p_tenant uuid, p_me uuid, p_owner boolean, p_no integer, p_draft jsonb)"
+   ],
+   "251_b05_shop_day_on_the_way.sql": [
+    "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)"
    ]
   }
  },
@@ -4837,8 +4864,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 222,
-   "screens": 48,
+   "ops": 228,
+   "screens": 49,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -11979,6 +12006,31 @@
    "CD-11": "PASS",
    "CD-12": "PASS",
    "CD-13": "NOT_RUN"
+  },
+  "b04_pra_postgres": "pass",
+  "b04_pra_not_run": {
+   "PRA-12": [
+    "a control ruling on correcting a payment itself",
+    "PAYMENT_PARTIAL_REVERSAL_HELD",
+    "ADVANCE_USE_REVERSAL_HELD",
+    "C-262 RecordVerifiedRefund (B05)",
+    "C10-CONNECT and lane L3",
+    "Operational Activation"
+   ]
+  },
+  "b04_pra_cases": {
+   "PRA-01": "PASS",
+   "PRA-02": "PASS",
+   "PRA-03": "PASS",
+   "PRA-04": "PASS",
+   "PRA-05": "PASS",
+   "PRA-06": "PASS",
+   "PRA-07": "PASS",
+   "PRA-08": "PASS",
+   "PRA-09": "PASS",
+   "PRA-10": "PASS",
+   "PRA-11": "PASS",
+   "PRA-12": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
@@ -12366,7 +12418,8 @@
    "SD-07": "PASS",
    "SD-08": "PASS",
    "SD-09": "PASS",
-   "SD-10": "PASS"
+   "SD-10": "PASS",
+   "SD-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
