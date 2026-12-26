@@ -4043,7 +4043,8 @@
         "202": "B05-2-TRANSFORM",
         "203": "B05-2-UNDO",
         "204": "B04-ENG-ACCOUNT-NAME",
-        "205": "B04-ENG-APPROVER-CURRENT"
+        "205": "B04-ENG-APPROVER-CURRENT",
+        "206": "B04-ENG-BEFORE-COUNT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4491,6 +4492,11 @@
             "from": "B04-E7-LOTS-FEFO",
             "to": "B04-ENG-LOT-DATE",
             "reason": "Center K-171 (1) (2) (ruled 2026-12-25): waste and count differences of an item set aside go through. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-ENG-LOT-DATE",
+            "to": "B04-ENG-BEFORE-COUNT",
+            "reason": "206 (Center K-183 (9)) adds one block to the engine of 194: goods dated up to a settled count of the same stock are refused. Everything 194 decided stays"
           }
         ],
         "api.approve_count_adjustment": {
@@ -5307,6 +5313,9 @@
         ],
         "B04-ENG-APPROVER-CURRENT": [
           "pol.effect_approval_valid"
+        ],
+        "B04-ENG-BEFORE-COUNT": [
+          "api._post_stock_movement"
         ]
       },
       "lane_number_map": {
