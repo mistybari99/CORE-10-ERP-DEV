@@ -4032,7 +4032,8 @@
         "191": "B05-ADVANCE-GIVEN-BACK",
         "192": "UI-R4-ADVANCE",
         "193": "B05-RETURN-SLIP-NUMBER",
-        "194": "B04-ENG-LOT-DATE"
+        "194": "B04-ENG-LOT-DATE",
+        "195": "B04-ENG-SLIP-WITHDRAW"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5198,6 +5199,9 @@
           "api._post_stock_movement",
           "ops.stock_sheet_schema",
           "ops.stock_sheet_violation"
+        ],
+        "B04-ENG-SLIP-WITHDRAW": [
+          "api._direct_purchase_plan"
         ]
       },
       "lane_number_map": {

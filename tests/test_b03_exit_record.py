@@ -914,6 +914,8 @@ M176 = 'migrations/176_b05_com_price_list.sql'
 M180 = 'migrations/180_b05_com_sale_taken_back.sql'
 # Center K-171 (1): the expiry date of a lot corrected (C-319) (K-3 slice B04-ENG-LOT-DATE)
 M194 = 'migrations/194_b04_eng_lot_date.sql'
+# Center K-172 (2): a purchase slip withdrawn (C-320) (K-3 slice B04-ENG-SLIP-WITHDRAW)
+M195 = 'migrations/195_b04_eng_slip_withdraw.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
@@ -931,7 +933,8 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M175: ('B05', ('com.sales_setting', 'com.sales_setting_site')),
                       M176: ('B05', ('com.price_draft', 'com.price_line')),
                       M180: ('B05', ('com.order_cancellation',)),
-                      M194: ('B04', ('inv.lot_expiry_correction',))}
+                      M194: ('B04', ('inv.lot_expiry_correction',)),
+                      M195: ('B04', ('pur.direct_note_withdrawal',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1355,7 +1358,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
         self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['com.order_cancellation', 'com.price_draft', 'com.price_line', 'com.sales_setting', 'com.sales_setting_site', 'fin.account_role_assignment', 'fin.expense_reversal', 'fin.expense_voucher', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'iam.workspace_owner', 'inv.disposition', 'inv.lot_expiry_correction', 'mdm.business_item_profile', 'pay.cash_shift_event', 'pol.default_approval_route', 'pol.effect_subject', 'pol.option_definition', 'pol.option_value', 'pur.invoice_match_resolution', 'pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['com.order_cancellation', 'com.price_draft', 'com.price_line', 'com.sales_setting', 'com.sales_setting_site', 'fin.account_role_assignment', 'fin.expense_reversal', 'fin.expense_voucher', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'iam.workspace_owner', 'inv.disposition', 'inv.lot_expiry_correction', 'mdm.business_item_profile', 'pay.cash_shift_event', 'pol.default_approval_route', 'pol.effect_subject', 'pol.option_definition', 'pol.option_value', 'pur.direct_note_withdrawal', 'pur.invoice_match_resolution', 'pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
@@ -1429,7 +1432,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         # one of the two not listed at all, or the count not moved with the register
         dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
         self.current_rejects(dropped, 'support tables added after the accepted exit')
-        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 22')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 23')
         # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
         self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
                              successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})
