@@ -47,7 +47,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
   cancel_order:'api.cancel_order(text,uuid,jsonb,text)',accept_return:'api.accept_return(text,uuid,jsonb,text)',record_verified_refund:'api.record_verified_refund(text,uuid,jsonb,text)',
-  manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)',
+  manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)',record_cash_handover:'api.record_cash_handover(text,uuid,jsonb,text)',
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
   allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
@@ -96,8 +96,17 @@ const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthet
   sheet_no:i.sheet_no,sheet_kind:i.sheet_kind});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 // S13: the count sheet (152) says the step itself, so its bytes follow from the step and the command finds the same facts in it.
 const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
-const cashSheetOf=(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',
-  request:drawerOf(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const handoverOf=said('from_custodian_id','to_custodian_id','amount','currency','actual_at');
+const cashSheet=(command:string,facts:(i:In)=>Record<string,unknown>)=>(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',
+  label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command,request:facts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const cashSheetOf=cashSheet('ManageCashShift',drawerOf),handoverSheetOf=cashSheet('RecordCashHandover',handoverOf);
+// A cash count sheet, of a drawer's step or of a handover: opened with the digest of its facts, then registered with the same facts.
+const openCashSheet=(sheet:ReturnType<typeof cashSheet>)=>b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:sheet(i).hash,expires_at:i.expires_at})}::jsonb,${k})`));
+const registerCashSheet=(sheet:ReturnType<typeof cashSheet>)=>b04(async({q,s,t,sc,i,k})=>{const {body,hash}=sheet(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Cash count sheet',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);});
 // B31: the slip of a return (187) says the whole return, in the words of the request that follows it, and the number on the customer's paper.
 const slipFacts=said('order_id','reason','return_lines');
 const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
@@ -451,13 +460,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // L2 (159-163): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
     'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','customer_advance_allowed','return_days_limit','sell_from')),
-  open_cash_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
-    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:cashSheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
-  register_cash_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=cashSheetOf(i),tenant=t.toLowerCase();
-    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
-      ${json(q,{scope_id:sc.toLowerCase(),kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
-        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Cash count sheet',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  open_cash_sheet:openCashSheet(cashSheetOf),register_cash_sheet:registerCashSheet(cashSheetOf),
   b04_manage_cash_shift:native('manage_cash_shift',i=>({...drawerOf(i),evidence_id:i.sheet_id})),
+  open_handover_sheet:openCashSheet(handoverSheetOf),register_handover_sheet:registerCashSheet(handoverSheetOf),
+  b04_record_cash_handover:native('record_cash_handover',i=>({...handoverOf(i),evidence_ids:[i.sheet_id]})),
   prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note','replaces_waiting')),
   approve_price:native('approve_price',said('scope_id','price_rule_id','effective_from','proof_id')),
   commit_order:native('commit_order',said('customer_id','price_version_id','cash_shift_id','currency','channel','delivery_method','order_lines')),
@@ -568,6 +574,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],
   b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
   cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
+  open_handover_sheet:['api.open_evidence_intent'],register_handover_sheet:['api.register_evidence_artifact'],b04_record_cash_handover:['api.record_cash_handover'],
   sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
   customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],below_cost:['api.ui_below_cost'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],
   approve_price:['api.approve_price'],commit_order:['api.commit_order'],use_customer_advance:['api.allocate_open_item'],request_advance_refund_approval:['api.request_effect_review','api.record_verified_refund'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
