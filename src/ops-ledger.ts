@@ -1,4 +1,5 @@
 import {R, C, H} from './ops-spec.ts';
+import {leftWithSupplier} from './ops-payments.ts';
 
 // E1 (#169, #345): the PostJournal request lines, checked before any database call. Money stays in decimal strings; each line's base amount is
 // transaction_amount x fx_rate rounded half up to 8 places, the way PostgreSQL numeric round(_,8) rounds a positive product, so the two sides
@@ -85,7 +86,7 @@ export const LEDGER_OPS = {
   b04_reopen_period:H('ReopenPeriod','PERIOD_NOT_CLOSABLE'),
   // UI-B04-S3 (069): every command HELD by its writer; the key is the writer's own hold key
   b04_recognize_receivable:H('RecognizeReceivable','RECOGNITION_BASIS_NOT_ADMITTED'),
-  b04_allocate_open_item:{...C('AllocateOpenItem',{open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'}),requiresReads:['supplier_payment_desk']},
+  b04_allocate_open_item:{...C('AllocateOpenItem',leftWithSupplier),requiresReads:['supplier_payment_desk']},
   // C-263 (248, #511): what a payment paid of a supplier's bill comes off it again, whole, always with another person's approval. No money moves: it waits as money paid ahead
   // for another bill (request_advance_use_approval). paid_bills gives the whole request of each row; a person only writes the reason.
   paid_bills:R({entity_id:'uuid?',supplier_id:'uuid?'}),

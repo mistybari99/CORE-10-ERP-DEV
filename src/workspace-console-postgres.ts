@@ -58,7 +58,8 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',reverse_tender_allocation:'api.reverse_tender_allocation(text,uuid,jsonb,text)',record_operating_expense:'api.record_operating_expense(text,uuid,jsonb,text)',
   reclassify_operating_expense:'api.reclassify_operating_expense(text,uuid,jsonb,text)',
   reverse_operating_expense:'api.reverse_operating_expense(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)',
-  withdraw_purchase_slip:'api.withdraw_purchase_slip(text,uuid,jsonb,text)'};
+  withdraw_purchase_slip:'api.withdraw_purchase_slip(text,uuid,jsonb,text)',return_supplier_goods:'api.return_supplier_goods(text,uuid,jsonb,text)',
+  recognize_supplier_credit_note:'api.recognize_supplier_credit_note(text,uuid,jsonb,text)'};
 const said=(...names:string[])=>(i:In):Record<string,unknown>=>Object.fromEntries(names.filter(n=>i[n]!==undefined).map(n=>[n,i[n]]));
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
@@ -86,10 +87,14 @@ const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCas
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations,...(i.site_id===undefined?{}:{site_id:i.site_id})});
 // what a payment paid of a supplier's bill: the kind is always this one, a customer's order line is HELD in the command
 const offBillOf=(i:In)=>({allocation_id:i.allocation_id,reversal_amount:i.reversal_amount,currency:i.currency,reason:i.reason,evidence_id:i.evidence_id,allocation_kind:'FIN_OPEN_ITEM'});
-const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
+const useOf=(i:In)=>({open_item_id:i.open_item_id,...(i.supplier_credit_id===undefined?{tender_id:i.tender_id}:{supplier_credit_id:i.supplier_credit_id}),amount:i.amount,currency:i.currency});
 // the bank's document of money that came back (211): the same facts, a kind of its own
 const returnOf=(i:In)=>{const body=JSON.stringify({schema:'k185.bank-return-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// C-298: the supplier's credit note says who gave it, its number, the amount and the date; the command repeats them and names the goods and the bill
+const creditPaperOf=(i:In)=>{const body=JSON.stringify({schema:'c298.supplier-credit-note.synthetic.r1',label:'SYNTHETIC credit note of a supplier (NOT OPERATIONAL)',supplier_credit_number:i.supplier_credit_number,
+  supplier_id:String(i.supplier_id).toLowerCase(),amount:i.amount,currency:i.currency,actual_at:i.actual_at});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const creditOf=(i:In)=>({...said('supplier_return_id','original_supplier_document_id','supplier_credit_number','amount','currency','credit_lines','actual_at','evidence_id','other_credit_notes')(i),basis_kind:'INVOICE'});
 const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
 // The delivery note (136) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
@@ -112,6 +117,9 @@ const supplierVoucherOf=(i:In)=>{const body=JSON.stringify({schema:'k212.supplie
 const cashPaymentOf=(i:In)=>({...cashPaidOf(i),evidence_id:i.voucher_id});
 // C-329 (K-213): a whole payment taken back. What does not belong to the case is passed on and refused by its name.
 const paymentBackOf=said('tender_id','case','reason','bank_evidence_id','custodian_id','evidence_id');
+// C-205 (K-220): what of a delivery goes back to the supplier. The approval and the command say it in the same words.
+const sentBackOf=(i:In)=>({receipt_id:i.receipt_id,return_lines:((i.lines??[]) as Record<string,unknown>[]).map(({receipt_line_id,...l})=>({original_line_id:receipt_line_id,...l,disposition:'RETURN_TO_SUPPLIER'})),
+  reason:i.reason,evidence_id:i.sheet_id});
 // The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
 const slipOf=(i:In)=>{const body=JSON.stringify({schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC purchase slip (NOT OPERATIONAL)',
   note_no:i.slip_no,supplier_id:String(i.supplier_id).toLowerCase(),total:i.total});return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -272,6 +280,10 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
   paid_bills:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_paid_bills(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
+  supplier_returns:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_returns(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,
+    ${(i.site_id as string|undefined)??null}::uuid,${(i.receipt_id as string|undefined)??null}::uuid,${(i.after_receipt_id as string|undefined)??null}::uuid) AS r`).r,
+  supplier_credits:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_credits(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,${(i.supplier_id as string|undefined)??null}::uuid,
+    ${(i.supplier_return_id as string|undefined)??null}::uuid,${(i.original_supplier_document_id as string|undefined)??null}::uuid,${i.credit_lines===undefined?null:json(q,i.credit_lines)}::jsonb) AS r`).r,
   payments_back:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_payments_back(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.supplier_id as string|undefined)??null}::uuid,${(i.tender_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_bills:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_bills',
@@ -577,6 +589,14 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // R3 (145 to 149): the supplier's bill, the bank account, the bank's document, the payment and the use of an advance.
   b04_match_supplier_invoice:native('match_supplier_invoice',i=>({po_id:i.po_id,supplier_id:i.supplier_id,invoice_number:i.invoice_number,invoice_date:i.invoice_date,currency:i.currency,
     receipt_ids:i.receipt_ids,invoice_lines:i.invoice_lines})),
+  request_supplier_return_approval:askApproval('ReturnSupplierGoods',sentBackOf),b04_return_supplier_goods:native('return_supplier_goods',sentBackOf),
+  open_supplier_credit_paper:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SUPPLIER_CREDIT',intent_key:k,target_key:'supplier_credit',version_key:'c298-r1',target_digest:creditPaperOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_supplier_credit_paper:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=creditPaperOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'SUPPLIER_CREDIT_NOTE',subject_kind:'SUPPLIER_CREDIT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Credit note of a supplier',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_supplier_credit_approval:askApproval('RecognizeSupplierCreditNote',creditOf),recognize_supplier_credit_note:native('recognize_supplier_credit_note',creditOf),
   b04_resolve_invoice_match:native('resolve_invoice_match',i=>({match_id:i.match_id,decision:i.decision,reason:i.reason,...(i.other_bill_ids===undefined?{}:{other_bill_ids:i.other_bill_ids})})),
   request_bank_account:askRequest('RegisterBankAccount','register_bank_account',bankOf),
   register_bank_account:native('register_bank_account',i=>({...bankOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
@@ -709,6 +729,9 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],
+  supplier_returns:['api.ui_supplier_returns'],request_supplier_return_approval:['api.request_effect_review','api.return_supplier_goods'],b04_return_supplier_goods:['api.return_supplier_goods'],
+  supplier_credits:['api.ui_supplier_credits'],open_supplier_credit_paper:['api.open_evidence_intent'],register_supplier_credit_paper:['api.register_evidence_artifact'],
+  request_supplier_credit_approval:['api.request_effect_review','api.recognize_supplier_credit_note'],recognize_supplier_credit_note:['api.recognize_supplier_credit_note'],
   payments_back:['api.ui_payments_back'],request_payment_back_approval:['api.request_effect_review','api.reverse_supplier_payment'],reverse_supplier_payment:['api.reverse_supplier_payment'],
   paid_bills:['api.ui_paid_bills'],request_payment_off_bill_approval:['api.request_effect_review','api.reverse_tender_allocation'],b04_reverse_tender_allocation:['api.reverse_tender_allocation'],
 });

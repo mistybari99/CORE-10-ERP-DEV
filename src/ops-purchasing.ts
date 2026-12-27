@@ -35,9 +35,26 @@ export function validInvoiceLines(value:unknown,uuid:(v:unknown)=>boolean):boole
       uuid(a.receipt_line_id)&&uuid(a.uom_id)&&amount(a.quantity,QTY)));
 }
 
+// Goods that go back to a supplier (C-205): how much of which line of the delivery and in what condition, each line once. Goods kept by lot also name their lot.
+export function validSupplierReturnLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return Array.isArray(value)&&value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&(!Object.hasOwn(l,'lot_id')||uuid(l.lot_id)))&&
+    objects(value.map(({lot_id:_,...l})=>l),'condition,qty,receipt_line_id,uom_id')&&(value as Record<string,unknown>[]).every(l=>
+    uuid(l.receipt_line_id)&&uuid(l.uom_id)&&amount(l.qty,QTY)&&typeof l.condition==='string'&&['GOOD','DAMAGED','EXPIRED','SPOILED','WRONG_GOODS'].includes(l.condition))&&
+    new Set(value.map(l=>String(l.receipt_line_id).toLowerCase())).size===value.length;
+}
+// C-298: of which line of a return, on which line of which bill, how much. Each pair once.
+export function validCreditLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return objects(value,'original_invoice_line_id,qty,return_line_id')&&(value as Record<string,unknown>[]).every(l=>uuid(l.return_line_id)&&uuid(l.original_invoice_line_id)&&amount(l.qty,QTY))&&
+    new Set((value as Record<string,unknown>[]).map(l=>(String(l.return_line_id)+String(l.original_invoice_line_id)).toLowerCase())).size===(value as unknown[]).length;
+}
+
 const order={entity_id:'uuid',supplier_id:'uuid',currency:'key',approved_limit:'decimal',lines:'order_lines'} as const;
 const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'receipt_lines'} as const;
 const slip={supplier_id:'uuid',slip_no:'key',total:'decimal'} as const;
+const sentBack={receipt_id:'uuid',lines:'supplier_return_lines',reason:'text',sheet_id:'uuid'} as const;
+// the supplier's credit note, as its own paper says it
+const creditPaper={supplier_id:'uuid',supplier_credit_number:'text',amount:'decimal',currency:'key',actual_at:'expiry'} as const;
+const credit={supplier_return_id:'uuid',original_supplier_document_id:'uuid',supplier_credit_number:'text',amount:'decimal',currency:'key',credit_lines:'credit_lines',actual_at:'expiry',evidence_id:'uuid',other_credit_notes:'uuid[]?'} as const;
 const bought={supplier_id:'uuid',slip_id:'uuid',bought_at:'instant',lines:'bought_lines'} as const;
 
 export const PURCHASING_OPS = {
@@ -75,7 +92,18 @@ export const PURCHASING_OPS = {
   b04_record_trade_document:H('RecordTradeDocument','FORWARD_LINK_HELD'),
   b04_register_trade_shipment:H('RegisterTradeShipment','FORWARD_LINK_HELD'),
   b04_resolve_advance:H('ResolveAdvance','FORWARD_LINK_HELD'),
-  b04_return_supplier_goods:H('ReturnSupplierGoods','STOCK_SOURCE_NOT_ADMITTED'),
+  // C-205 (K-220): goods go back to a supplier. supplier_returns gives the deliveries, of the one that is named every line with its units, and the free papers; the amount of the approval is
+  // worked out from the delivery. The paper is a stock sheet of the kind SUPPLIER_RETURN at the site that received the goods.
+  supplier_returns:R({business_id:'uuid?',site_id:'uuid?',receipt_id:'uuid?',after_receipt_id:'uuid?'}),
+  request_supplier_return_approval:{...C('ReturnSupplierGoods',{...sentBack,valid_until:'instant'}),requiresReads:['supplier_returns']},
+  b04_return_supplier_goods:{...C('ReturnSupplierGoods',sentBack),requiresReads:['supplier_returns']},
+  // C-298 (K-221): the supplier's credit note for goods that went back and were billed. supplier_credits gives the returns that wait for one, with the bill, the lines and the amount that fits; its `request`
+  // is the command's own, and the paper adds its number, its date and itself. The paper is registered at the legal entity; another person always agrees, asked at the tenant root.
+  supplier_credits:R({entity_id:'uuid?',supplier_id:'uuid?',supplier_return_id:'uuid?',original_supplier_document_id:'uuid?',credit_lines:'credit_lines?'}),
+  open_supplier_credit_paper:{...C('OpenEvidenceIntent',{...creditPaper,expires_at:'instant'}),requiresReads:['supplier_credits']},
+  register_supplier_credit_paper:{...C('RegisterBankPaymentEvidence',{...creditPaper,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_credits']},
+  request_supplier_credit_approval:{...C('RecognizeSupplierCreditNote',{...credit,valid_until:'instant'}),requiresReads:['supplier_credits']},
+  recognize_supplier_credit_note:{...C('RecognizeSupplierCreditNote',credit),requiresReads:['supplier_credits']},
   b04_record_purchase_request:H('RecordPurchaseRequest','DEMAND_SOURCE_HELD'),
   b04_register_non_invoice_supplier_credit_basis:H('RegisterNonInvoiceSupplierCreditBasis','EVIDENCE_PRODUCER_HELD'),
 };
