@@ -128,7 +128,7 @@ async function exercise(socketDir,database) {
       expected_content_hash:sha(sheet),captured_at:now(-500),source_description:'SYNTHETIC cash count sheet',content_base64:Buffer.from(sheet).toString('base64')})}::jsonb,${key('ca')})`);
     await H.as('till',tx=>tx`SELECT * FROM api.manage_cash_shift(${S('till')},${A.T}::uuid,${tx.json({...count,evidence_id:ca})},${key('cs')})`);
     const drawers=(await page('manager',one.scope)).choices.drawers;
-    assert.deepEqual([drawers.map(d=>[d.custodian_id,d.mine]),Object.keys(drawers[0]).sort()],[[[P.till,false]],['custodian_id','mine','opened_at']]);
+    assert.deepEqual([drawers.map(d=>[d.custodian_id,d.mine]),Object.keys(drawers[0]).sort()],[[[P.till,false]],['custodian_id','mine','opened_at','part']]);
     assert.equal((await page('till',one.scope)).choices.drawers[0].mine,true);assert.deepEqual((await page('manager2',two.scope)).choices.drawers,[],'the drawers of the own shop');
 
     // ======================================================================== the voucher: from the cashier's drawer
@@ -147,7 +147,7 @@ async function exercise(socketDir,database) {
     const odd=spent({due_date:'2030-01-01'}),oi=await done('manager','open_expense_voucher',{...odd,expires_at:until()},one.scope);
     await quiet(async()=>refused(send('manager','register_expense_voucher',{intent_id:oi.intent_id,...odd,captured_at:now(-20)},one.scope),422,'expense_voucher_invalid'));
     const shown=(await page()).vouchers;
-    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:{...fare,voucher_id:voucher}}]);
+    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN',mine:false,part:'MEMBER'},expense:{...fare,voucher_id:voucher}}]);
     for(const [who,scope] of [['maker',A.R],['maker',businessScope],['manager',one.scope]])assert.deepEqual((await page(who,scope)).vouchers.map(v=>[v.voucher_id,v.mine]),[[voucher,who==='manager']],who);
     assert.deepEqual([(await page('clerk',one.scope)).vouchers,(await page('manager2',two.scope)).vouchers],[[],[]],'who only files vouchers sees the own ones');
 
@@ -162,7 +162,7 @@ async function exercise(socketDir,database) {
     const waiting=async(...a)=>(await page(...a)).requests.map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.vote_not_counted]);
     const {approval_request_id:first}=await done('manager','request_operating_expense_approval',{...cost,valid_until:until()});
     const listed=(await page()).requests;
-    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:cost}]);
+    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',account_names:null,party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN',mine:false,part:'MEMBER'},expense:cost}]);
     assert.deepEqual([await waiting('manager',one.scope),await waiting('manager2',two.scope),await waiting('clerk',one.scope)],[[[first,'SUBMITTED',true,false,false]],[],[]]);
     // rev2 may vote and files vouchers at the shop: the request is on their review page, not on this one
     assert.deepEqual([(await read('rev2','reviews',{},A.R)).rows.some(r=>(r.request_id??r.id)===first),await waiting('rev2',one.scope)],[true,[]]);
@@ -172,7 +172,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual(subject.names.map(n=>[n.kind,n.label]).sort(),[['ACCOUNT','5100'],['DOCUMENT',null],['DRAWER','Synthetic ONE'],['SITE','Synthetic ONE']]);
     // nobody can read whose id custodian_id is: the drawer is named by its shop and the time it was opened, the same words on the shop's page, never by what it holds
     const named=subject.names.find(n=>n.kind==='DRAWER'),drawer={site_label:'Synthetic ONE',opened_at:drawers[0].opened_at};
-    assert.deepEqual([named,(await page()).requests.map(r=>r.drawer)],[{id:P.till,kind:'DRAWER',label:'Synthetic ONE',opened_at:drawer.opened_at,state:'OPEN'},[{...drawer,state:'OPEN'}]]);
+    assert.deepEqual([named,(await page()).requests.map(r=>r.drawer)],[{id:P.till,kind:'DRAWER',label:'Synthetic ONE',opened_at:drawer.opened_at,state:'OPEN'},[{...drawer,state:'OPEN',mine:false,part:'MEMBER'}]]);
     assert.deepEqual([(await read('till','review_subject',{request_id:first})).involved,(await read('manager','review_subject',{request_id:first})).involved],[true,true],'the drawer; the voucher');
     // the keeper's newest drawer at the shop the document names: not an earlier one, and not a newer one at another shop
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
@@ -192,8 +192,9 @@ async function exercise(socketDir,database) {
     assert.deepEqual([same.body.status,same.body.receipt.result_id,await balance('5100'),await balance('1010')],['REPLAYED',made.result_id,'120.5','-120.5']);
     const after=await page();assert.deepEqual([after.vouchers,after.requests],[[],[]],'one voucher, one expense; both requests leave the list');
     const row=({recorded_at,journal_id,actual_at,...r})=>{assert.ok(recorded_at&&journal_id&&actual_at);return r;};
+    const whose={...drawer,mine:false,part:'MEMBER'};      // 268: whose drawer it is
     const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',account_names:null,amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
-      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true,entity_id:entity,site_closed:false,moves:[],move:{why_not:null},taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...drawer}]}};
+      custodian_id:P.till,drawer:whose,account_alias:null,external_ref:null,mine:true,entity_id:entity,site_closed:false,moves:[],move:{why_not:null},taken_back:null,take_back:{why_not:null,drawers:[{custodian_id:P.till,...whose}]}};
     assert.deepEqual(after.rows.map(row),[cash]);assert.deepEqual((await page('maker',businessScope)).rows.map(row),[{...cash,mine:false}]);
     assert.deepEqual([(await page('clerk',one.scope)).rows,(await page('manager2',two.scope)).rows],[[],[]]);
     await quiet(async()=>{await refused(ask('manager',cost),409,'expense_voucher_used');await refused(ask('manager',{...cost,voucher_id:voucher}),409,'expense_voucher_used');});
