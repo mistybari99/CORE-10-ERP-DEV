@@ -390,6 +390,7 @@ export default {
 "ap.close.cut":["শুধু প্রথম ৫০০টি পণ্য দেখানো হচ্ছে।","শুধু প্রথম ৫০০টি item দেখানো হচ্ছে।","Only the first 500 items are shown."],
 "ap.close.move.OPENING":["শুরুর মজুত",2,"Opening stock"],
 "ap.close.move.RECEIVED":["কেনা মাল এসেছে",2,"Received"],
+"ap.close.move.SENT_BACK":["সরবরাহকারীকে ফেরত","Supplier-কে ফেরত","Sent back to the supplier"],
 "ap.close.move.SOLD":["বিক্রি",2,"Sold"],
 "ap.close.move.RETURNED":["ফেরত এসেছে",0,"Came back"],
 "ap.close.move.USED":["ব্যবহার",0,"Used"],

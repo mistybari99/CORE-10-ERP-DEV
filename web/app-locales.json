@@ -13055,6 +13055,7 @@
   "ap.close.cut": {"type": "label", "terms": [], "EN": "Only the first 500 items are shown.", "BN": "শুধু প্রথম ৫০০টি পণ্য দেখানো হচ্ছে।", "ENG_BNG": "শুধু প্রথম ৫০০টি item দেখানো হচ্ছে।"},
   "ap.close.move.OPENING": {"type": "label", "terms": [], "EN": "Opening stock", "BN": "শুরুর মজুত", "ENG_BNG": "Opening stock"},
   "ap.close.move.RECEIVED": {"type": "label", "terms": [], "EN": "Received", "BN": "কেনা মাল এসেছে", "ENG_BNG": "Received"},
+  "ap.close.move.SENT_BACK": {"type": "label", "terms": [], "EN": "Sent back to the supplier", "BN": "সরবরাহকারীকে ফেরত", "ENG_BNG": "Supplier-কে ফেরত"},
   "ap.close.move.SOLD": {"type": "label", "terms": [], "EN": "Sold", "BN": "বিক্রি", "ENG_BNG": "Sold"},
   "ap.close.move.RETURNED": {"type": "label", "terms": [], "EN": "Came back", "BN": "ফেরত এসেছে", "ENG_BNG": "ফেরত এসেছে"},
   "ap.close.move.USED": {"type": "label", "terms": [], "EN": "Used", "BN": "ব্যবহার", "ENG_BNG": "ব্যবহার"},

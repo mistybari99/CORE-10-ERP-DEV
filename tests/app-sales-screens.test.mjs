@@ -36,7 +36,7 @@ test('Money goes into an open drawer of the person, or of another one only where
 test('Each reason for which the day of a shop says that goods or cash moved has a word',()=>{
   // the newest body of the read says which reasons there are
   const words=JSON.parse(readFileSync('web/app-locales.json','utf8')).messages, head='FUNCTION api.ui_shop_day(', body=readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('migrations/'+f,'utf8')).filter(x=>x.includes(head)).at(-1).split(head)[1];
-  for (const [part,end,name,least] of [['moved','AS kind','move',13],['flows','GROUP BY','cash',8]]) {
+  for (const [part,end,name,least] of [['moved','AS kind','move',14],['flows','GROUP BY','cash',8]]) {
     const said=body.split(part+' AS MATERIALIZED (')[1].split(end)[0], kinds=new Set([...said.matchAll(/(?:THEN|ELSE) '([A-Z_]+)'/g)].map(m=>m[1]));
     assert.ok(kinds.size>=least,[...kinds].join(' '));
     for (const k of kinds) assert.ok(words[`ap.close.${name}.${k}`]?.BN,k);

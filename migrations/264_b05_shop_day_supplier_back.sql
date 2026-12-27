@@ -2,8 +2,9 @@
 -- Sources: K-213 (C-329, 263) and what C10-PURCHASE asks of this page on #539; H-21.39 (2) (the end of a shop's day); H-20.3 unchanged.
 -- Why: until 263 cash came into a drawer from a customer or from a running cost taken back. 263 brings a third source. The day page called it 'from customers', so the
 -- drawers and the sales of a day would disagree by that amount, and the page would send a person to look for a mistake that is not there.
--- What it changes: api.ui_shop_day (258), one condition, by body hash (K-3): such cash has its own row, SUPPLIERS_BACK, beside COST_BACK. It covers both cases of 263: the money
+-- What it changes: api.ui_shop_day (258), two names, by body hash (K-3). (1) Such cash has its own row, SUPPLIERS_BACK, beside COST_BACK. It covers both cases of 263: the money
 -- came back, or the payment was written wrong and never left the drawer. The sum of the day's cash is what it was. Read only: no table, right, op or rule of the books.
+--   (2) Goods that go back to a supplier (C-205, K-220, #537: occurrence 'pur.supplier_return') are SENT_BACK and not OTHER. Until such a return exists this row never shows, so 264 does not wait for it.
 -- Order: after 263 (pay.tender.supplier_reversal_id). Renumbering: the file name and the '264' here and in the message. Tests: tests/b05-shop-day-postgres.mjs SD-05, tests/app-sales-screens.test.mjs.
 
 DO $check$ BEGIN
@@ -79,7 +80,7 @@ BEGIN
     ), moved AS MATERIALIZED (
         SELECT v.item_id, v.uom_id, v.qty, v.occurred_at<t0 AS before, CASE WHEN v.occurred_at>=t0 THEN CASE CASE
                   -- goods a count had already seen: the document says what came, was made or went back, and this line keeps the shelf as counted
-                  WHEN v.movement_slot='inv.reversal_counted' OR v.movement_slot ~ '^(pur[.]receipt_counted|mfg[.]yield_counted):' THEN 'inv.count_adjustment' ELSE o.origin_namespace END WHEN 'mdm.opening_posting' THEN 'OPENING' WHEN 'pur.receipt_evidence' THEN 'RECEIVED'
+                  WHEN v.movement_slot='inv.reversal_counted' OR v.movement_slot ~ '^(pur[.]receipt_counted|mfg[.]yield_counted):' THEN 'inv.count_adjustment' ELSE o.origin_namespace END WHEN 'mdm.opening_posting' THEN 'OPENING' WHEN 'pur.receipt_evidence' THEN 'RECEIVED' WHEN 'pur.supplier_return' THEN 'SENT_BACK'
                   WHEN 'com.customer_order' THEN 'SOLD' WHEN 'com.order_cancellation' THEN 'RETURNED' WHEN 'com.return_case' THEN 'RETURNED' WHEN 'inv.stock_issue' THEN 'USED' WHEN 'inv.disposition' THEN 'WASTED'
                   WHEN 'inv.count_adjustment' THEN 'COUNTED' WHEN 'inv.movement_reversal' THEN 'UNDONE' WHEN 'mfg.yield_reversal' THEN 'UNDONE'
                   -- goods made here and goods that go to another place: the names their own migrations write; a transformation takes and gives in one step
