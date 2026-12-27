@@ -1841,7 +1841,7 @@ export function mountApp(root, options = {}) {
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.billed===true ? t('ap.desk.billedAlready') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
   }
   // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
   function receiptFigure(row) {
@@ -3665,7 +3665,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;

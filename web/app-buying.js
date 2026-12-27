@@ -488,6 +488,7 @@ const REFUSALS={
   above:'RECEIPT_ABOVE_ORDER_HELD',
   counted:'RECEIPT_BEFORE_COUNT_HELD',
   beforeCount:'STOCK_BEFORE_COUNT_HELD',
+  goodsBilled:'INVOICED_RECEIPT_REVERSAL_HELD',
   earlierMonth:'STOCK_BACKDATED_HELD',
   voterLeft:'approval_reviewer_no_longer_authorized',
   lotNeeded:'made_lot_required STOCK_LOT_REQUIRED stock_lot_required receipt_lot_required',
@@ -647,7 +648,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='BILL_PAYMENT') return [code(x.label) || publicName(x.label),publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),stamp(x.paid_at)].filter(Boolean).join(' · ');
     // The goods that go back: how much of what, where and when. Without this nobody could say yes to a reversal.
-    if (x.kind==='MOVEMENT') return [displayName(x.label),(x.direction==='OUT' ? '−' : '+')+code(decimalText(x.quantity))+' '+unitName(x.unit),publicName(x.supplier_label),publicName(x.site_label),stamp(x.occurred_at)].filter(Boolean).join(' · ');
+    if (x.kind==='MOVEMENT') return [displayName(x.label),(x.direction==='OUT' ? '−' : '+')+code(decimalText(x.quantity))+' '+unitName(x.unit),x.lot_code ? t('ap.move.lot')+' '+code(x.lot_code) : '',code(x.order_code),publicName(x.supplier_label),publicName(x.site_label),stamp(x.occurred_at)].filter(Boolean).join(' · ');
     if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
     if (x.kind==='METHOD') return /^TransformLot\//.test(x.label ?? '') ? t('ap.method.change') : null;
     if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
@@ -1290,7 +1291,7 @@ export function deskPage(ctx) {
         el('small',{className:'ap-card-note',text:unit.tell(u.dimension,u.unit_precision)}))))] : el('p',{className:'ap-note',text:t('ap.newUnit.none')});
       // Two units of one kind: only a person knows how many of the one are in the other.
       const next=saved ? [on('publish_conversion') && units.some(u=>u.id!==saved.id && u.dimension===saved.dimension) ? ctx.open(at('publish_conversion'),t('ap.newUnit.convert')) : null,
-        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:'B06'},t('ap.newUnit.item')) : null] : null;
+        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null] : null;
       const told=saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.newUnit.saved',{name:unitName(saved.code)})}) : null;
       if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.newUnit.readOnly')}),list,again());
       return wrap(told,next,el('p',{className:'ap-lead',text:t('ap.newUnit.lead')}),
@@ -1643,7 +1644,7 @@ export function deskPage(ctx) {
         seen && !row.reversed_at ? el('div',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),el('p',{text:t('ap.desk.countedBack')})) : null);
       const back=ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements'));
       if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
-      if (!row.can_reverse && !seen) return wrap(card,el('p',{className:'ap-note',text:t(row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
+      if (!row.can_reverse && !seen) return wrap(card,el('p',{className:'ap-note',text:t(row.billed===true ? 'ap.no.goodsBilled' : row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
       if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
         await sent('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id,...told});
         await reverse.load();

@@ -89,7 +89,7 @@ export const APP_PLACEMENTS = Object.freeze([
     register_delivery_note: 'ap.read.register_delivery_note ap.desk.noteNo ap.desk.ordered',
     request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
-    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
+    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.desk.countedAt ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B19', {
     supplier_invoices: 'ap.read.supplier_invoices ap.desk.noBillWaits ap.desk.billAnswered',
     b04_resolve_invoice_match: 'ap.read.b04_resolve_invoice_match ap.read.supplier_invoices ap.desk.billOther ap.desk.billDrop ap.desk.billAlike ws.field.reason'}),
@@ -296,7 +296,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   register_delivery_note: Object.freeze({intent_id: 'ap.desk.noteNo', po_id: 'ap.desk.ordered', note_no: 'ap.desk.noteNo', captured_at: 'ap.desk.noteNo'}),
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
-  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
+  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements', counted_at: 'ap.desk.countedAt'}),
   commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.itemFlow.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
     delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
   ...Object.fromEntries(['request_sale_return_approval', 'cancel_order'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason',
