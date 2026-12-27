@@ -229,14 +229,14 @@ with sync_playwright() as p:
     world(accounts=keep['accounts'],business_id=ids['S']); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)      # the answer is about another business
     world(business_id=ids['B'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.desk.noRight'))
 
-    # Pausing a shop asks for a stored record. Without any the form says so at once and cannot be sent.
+    # Pausing a shop asks for a stored record. Without any the page says so and shows no form.
     go('#/b/'+ids['B']+'/s/'+ids['S']+'/setup/S04/f/pause_site')
     pause=page.locator('form.ap-form')
-    expect(pause).to_contain_text(said('ap.noRecord'))
-    expect(pause.locator('button[type=submit]')).to_be_disabled()
+    expect(page.locator('.ap-nothing')).to_contain_text(said('ap.noRecord'))
+    expect(pause).to_have_count(0)
     page.evaluate(SCRIPT.replace('papers:[],',"papers:[{kind:'EVIDENCE',id:G,label:'Synthetic count',state:'ACCEPTED',created_at:'2026-12-01T00:00:00Z'}],"),['BN',[],0])
     expect(pause.locator('button[type=submit]')).to_be_enabled()
-    expect(pause).not_to_contain_text(said('ap.noRecord'))
+    expect(page.locator('.ap-nothing')).to_have_count(0)
     # Without this read the page for a prepared file is offered, as before.
     page=seat('EN',1280,['opening_sheet']); language='EN'; app=page.locator('#app'); form=page.locator('.ap-desk')
     go('#/b/'+ids['B']+'/opening/B12/f/opening_plan')
