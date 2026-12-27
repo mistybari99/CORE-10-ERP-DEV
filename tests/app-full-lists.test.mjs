@@ -14,14 +14,15 @@ def serve(route):
     if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
-SCRIPT=r"""async([count,lang])=>{
+SCRIPT=r"""async([count,lang,people,grants])=>{
   const {mountApp}=await import('/app-main.js');
   const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0'), T=id(1), at='2026-12-20T10:00:00Z';
   const answers={
     hierarchy:()=>[{kind:'ENTITY',id:id(2),label:'Synthetic company',state:'ACTIVE'},{kind:'BUSINESS',id:id(3),parent_id:id(2),label:'Bakery',state:'ACTIVE',subkind:'T01'}],
     status:()=>[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}],
     my_authority:input=>(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null})),
-    staff:()=>[{kind:'MEMBER',principal_id:id(4),label:'Synthetic person',state:'ACTIVE'},{kind:'ACTION',action_key:'RecordReceiptEvidence',state:'SUPPORTED'}],
+    staff:()=>[...Array.from({length:people},(_,i)=>({kind:'MEMBER',principal_id:id(20000+i),label:'Synthetic person '+(i+1),state:'ACTIVE'})),
+      ...Array.from({length:grants},(_,i)=>({kind:'GRANT',id:id(30000+i),principal_id:id(20000),action_key:'RecordReceiptEvidence',effect:'ALLOW'})),{kind:'ACTION',action_key:'RecordReceiptEvidence',state:'SUPPORTED'}],
     grant_places:()=>Array.from({length:count},(_,i)=>({kind:'PLACE',scope_id:id(1000+i),scope_kind:'SITE',label:'Shop '+(i+1),entity_id:id(2),business_id:id(3),site_id:id(5000+i),location_id:null}))};
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile(lang);
@@ -31,20 +32,21 @@ SCRIPT=r"""async([count,lang])=>{
 }"""
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    for count,lang in ((499,'BN'),(500,'BN'),(500,'ENG_BNG'),(500,'EN')):
+    # 500 rights already given do not make the list of people or of rights a short one.
+    for count,lang,people,grants,full in ((499,'BN',1,500,[]),(499,'BN',500,1,['subject_id']),(500,'BN',1,1,['place_id']),(500,'ENG_BNG',1,1,['place_id']),(500,'EN',1,1,['place_id'])):
         page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
         page.set_default_timeout(10000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.route('**/*',serve)
         page.goto('https://screen.invalid/#/o')
-        page.evaluate(SCRIPT,[count,lang])
+        page.evaluate(SCRIPT,[count,lang,people,grants])
         page.evaluate("location.hash='#/o/people/O08/11111111-1111-4111-8111-000000000001/f/grant_authority_below_root'")
         place=page.locator('.ap-field',has=page.locator('#ap-input-place_id'))
         expect(place).to_be_visible()
         expect(place.locator('option[value]:not([value=""])')).to_have_count(count)
-        said=page.locator('.ap-list-bound')
-        expect(said).to_have_count(1 if count==500 else 0)          # the place alone, not the person or the right
+        said=page.locator('.ap-field',has=page.locator('.ap-list-bound')).locator('select')
+        assert [x.get_attribute('id') for x in said.all()]==['ap-input-'+x for x in full],(count,people,grants)
         if count==500:
             expect(place.locator('.ap-list-bound')).to_have_text(words['ap.pickerLimited'][lang])
             for width in (320,360,390,768,1280):

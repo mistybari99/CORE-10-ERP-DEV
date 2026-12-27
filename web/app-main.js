@@ -762,11 +762,12 @@ const kindLimits = new Map([
   ['staff', { MEMBER: 500, GRANT: 500 }], ['forms', { CAPTURE: 200 }],
   ['treasury', { APPROVAL: 200 }], ['b04_books', { APPROVAL: 200 }], ['hierarchy', { EVIDENCE: 200 }]
 ]);
-export function possiblyLimited(op, rows, route = {}) {
+// 'only': the one kind a choice is made from. Another kind of the same answer being full says nothing about it.
+export function possiblyLimited(op, rows, route = {}, only = null) {
   if (op === 'hierarchy' && (route.business || route.site)) return false;
   if (listLimits.has(op)) return rows.length >= listLimits.get(op);
   return Object.entries(kindLimits.get(op) ?? {}).some(([kind, cap]) =>
-    rows.filter(row => row?.kind === kind).length >= cap);
+    (!only || kind === only) && rows.filter(row => row?.kind === kind).length >= cap);
 }
 export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };

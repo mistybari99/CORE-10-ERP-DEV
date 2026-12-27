@@ -43,6 +43,8 @@ test('mixed lists apply each SQL bound only to the applicable row kind', () => {
     rows.push({ kind });
     assert.equal(possiblyLimited(op, rows), true);
     if (op === 'hierarchy') assert.equal(possiblyLimited(op, rows, { business:'shop' }), false);
+    assert.equal(possiblyLimited(op, rows, {}, kind), true);
+    assert.equal(possiblyLimited(op, rows, {}, 'ANOTHER'), false);
   }
 });
 

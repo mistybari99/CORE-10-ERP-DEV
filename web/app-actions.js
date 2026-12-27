@@ -419,7 +419,7 @@ export function actionSheet(ctx) {
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
       // A list that came back full may lack the very record that is looked for (RC-F1).
-      if (['select','multi','uuid'].includes(type) && source && ctx.limited(source[0],data[source[0]] ?? [])) box.append(el('small',{className:'ap-list-bound',text:t('ap.pickerLimited')}));
+      if (['select','multi','uuid'].includes(type) && source && ctx.limited(source[0],data[source[0]] ?? [],{},source[1])) box.append(el('small',{className:'ap-list-bound',text:t('ap.pickerLimited')}));
       if (name==='attribute_key' && op==='define_attribute') box.append(el('small',{text:t('ap.key.english')}));
       if (Object.hasOwn(codeFields,name)) {
         const [from] = codeFields[name];
