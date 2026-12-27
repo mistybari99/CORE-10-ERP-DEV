@@ -161,6 +161,10 @@ with sync_playwright() as p:
     assert page.locator('#who option:checked').inner_text()==w('ap.pack.all')
     assert page.locator('.ap-desk :is(input,select)').evaluate_all('l=>l.map(x=>x.id)')==['big','small','who','count']
     look('dozen')
+    # Chosen the wrong way round, twelve dozen in a piece: the page turns it.
+    pick('big','বস্তা'); pick('small','ডজন'); pick('big','পিস')
+    assert [page.locator('#'+x+' option:checked').inner_text() for x in ('big','small')]==['ডজন','পিস']
+    expect(count()).to_have_value('১২')
     page.evaluate("world.drop='publish_conversion';0")
     save(); warns('ap.desk.unknown')
     expect(count()).to_have_value('১২')
