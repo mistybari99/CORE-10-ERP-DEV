@@ -1872,7 +1872,7 @@ export function mountApp(root, options = {}) {
     }
     if (op==='stock_movements') return el('div',{className:'ap-balances'},
       el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
-      row.can_reverse || row.request && !row.reversed_at
+      row.can_reverse || typeof row.counted_at==='string' || row.request && !row.reversed_at
         ? link({...r,op:'b04_reverse_stock_movement',record:row.movement_id},'ap-button ap-undo',t(row.request?'ap.desk.undoState':'ap.desk.undo')) : null);
     return el('div',{className:'ap-balances'},el('strong',{text:amount(row.amount)}),
       row.open===undefined ? null : el('span',{},t(row.kind==='ADVANCE'?'ap.desk.unused':'ap.desk.open')+' ',el('strong',{text:amount(row.open)})),

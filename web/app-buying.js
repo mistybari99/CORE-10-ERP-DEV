@@ -593,7 +593,7 @@ export function roleAccounts(role,accounts,rows) {
 // The document comes back exactly as it was sent, with the names behind its ids. Every part of it is shown in words. A part this page has no
 // word or no name for is never dropped in silence: the page says that something is left, and the reference is behind the information button.
 const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.desk.supplier',approved_limit:'ap.desk.limit',account_id:'ap.desk.account',
-  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',order_id:'ap.read.sale',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
+  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',counted_at:'ap.desk.countedAt',movement_id:'ap.desk.whichGoods',order_id:'ap.read.sale',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
   condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
   party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
@@ -646,6 +646,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // A running cost still owed has no number either: its label is what the voucher says.
     if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='BILL_PAYMENT') return [code(x.label) || publicName(x.label),publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    // The goods that go back: how much of what, where and when. Without this nobody could say yes to a reversal.
+    if (x.kind==='MOVEMENT') return [displayName(x.label),(x.direction==='OUT' ? '−' : '+')+code(decimalText(x.quantity))+' '+unitName(x.unit),publicName(x.supplier_label),publicName(x.site_label),stamp(x.occurred_at)].filter(Boolean).join(' · ');
     if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
     if (x.kind==='METHOD') return /^TransformLot\//.test(x.label ?? '') ? t('ap.method.change') : null;
     if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
@@ -752,7 +754,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const pot=doc.output_lines && names.get(doc.work_order_id), much=(qty,unit)=>code(decimalText(qty))+' '+unitName(unit);
     if (Array.isArray(pot?.materials) && pot.materials.length) parts.push(el('h3',{className:'ap-h',text:t('ap.make.materials')}),el('ul',{className:'ap-rows'},pot.materials.map(m=>el('li',{className:'ap-report-row'},
       el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
-      el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
+      Array.isArray(body.counted_before) && body.counted_before.length ? null : el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     if (became) parts.push(el('p',{className:'ap-note',text:t('ap.change.askedWhy')}));
     if (doc.allocation_id) parts.push(el('p',{className:'ap-note',text:t('ap.off.stays')}));
     const whole=doc.lines && orderTotal(doc.lines);
@@ -761,8 +763,10 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (rest && /[1-9]/.test(rest)) parts.push(el('p',{className:'ap-note',text:t('ap.desk.willStay',{amount:money(rest,currency)})}));
     // Goods a settled count already saw, as the plan of the server names them. Who agrees here agrees that nothing is added to the stock.
     const seen=Array.isArray(body.counted_before) ? body.counted_before : [];
-    if (seen.length) parts.push(el('section',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),
-      el('ul',{className:'ap-rows'},seen.map(x=>el('li',{},[displayName(x.item_label ?? names.get(x.item_id)?.label),stamp(x.counted_at)+' · '+t('ap.dhaka')].filter(Boolean).join(' · ')))),el('p',{text:t('ap.desk.countedWhy')})));
+    if (seen.length) parts.push(el('div',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),
+      el('ul',{className:'ap-rows'},seen.map(x=>el('li',{},[displayName(x.item_label ?? names.get(x.item_id)?.label),stamp(x.counted_at)+' · '+t('ap.dhaka')].filter(Boolean).join(' · ')))),el('p',{text:t(pot ? 'ap.make.countedWhy' : 'ap.desk.countedWhy')})));
+    // The same for a delivery that goes back: the paper itself names the count.
+    if (body.action_key==='ReverseStockMovement' && doc.counted_at) parts.push(el('div',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),el('p',{text:t('ap.desk.countedBack')})));
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
   } else parts.push(el('dl',{className:'ap-desk-facts'},head),chart ? null : el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
   // Nobody agrees to a list of accounts without having read it.
@@ -1624,27 +1628,36 @@ export function deskPage(ctx) {
     view() {
       const row=state.row;
       if (!row) return wrap(el('p',{className:'ap-lead',text:t('ap.desk.pickMovement')}),ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements')));
-      const asked=row.request, live=openRequest(asked);
+      // A delivery older than a settled count goes back beside its counted goods, and whoever approves reads which count that is (K-215). An approval that names
+      // another count than the one that stands now is of no use any more, so it is asked for again.
+      const seen=typeof row.counted_at==='string' ? row.counted_at : undefined, asked=row.request, other=!!asked && asked.counted_at!==undefined && (asked.counted_at ?? undefined)!==seen, live=openRequest(asked) && !other;
+      const told=seen ? {counted_at:seen} : {};
+      // A count that was settled while the page stood open: the page reads which one it is now, and asks with that.
+      const sent=async(op,input)=>{
+        try { await send(op,input); }
+        catch (error) { if (error?.reply?.body?.reason==='STOCK_BEFORE_COUNT_HELD') { error.word='ap.desk.countedAnew'; await reverse.load(); } throw error; }
+      };
       const card=el('section',{className:'ap-card'},el('strong',{text:displayName(row.item_label)}),facts([
         ['ws.field.qty',(row.direction==='IN'?'+':'−')+digits(row.quantity)+' '+unitName(row.unit)],['ap.site',publicName(row.site_label)],['ap.desk.store',publicName(row.location_code)],
-        ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]));
+        ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ap.desk.countedAt',seen && stamp(seen)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]),
+        seen && !row.reversed_at ? el('div',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),el('p',{text:t('ap.desk.countedBack')})) : null);
       const back=ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements'));
       if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
-      if (!row.can_reverse) return wrap(card,el('p',{className:'ap-note',text:t(row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
+      if (!row.can_reverse && !seen) return wrap(card,el('p',{className:'ap-note',text:t(row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
       if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
-        await send('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id});
+        await sent('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id,...told});
         await reverse.load();
       }))] : []),button('ap.again',()=>void work(()=>reverse.load())),back);
       if (!on('request_stock_reversal') || !uuid.test(row.evidence_id)) return wrap(card,t('ap.denied'),back);
-      return wrap(card,asked?waiting(asked):null,el('p',{className:'ap-lead',text:t('ap.desk.undoWhy')}),
+      return wrap(card,other ? el('p',{className:'ap-note',text:t('ap.desk.countedAnew')}) : asked ? waiting(asked) : null,el('p',{className:'ap-lead',text:t('ap.desk.undoWhy')}),
         field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),until(),
         submit('ap.desk.ask',()=>{
           const reason=draft.reason?.trim();
           if (!reason) return say('ap.desk.reasonRule');
           if (!later('until')) return say('ap.desk.untilRule');
-          const body=once('ask',()=>({movement_id:row.movement_id,reason,evidence_id:row.evidence_id,valid_until:later('until')}));
+          const body=once('ask',()=>({movement_id:row.movement_id,reason,evidence_id:row.evidence_id,valid_until:later('until'),...told}));
           body.reason=reason;
-          void work(async()=>{ await send('request_stock_reversal',body); state.once={}; await reverse.load(); });
+          void work(async()=>{ await sent('request_stock_reversal',body); state.once={}; await reverse.load(); });
         }),back);
     }};
   // ------------------------------------------------------------------ B19, B41, B21: office work, done at one legal entity (K-144, K-145)
