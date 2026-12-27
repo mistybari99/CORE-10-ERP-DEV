@@ -1,4 +1,4 @@
--- 263 (PROVISIONAL number; lane L4, C10-CONNECT). Paying a supplier: the home of a business knows the way out of a drawer (C-328, K-212), and a voucher that cannot be paid with says why.
+-- 263 (lane L4, C10-CONNECT). Paying a supplier: the home of a business knows the way out of a drawer (C-328, K-212), and a voucher that cannot be paid with says why.
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api._ui_business_steps (244): the step 'payment' knew only the bank. With a voucher that the command would take now it says what comes next for that one: the approval, the vote, the payment, each at
 --     its shop (site_id). A payment through the bank that is as far along stays the one that is shown. With no such voucher the step says what it said, and an approval for a bank account that is closed is not one to go on with.
