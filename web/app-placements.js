@@ -168,6 +168,8 @@ export const APP_PLACEMENTS = Object.freeze([
     set_item_aside: 'ap.read.set_item_aside ap.goods.stop ap.goods.stopWhy ap.goods.stopNow ws.field.effective_from ap.goods.set ap.opt.today'}),
   ...at('task', 'app-buying.js', 'app-new-unit', 'B08', {
     publish_unit: 'ws.op.publish_unit ap.newUnit.lead ap.newUnit.which ap.newUnit.kind ap.newUnit.parts ap.newUnit.forGood ap.newUnit.add ap.newUnit.saved ap.newUnit.none'}),
+  ...at('task', 'app-buying.js', 'app-pack-size', 'B08', {
+    publish_conversion: 'ap.read.publish_conversion ap.pack.lead ap.pack.big ap.pack.small ap.pack.who ap.pack.count ap.pack.save ap.pack.saved'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {
     stock_transfers: 'ap.read.stock_transfers ap.move.lead ap.move.none ap.move.onWay',
     b04_dispatch_stock: 'ap.read.b04_dispatch_stock ap.move.from ap.move.to ap.move.sentAt ap.desk.sheetNo ws.field.item_id ws.field.qty ap.move.saveSend'}),
@@ -278,6 +280,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   set_account_name: Object.freeze({account_id: 'ap.desk.account', names: 'ap.name.BN ap.name.EN ap.name.ENG_BNG', expected_revision: 'ap.name.give'}),
   publish_unit: Object.freeze({unit_code: 'ap.newUnit.which', dimension: 'ap.newUnit.kind', precision: 'ap.newUnit.parts'}),
+  publish_conversion: Object.freeze({from_uom_id: 'ap.pack.big', to_uom_id: 'ap.pack.small', numerator: 'ap.pack.count', denominator: 'ap.pack.count', rounding: 'ap.pack.count', effective_from: 'ap.pack.save', item_id: 'ap.pack.who'}),
   set_item_settings: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.set', expected_revision: 'ap.opt.today', roles: 'ap.goods.does', can_buy: 'ap.goods.buy', can_sell: 'ap.goods.sell', can_stock: 'ap.goods.what',
     can_manufacture: 'ap.goods.make', can_rent: 'ap.goods.rent', can_maintain: 'ap.goods.maintain', accounting_class: 'ap.goods.what', tracking_mode: 'ap.goods.kept', expiry_required: 'ap.goods.kept', stock_cost_per_site: 'ap.goods.cost',
     stock_uom_id: 'ap.goods.unit', purchase_uom_id: 'ap.goods.buyUnit', sales_uom_id: 'ap.goods.sellUnit'}),

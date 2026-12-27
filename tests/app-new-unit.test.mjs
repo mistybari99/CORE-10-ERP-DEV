@@ -139,7 +139,7 @@ with sync_playwright() as p:
     link('ws.op.publish_unit').click()
     says('ap.newUnit.none')
     expect(page.locator('.ap-buy-send')).to_have_count(0)                # nothing chosen, nothing to add
-    assert offered()[:4]==['পিস','ডজন','প্যাকেট','বাক্স'] and offered()[-1]==w('ap.newUnit.other') and len(offered())==15,offered()
+    assert offered()[:4]==['পিস','ডজন','প্যাকেট','বাক্স'] and offered()[-1]==w('ap.newUnit.other') and len(offered())==19,offered()
     look('first')
     pick('unit','kg')
     says('ap.newUnit.MASS'); expect(app).to_contain_text(w('ap.newUnit.yes').replace('{n}','১.১২৫')); says('ap.newUnit.forGood')
@@ -159,11 +159,11 @@ with sync_playwright() as p:
     expect(to_factor()).to_have_count(0)
     expect(link('ap.newUnit.item')).to_be_visible()
 
-    # ------------------------------------------------ a second one of the same kind: still nobody is sent to the form of factors
+    # ------------------------------------------------ a second one: the page that asks "how many are in one" can be opened from here (tests/app-pack-size.test.mjs)
     pick('unit','g')
     tap('ap.newUnit.add')
     expect(page.locator('.ap-desk-done')).to_have_text(w('ap.newUnit.saved').replace('{name}','গ্রাম'))
-    expect(to_factor()).to_have_count(0)
+    expect(to_factor()).to_have_count(1)
     expect(link('ap.newUnit.item')).to_be_visible()
     look('saved')
 
@@ -182,7 +182,7 @@ with sync_playwright() as p:
     tap('ap.newUnit.add')
     expect(page.locator('.ap-desk-done')).to_have_text(w('ap.newUnit.saved').replace('{name}','Big-tray'))
     assert sent()[-1]['input']=={'unit_code':'Big-tray','dimension':'COUNT','precision':1},sent()[-1]
-    expect(to_factor()).to_have_count(0)
+    expect(to_factor()).to_have_count(1)
     pick('unit','*')
     page.locator('#name').fill('KG')
     pick('kind','MASS'); pick('parts','0')
@@ -200,7 +200,7 @@ with sync_playwright() as p:
     go('/items/B08')
     for name in ('কেজি','গ্রাম','Big-tray'): expect(page.locator('#app')).to_contain_text(name)
     expect(link('ws.op.publish_unit')).to_be_visible()
-    expect(link('ws.op.publish_conversion')).to_be_visible()
+    expect(link('ap.read.publish_conversion')).to_be_visible()
     expect(page.locator('.ap-tools .ap-add')).to_have_count(0)
     look('list')
     link('ws.op.publish_unit').click()

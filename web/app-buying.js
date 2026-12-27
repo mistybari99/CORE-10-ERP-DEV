@@ -454,6 +454,9 @@ const REFUSALS={
   goodsFixed:'CLASS_CHANGE_HELD COST_SCOPE_CHANGE_HELD TRACKING_CHANGE_HELD',
   goodsUnit:'item_profile_unit_without_conversion',
   unitTwice:'unit_code_exists',
+  packBack:'conversion_inverse_exists',
+  packAhead:'conversion_not_later conversion_exists',
+  packKind:'conversion_dimension_mismatch',
   unitRule:'publish_unit_request_invalid unit_dimension_unknown',
   makeEnded:'work_order_completed work_order_cancelled yield_already_reversed',
   makeRecipe:'work_order_recipe_not_in_force work_order_recipe_unknown work_order_recipe_of_another_item',
@@ -867,8 +870,10 @@ const SHEET_STEPS=['open_evidence_intent','register_opening_source_evidence','st
 
 // The usual units: what each measures, and how many decimals it is written with. Their names in Bangla stand in ap.unit.
 const KINDS=['COUNT','MASS','VOLUME','LENGTH','AREA','TIME'];
-export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUNT',0],box:['COUNT',0],bag:['COUNT',0],bottle:['COUNT',0],kg:['MASS',3],g:['MASS',0],litre:['VOLUME',3],ml:['VOLUME',0],
+export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUNT',0],box:['COUNT',0],bag:['COUNT',0],bottle:['COUNT',0],tray:['COUNT',0],hali:['COUNT',0],hari:['COUNT',0],kg:['MASS',3],g:['MASS',0],mon:['MASS',3],litre:['VOLUME',3],ml:['VOLUME',0],
   m:['LENGTH',2],ft:['LENGTH',2],sqft:['AREA',2],hour:['TIME',2]});
+// What is the same everywhere needs no counting. A maund is left out: it is not the same weight in every market.
+const PACKS={dozen:{pc:'12'},hali:{pc:'4'},kg:{g:'1000'},litre:{ml:'1000'}};
 
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
@@ -889,7 +894,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,pack:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   // A work of another page is looked for in the group of that page.
   const on=(op,of=group)=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!of?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
@@ -929,10 +934,11 @@ export function deskPage(ctx) {
   const clock=()=>Date.now()+(state.skew ?? 0);
   // The same confirmed step keeps its key and its times until the server answers, so sending again never does it twice.
   const once=(name,make)=>state.once[name] ??= make();
-  async function send(op,input,scope_id=ws.scope_id) {
+  // startNow: the act starts at this moment. The same press keeps its moment, and one that came too late is sent once more with a new one.
+  async function send(op,input,scope_id=ws.scope_id,startNow) {
     if (offline()) throw {failure:{failed:0}};
     const attempt={};
-    const reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id},input,attempts);
+    const reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id},input,attempts,startNow);
     if (attempt.result!=='ap.saved') throw {sent:true,reply};
     return reply.body.receipt;
   }
@@ -1290,8 +1296,8 @@ export function deskPage(ctx) {
       const [kind,parts]=own ? [draft.kind,draft.parts] : UNITS[draft.unit] ?? [];
       const list=units.length ? [el('h3',{className:'ap-h',text:t('ap.newUnit.have')}),el('ul',{className:'ap-rows'},units.map(u=>el('li',{className:'ap-report-row'},el('strong',{text:unitName(u.code)}),
         el('small',{className:'ap-card-note',text:unit.tell(u.dimension,u.unit_precision)}))))] : el('p',{className:'ap-note',text:t('ap.newUnit.none')});
-      // The form for "how many of one are in the other" asks more than a shopkeeper can answer, so nobody is sent there from here.
-      const next=saved && on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null;
+      const next=saved ? [units.length>1 && on('publish_conversion') ? ctx.open(at('publish_conversion'),t('ap.read.publish_conversion')) : null,
+        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null] : null;
       const told=saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.newUnit.saved',{name:unitName(saved.code)})}) : null;
       if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.newUnit.readOnly')}),list,again());
       return wrap(told,next,el('p',{className:'ap-lead',text:t('ap.newUnit.lead')}),
@@ -1311,6 +1317,82 @@ export function deskPage(ctx) {
             await unit.load();
           });
         })] : null,list,again());
+    }};
+
+  // ------------------------------------------------------------------ B08: how many of one unit are in another (C/19, K-215)
+  // Asked as people say it: 1 dozen = 12 pieces. A shop counts its goods in one unit and only the way into that unit is used (091 and later), so the page finds the way itself.
+  const sole=(a,n,b)=>digits('1')+' '+a+' = '+digits(n)+' '+b;
+  const pack={
+    async load() {
+      const {rows}=await ask('units');
+      if (!Array.isArray(rows)) throw Error();
+      const of=kind=>rows.filter(x=>x?.kind===kind && uuid.test(x.id));
+      state.units=of('UNIT').filter(x=>typeof x.code==='string');
+      state.goods=of('ITEM').filter(x=>x.state==='ACTIVE' && uuid.test(x.base_uom_id));
+      state.rules=of('CONVERSION').toSorted((a,b)=>Date.parse(b.effective_from)-Date.parse(a.effective_from));
+      state.cut=ctx.limited('units',rows);
+      state.may=on('publish_conversion') && await mayDo([catalog.ops.publish_conversion.action]);
+      state.ready=true;
+    },
+    name:id=>unitName(state.units.find(u=>u.id===id)?.code ?? ''),
+    // A rule reads with one of the bigger unit first, whichever way it is kept.
+    tell(x) {
+      const [a,b]=[unitName(x.from_unit),unitName(x.to_unit)];
+      return x.denominator==='1' ? sole(a,x.numerator,b) : x.numerator==='1' ? sole(b,x.denominator,a) : digits(x.denominator)+' '+a+' = '+digits(x.numerator)+' '+b;
+    },
+    // The way a rule has to go: into the unit the goods are counted in. Nobody can turn it round once it is there.
+    way(who) {
+      const {big,small}=draft, pair=state.rules.filter(x=>[x.from_uom_id,x.to_uom_id].every(u=>u===big || u===small)), item=state.goods.find(x=>x.id===who);
+      const into=new Set((item ? pair.filter(x=>!x.item_id || x.item_id===item.id) : pair).map(x=>x.to_uom_id)), kept=u=>state.goods.some(x=>x.base_uom_id===u);
+      const to=item ? item.base_uom_id : into.size ? [...into][0] : !kept(small) && kept(big) ? big : small, from=to===big ? small : big;
+      const [last]=pair.filter(x=>x.from_uom_id===from && (x.item_id ?? null)===(item?.id ?? null));
+      return {item,from,to,shut:into.size>1 || into.size===1 && !into.has(to),last,ahead:last?.in_effect===false,
+        general:item && pair.find(x=>!x.item_id && x.from_uom_id===from && x.in_effect===true),misses:!item && kept(from)};
+    },
+    view() {
+      const {units,goods,rules,may}=state, {saved}=draft, shown=rules.filter(x=>x.in_effect===true || Date.parse(x.effective_from)>clock());
+      const forWhom=x=>x.item_id ? displayName(x.item_label) : t('ap.pack.all');
+      const list=shown.length ? [el('h3',{className:'ap-h',text:t('ap.pack.have')}),el('ul',{className:'ap-rows'},shown.map(x=>el('li',{className:'ap-report-row'},el('strong',{text:pack.tell(x)}),
+        el('small',{className:'ap-card-note',text:[forWhom(x),x.in_effect ? '' : t('ap.pack.from',{time:stamp(x.effective_from)})].filter(Boolean).join(' · ')}))))] : null;
+      const more=on('publish_unit') ? ctx.open({...r,op:'publish_unit',record:undefined},t('ws.op.publish_unit')) : null, cut=state.cut ? el('p',{className:'ap-note',text:t('ap.pickerLimited')}) : null;
+      const told=saved ? [el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.pack.saved',{what:sole(unitName(saved[0]),saved[1],unitName(saved[2]))})}),
+        r.business && deskReady(catalog,'item_settings') ? ctx.open({...r,screen:'B07',op:'item_settings',record:undefined},t('ap.read.item_settings')) : null] : null;
+      if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.pack.readOnly')}),list,cut,again());
+      if (units.length<2) return wrap(told,cut ?? el('p',{className:'ap-note',text:t('ap.pack.two')}),more,list,again());
+      const {big,small}=draft, [a,b]=[big,small].map(id=>units.find(u=>u.id===id)), ready=a && b && a!==b, same=ready && a.dimension===b.dimension;
+      const known=ready ? PACKS[a.code]?.[b.code] : undefined, mine=ready ? goods.filter(g=>g.base_uom_id===big || g.base_uom_id===small) : [];
+      const choose=(id,word)=>field(id,t(word),select(id,units.map(u=>[u.id,unitName(u.code)]),draft[id],x=>{
+        state.draft={big,small,[id]:x}; state.error=null;
+        const [c,d]=[state.draft.big,state.draft.small].map(u=>units.find(v=>v.id===u)), fixed=c && d && PACKS[c.code]?.[d.code];
+        // A kilogram is the same for every item. How many go into a box or a packet is not, so there the item is asked for.
+        if (c && d && c!==d && c.dimension===d.dimension && (fixed || c.dimension!=='COUNT')) state.draft.who='*';
+        if (fixed) state.draft.count=fixed;
+        draw();
+      }));
+      const both=[choose('big','ap.pack.big'),choose('small','ap.pack.small')];
+      if (!ready) return wrap(told,el('p',{className:'ap-lead',text:t('ap.pack.lead')}),both,a && a===b ? el('p',{className:'ap-note',role:'alert',text:t('ap.pack.other')}) : null,list,cut,more,again());
+      if (!same && !mine.length) return wrap(told,both,el('p',{className:'ap-note',text:t('ap.pack.noGoods',{a:unitName(a.code),b:unitName(b.code)})}),list,cut,more,again());
+      const count=numeric('count',draft.count,x=>{ draft.count=x; });
+      count.style.width='8rem';
+      const way=draft.who && pack.way(draft.who), note=(word,params)=>el('p',{className:'ap-note',text:t(word,params)});
+      const stands=!way ? null : way.shut ? note(way.item ? 'ap.pack.shut' : 'ap.pack.shutAll') : way.ahead ? note('ap.pack.ahead',{what:pack.tell(way.last),time:stamp(way.last.effective_from)})
+        : [way.last ? note('ap.pack.now',{what:pack.tell(way.last)}) : way.general ? note('ap.pack.general',{what:pack.tell(way.general)}) : null,way.misses ? note('ap.pack.misses',{unit:pack.name(way.from)}) : null];
+      return wrap(told,both,
+        field('who',t('ap.pack.who'),select('who',[...(same ? [['*',t('ap.pack.all')]] : []),...mine.map(g=>[g.id,displayName(g.label)])],draft.who,x=>{ draft.who=x; state.error=null; draw(); }),known ? null : t(same ? 'ap.pack.whoSame' : 'ap.pack.whoHint')),
+        el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'count',text:t('ap.pack.count')})),el('div',{className:'ap-tools'},el('strong',{text:digits('1')+' '+unitName(a.code)+' ='}),count,el('strong',{text:unitName(b.code)}))),
+        stands,way && (way.shut || way.ahead) ? null : submit('ap.pack.save',()=>{
+          const n=latinDigits(draft.count ?? '').trim();
+          if (!draft.who) return say('ap.pack.pickWho');
+          if (!validRequestQuantity(n)) return say('ap.qtyRule');
+          const {from,to,item,last}=way, [numerator,denominator]=to===small ? [n,'1'] : ['1',n];
+          if (last && last.numerator===numerator && last.denominator===denominator) return say('ap.pack.same');
+          const input={from_uom_id:from,to_uom_id:to,numerator,denominator,rounding:'HALF_EVEN',...(item ? {item_id:item.id} : {})};
+          void work(async()=>{
+            await send('publish_conversion',input,ws.scope_id,()=>new Date(clock()).toISOString());
+            state.draft={saved:[a.code,n,b.code]};
+            await pack.load();
+          });
+        }),list,cut,more,again());
     }};
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
@@ -4330,7 +4412,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={handpay,offbill,names,chart,goods,unit,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={handpay,offbill,names,chart,goods,unit,pack,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

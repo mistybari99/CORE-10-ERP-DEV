@@ -50,7 +50,7 @@ def exercise(info,browser,count):
                     if op=='publish_conversion':
                         assert data['rounding']=='HALF_EVEN' and data['effective_from']
                         assert data['from_uom_id']==info['units']['box'] and data['to_uom_id']==info['units']['kg']
-                        assert data['item_id']==info['items']['rice'] and data['numerator']=='2.5' and data['denominator']=='1'
+                        assert data['item_id']==info['items']['lentil'] and data['numerator']=='2.5' and data['denominator']=='1'
                     elif op=='register_item':
                         assert data==dict(item_name='Synthetic flour',item_kind='GOODS',base_uom_id=info['units']['kg'])
                     elif op=='register_barcode' and hasattr(p,'created_item'):
@@ -77,20 +77,21 @@ def exercise(info,browser,count):
 
     p=open_page('owner','EN')
     p.goto(base+'publish_conversion')
-    for key,code in [('from','box'),('to','kg')]:
-        p.select_option('#ap-input-'+key+'_uom_id',info['units'][code])
-    p.fill('#ap-input-numerator','2.5')
-    p.fill('#ap-input-denominator','1')
-    p.select_option('#ap-input-rounding','HALF_EVEN')
-    p.check('#ap-start-now')
-    p.select_option('#ap-input-item_id',info['items']['rice'])
-    layout(p,'EN')
+    # "1 box = 2.5 kg, for lentils": two units, the item and one number. Everything else the page writes itself.
+    # Rice is counted in pieces here, so a box of so many kilograms could never be used for it: it is not offered.
+    p.select_option('#big',info['units']['box'])
+    p.select_option('#small',info['units']['kg'])
+    assert p.locator('#who option').evaluate_all('l=>l.slice(1).map(x=>x.value)')==[info['items']['lentil']]
+    p.select_option('#who',info['items']['lentil'])
+    p.fill('#count','2.5')
+    assert p.locator('.ap-desk :is(input,select)').count()==4
+    layout(p,'EN','pack-live')
     submit=p.locator('.ap-sheet button[type=submit]')
     p.allow='publish_conversion'
-    submit.click()
-    done=p.locator('.ap-conversion-result')
-    expect(done).to_contain_text('Done')
-    done.locator('a').click()
+    p.locator('.ap-buy-send').click()
+    expect(p.locator('.ap-desk-done')).to_contain_text('1 box = 2.5 kg')
+    expect(p.locator('.ap-desk .ap-report-row',has_text='1 box = 2.5 kg')).to_have_count(1)
+    p.goto(base+'units')
     expect(p.locator('.ap-conversion',has_text='1 box = 2.5 kg')).to_have_count(1)
     assert count()==before+1
     p.goto(base+'register_barcode')

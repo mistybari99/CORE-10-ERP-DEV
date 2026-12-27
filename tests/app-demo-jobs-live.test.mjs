@@ -12,7 +12,7 @@ import {DEMO_KEY,SEED_NUMBER,demoWorkspace} from '../ui/tests/lib-ui-money.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
-import {JOBS,jobFor,jobRights,jobsOf,mayHaveJob} from '../web/app-actions.js';
+import {JOBS,jobFor,jobRights,jobSheet,jobsOf,mayHaveJob} from '../web/app-actions.js';
 
 const PARTS={APPROVER:'demo_approver',CLERK:'demo_clerk',REGISTRAR:'registrar',CHECKER:'checker'};
 // The last word on who may hold what in the demo: the block of the newest migration that puts the option ON, as a release runs it.
@@ -22,6 +22,17 @@ assert.ok(NEWEST,'a migration puts the option ON');
 const ON=`GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;\n${NEWEST.slice(NEWEST.indexOf('DO $on$'))}\nREVOKE c10_definer FROM CURRENT_USER;`;
 
 if (process.argv.length===2 && CONSOLE_OPS.b04_dispatch_stock) {
+  test('the page that gives a job says when the server cut its list of places or people',()=>{
+    const shown=rows=>{
+      const words=[], place={scope_kind:'SITE',scope_id:'s',site_id:'s',business_id:'b',label:'Shop'}, ops=Object.fromEntries(['grant_authority','grant_authority_below_root'].map(x=>[x,{kind:'command',outcome:'SUPPORTED'}]));
+      jobSheet({data:{staff:[],...rows,grant_places:[place,...(rows.grant_places ?? [])]},route:{},ws:{scope_id:'r'},catalog:{ops},el:()=>null,t:key=>{ words.push(key); return key; },num:String,publicName:x=>x,dhakaInstant:()=>null,
+        state:{job:{site:'s'}},serverNow:()=>'2026-01-01T00:00:00Z'});
+      assert.ok(words.includes('ap.job.who'));
+      return words.includes('ap.pickerLimited');
+    };
+    const many=kind=>Array.from({length:500},()=>({scope_kind:kind,kind}));
+    assert.deepEqual([shown({}),shown({grant_places:many('ENTITY')}),shown({staff:many('GRANT')})],[false,true,true]);
+  });
   test('a step of the home offers one job only when that job holds every right it needs, and the person may have it',()=>{
     const R=(action_key,place_kind='SITE')=>({action_key,place_kind});
     assert.equal(jobFor([R('CommitOrder'),R('RecordCashTender')],'CLERK'),'SELLER');assert.equal(jobFor([R('CommitOrder')],'MEMBER'),'SELLER');

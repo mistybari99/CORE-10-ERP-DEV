@@ -4075,7 +4075,7 @@ export function mountApp(root, options = {}) {
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
         attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
     }
-    if (b && deskOps[r.op] && deskReady(catalog,r.op) && !(r.op==='publish_unit' && opState(catalog,r.op)!=='LIVE') && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
+    if (b && deskOps[r.op] && deskReady(catalog,r.op) && !(['publish_unit','publish_conversion'].includes(r.op) && opState(catalog,r.op)!=='LIVE') && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
       const ws=b.workspace, owner=data;
       const selling=salesPages.includes(deskOps[r.op]);
       const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;
@@ -4084,7 +4084,7 @@ export function mountApp(root, options = {}) {
       const own=r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id));
       return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
-        validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
+        validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,limited:possiblyLimited,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
         // The business of this page, or the only one of the company; its home says whose turn it is.
         business:own,home:own && homeReady(catalog) ? {level:'b',business:own} : null,
