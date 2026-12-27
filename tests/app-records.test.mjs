@@ -27,7 +27,7 @@ test('S6 machine labels stay behind info even when they look like words', () => 
 
 test('only warn at documented raw read bounds, before category filtering', () => {
   for (const [op, limit] of Object.entries({ lifecycle:200, configuration:500, profile:1000,
-    duplicates:200, openings:200, parties:500, items:2000, units:2000, barcodes:2000, reviews:200, my_requests:200 })) {
+    duplicates:200, openings:200, parties:500, items:2000, units:2000, barcodes:2000, reviews:200, my_requests:200, grant_places:500 })) {
     assert.equal(possiblyLimited(op, Array(limit-1)), false);
     assert.equal(possiblyLimited(op, Array(limit)), true);
   }
@@ -43,6 +43,8 @@ test('mixed lists apply each SQL bound only to the applicable row kind', () => {
     rows.push({ kind });
     assert.equal(possiblyLimited(op, rows), true);
     if (op === 'hierarchy') assert.equal(possiblyLimited(op, rows, { business:'shop' }), false);
+    assert.equal(possiblyLimited(op, rows, {}, kind), true);
+    assert.equal(possiblyLimited(op, rows, {}, 'ANOTHER'), false);
   }
 });
 
