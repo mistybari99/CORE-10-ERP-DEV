@@ -24,6 +24,8 @@ export const paysABill=(i:Record<string,unknown>)=>(i.allocations as unknown[]).
 // C-052 (152, K-155): cash from one holder to another at one shop. A holder is a person with a running drawer there, or a safe; the server refuses the rest.
 const handover={from_custodian_id:'uuid',to_custodian_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant'} as const;
 const takeBack={expense_id:'uuid',reason:'text',custodian_id:'uuid?',bank_evidence_id:'uuid?'} as const;
+// C-329 (K-213): a whole payment to a supplier taken back. Which one of the last three belongs to it, payments_back gives with the whole request; the server refuses the others by name.
+const paymentBack={tender_id:'uuid',case:['MONEY_BACK','WRITTEN_WRONG'],reason:'text',bank_evidence_id:'uuid?',custodian_id:'uuid?',evidence_id:'uuid?'} as const;
 const moved={expense_id:'uuid',expense_account_id:'uuid',reason:'text'} as const;
 const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'} as const;
 
@@ -56,6 +58,10 @@ export const PAYMENTS_OPS = {
   register_supplier_voucher:{...C('RegisterExpenseEvidence',{...paidInCash,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_cash']},
   request_supplier_cash_approval:{...C('PaySupplierInCash',{...paidInCash,voucher_id:'uuid',valid_until:'instant'}),requiresReads:['supplier_cash']},
   pay_supplier_in_cash:{...C('PaySupplierInCash',{...paidInCash,voucher_id:'uuid'}),requiresReads:['supplier_cash']},
+  // C-329 (K-213): money that came back, or a payment written wrong. With tender_id the read gives the ways there are for that payment. Always another person's approval, asked for at the tenant root; its bills come off first (paid_bills).
+  payments_back:R({entity_id:'uuid?',supplier_id:'uuid?',tender_id:'uuid?'}),
+  request_payment_back_approval:{...C('ReverseSupplierPayment',{...paymentBack,valid_until:'instant'}),requiresReads:['payments_back']},
+  reverse_supplier_payment:{...C('ReverseSupplierPayment',paymentBack),requiresReads:['payments_back']},
   // C-318 (167, K-139): the voucher is opened, then registered at the shop with the same facts. The expense repeats them and names the voucher; it always needs
   // the approval of another person, asked for at the tenant root. A bank expense also names the bank's own document (register_bank_advice).
   operating_expenses:R({after_expense_id:'uuid?'}),

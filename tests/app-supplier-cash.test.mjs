@@ -122,6 +122,9 @@ async function exercise(socketDir,database) {
     assert.deepEqual([none.vouchers,none.requests,none.payments,none.more_bills,none.more_vouchers,none.more_payments],[[],[],[],false,false,false]);
     assert.deepEqual(none.rows,[{supplier_id:landlord,supplier_label:'Synthetic landlord',owed:'420',bills:2,first_due:'2035-01-31'}],'what the other shop owes is not here');
     assert.deepEqual(none.bills.map(b=>[b.open_item_id,b.bill_number,b.description,b.due_date,b.amount,b.open]),[[rent,null,'Synthetic rent','2035-01-31','300','300'],[water,null,'Synthetic water','2035-02-28','120','120']]);
+    // the moment from which a payment can be for that bill: the page says it before the voucher is registered (C10-FLOW, 8117814842)
+    const posted=Object.fromEntries((await admin`SELECT i.id, j.posted_at AS at FROM fin.open_item i JOIN fin.journal_line l ON l.id=i.journal_line_id JOIN fin.journal j ON j.id=l.journal_id WHERE i.id=ANY(${[rent,water]}::uuid[])`).map(x=>[x.id,new Date(x.at).getTime()]));
+    assert.deepEqual(none.bills.map(b=>new Date(b.posted_at).getTime()),[posted[rent],posted[water]]);
     assert.deepEqual((await page()).bills,[],'the bills of a supplier who is named');
     assert.deepEqual((await page('manager2',{supplier_id:landlord},two.scope)).bills.map(b=>[b.open_item_id,b.open]),[[far,'90']]);
 
