@@ -3484,6 +3484,9 @@ export function mountApp(root, options = {}) {
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
         : r.op === 'define_attribute' ? [...plan.reads,'status',...(opState(catalog,'configuration')==='LIVE' ? ['configuration'] : [])] : [...plan.reads];
       if (masterOps.has(r.op)) reads.push('my_authority');
+      // People have no names here: the list of the staff knows what each one does. Whoever may not read it still gets the form.
+      const parts = ['roles','work_context'].includes(plan.context?.[0]) && !plan.reads.includes('staff') && opState(catalog,'staff')==='LIVE';
+      if (parts) reads.push('staff');
       void Promise.all(reads.map(async op => {
         if (op==='my_authority' && masterOps.has(r.op)) {
           pending.authority=await masterAuthority(ws,catalog,r.op,signal);
@@ -3501,11 +3504,12 @@ export function mountApp(root, options = {}) {
         }
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
-        return [op,await readPart(ws,op,date=>{
-          if (!['staff','status','hierarchy','devices','work_context','units'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+        const optional = parts && op==='staff' ? answer => 'failed' in answer ? {rows:[]} : answer : answer => answer;
+        return [op,optional(await readPart(ws,op,date=>{
+          if (!['staff','status','hierarchy','devices','work_context','units','treasury','b04_books','parties'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
-        },signal)];
+        },signal))];
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
@@ -3633,6 +3637,13 @@ export function mountApp(root, options = {}) {
         el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
         info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
     }
+    const partOf = person => entry.rows.staff?.find(x => x.kind==='MEMBER' && x.principal_id===person)?.part;
+    // What has a name of its own is known by it. The day it was made stands with it only where two have the same name.
+    const named = ['ENTITY','BUSINESS','SITE','LOCATION','ITEM','UNIT'], times = new Map();
+    for (const row of Object.values(entry.rows).flat()) if (named.includes(row?.kind) && row.label) {
+      const key = row.kind+' '+row.label.split(' · ')[0];
+      times.set(key,(times.get(key) ?? new Set()).add(row.id));
+    }
     // brief: only the name, where the page has already said what it is.
     const rowTitle = (row,index,brief) => {
       const days = row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label) ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null;
@@ -3642,12 +3653,15 @@ export function mountApp(root, options = {}) {
       const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name
           || (row.kind==='MEMBER' && entry.attempt?.draft?.who?.id===row.principal_id ? entry.attempt.draft.who.name : null)
-          || (row.kind==='MEMBER' && row.part ? label('ap.home.who.'+row.part,'') : null);
+          || (['MEMBER','GRANT','ASSIGNMENT'].includes(row.kind) && partOf(row.principal_id) ? label('ap.home.who.'+partOf(row.principal_id),'') : null)
+          || (row.kind==='LOCATION' ? [label('ap.key.'+row.subkind,''),publicName(row.label)].filter(Boolean).join(' ') : null);
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
       const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;
       const company = companies?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
+      if (named.includes(row.kind) && publicName(name) && times.get(row.kind+' '+row.label?.split(' · ')[0])?.size===1)
+        return [num(index+1),publicName(name),['ACTIVE','CURRENT'].includes(row.state) ? null : label('ws.value.'+row.state,'')].filter(Boolean).join(' · ');
       return [num(index+1),publicName(name),publicName(place),
         label('ws.value.'+row.scope_kind,''),evidence,action ? rightName(row.action_key,catalog) : null,
         label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.kind === 'COMMITMENT' ? row.remaining : row.amount,row.currency,profile === 'BN'),
@@ -3665,7 +3679,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;

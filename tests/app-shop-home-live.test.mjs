@@ -214,6 +214,52 @@ def journey(browser,info,sql):
     expect(page.locator('#app')).not_to_contain_text(w('ap.denied'))
     shot(page,'job-counter')
     page.close()
+
+    # Work that cannot be done yet says what comes first and leads there; no form stands there with nothing to choose in it (H-21.38 (1)).
+    page=person('owner')
+    form,card=page.locator('.ap-sheet form'),page.locator('.ap-sheet .ap-nothing')
+    def visit(hub,screen,op,level=None,record=''):
+        page.goto('about:blank')
+        page.goto(origin+(level or '/#/o')+'/'+hub+'/'+screen+('' if level else '/'+info['tenant'])+'/f/'+op+record)
+        expect(form.or_(card)).to_have_count(1)
+    for at,word,first in ((('people','O09','assign_role'),'ap.none.role','register_role_key'),(('people','O09','revoke_role'),'ap.none.any',None),(('people','O10','check_scope'),'ap.none.place',None),
+        (('people','O08','delegate_authority'),'ap.none.grant',None),(('shell','O11','switch_context'),'ap.none.place',None),(('devices','O12','revoke_device'),'ap.none.any',None),(('setup','O03','preview_activation'),'ap.none.profile','compose_profile'),
+        (('money','O22','publish_budget'),'ap.none.approval','request_budget_approval'),(('money','O22','request_reserve_approval'),'ap.none.budget','request_budget_approval'),(('money','O22','reserve_headroom'),'ap.none.approval','request_reserve_approval'),
+        (('money','O22','release_commitment'),'ap.none.any',None),(('money','O23','b04_define_fiscal_period'),'ap.none.approval','b04_request_period_approval'),(('money','O23','b04_request_chart_approval'),'ap.none.chart',None),
+        (('setup','B03','pause_site','/#/b/'+business),'ap.noRecord',None),(('setup','B03','close_site','/#/b/'+business),'ap.noRecord',None),(('setup','B03','resume_site','/#/b/'+business),'ap.none.any',None)):
+        visit(*at)
+        expect(card.locator('[role=status]')).to_have_text(w(word))
+        expect(form).to_have_count(0)
+        expect(card.locator('a')).to_have_count(1 if first else 0)
+        if first: assert ('/f/'+first) in card.locator('a').get_attribute('href'),(at,first)
+        if at[2] in ('publish_budget','pause_site'): shot(page,'nothing-'+at[2])
+    # A record that was there and is not any more: said, whatever comes first.
+    visit('money','O22','publish_budget',record='/'+info['tenant'])
+    expect(card.locator('[role=status]')).to_have_text(w('ap.none.gone')); expect(card.locator('a')).to_have_count(0)
+    # A list that came back full may lack the very record. Nothing is said about it.
+    def full(route):
+        answer=route.fetch(); body=answer.json(); row=dict(kind='APPROVAL',id=info['tenant'],state='SUBMITTED',used=False,created_at='2026-12-01T00:00:00Z')
+        route.fulfill(response=answer,json={**body,'rows':(body['rows']+[row]*200)[:200]})
+    page.route('**/api/v1/workspace/treasury',full)
+    visit('money','O22','publish_budget'); expect(card).to_have_count(0); expect(form).to_contain_text(w('ap.list.bound'))
+    page.unroute('**/api/v1/workspace/treasury',full)
+    # A question: how long it waits for a yes stands there already, a day from now in Dhaka, and no part of the form is empty.
+    visit('money','O22','request_budget_approval')
+    waits=datetime.fromisoformat(page.locator('#ap-input-valid_until').input_value()).replace(tzinfo=timezone(timedelta(hours=6)))-datetime.now(timezone.utc)
+    assert timedelta(hours=23)<waits<timedelta(hours=25),waits
+    expect(page.locator('label[for=ap-input-valid_until]')).to_have_text(w('ap.askUntil')+' · '+w('ap.dhaka'))
+    assert not page.locator('.ap-sheet fieldset:visible').evaluate_all('l=>l.filter(x=>x.childElementCount===1).length')
+    shot(page,'ask-budget')
+    # With a role there is somebody to give it to, and people are known by what they do, not by the day they came.
+    visit('people','O09','register_role_key')
+    form.locator('#ap-input-reviewer_role').fill('stock_checker')
+    with page.expect_response(origin+'/api/v1/workspace/register_role_key') as made: form.locator('[type=submit]').click()
+    assert made.value.status==200,made.value.text()
+    visit('people','O09','assign_role')
+    who=[x for x in page.locator('#ap-input-principal_id option').all_inner_texts()[1:]]
+    for part in ('OWNER','CLERK'): assert any(w('ap.home.who.'+part) in x for x in who),who
+    shot(page,'role-people')
+    page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-home-') as tmp:

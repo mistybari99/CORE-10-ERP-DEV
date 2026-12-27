@@ -36,7 +36,7 @@ def exercise(info,browser,count,grants):
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
-                if op in ['catalog','status','hierarchy','reviews','my_requests','work_context','my_authority'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','work_context','my_authority','staff'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
                 if actor=='manager' and p.allow==op:

@@ -17,8 +17,10 @@ const said = (r,...names) => names.every(n => r[n]) ? Object.fromEntries(names.m
 const bindings = {
   request_budget_approval:null, request_reserve_approval:null, request_credit_approval:null, b04_request_period_approval:null,
   publish_budget:approved('PublishBudget',r => ({ ...said(r,'entity_id','period_id','purpose_key'), review_id:r.review_id, approved_amount:r.amount })),
-  reserve_headroom:approved('ReserveHeadroom',r => ({ ...said(r,'budget_envelope_id'), amount:r.amount })),
-  publish_credit_policy:approved('PublishCreditPolicy',r => ({ ...said(r,'party_id'), review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
+  reserve_headroom:approved('ReserveHeadroom',r => ({ ...(r.expires_at ? said({...r,commitment_until:r.expires_at},'budget_envelope_id','commitment_until') : said(r,'budget_envelope_id')), amount:r.amount })),
+  // Without an end date the policy has none: that too was approved, so it is not asked either.
+  publish_credit_policy:approved('PublishCreditPolicy',r => ({ ...said(r,'party_id'), ...(r.valid_from ? {valid_from:r.valid_from, valid_to:r.valid_to ?? undefined} : {}),
+    review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
   release_commitment:['treasury',r => r.kind === 'COMMITMENT' && r.state === 'RESERVED' && /^\d+(\.\d+)?$/.test(r.remaining) && /[1-9]/.test(r.remaining),
     r => ({ commitment_id:r.id })],
   b04_request_chart_approval:['b04_books',r => r.kind === 'ENTITY' && r.state === 'ACTIVE',
@@ -109,6 +111,15 @@ function sourceFor(name, op) {
     default: return null;
   }
 }
+// What has to be there before a form can be filled in, and the work that makes it. Without it the page says so and shows no form (H-21.38 (1)).
+const ASK='ap.none.approval';
+const nothing={
+  publish_budget:[ASK,'request_budget_approval'], publish_credit_policy:[ASK,'request_credit_approval'], reserve_headroom:[ASK,'request_reserve_approval'],
+  b04_define_fiscal_period:[ASK,'b04_request_period_approval'], b04_publish_chart_of_accounts:[ASK,'b04_request_chart_approval'],
+  request_reserve_approval:['ap.none.budget','request_budget_approval'], b04_request_chart_approval:['ap.none.chart'],
+  assign_role:['ap.none.role','register_role_key'], preview_activation:['ap.none.profile','compose_profile'],
+  switch_context:['ap.none.place'], check_scope:['ap.none.place'], delegate_authority:['ap.none.grant'],
+};
 export function synthetic(row, ws) {
   return row?.tenant_id === ws.tenant_id && row.scope_id === ws.scope_id && row.synthetic === true &&
     row.environment_kind === 'DEMO' && row.synthetic_scope === true && row.production_allowed === false &&
@@ -128,6 +139,9 @@ export function actionPlan(op, spec, catalog, marker, ws) {
   }
   return { context, fields, reads:[...reads] };
 }
+// What of a list may be chosen at all, whatever else stands in the form.
+const pickable=(kind,row) => !(kind==='PERIOD' && row.state!=='OPEN') && !(kind==='CHART' && row.state!=='CURRENT') &&
+  !(kind==='BUDGET' && (row.is_current!==true || row.state!=='ACTIVE'));
 export function eligibleRows(plan, data, route) {
   if (!plan.context) return [];
   const [read, accept] = plan.context;
@@ -269,6 +283,16 @@ export function actionSheet(ctx) {
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = ['reviews','my_requests'].includes(plan.context?.[0]) && route.record && targets.length===1;
+  // A list that came back full may lack the very record, so nothing is said about it.
+  const none = (read,kind) => !(data[read] ?? []).some(row => (!kind || row.kind===kind) && pickable(kind,row)) && !ctx.limited(read,data[read] ?? [],{},kind);
+  const paperless = plan.fields.some(([name,,group]) => group!==3 && sourceFor(name,op)?.[1]==='EVIDENCE') && none('hierarchy','EVIDENCE');
+  const lacking = !!plan.context && !targets.length && !ctx.limited(plan.context[0],data[plan.context[0]] ?? []) ||
+    plan.fields.some(([name,type,group]) => group!==3 && ['select','uuid'].includes(type) && ['BUDGET','CHART'].includes(sourceFor(name,op)?.[1]) && none(...sourceFor(name,op)));
+  if (lacking || paperless) {
+    const [word,first] = lacking ? nothing[op] ?? ['ap.none.any'] : ['ap.noRecord'];
+    return el('section',{className:'ap-card ap-nothing'},el('p',{role:'status',text:t(route.record && lacking ? 'ap.none.gone' : word)}),info(op),
+      first && !route.record ? ctx.first(first) : null);
+  }
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -344,8 +368,9 @@ export function actionSheet(ctx) {
       // Nobody knows the running number of a field's last change. The list of fields does.
       if (op==='define_attribute' && name==='expected_version') continue;
       const optional = group === 3;
-      const title = (fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task'))) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+      const asking = name==='valid_until';
+      const title = (asking ? t('ap.askUntil') : fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
+        : label('ws.field.' + name,t('ap.task'))) + (['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -355,15 +380,15 @@ export function actionSheet(ctx) {
           !(read === 'parties' && row.state !== 'ACTIVE') &&
           !(roleAction && kind==='MEMBER' && (data.roles ?? []).some(previous =>
             previous.kind==='ASSIGNMENT' && previous.reviewer_role===selected?.reviewer_role && previous.principal_id===row.principal_id)) &&
-          !(kind === 'PERIOD' && row.state !== 'OPEN') &&
-          !(kind === 'CHART' && row.state !== 'CURRENT') &&
-          !(kind === 'BUDGET' && (row.is_current !== true || row.state !== 'ACTIVE')) &&
+          pickable(kind,row) &&
           !(read === 'staff' && (kind === 'ACTION' ? row.state !== 'SUPPORTED' : row.state !== 'ACTIVE')) &&
           !(kind === 'ITEM' && row.state !== 'ACTIVE') &&
           !(kind === 'ENTITY' && row.state !== 'ACTIVE') &&
           !(kind === 'BUSINESS' && route.business && row.id !== route.business) &&
           !(kind === 'LOCATION' && row.parent_id !== selected?.id) &&
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
+        // Nothing to choose and nothing that must be chosen: the question is left out.
+        if (optional && !entries.length && !(source && ctx.limited(read,data[read] ?? [],{},kind))) continue;
         const options = entries.map((row,i) => [row[key],rowTitle(row,i)]);
         // A hundred rights in the order of their codes cannot be searched by eye. They stand by their names.
         if (kind==='ACTION') options.sort((a,b) => a[1].localeCompare(b[1],['bn','en']));
@@ -463,6 +488,8 @@ export function actionSheet(ctx) {
         box.insertBefore(el('label',{className:'ap-start'},now,t('ws.startNow')),control);
         if (atOnce) sync();
       }
+      // Somebody has to say yes first. A day is what the other pages give, and it can be changed.
+      if (asking && ctx.serverNow) control.value = new Date(Date.parse(ctx.serverNow())+864e5+6*36e5).toISOString().slice(0,16);
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
@@ -470,8 +497,14 @@ export function actionSheet(ctx) {
       control.fillCode();
       fields.find(f=>f.name===codeFields[name][0])?.control.addEventListener('change',control.fillCode);
     }
+    // What is put aside is, unless somebody says otherwise, for the budget line it is taken from.
+    const line = fields.find(f=>f.name==='purpose_ref')?.control, from = fields.find(f=>f.name==='budget_envelope_id')?.control;
+    const follow = id => { if (line && !line.dataset.typed && [...line.options].some(o=>o.value===id)) line.value = id; };
+    line?.addEventListener('change',() => { line.dataset.typed = '1'; });
+    from?.addEventListener('change',() => follow(from.value));
+    if (bound.budget_envelope_id) follow(bound.budget_envelope_id);
     connectivity();
-    for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
+    for (const box of groups.slice(1)) box.hidden = box.childElementCount === 1;
   }
   if (plan.context) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
@@ -564,8 +597,7 @@ export function actionSheet(ctx) {
         : type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : (useClock || roleAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
-        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
+        : ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null : raw;
       if (value === null) {
         output.hidden = false;
         output.textContent = t('ws.err.invalid_request');
