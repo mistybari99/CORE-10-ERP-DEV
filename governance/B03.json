@@ -20623,6 +20623,16 @@
         "required_by": "migrations/264_b04_eng_supplier_credit.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-221, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total. 264 adds five (the bill's open item, the advance item and the advance journal of a credit note; the credit note behind an entry on an open item; the intent of the credit note's paper), so the pin moves 0/1738 -> 0/1743, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-088",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8715dfc96a1bf9a98aca55b2781a105b258032b4c4325f55ed45712b552f9689",
+        "sha256_after": "308ad8508f52189ee14fcb16e4f8dbf3debdcb94159f7854e0d5f396fae8ec22",
+        "required_by": "migrations/265_b04_eng_supplier_credit_back.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-223, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 265 adds eight (seven of the reversal of a credit note: its workspace, note, occurrence, approval, two journals and the entry on the bill; and the note whose place another one takes), so the pin moves 0/1743 -> 0/1751, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
