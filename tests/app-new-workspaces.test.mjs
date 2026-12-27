@@ -20,7 +20,8 @@ import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-
 import {newWorkspace,platformStaff,registerMethod} from '../ui/tests/lib-ui-money.mjs';
 
 // what a new workspace cannot do by itself yet, each with the ruling that opens it. A stop that is gone needs no change here.
-const KNOWN={units:['UNIT_REGISTRY_NOT_ADMITTED'],                            // C-032 PublishUnit
+const KNOWN={units:['UNIT_REGISTRY_NOT_ADMITTED'],                            // C-330 PublishUnit (K-201)
+  units_console:['UNIT_REGISTRY_NOT_ADMITTED'],                               // the command is there, its operation of the console is not
   fiscal_year:['review_route_unavailable'],                                   // K-196
   chart_paper:['RULE_DEFINITION_FAMILY_NOT_ADMITTED'],chart_request:['review_route_unavailable'],chart_publish:['review_route_unavailable'],   // K-189 (2), then K-196
   transfer:['STOCK_SOURCE_NOT_ADMITTED'],                                     // W-03
