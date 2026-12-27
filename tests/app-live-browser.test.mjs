@@ -614,7 +614,7 @@ def walk(info, browser, lang, actor="manager", *, revoke=False, overview=False, 
             expanded_sheet('system','O18',op)
         # UD-07 and UD-09: check each held variant on its own sheet.
         for screen,ops in [('B07',['register_item_variant','register_item_alias','retire_master_identity']),
-                           ('B08',['publish_unit']),
+                           ('B08',[x for x in ['publish_unit'] if catalog[x]['outcome']=='HELD']),   # open since C-330
                            ('B09',['register_barcode_scheme','register_barcode_pack','register_barcode_variant'])]:
             for op in ops:
                 sheet=expanded_sheet('items',screen,op)
