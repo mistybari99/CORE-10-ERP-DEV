@@ -4094,7 +4094,8 @@
         "253": "B04-ENG-REVERSAL-DEFAULT",
         "254": "B04-ENG-PUBLISH-UNIT",
         "255": "B04-ENG-COUNTED-REST",
-        "256": "B04-ENG-SUPPLIER-RETURN"
+        "256": "B04-ENG-SUPPLIER-RETURN",
+        "257": "B04-ENG-SUPPLIER-CREDIT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4299,6 +4300,11 @@
             "from": "B05-RETURN-SLIP",
             "to": "B04-W4-BANK-RETURN",
             "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+          },
+          {
+            "from": "B04-W4-BANK-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
           }
         ],
         "api.request_method_definition": [
@@ -4380,6 +4386,11 @@
             "from": "B05-RETURN-SLIP",
             "to": "B04-W4-BANK-RETURN",
             "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+          },
+          {
+            "from": "B04-W4-BANK-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
           }
         ],
         "api.capture_occurrence": {
@@ -4519,6 +4530,11 @@
             "from": "B04-ENG-COUNTED-REST",
             "to": "B04-ENG-SUPPLIER-RETURN",
             "reason": "256 (Center K-220 (5)): one more action, ReturnSupplierGoods; its amount is what the goods cost in their delivery. Everything else is the body of 255."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (8)): one more action, RecognizeSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 256."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4755,6 +4771,11 @@
             "from": "B04-W3-ON-ACCOUNT",
             "to": "B05-CUSTOMER-ADVANCE",
             "reason": "L2-sale (C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; a customer's advance pays that customer's bill at the same shop; the supplier's branch is unchanged"
+          },
+          {
+            "from": "B05-CUSTOMER-ADVANCE",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (6)): C-202 takes a supplier's credit note in place of a payment; whoever approved that note cannot have entered the bill. Everything else is the body before it."
           }
         ],
         "api._ui_may_finish": [
@@ -4875,6 +4896,11 @@
             "from": "B05-CASH-TENDER",
             "to": "B05-CUSTOMER-ADVANCE",
             "reason": "L2-sale (C-260, C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money a customer leaves beyond the bill, by its exact amount; cash without an advance is as before"
+          },
+          {
+            "from": "B05-CUSTOMER-ADVANCE",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (5)): the check by payment leaves an entry that rests on a credit note to pur.check_supplier_credit_allocation. Everything else is the body before it."
           }
         ],
         "api._order_unpaid": {
@@ -5318,8 +5344,18 @@
             "from": "B04-ENG-COUNTED-REST",
             "to": "B04-ENG-SUPPLIER-RETURN",
             "reason": "256 (Center K-220 (7)): the difference journal of a return goes back with its goods; the stock and the delivery are locked before the adoption, as every other stock command does, so that a reversal beside another entry of the same goods no longer ends in a deadlock. Everything else is the body of 255."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "257 (Center K-221 (9)): the delivery of a returned line is locked before the return is read, so that a credit note and the reversal of its return never both go through. Everything else is the body of 256."
           }
-        ]
+        ],
+        "pur.guard_w2_invoiced_receipt": {
+          "from": "B04-ENG-SUPPLIER-RETURN",
+          "to": "B04-ENG-SUPPLIER-CREDIT",
+          "reason": "257 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 256."
+        }
       },
       "may_replace": {
         "D": [
@@ -6054,6 +6090,20 @@
           "api.ui_b04_effect_basis",
           "ops.stock_sheet_schema",
           "ops.stock_sheet_violation",
+          "pur.guard_w2_invoiced_receipt"
+        ],
+        "B04-ENG-SUPPLIER-CREDIT": [
+          "api._advance_items",
+          "api._advance_use_plan",
+          "api._allocation_reversal_plan",
+          "api._open_item_allocation_request",
+          "api._post_advance_use",
+          "api.allocate_open_item",
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact",
+          "api.reverse_stock_movement",
+          "api.ui_b04_effect_basis",
+          "pay.check_w3_allocation_tender",
           "pur.guard_w2_invoiced_receipt"
         ]
       },
