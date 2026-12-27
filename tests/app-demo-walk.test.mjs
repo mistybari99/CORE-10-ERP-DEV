@@ -1,8 +1,8 @@
 // The demo path walked by hand on the pages (Center H-21.39, H-21.35 (3)): every step is a press or a field at 390 px, in Bangla, by the person whose step it is.
-//   method of cost -> opening stock -> order -> goods received (part of them) -> bill -> bank account and payment (with something paid ahead) ->
+//   method of cost -> opening stock -> a unit of the company -> order -> goods received (part of them) -> bill -> bank account and payment (with something paid ahead) ->
 //   a running cost of the shop -> the clerk's two jobs -> customers, rules, prices, drawer -> a sale, its cash and the change -> the whole sale taken back and
-//   its cash given back -> a sale on credit, a part of it taken back, the rest paid -> a safe added and money put into it -> another sale -> the drawer counted
-//   and closed -> the day -> ten cakes sent to the other shop, eight taken in by the clerk there, two settled as lost with another person's approval ->
+//   its cash given back -> a sale on credit, a part of it taken back, the rest paid -> a safe added and money put into it -> another sale -> a second bill, paid
+//   by hand out of the drawer -> the drawer counted and closed -> the day -> ten cakes sent to the other shop, eight taken in by the clerk there, two settled as lost with another person's approval ->
 //   three of the cakes that arrived sold in that shop -> the books.
 // tests/app-demo-slice1.test.mjs and tests/app-demo-sale.test.mjs walk the same path through the public route. They could not see that a page opened the wrong
 // shop, or that a seller whose rights are complete for the route finds no place at the counter (#112, 8084754074 and 8084811526). This one does.
@@ -204,7 +204,7 @@ async function walkDemo(host,steps,after) {
 }
 
 // ============================================================================ the first walk
-const STEPS=['method','opening','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','day','sent','arrived','settled','showroom','books','next_release'];
+const STEPS=['method','opening','unit','order','receipt','bill','payment','running_cost','rights','settings','prices','drawer','sale','taken_back','on_credit','part_back','credit_paid','safe','handover','bill_two','cash_paid','day','sent','arrived','settled','showroom','books','next_release'];
 const WALK=STOCK_RULE+String.raw`
     # ------------------------------------------------------------------ the first stock, by name: goods made elsewhere, not produced here
     page=turn(CLERK)
@@ -215,6 +215,10 @@ const WALK=STOCK_RULE+String.raw`
     press(page,t('ap.open.save'))
     page=turn(OWNER); press(page,t('ap.desk.ask')); approve()
     page=turn(OWNER); press(page,t('ap.desk.postOpening')); says(page,t('ap.desk.openingPosted').split('{')[0]); done('opening',page)
+
+    # ------------------------------------------------------------------ the Owner makes a unit the bakery does not have yet, and it is on the list
+    page=open_(OWNER,B+'/items/B08/f/publish_unit'); choose(page,'#unit','ডজন'); press(page,t('ap.newUnit.add')); says(page,t('ap.newUnit.saved').replace('{name}','ডজন'))
+    page=open_(OWNER,B+'/items/B08/f/publish_unit'); expect(page.locator('#app .ap-report-row strong').filter(has_text=re.compile('^ডজন$'))).to_have_count(1); done('unit',page)
 
     # ------------------------------------------------------------------ an order, and fewer eggs than were ordered
     page=turn(OWNER); choose(page,'#supplier','সরবরাহকারী'); choose(page,'#line-0-item','ময়দা'); page.locator('#line-0-qty').fill('৫০'); page.locator('#line-0-price').fill('৬৬')
@@ -292,7 +296,18 @@ const WALK=STOCK_RULE+String.raw`
 
     # ------------------------------------------------------------------ one more sale, the drawer counted, and what the Owner reads of the day
     page=open_(CLERK,COUNTER); press(page,'ডেমো কেক',exact=False); press(page,t('ap.sale.cash')); press(page,t('ap.sale.take'))
-    page=open_(CLERK,DRAWER); page.locator('#count').fill('৮০'); press(page,t('ap.sale.do.CLOSE')); press(page,t('ap.sale.do.CLOSE')); says(page,'থাকার কথা','৳৮০','৳০'); shot(page,'drawer-closed')
+    # ------------------------------------------------------------------ five of the eggs are billed, and the Owner pays that bill by hand out of the clerk's drawer: a voucher, another person, then the money
+    page=open_(OWNER,B+'/buying/B19/f/b04_match_supplier_invoice')
+    if page.get_by_role('button',name='PO-').count(): press(page,'PO-',exact=False)
+    page.locator('#billNo').fill('DEMO-INV-2'); page.locator('#billDate').fill(page.evaluate("new Date(Date.now()+6*3600000).toISOString().slice(0,10)")); expect(page.locator('#app .ap-buy-line')).to_have_count(1); says(page,'ডিম')
+    page.locator('#bill-0-qty').fill('৫'); page.locator('#bill-0-price').fill('১২'); press(page,t('ap.desk.reviewReceipt')); says(page,'৳৬০'); press(page,t('ap.desk.saveBill')); says(page,t('ap.desk.billPosted')); done('bill_two',page)
+    page.wait_for_timeout(6000)                                                          # untouched, the voucher says five seconds ago; the bill comes first
+    CASH=SHOP+'/money/S13/f/supplier_cash'; page=open_(OWNER,CASH); press(page,'সরবরাহকারী',exact=False); press(page,t('ap.desk.payAll')); press(page,t('ap.desk.reviewReceipt')); says(page,'৳৬০'); press(page,t('ap.cost.saveVoucher'))
+    says(page,t('ap.cost.voucherSaved')); shot(page,'cash-voucher'); press(page,t('ap.desk.ask')); approve()
+    page=open_(OWNER,CASH); page.locator('#app .ap-order').filter(has_text='অনুমোদন হয়েছে').first.click(); calm(page); press(page,t('ap.desk.payNow')); says(page,t('ap.desk.paid')); shot(page,'cash-done')
+    page=open_(OWNER,CASH); says(page,t('ap.hand.past'),'DEMO-INV-','৳৬০',t('ap.desk.nothingOwed')); done('cash_paid',page)
+    # 80 was in the drawer and 60 of it went to the supplier
+    page=open_(CLERK,DRAWER); page.locator('#count').fill('২০'); press(page,t('ap.sale.do.CLOSE')); press(page,t('ap.sale.do.CLOSE')); says(page,'থাকার কথা','৳২০','৳০'); shot(page,'drawer-closed')
     page=open_(OWNER,B+'/sales/B31'); press(page,t('ap.report.daily_sales')); says(page,'৳৩৪০','৳১৯০'); done('day',page)
 
     # ------------------------------------------------------------------ ten cakes to the other shop (W-03): whoever sends does not receive, and a third person agrees to what is lost
@@ -436,7 +451,7 @@ if (process.argv.length===2) {
 }
 else if (process.argv[2]==='walk') process.stdout.write(JSON.stringify(withPostgres(FILE,[process.argv[3]])));
 else if (process.argv[3]==='bought') await walkDemo(process.argv[2],WALK,async({books,left,nextRelease,result})=>{
-  assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
+  assert.deepEqual(books,{1100:'240',1200:'-3500',1300:'21980',1400:'200',2100:'-3300',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
   assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
   result.books='DONE';
   await nextRelease();result.next_release='DONE';
