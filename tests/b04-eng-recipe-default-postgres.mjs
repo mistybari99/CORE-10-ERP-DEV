@@ -1,4 +1,4 @@
-// B04 engine: the first recipe of a workspace that never adopted an approval setting (migration 252 PROVISIONAL; Center K-209 (3)), receipt key b04_rd_postgres.
+// B04 engine: the first recipe of a workspace that never adopted an approval setting (migration 252; Center K-209 (3)), receipt key b04_rd_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key rd).
 //   RD-01  the function stays private; what the default route serves and what it does not.
 //   RD-02  the whole way in such a workspace, by public commands: the business switches production on, says what it makes, asks for the recipe, one

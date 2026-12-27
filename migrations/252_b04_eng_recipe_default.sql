@@ -1,6 +1,6 @@
--- 252 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): a workspace that never adopted an approval
+-- 252 (lane L1, C10-ENGINE): a workspace that never adopted an approval
 -- setting can agree its first recipe. K-209 (3).
--- Sources: Center K-209 (3), K-150 (7), K-158 (1), K-165, K-166 (4), K-196, H-20.3, H-21.39 (1); 132, 164, 196, 223.
+-- Sources: Center K-209 (3) (ruled 2026-12-27), K-150 (7), K-158 (1), K-165, K-166 (4), K-196, H-20.3, H-21.39 (1); 132, 164, 196, 223.
 --
 -- THE GAP. A recipe is published only after another person approved exactly that recipe (C-211, 196). In a workspace without a setting there was nobody
 --   to ask: the request ended with review_route_unavailable, so a new bakery could make nothing. The same gap as the chart of accounts before 223.
