@@ -1,5 +1,5 @@
--- 252 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
--- Sources: Center K-145 (4), K-155 (8) and K-162 (3), ruled; K-212, put to control on 2026-12-26 (the command, its key and its paper; it goes into no train before that ruling); H-20.3;
+-- 252 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
+-- Sources: Center K-145 (4), K-155 (8) and K-162 (3); K-212, ruled 2026-12-27 (the number C-328, the command, its key and its paper; the second person is a control, never an option); H-20.3;
 --   H-21.2 (a); 151 (the writer), 144 (what a payment does to a bill), 150 and 152 (the drawer), 167 (a voucher of a shop), 168 (who may approve a payment).
 --
 -- Until now the writer of 151 had no public command, so a bill could be paid from a bank account only. This command is that writer's caller; the money, the bills and the ledger are
@@ -678,4 +678,4 @@ INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_mig
     ('PaySupplierInCash','MONETARY','pay_supplier_in_cash','252','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
     ('PaySupplierInCash','MANDATORY','{pay_supplier_in_cash}','252',
-     'B04 PaySupplierInCash r1 (Center K-155 (8), K-212): synthetic-only, a supplier''s bills paid in cash out of a cashier''s drawer, with its voucher and always with a second person');
+     'B04 C-328 PaySupplierInCash r1 (Center K-155 (8), K-212): synthetic-only, a supplier''s bills paid in cash out of a cashier''s drawer, with its voucher and always with a second person');

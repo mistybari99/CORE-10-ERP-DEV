@@ -384,7 +384,7 @@ const ADOPT={
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
-  'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 252 K-212: a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
+  'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 252 C-328 (K-212): a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   'api.reverse_tender_allocation/4':{via:'api._enforce_native_effect'},   // 248 C-263
   // 167 C-318: always with an approval; a vote of an involved person does not count
