@@ -23,9 +23,9 @@ import {STOCK_OPS, validIssueLines, validCountLines,validTransferLines,validArri
 import {PRODUCTION_OPS, validUseLines, validMadeLines, validSpoiledLines} from './ops-production.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
-import {PURCHASING_OPS, validOrderLines, validReceiptLines,validBoughtLines, validInvoiceLines,validSupplierReturnLines} from './ops-purchasing.ts';
+import {PURCHASING_OPS, validOrderLines, validReceiptLines,validBoughtLines, validInvoiceLines,validSupplierReturnLines, validCreditLines} from './ops-purchasing.ts';
 import {SALES_OPS, validPriceLines, validReturnLines, validSaleLines, validSellFrom} from './ops-sales.ts';
-import {PAYMENTS_OPS, paysOneThing, paysABill, validPaymentLines} from './ops-payments.ts';
+import {PAYMENTS_OPS, paysOneThing, paysABill, usesOneSource, validPaymentLines} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
 import {FUNDING_OPS} from './ops-funding.ts';
 import {CONSOLIDATION_OPS} from './ops-consolidation.ts';
@@ -122,6 +122,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_tenders:{group:'B04',authority:['RegisterBankAccount','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],request_bank_account:['bank_accounts'],register_bank_account:['bank_accounts'],open_bank_advice:['supplier_payment_desk'],register_bank_advice:['supplier_payment_desk'],request_supplier_payment_approval:['supplier_payment_desk'],b04_record_manual_bank_tender:[],open_expense_voucher:['operating_expenses'],register_expense_voucher:['operating_expenses'],request_operating_expense_approval:['operating_expenses'],b04_record_operating_expense:[],request_expense_reversal_approval:['operating_expenses'],b04_reverse_operating_expense:[],open_bank_return_advice:['operating_expenses'],register_bank_return_advice:['operating_expenses'],request_expense_move_approval:['operating_expenses'],b04_reclassify_operating_expense:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
   supplier_cash:{group:'B04',read:'supplier_cash',authority:['PaySupplierInCash'],ops:{open_supplier_voucher:['supplier_cash'],register_supplier_voucher:['supplier_cash'],request_supplier_cash_approval:['supplier_cash'],pay_supplier_in_cash:['supplier_cash']}},
   supplier_returns:{group:'B04',read:'supplier_returns',authority:['ReturnSupplierGoods'],ops:{request_supplier_return_approval:['supplier_returns']}},
+  supplier_credits:{group:'B04',read:'supplier_credits',authority:['RecognizeSupplierCreditNote'],ops:{open_supplier_credit_paper:['supplier_credits'],register_supplier_credit_paper:['supplier_credits'],request_supplier_credit_approval:['supplier_credits'],recognize_supplier_credit_note:['supplier_credits']}},
   payments_back:{group:'B04',read:'payments_back',authority:['ReverseSupplierPayment'],ops:{request_payment_back_approval:['payments_back'],reverse_supplier_payment:['payments_back']}},
   cash_drawers:{group:'B04',read:'cash_drawers',authority:['ManageCashShift','RegisterCashCountEvidence','RecordCashHandover'],ops:{open_cash_sheet:['cash_drawers'],register_cash_sheet:['cash_drawers'],b04_manage_cash_shift:['cash_drawers'],request_cash_difference_approval:['cash_drawers'],b04_post_cash_difference:['cash_drawers'],open_handover_sheet:['cash_drawers'],register_handover_sheet:['cash_drawers'],b04_record_cash_handover:['cash_drawers']}},
   b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
@@ -255,6 +256,7 @@ function check(rule:Rule,v:unknown):boolean{
     case 'sale_lines':return validSaleLines(v,isUuid);
     case 'return_lines':return validReturnLines(v,isUuid);
     case 'supplier_return_lines':return validSupplierReturnLines(v,isUuid);
+    case 'credit_lines':return validCreditLines(v,isUuid);
     // a number of days, or null: no limit
     case 'day_limit':return v===null||check('int',v)&&(v as number)<=3650;
     case 'sell_from':return validSellFrom(v,isUuid);
@@ -305,6 +307,9 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
       (input.snapshot===undefined||input.as_of!==undefined);
   }
   if((spec===CONSOLE_OPS.request_supplier_payment_approval||spec===CONSOLE_OPS.b04_record_manual_bank_tender)&&!paysOneThing(input))return false;
+  if((spec===CONSOLE_OPS.request_advance_use_approval||spec===CONSOLE_OPS.b04_allocate_open_item)&&!usesOneSource(input))return false;
+  // a return is asked about together with its bill, and quantities belong to such a pair
+  if(spec===CONSOLE_OPS.supplier_credits&&((input.supplier_return_id===undefined)!==(input.original_supplier_document_id===undefined)||input.credit_lines!==undefined&&input.supplier_return_id===undefined))return false;
   if([CONSOLE_OPS.open_supplier_voucher,CONSOLE_OPS.register_supplier_voucher,CONSOLE_OPS.request_supplier_cash_approval,CONSOLE_OPS.pay_supplier_in_cash].includes(spec)&&!paysABill(input))return false;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
