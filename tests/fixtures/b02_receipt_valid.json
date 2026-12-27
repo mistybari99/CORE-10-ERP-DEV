@@ -1870,7 +1870,9 @@
    "248_b04_pay_reverse_allocation.sql",
    "249_ui_payment_off_a_bill.sql",
    "250_ui_home_takes_cash.sql",
-   "251_b05_shop_day_on_the_way.sql"
+   "251_b05_shop_day_on_the_way.sql",
+   "252_b05_marker_once_policies.sql",
+   "253_b05_com_next_sale_quick.sql"
   ],
   "violations": [],
   "changed": {
@@ -2631,6 +2633,10 @@
    ],
    "251_b05_shop_day_on_the_way.sql": [
     "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)"
+   ],
+   "252_b05_marker_once_policies.sql": [],
+   "253_b05_com_next_sale_quick.sql": [
+    "api.commit_order(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -12419,7 +12425,9 @@
    "SD-08": "PASS",
    "SD-09": "PASS",
    "SD-10": "PASS",
-   "SD-13": "PASS"
+   "SD-13": "PASS",
+   "SD-11": "PASS",
+   "SD-12": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

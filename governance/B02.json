@@ -4089,7 +4089,9 @@
         "248": "B04-W3-REVERSE-ALLOCATION",
         "249": "UI-PAYMENT-OFF-BILL",
         "250": "UI-HOME-TAKES-CASH",
-        "251": "B05-SHOP-DAY-ROADS"
+        "251": "B05-SHOP-DAY-ROADS",
+        "252": "B05-MARKER-ONCE",
+        "253": "B05-NEXT-SALE-QUICK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5959,6 +5961,9 @@
         ],
         "B05-SHOP-DAY-ROADS": [
           "api.ui_shop_day"
+        ],
+        "B05-NEXT-SALE-QUICK": [
+          "api.commit_order"
         ]
       },
       "lane_number_map": {
