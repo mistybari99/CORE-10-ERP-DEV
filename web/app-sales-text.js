@@ -762,6 +762,7 @@ export default {
 "ap.cost.unnamed":["নাম এখানে দেখানো নেই",0,"The name is not shown here"],
 "ap.cost.myDrawer":["আমার ড্রয়ার","আমার drawer","My drawer"],
 "ap.cost.aDrawer":["অন্য ক্যাশিয়ারের ড্রয়ার","অন্য cashier-এর drawer","Another cashier's drawer"],
+"ap.cost.drawerOf":["{who}, তাঁর ড্রয়ার","{who}, তাঁর drawer","Drawer of {who}",{"params":{"who":"text"}}],
 "ap.cost.openedAt":["খোলা হয়েছে {time}",0,"opened {time}",{"params":{"time":"text"}}],
 "ap.cost.drawerRule":["কোন ড্রয়ার থেকে টাকা গেছে বাছুন।","কোন drawer থেকে টাকা গেছে বাছুন।","Choose the drawer the money came from."],
 "ap.cost.noDrawer":["এই শাখায় এখন কোনো ক্যাশ ড্রয়ার খোলা নেই।","এই শাখায় এখন কোনো cash drawer খোলা নেই।","No cash drawer is open at this shop."],

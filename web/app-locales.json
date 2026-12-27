@@ -13478,6 +13478,7 @@
   "ap.cost.unnamed": {"type": "label", "terms": [], "EN": "The name is not shown here", "BN": "নাম এখানে দেখানো নেই", "ENG_BNG": "নাম এখানে দেখানো নেই"},
   "ap.cost.myDrawer": {"type": "label", "terms": [], "EN": "My drawer", "BN": "আমার ড্রয়ার", "ENG_BNG": "আমার drawer"},
   "ap.cost.aDrawer": {"type": "label", "terms": [], "EN": "Another cashier's drawer", "BN": "অন্য ক্যাশিয়ারের ড্রয়ার", "ENG_BNG": "অন্য cashier-এর drawer"},
+  "ap.cost.drawerOf": {"type": "label", "terms": [], "EN": "Drawer of {who}", "BN": "{who}, তাঁর ড্রয়ার", "ENG_BNG": "{who}, তাঁর drawer", "params": {"who": "text"}},
   "ap.cost.openedAt": {"type": "label", "terms": [], "EN": "opened {time}", "BN": "খোলা হয়েছে {time}", "ENG_BNG": "খোলা হয়েছে {time}", "params": {"time": "text"}},
   "ap.cost.drawerRule": {"type": "label", "terms": [], "EN": "Choose the drawer the money came from.", "BN": "কোন ড্রয়ার থেকে টাকা গেছে বাছুন।", "ENG_BNG": "কোন drawer থেকে টাকা গেছে বাছুন।"},
   "ap.cost.noDrawer": {"type": "label", "terms": [], "EN": "No cash drawer is open at this shop.", "BN": "এই শাখায় এখন কোনো ক্যাশ ড্রয়ার খোলা নেই।", "ENG_BNG": "এই শাখায় এখন কোনো cash drawer খোলা নেই।"},

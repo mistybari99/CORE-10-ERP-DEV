@@ -132,8 +132,8 @@ async function exercise(socketDir,database) {
     const step=async over=>{const count={site_id:one.id,custodian_id:P.till,currency:'XTS',...over},{intent_id}=await done('till','open_cash_sheet',{...count,expires_at:until()},one.scope);
       return (await done('till','b04_manage_cash_shift',{...count,sheet_id:(await done('till','register_cash_sheet',{...count,intent_id,captured_at:now()},one.scope)).artifact_id},one.scope)).result_id;};
     await step({action:'OPEN',actual_at:now(-300),counted_amount:'500'});
-    const {drawers}=await page();assert.deepEqual([drawers.map(d=>[d.custodian_id,d.mine]),Object.keys(drawers[0]).sort()],[[[P.till,false]],['custodian_id','mine','opened_at']]);
-    assert.deepEqual((await page('manager2',{},two.scope)).drawers,[],'the drawers of the own shop');const drawer={site_label:'Synthetic ONE',opened_at:drawers[0].opened_at};
+    const {drawers}=await page();assert.deepEqual([drawers.map(d=>[d.custodian_id,d.mine]),Object.keys(drawers[0]).sort()],[[[P.till,false]],['custodian_id','mine','opened_at','part']]);
+    assert.deepEqual((await page('manager2',{},two.scope)).drawers,[],'the drawers of the own shop');const drawer={site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,mine:false,part:'MEMBER'};
 
     // ======================================================================== the voucher
     const pay=(amount,lines,over={})=>({site_id:one.id,custodian_id:P.till,party_id:landlord,amount,currency:'XTS',actual_at:now(-100),allocations:lines.map(([open_item_id,amount])=>({open_item_id,amount})),...over});

@@ -5,6 +5,7 @@
 //   * another person agrees and reads whose payment it is; who took part in it is told that their vote will not count: who recorded it, who registered its paper or the bank's, whose drawer paid or gets it;
 //   * what stands against an approval is said before somebody tries, and the read keeps no lock of the plan;
 //   * after "written wrong" the right payment bears the same bank reference; every other list says that the first one was taken back, and none of its money waits for a bill;
+//   * every drawer says whether it is the reader's and what its keeper does here (268), so two opened in the same minute can be told apart;
 //   * who may see and do what, at which scope; refusals write nothing; HELD without the live marker.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -231,6 +232,20 @@ async function exercise(socketDir,database) {
     await off(C1.tender);await step('till2',{action:'OPEN',actual_at:now(-1),counted_amount:'10'});
     const c1=await rowOf(C1.tender);
     assert.deepEqual([c1.money_back.why_not,c1.money_back.choices.map(x=>[x.drawer.custodian_id,x.drawer.site_label,x.why_not,x.request]),c1.written_wrong.why_not],[null,[P.till,P.till2].map(custodian_id=>[custodian_id,'Synthetic ONE',null,{tender_id:C1.tender,case:'MONEY_BACK',custodian_id}]),null]);
+    // ---- whose drawer it is: till2 has the option 'demo members' part of the clerk, till has none, and the Owner stays the Owner
+    const demo=result=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const id=randomUUID();       // the option itself is tested in b04-eng-demo-members
+      const plain=(await tx`SELECT attname n FROM pg_attribute WHERE attrelid='ops.command_receipt'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''`).map(x=>x.n);
+      await tx`INSERT INTO ops.command_receipt ${tx(plain)} SELECT ${tx(plain.map(n=>'n.'+n))} FROM (SELECT x FROM ops.command_receipt x WHERE x.tenant_id=${A.T} ORDER BY x.created_at LIMIT 1) c
+        CROSS JOIN LATERAL jsonb_populate_record(c.x,jsonb_build_object('id',${id}::text,'occurrence_id',${id}::text,'action_key','SetDemoMembers','idempotency_key',${id}::text,'request_ref',NULL,'result_projection',${tx.json(result)}::jsonb)) n`;});
+    const whose=async (who,input={tender_id:C1.tender})=>(await page(input,who)).payment.money_back.choices.map(x=>[x.drawer.custodian_id===P.till2,x.drawer.mine,x.drawer.part]);
+    assert.deepEqual(await whose('boss'),[[false,false,'MEMBER'],[true,false,'MEMBER']],'without the option everybody else is a member');
+    await demo({revision:'1',state:'ON',approver_id:P.maker,clerk_id:P.till,registrar_id:null,checker_id:P.boss});await demo({revision:'2',state:'ON',approver_id:P.maker,clerk_id:P.till2,registrar_id:null,checker_id:P.boss});
+    await grantAt('till2','ReverseSupplierPayment',leaf);
+    assert.deepEqual([await whose('boss'),await whose('till2')],[[[false,false,'MEMBER'],[true,false,'CLERK']],[[false,false,'MEMBER'],[true,true,'CLERK']]],'the newest revision counts; the reader knows the own drawer');
+    assert.deepEqual([(await rowOf(C1.tender)).drawer.part,(await admin`SELECT api._ui_member_parts(${A.T}::uuid) m, api._ui_parts(${A.T}::uuid,${[P.maker,P.till2,P.boss,P.till]}::uuid[]) p, api._ui_parts(${A.T}::uuid,'{}'::uuid[]) none`)[0]],
+      ['MEMBER',{m:{[P.maker]:'OWNER',[P.till2]:'CLERK',[P.boss]:'CHECKER'},p:['CHECKER','CLERK','MEMBER','OWNER'],none:[]}]);
+    const choose=(await read('buyer','supplier_cash',{site_id:one.id},one.scope)),spend=(await read('maker','operating_expenses',{},one.scope)).choices;
+    for(const drawers of [choose.drawers,...(spend?[spend.drawers]:[])])assert.deepEqual(drawers.map(d=>[d.custodian_id===P.till2,d.mine,d.part]),[[false,false,'MEMBER'],[true,false,'CLERK']],'where money is given out of a drawer too');
     assert.ok(!/"(expected|counted|balance|opening_amount|holds)"/.test(JSON.stringify(await page())),'no answer says what a drawer holds');
     const wish4={...c1.money_back.choices[1].request,reason:'Synthetic: the landlord brought it back'},a4=await asked(wish4),view=await read('rev2','review_subject',{request_id:a4});
     assert.deepEqual([view.names.find(n=>n.kind==='PAYMENT').in_cash,view.names.find(n=>n.kind==='DRAWER').id,view.names.find(n=>n.kind==='DRAWER').label],[true,P.till2,'Synthetic ONE']);
@@ -242,7 +257,7 @@ async function exercise(socketDir,database) {
     await step('till2',{action:'OPEN',actual_at:now(-1),counted_amount:'10'});
     assert.deepEqual((await mine())[a4],['APPROVED',false,false,'DRAWER_CHANGED']);await quiet(async()=>assert.notEqual((await back(wish4)).status,200));
     const again={...wish4,reason:'Synthetic: the landlord brought it back, asked again'};await reviewBy('rev2',await asked(again));assert.equal((await back(again)).status,200);
-    const [came]=(await page()).taken_back;assert.deepEqual([came.tender_id,came.case,came.back_reference,came.back_drawer.custodian_id,came.back_drawer.site_label,await books()],[C1.tender,'MONEY_BACK',null,P.till2,'Synthetic ONE',['-90','0','-555','60']]);
+    const [came]=(await page()).taken_back;assert.deepEqual([came.tender_id,came.case,came.back_reference,came.back_drawer.custodian_id,came.back_drawer.site_label,came.back_drawer.mine,came.back_drawer.part,await books()],[C1.tender,'MONEY_BACK',null,P.till2,'Synthetic ONE',false,'CLERK',['-90','0','-555','60']]);
     assert.deepEqual((await read('buyer','supplier_cash',{site_id:one.id},one.scope)).payments.map(x=>[x.tender_id,x.taken_back?.case]),[[C1.tender,'MONEY_BACK']]);
 
     // ---- written wrong: only while the drawer that "paid" still runs
@@ -253,6 +268,9 @@ async function exercise(socketDir,database) {
     const late=await rowOf(C3.tender);assert.deepEqual([late.written_wrong,late.money_back.choices.map(x=>x.drawer.custodian_id)],[{why_not:'SUPPLIER_PAYMENT_DRAWER_CLOSED',request:null},[P.till2]]);
     await step('till2',{action:'CLOSE',actual_at:now(-1),counted_amount:'50'});
     assert.deepEqual((await rowOf(C3.tender)).money_back,{why_not:'NO_DRAWER',choices:[]});
+    await demo({revision:'10',state:'OFF',approver_id:P.maker,clerk_id:P.till2,registrar_id:null,checker_id:P.boss});       // 10 is newer than 2
+    assert.deepEqual([(await page({},'till2')).taken_back.filter(x=>x.back_drawer).map(x=>[x.back_drawer.custodian_id===P.till2,x.back_drawer.mine,x.back_drawer.part]),(await admin`SELECT api._ui_member_parts(${A.T}::uuid) m`)[0].m],
+      [[[false,false,'MEMBER'],[true,true,'MEMBER']],{[P.maker]:'OWNER'}],'switched off: a member again');
 
     // ======================================================================== the Owner at the root; who may read; the live marker
     const top=await page({},'maker',A.R),none=await read('maker','payments_back',{},A.R),deep=await page({},'rooted',A.R);

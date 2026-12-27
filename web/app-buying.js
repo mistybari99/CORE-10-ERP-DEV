@@ -894,6 +894,10 @@ const PACKS={dozen:{pc:'12'},hali:{pc:'4'},kg:{g:'1000'},litre:{ml:'1000'}};
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
+  // Whose drawer it is, then the shop and when it was opened: two drawers of one shop can be opened in the same minute. Nobody has a name here, so the work of
+  // its keeper says it, in the words of the home of the business. Of anybody else it is said only where one drawer is chosen.
+  const whoseTill=(x,choosing)=>x.mine===true ? t('ap.cost.myDrawer') : x.part!=='MEMBER' && has('ap.home.who.'+x.part) ? t('ap.cost.drawerOf',{who:t('ap.home.who.'+x.part)}) : choosing ? t('ap.cost.aDrawer') : '';
+  const tillOf=(x,choosing)=>x ? [whoseTill(x,choosing===true),publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '';
   const page=deskOps[r.op];
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,page,['orders','bills','transfer','making','changing'].includes(page)?r.op:r.record].join('/');
   let state=cache.get(key);
@@ -2106,7 +2110,7 @@ export function deskPage(ctx) {
     },
     // Why an approval is of no use any more: what the command itself would answer now.
     dead:q=>useless(q) ?? (q?.why_not ? refusalText(q.why_not,has) : null),
-    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
+    till:tillOf,
     bill:id=>{ const x=state.book.bills.find(b=>b.open_item_id===id); return x ? desk.bill(x) : t('ap.desk.bill'); },
     leave(more={}) { state.draft={site:draft.site,...more}; Object.assign(state,{review:null,request:null,error:null,once:{}}); void work(()=>handpay.load()); },
     home:()=>button('ap.back',()=>handpay.leave()),
@@ -2157,9 +2161,9 @@ export function deskPage(ctx) {
       if (!bills.length) return wrap(head,el('p',{className:'ap-note',text:t('ap.desk.nothingOwed')}),back);
       if (!drawers.length) return wrap(head,el('p',{className:'ap-note'},t('ap.cost.noDrawer'),' ',deskReady(catalog,'b04_manage_cash_shift')
         ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null),back);
-      const split=draft.split ??= {}, whose=x=>t(x.mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(x.opened_at)});
+      const split=draft.split ??= {}, whose=x=>tillOf(x,true);
       if (drawers.length===1) draft.drawer=drawers[0].custodian_id;
-      if (state.review) return wrap(handpay.about(state.review,{supplier_label:desk.supplier(),drawer:{opened_at:drawers.find(x=>x.custodian_id===state.review.custodian_id)?.opened_at}}),
+      if (state.review) return wrap(handpay.about(state.review,{supplier_label:desk.supplier(),drawer:drawers.find(x=>x.custodian_id===state.review.custodian_id)}),
         el('p',{className:'ap-lead',text:t('ap.hand.voucherWhy')}),submit('ap.cost.saveVoucher',()=>void work(async()=>{
           const step=draft.paper?.of===state.review ? draft.paper : draft.paper={of:state.review};
           step.at ??= new Date(Math.max(clock()-2000,Date.parse(state.review.actual_at))).toISOString();
@@ -2372,7 +2376,7 @@ export function deskPage(ctx) {
     how:x=>x.paid_from==='CASH' || x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),
     leave(more={}) { state.draft={entity:draft.entity,supplier:draft.supplier,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>takeback.load()); },
     home:()=>button('ap.back',()=>takeback.leave()),
-    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
+    till:tillOf,
     paper:x=>x ? [code(x.bank_reference),stamp(x.came_back_at)].filter(Boolean).join(' · ') : '',
     about(x,request) {
       const q=request?.request, way=x.money_back?.choices.find(c=>c.drawer && c.drawer.custodian_id===q?.custodian_id), cash=x.paid_from==='CASH' || x.in_cash===true;
@@ -2416,7 +2420,7 @@ export function deskPage(ctx) {
         draft.other ? button('ap.payback.keptPapers',()=>{ draft.other=false; draw(); }) : null];
       if (stop) return [way,why];
       if (again && fits.length===1) draft.choice=idOf(fits[0]);
-      const nameOf=c=>c.drawer ? takeback.till(c.drawer) : takeback.paper(c), word=x.bank_paper ? 'ap.cost.returnPaper' : 'ap.cost.backTo';
+      const nameOf=c=>c.drawer ? takeback.till(c.drawer,fits.length>1) : takeback.paper(c), word=x.bank_paper ? 'ap.cost.returnPaper' : 'ap.cost.backTo';
       return [way,draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.returnKept')}) : null,
         !again ? null : fits.length===1 ? facts([[word,nameOf(fits[0])]]) : field('choice',t(word),select('choice',fits.map(c=>[idOf(c),nameOf(c)]),draft.choice,c=>{ draft.choice=c; })),
         again && mayKeep ? button('ap.payback.otherPaper',()=>{ Object.assign(draft,{other:true,kept:false}); draw(); }) : null,
@@ -2445,7 +2449,7 @@ export function deskPage(ctx) {
             state.draft={entity:draft.entity};
           })) : null].filter(Boolean)),
         !dead && !may ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
-        dead && one && state.book.may?.ask===true ? button('ap.desk.askNew',()=>takeback.leave({tender:one.tender_id,way:x.request.case,reason:x.request.reason})) : null,
+        dead && one && state.book.may?.ask===true ? button('ap.desk.askNew',()=>takeback.leave({tender:one.tender_id,way:x.request.case,choice:x.request.custodian_id ?? x.request.bank_evidence_id,reason:x.request.reason})) : null,
         takeback.home(),el('small',{text:t('ap.desk.sameRequest')}));
     },
     view() {
@@ -4005,7 +4009,7 @@ export function deskPage(ctx) {
       state.book={...state.book,rows:[...state.book.rows,...body.rows],next_after:body.next_after};
     },
     shop:x=>publicName(x.site_label),
-    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
+    till:tillOf,
     about:(x,q=x.expense)=>facts([['ap.site',cost.shop(x)],['ap.cost.what',publicName(q.description)],['ap.cost.amount',money(q.amount,q.currency)],['ap.cost.account',accountText(x)],
       ['ap.cost.from',t('ap.cost.from.'+q.paid_from)],['ap.cost.drawerIs',cost.till(x.drawer)],['ap.cost.party',publicName(x.party_label)],['ap.desk.bankFrom',code(x.account_alias)],['ap.desk.bankRef',code(q.external_ref)],
       ['ap.desk.due',q.due_date ? ctx.day(q.due_date) : ''],['ap.cost.at',stamp(q.actual_at)+' · '+t('ap.dhaka')]]),
@@ -4067,7 +4071,7 @@ export function deskPage(ctx) {
       if (pick.length===1) draft.till=pick[0].custodian_id;
       if (papers.length===1) draft.paper=papers[0].bank_evidence_id;
       return wrap(card,draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.returnKept')}) : null,note,el('p',{className:'ap-lead',text:t('ap.desk.undoWhy')}),
-        pick.length>1 ? field('till',t('ap.cost.backTo'),select('till',pick.map(x=>[x.custodian_id,cost.till(x)]),draft.till,x=>{ draft.till=x; }))
+        pick.length>1 ? field('till',t('ap.cost.backTo'),select('till',pick.map(x=>[x.custodian_id,cost.till(x,true)]),draft.till,x=>{ draft.till=x; }))
           : pick.length ? facts([['ap.cost.backTo',cost.till(pick[0])]]) : null,
         papers.length>1 ? field('paper',t('ap.cost.returnPaper'),select('paper',papers.map(x=>[x.bank_evidence_id,cost.paper(x)]),draft.paper,x=>{ draft.paper=x; }))
           : papers.length ? facts([['ap.cost.returnPaper',cost.paper(papers[0])]]) : null,
@@ -4214,8 +4218,8 @@ export function deskPage(ctx) {
       const amount=()=>field('amount',t(from==='BANK' ? 'ap.desk.paidAmount' : 'ap.cost.amount')+' · '+taka(pick.currency),numeric('amount',draft.amount,value=>{ draft.amount=value; }));
       const source=missing ? el('p',{className:'ap-note'},t(missing),' ',missing==='ap.cost.noRole' && deskReady(catalog,'account_roles') ? ctx.open({...r,op:'account_roles',record:undefined},t('ap.read.account_roles'))
         : missing==='ap.cost.noDrawer' && deskReady(catalog,'b04_manage_cash_shift') ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null)
-        : from==='CASH' ? pick.drawers.length>1 ? field('drawer',t('ap.cost.whose'),select('drawer',pick.drawers.map(x=>[x.custodian_id,t(x.mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(x.opened_at)})]),draft.drawer,id=>{ draft.drawer=id; }))
-          : el('p',{className:'ap-card-note',text:t(pick.drawers[0].mine ? 'ap.cost.myDrawer' : 'ap.cost.aDrawer')+' · '+t('ap.cost.openedAt',{time:stamp(pick.drawers[0].opened_at)})})
+        : from==='CASH' ? pick.drawers.length>1 ? field('drawer',t('ap.cost.whose'),select('drawer',pick.drawers.map(x=>[x.custodian_id,tillOf(x,true)]),draft.drawer,id=>{ draft.drawer=id; }))
+          : el('p',{className:'ap-card-note',text:tillOf(pick.drawers[0],true)})
         : from==='BANK' ? [pick.bank_documents.length || !newDoc ? field('doc',t('ap.desk.bankPaper'),el('select',{id:'doc',onchange:e=>{ draft.doc=e.target.value; draw(); }},el('option',{value:'',text:t(newDoc ? 'ap.desk.newPaper' : 'ap.choose'),selected:!bankDoc}),
             pick.bank_documents.map(x=>el('option',{value:x.bank_evidence_id,text:[code(x.external_ref),money(x.amount,x.currency),stamp(x.actual_at)].join(' · '),selected:x===bankDoc})))) : null,
           bankDoc || !newDoc ? null : [field('bank',t('ap.desk.bankFrom'),select('bank',pick.bank_accounts.map(x=>[x.bank_account_id,bankName(x)]),draft.bank,id=>{ draft.bank=id; })),
