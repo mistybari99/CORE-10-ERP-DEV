@@ -83,6 +83,8 @@ def exercise(info,browser):
         page.goto('about:blank'); page.goto(money('request_credit_approval'))
         f('party_id').wait_for()
         f('party_id').select_option(info['b04']['party'])
+        # A customer is known by the name. That they are active and when they were added is not said in the list.
+        assert re.fullmatch('[০-৯]+ · Synthetic Wholesale Ltd',f('party_id').locator('option:checked').inner_text()),f('party_id').locator('option:checked').inner_text()
         f('credit_limit').fill(str(2000+n))
         f('currency').select_option('*'); page.locator('#ap-other-currency').fill('XTS')
         f('valid_from').fill((datetime.now(dhaka)+timedelta(days=30+n)).strftime('%Y-%m-%dT10:00'))
