@@ -4093,7 +4093,8 @@
         "252": "B04-ENG-RECIPE-DEFAULT",
         "253": "B04-ENG-REVERSAL-DEFAULT",
         "254": "B04-ENG-PUBLISH-UNIT",
-        "255": "B04-ENG-COUNTED-REST"
+        "255": "B04-ENG-COUNTED-REST",
+        "256": "B04-DEMO-UNIT-RIGHT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5030,6 +5031,11 @@
             "from": "B04-DEMO-MAKING-RIGHTS",
             "to": "B04-DEMO-TRANSFER-RIGHTS",
             "reason": "K-202 (10), K-209 (5), E-140, E-141: continues the switch of 220 in number order; three rights of sending goods more for the Owner of the demo, and two that the Owner may give the clerk; everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-TRANSFER-RIGHTS",
+            "to": "B04-DEMO-UNIT-RIGHT",
+            "reason": "K-214 (6), E-140, E-141: continues the switch of 226 in number order; one right more for the Owner of the demo, PublishUnit (C-330); everything else is the prior body, which is checked by its hash first"
           }
         ],
         "api.record_cash_handover": {
@@ -6011,6 +6017,9 @@
           "api.record_yield",
           "api.reverse_stock_movement",
           "api.ui_b04_effect_basis"
+        ],
+        "B04-DEMO-UNIT-RIGHT": [
+          "api._switch_demo_members"
         ]
       },
       "lane_number_map": {

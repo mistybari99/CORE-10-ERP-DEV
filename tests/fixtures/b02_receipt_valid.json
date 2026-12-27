@@ -1874,7 +1874,8 @@
    "252_b04_eng_recipe_default.sql",
    "253_b04_eng_reversal_default.sql",
    "254_b04_eng_publish_unit.sql",
-   "255_b04_eng_counted_rest.sql"
+   "255_b04_eng_counted_rest.sql",
+   "256_b04_demo_unit_right.sql"
   ],
   "violations": [],
   "changed": {
@@ -2652,6 +2653,9 @@
     "api.record_yield(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "256_b04_demo_unit_right.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
    ]
   }
  },
