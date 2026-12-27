@@ -398,7 +398,7 @@ export function purchasePage(ctx) {
 
 // What a refusal means for the person who reads it. The server's own key stays behind the info button.
 const REFUSALS={
-  approval:'TRANSFORM_APPROVAL_HELD YIELD_APPROVAL_HELD YIELD_REVERSAL_APPROVAL_HELD WORK_ORDER_CANCELLATION_NEEDS_REVIEW work_order_cancellation_review_unknown TRANSFER_SETTLEMENT_APPROVAL_HELD APPROVAL_INVALID DISPOSITION_APPROVAL_HELD COUNT_APPROVAL_HELD DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
+  approval:'SUPPLIER_RETURN_APPROVAL_HELD TRANSFORM_APPROVAL_HELD YIELD_APPROVAL_HELD YIELD_REVERSAL_APPROVAL_HELD WORK_ORDER_CANCELLATION_NEEDS_REVIEW work_order_cancellation_review_unknown TRANSFER_SETTLEMENT_APPROVAL_HELD APPROVAL_INVALID DISPOSITION_APPROVAL_HELD COUNT_APPROVAL_HELD DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
   billPrice:'supplier_invoice_price_mismatch INVOICE_PRICE_VARIANCE_HELD',
   billQty:'supplier_invoice_allocation_mismatch supplier_invoice_over_ordered',
   billLimit:'supplier_invoice_over_limit',
@@ -410,11 +410,11 @@ const REFUSALS={
   billFix:'INVOICE_RELEASE_HELD INVOICE_STILL_HELD supplier_invoice_confirmation_mismatch INVOICE_REQUEST_NOT_KEPT',
   billOwn:'invoice_resolution_needs_another_person',
   bankName:'bank_account_alias_exists',
-  payTwice:'expense_reversal_bank_reference_used supplier_payment_duplicate_reference expense_bank_reference_used',
+  payTwice:'supplier_payment_reversal_bank_reference_used expense_reversal_bank_reference_used supplier_payment_duplicate_reference expense_bank_reference_used',
   payEarly:'supplier_payment_before_bill PAYMENT_BEFORE_BILL_HELD',
   payShop:'PAYMENT_ADVANCE_SITE_HELD ADVANCE_OTHER_SHOP_HELD',
   payAbove:'supplier_payment_over_allocated supplier_payment_exceeds_tender allocate_open_item_above_advance allocate_open_item_above_bill open_item_allocation_exceeds_tender',
-  payPaper:'expense_reversal_bank_evidence_mismatch expense_reversal_bank_evidence_unknown supplier_payment_evidence_mismatch supplier_payment_evidence_unknown expense_bank_evidence_mismatch expense_bank_evidence_unknown',
+  payPaper:'supplier_payment_reversal_bank_evidence_mismatch supplier_payment_reversal_bank_evidence_unknown supplier_payment_reversal_evidence_not_of_payment expense_reversal_bank_evidence_mismatch expense_reversal_bank_evidence_unknown supplier_payment_evidence_mismatch supplier_payment_evidence_unknown expense_bank_evidence_mismatch expense_bank_evidence_unknown',
   tookPart:'cash_payment_same_person expense_same_person payment_same_person expense_reversal_same_person expense_reclassification_same_person',
   // The same words as the list of costs uses for one that cannot be taken back (BACK_WHY).
   backBank:'EXPENSE_BANK_REVERSAL_HELD',
@@ -423,8 +423,14 @@ const REFUSALS={
   backBefore:'expense_reversal_before_move EXPENSE_BANK_REVERSAL_BEFORE_MOVE',
   moveSame:'expense_reclassification_same_account',
   moveClosed:'expense_reclassification_old_account_inactive expense_reclassification_account_invalid',
-  backDrawer:'expense_reversal_custodian_unknown expense_reversal_no_shift expense_reversal_shift_state expense_reversal_cash_account expense_reversal_drawer_shop',
+  backDrawer:'supplier_payment_reversal_custodian_unknown supplier_payment_reversal_no_shift supplier_payment_reversal_shift_state supplier_payment_reversal_cash_account expense_reversal_custodian_unknown expense_reversal_no_shift expense_reversal_shift_state expense_reversal_cash_account expense_reversal_drawer_shop',
   backChanged:'expense_reversal_other_drawer',
+  // NOT_FREE, USED_LATER and PAYMENT_CHANGED are the words of the list of payments; the others are what the command answers.
+  backOnBills:'NOT_FREE supplier_payment_reversal_not_free',
+  backUsed:'USED_LATER',
+  backParts:'PAYMENT_CHANGED',
+  backShut:'SUPPLIER_PAYMENT_DRAWER_CLOSED',
+  backOlder:'SUPPLIER_PAYMENT_BACK_BEFORE_ADVANCE',
   cashShort:'cash_payment_not_enough_cash expense_not_enough_cash',
   drawer:'cash_payment_no_shift cash_payment_shift_state cash_payment_custodian_unknown expense_no_shift expense_shift_state expense_custodian_unknown',
   drawerTime:'cash_payment_before_last_event expense_before_last_event',
@@ -432,12 +438,12 @@ const REFUSALS={
   drawerOpen:'site_cash_drawer_running',
   noValue:'STOCK_ZERO_VALUE_HELD',
   usedSince:'STOCK_REVERSAL_REVALUE_HELD',
-  period:'expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
+  period:'journal_period_not_open supplier_payment_reversal_period_closed expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
   offChanged:'ADVANCE_ACCOUNT_CHANGED',
-  offHeld:'PAYMENT_PARTIAL_REVERSAL_HELD ADVANCE_USE_REVERSAL_HELD CUSTOMER_CASH_REVERSAL_HELD PAYMENT_TENDER_LINE_HELD allocation_reversal_amount_not_enforceable allocation_reversal_of_reversal',
-  done:'allocation_reversal_already_reversed transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
+  offHeld:'SUPPLIER_CREDIT_REVERSAL_HELD PAYMENT_PARTIAL_REVERSAL_HELD ADVANCE_USE_REVERSAL_HELD CUSTOMER_CASH_REVERSAL_HELD PAYMENT_TENDER_LINE_HELD allocation_reversal_amount_not_enforceable allocation_reversal_of_reversal',
+  done:'supplier_credit_already_reversed supplier_payment_reversal_already allocation_reversal_already_reversed transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_of_another_site yield_reversal_evidence_unknown stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed NEGATIVE_STOCK_HELD',
   expiredLeft:'stock_only_expired_left stock_lot_expired',
@@ -476,20 +482,32 @@ const REFUSALS={
   slipTotal:'direct_purchase_total_differs_from_note',
   slipTwice:'direct_purchase_note_no_already_recorded',
   slipOther:'direct_purchase_note_names_another_supplier direct_purchase_note_is_a_delivery_note direct_purchase_note_unknown',
-  account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
+  account:'supplier_payment_reversal_account_invalid stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
   method:'TRANSFORM_VALUATION_HELD TRANSFORM_VALUATION_AMBIGUOUS YIELD_METHOD_HELD YIELD_METHOD_AMBIGUOUS TRANSFER_VALUATION_HELD TRANSFER_VALUATION_AMBIGUOUS OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
   profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
   unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD stock_unit_unknown stock_conversion_missing stock_conversion_inexact',
-  precision:'stock_qty_precision purchase_qty_precision receipt_qty_precision opening_qty_precision',
-  rounding:'TRANSFORM_ZERO_VALUE_HELD INPUT_RETURN_ZERO_VALUE_HELD YIELD_ZERO_VALUE_HELD PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD INVOICE_ROUNDING_HELD TRANSFER_ZERO_VALUE_HELD',
+  precision:'supplier_credit_qty_inexact stock_qty_precision purchase_qty_precision receipt_qty_precision opening_qty_precision',
+  rounding:'SUPPLIER_CREDIT_ZERO_VALUE_HELD SUPPLIER_RETURN_ZERO_VALUE_HELD TRANSFORM_ZERO_VALUE_HELD INPUT_RETURN_ZERO_VALUE_HELD YIELD_ZERO_VALUE_HELD PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD INVOICE_ROUNDING_HELD TRANSFER_ZERO_VALUE_HELD',
   goods:'PURCHASE_FREE_GOODS_HELD PURCHASE_SERVICE_HELD purchase_item_unknown opening_item_unknown',
-  currency:'PURCHASE_CURRENCY_HELD account_role_account_currency INVOICE_FX_HELD BANK_ACCOUNT_CURRENCY_HELD PAYMENT_FX_HELD EXPENSE_CURRENCY_HELD',
+  currency:'SUPPLIER_CREDIT_FX_HELD PURCHASE_CURRENCY_HELD account_role_account_currency INVOICE_FX_HELD BANK_ACCOUNT_CURRENCY_HELD PAYMENT_FX_HELD EXPENSE_CURRENCY_HELD',
   supplier:'purchase_supplier_not_active purchase_supplier_unknown',
   limit:'purchase_limit_below_total purchase_limit_not_enforceable receipt_total_not_enforceable opening_total_not_enforceable',
   above:'RECEIPT_ABOVE_ORDER_HELD',
   counted:'RECEIPT_BEFORE_COUNT_HELD',
   beforeCount:'STOCK_BEFORE_COUNT_HELD',
   goodsBilled:'INVOICED_RECEIPT_REVERSAL_HELD',
+  goodsSent:'RETURNED_RECEIPT_REVERSAL_HELD',
+  goodsCredited:'CREDITED_RETURN_REVERSAL_HELD',
+  creditMuch:'supplier_credit_over_returned',
+  creditTwice:'supplier_credit_duplicate',
+  creditAlike:'SUPPLIER_CREDIT_NUMBER_SIMILAR_HELD',
+  creditAmount:'SUPPLIER_CREDIT_AMOUNT_HELD',
+  creditDate:'supplier_credit_date_invalid',
+  creditAnew:'CREDIT_CHANGED',
+  creditUsed:'SUPPLIER_CREDIT_USED_HELD supplier_credit_reversal_rest_used',
+  sentMuch:'supplier_return_over_received',
+  sentAnew:'RETURN_CHANGED',
+  sentLot:'supplier_return_lot_mismatch',
   earlierMonth:'STOCK_BACKDATED_HELD',
   voterLeft:'approval_reviewer_no_longer_authorized',
   lotNeeded:'made_lot_required STOCK_LOT_REQUIRED stock_lot_required receipt_lot_required',
@@ -516,7 +534,7 @@ const REFUSALS={
   changeRule:'transform_method_unknown transform_method_not_in_force',
   changeUnits:'TRANSFORM_UNITS_HELD',
   changeBig:'TRANSFORM_TRACE_TOO_LARGE_HELD',
-  changed:'transformation_unknown chart_revision_not_next chart_definition_version_already_registered lot_expiry_changed_meanwhile recipe_revision_conflict recipe_review_unknown item_profile_revision_conflict item_profile_already_suspended item_profile_nothing_to_suspend work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
+  changed:'supplier_credit_return_unknown supplier_credit_bill_unknown supplier_credit_bill_mismatch supplier_credit_evidence_unknown supplier_credit_evidence_mismatch supplier_credit_confirmation_mismatch supplier_credit_line_unknown supplier_credit_return_reversed supplier_credit_line_not_billed supplier_credit_bill_line_required supplier_credit_line_repeated supplier_return_receipt_unknown supplier_return_line_unknown supplier_return_line_reversed supplier_return_line_not_in_stock transformation_unknown chart_revision_not_next chart_definition_version_already_registered lot_expiry_changed_meanwhile recipe_revision_conflict recipe_review_unknown item_profile_revision_conflict item_profile_already_suspended item_profile_nothing_to_suspend work_order_unknown yield_unknown input_return_issue_unknown input_return_line_unknown account_name_revision_conflict transfer_unknown transfer_line_unknown expense_reclassification_unknown expense_reversal_unknown stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state expense_unknown expense_party_unknown expense_bank_account_unknown supplier_payment_open_item_unknown supplier_payment_bank_account_unknown supplier_payment_party_not_a_supplier option_revision_conflict option_unknown option_review_unknown option_business_not_of_entity option_is_of_a_business option_is_of_the_entity',
   chartOther:'chart_revision_changes_account',
   recipeSelf:'recipe_made_of_itself recipe_too_deep',
   recipeGoods:'recipe_output_unknown recipe_output_not_made_here recipe_output_not_stocked recipe_input_not_stocked recipe_names_goods_not_stock RECIPE_UNIT_CHANGED',
@@ -579,6 +597,7 @@ export const validPrice=value=>/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/.test(value ?? '
 export const validNoteNumber=value=>/^[A-Za-z0-9_.:/-]{1,160}$/.test(value ?? '');
 const signed=(value,code)=>(value[0]==='-' ? '−' : '+')+code(decimalText(value.replace('-','')));
 const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
+const dhakaDay=at=>Number.isFinite(Date.parse(at)) ? wall(Date.parse(at)).slice(0,10) : '';
 
 // The account roles of the engine (K-149) and the kinds of account each one takes.
 const ROLE_KINDS={INVENTORY:'ASSET',GOODS_IN_TRANSIT:'ASSET',WORK_IN_PROGRESS:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
@@ -604,7 +623,8 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   expense_account_id:'ap.cost.account',paid_from:'ap.cost.from',description:'ap.cost.what',due_date:'ap.desk.due',bank_evidence_id:'ap.desk.bankPaper',custodian_id:'ap.cost.drawerIs',
   expense_voucher_id:'ap.cost.what',lot_id:'ap.lot.goods',current_expiry_date:'ap.lot.dateNow',expiry_date:'ap.lot.dateRight',output_item_id:'ap.recipe.good',planned_yield:'ap.recipe.yield',revision:'ap.recipe.version',
   cash_shift_id:'ap.sale.drawer',count:'ap.sale.off.title',counted:'ap.sale.counted',expected:'ap.sale.expected',difference:'ap.sale.difference',
-  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',method_version_id:'ap.method.rule',cost_evidence_ids:'ap.desk.papers',allocation_id:'ap.desk.bill'});
+  work_order_id:'ap.make.whichOrder',yield_id:'ap.make.whichMade',method_version_id:'ap.method.rule',cost_evidence_ids:'ap.desk.papers',allocation_id:'ap.desk.bill',receipt_id:'ap.sentback.delivery',
+  supplier_return_id:'ap.credit.goodsBack',original_supplier_document_id:'ap.desk.bill',supplier_credit_number:'ap.credit.number',other_credit_notes:'ap.credit.alike',supplier_credit_id:'ap.read.supplier_credits',supplier_credit_note_id:'ap.read.supplier_credits'});
 // Goods that were made: the good ones and the spoiled ones are two lists, and nobody ordered them.
 // The server keeps them in no order that says anything: they are read in this one.
 const SUBJECT_LISTS=Object.freeze({input_lines:'ap.change.in',output_lines:'ap.make.goodQty',waste_lines:'ap.make.badQty',loss_lines:'ap.change.lost'});
@@ -631,25 +651,36 @@ export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 // A payment comes off a bill whole: its sum is the sum asked for, and it is always a supplier's bill.
+// The paper of a payment that is taken back.
+const PAID_BACK=Object.freeze({tender_id:'ap.payback.payment',case:'ap.payback.case',custodian_id:'ap.cost.backTo',bank_evidence_id:'ap.cost.returnPaper'});
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final','allocation_kind'];
 const SUBJECT_MONEY=['reversal_amount','approved_limit','amount','unit_price','counted','expected'];
 export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
   let missed=0;
+  // The credit note that was taken back and whose place a new one takes.
+  const stoodBefore=x=>[code(x.credit_number),x.credited_at ? day(dhakaDay(x.credited_at)) : '',x.amount ? money(x.amount,x.currency) : '',x.reason].filter(Boolean).join(' · ');
   const nameFor=id=>{
     const x=names.get(id);
     if (!x) return null;
+    if (x.kind==='DOCUMENT' && x.document_kind==='SUPPLIER_CREDIT_NOTE') return [t('ap.credit.number')+' '+code(x.paper_no),x.dated_at ? day(dhakaDay(x.dated_at)) : '',x.amount ? money(x.amount,x.currency) : '',x.takes_place_of ? t('ap.creditback.inPlace')+' '+stoodBefore(x.takes_place_of) : ''].filter(Boolean).join(' · ');
+    // The one that is taken back says all that goes with it; another one is known by its number, day and sum.
+    if (x.kind==='CREDIT_NOTE' && doc?.supplier_credit_note_id===id) return [publicName(x.supplier_label),code(x.label),x.credited_at ? day(dhakaDay(x.credited_at)) : '',x.amount ? money(x.amount,x.currency) : '',t('ap.desk.bill')+' '+code(x.bill_number),
+      x.return_sheet_no ? t('ap.credit.goodsBack')+' '+code(x.return_sheet_no) : '',/[1-9]/.test(x.bill_took ?? '') ? t('ap.creditback.billUp')+' '+money(x.bill_took,x.currency) : '',/[1-9]/.test(x.supplier_owed ?? '') ? t('ap.creditback.owedLess')+' '+money(x.supplier_owed,x.currency) : ''].filter(Boolean).join(' · ');
+    if (x.kind==='CREDIT_NOTE') return [code(x.label),x.credited_at ? day(dhakaDay(x.credited_at)) : '',x.amount ? money(x.amount,x.currency) : ''].filter(Boolean).join(' · ');
+    if (x.kind==='SUPPLIER_RETURN') return [publicName(x.supplier_label),t('ap.desk.sheetNo')+' '+code(x.label),x.note_no ? t('ap.desk.note')+' '+code(x.note_no) : '',code(x.order_code),x.returned_at ? stamp(x.returned_at) : '',x.reason].filter(Boolean).join(' · ');
     if (x.kind==='DOCUMENT') return [x.external_ref ? code(x.external_ref) : '',x.came_back_at ? stamp(x.came_back_at) : '',x.came_back_at && x.amount ? money(x.amount,x.currency) : '',x.paper_no ? t('ap.sale.slipNo')+' '+code(x.paper_no) : '',x.registered_at && !x.came_back_at ? stamp(x.registered_at) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
     if (x.kind==='SALE') return [code(x.label),publicName(x.site_label),publicName(x.customer_label),stamp(x.sold_at)].filter(Boolean).join(' · ');
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return accountWords(x.label,x.names,{code,publicName,profile});
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     // A running cost still owed has no number either: its label is what the voucher says.
-    if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
+    if (x.kind==='BILL') return [x.label ? code(x.label) || publicName(x.label) : publicName(x.supplier_label),x.bill_date ? day(x.bill_date) : '',x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : '',x.open===undefined ? '' : t('ap.desk.total')+' '+money(x.amount,x.currency)+' · '+t('ap.desk.open')+' '+money(x.open,x.currency)].filter(Boolean).join(' · ') || null;
     if (x.kind==='BILL_PAYMENT') return [code(x.label) || publicName(x.label),publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),stamp(x.paid_at)].filter(Boolean).join(' · ');
     // The goods that go back: how much of what, where and when. Without this nobody could say yes to a reversal.
     if (x.kind==='MOVEMENT') return [displayName(x.label),(x.direction==='OUT' ? '−' : '+')+code(decimalText(x.quantity))+' '+unitName(x.unit),x.lot_code ? t('ap.move.lot')+' '+code(x.lot_code) : '',code(x.order_code),publicName(x.supplier_label),publicName(x.site_label),stamp(x.occurred_at)].filter(Boolean).join(' · ');
+    if (x.kind==='DELIVERY') return [publicName(x.supplier_label),t('ap.desk.note')+' '+code(x.label),code(x.order_code),x.received_at ? stamp(x.received_at) : ''].filter(Boolean).join(' · ');
     if (x.kind==='LOT') return [displayName(x.label),t('ap.move.lot')+' '+code(x.lot_code)].join(' · ');
     if (x.kind==='METHOD') return /^TransformLot\//.test(x.label ?? '') ? t('ap.method.change') : null;
     if (x.kind==='WORK_ORDER' || x.kind==='YIELD') return [t('ap.make.no',{n:code(x.label)}),displayName(x.item_label),publicName(x.site_label),x.made ? t('ap.make.goodQty')+' '+code(decimalText(x.made))+' '+unitName(x.unit) : '',
@@ -657,7 +688,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
     if (x.kind==='TRANSFER') return [code(x.label),[publicName(x.from_label),publicName(x.to_label)].filter(Boolean).join(' → '),stamp(x.sent_at)].filter(Boolean).join(' · ');
-    if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    if (x.kind==='PAYMENT') return [publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     if (x.kind==='EXPENSE') return [publicName(x.label),publicName(x.site_label),has('ap.cost.from.'+x.paid_from) ? t('ap.cost.from.'+x.paid_from) : '',accountWords(x.account_code,x.account_names,{code,publicName,profile}),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ');
     if (x.kind==='DRAWER') return [publicName(x.label),x.opened_at ? t('ap.cost.openedAt',{time:stamp(x.opened_at)}) : ''].filter(Boolean).join(' · ');
     if (x.kind==='CASH_SHIFT') return [publicName(x.label),[stamp(x.opened_at),x.closed_at ? stamp(x.closed_at) : ''].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
@@ -671,17 +702,19 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // Without a drawer of that person at the shop there is no name. The page says so, and the reference is behind the information button.
     if (key==='custodian_id' && !nameFor(value)) { refs.push('custodian_id: '+value); return t('ap.cost.unnamed'); }
     if (uuid.test(value)) return nameFor(value);
-    if (['external_ref','account_alias','currency','lot_code'].includes(key)) return code(value) || null;
+    if (['supplier_credit_number','external_ref','account_alias','currency','lot_code'].includes(key)) return code(value) || null;
     if (key==='masked_reference') return code(value.replace(/^[* ]+/,'')) || null;
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
-    if (['condition','disposition_kind'].includes(key)) return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
+    if (['condition','disposition_kind'].includes(key)) return [value].flatMap(v=>['ap.desk.condition.'+v,'ap.sentback.condition.'+v]).filter(has).map(k=>t(k))[0] ?? null;
     if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
+    if (key==='case') return has('ap.payback.case.'+value) ? t('ap.payback.case.'+value) : null;
     if (key==='settlement_kind') return has('ap.move.kind.'+value) ? t('ap.move.kind.'+value) : null;
     if (key==='paid_from') return has('ap.cost.from.'+value) ? t('ap.cost.from.'+value) : null;
     if (key==='description') return publicName(value) || null;
     if (key==='count') return has('ap.sale.off.'+value) ? t('ap.sale.off.'+value) : null;
     if (key==='difference') return /^-?\d+(\.\d+)?$/.test(value) ? (value[0]==='-' ? '−' : '+')+money(value.replace('-',''),currency) : null;
     if (/^\d{4}-\d\d-\d\d$/.test(value)) return day(value) || null;
+    if (key==='actual_at' && doc.supplier_credit_number) return day(dhakaDay(value)) || null;       // the paper says a day
     if (/^\d{4}-\d\d-\d\dT/.test(value)) return stamp(value)+' · '+t('ap.dhaka');
     if (/^\d+(\.\d+)?$/.test(value)) return code(decimalText(value));
     if (has('ws.value.'+value)) return t('ws.value.'+value);
@@ -689,12 +722,12 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   };
   // Goods that became other goods: both sides are on the paper. A recipe has only what goes in, and says itself what is made.
   const became=!!(doc?.input_lines && doc.output_lines);
-  const wordOf=key=>became && key==='actual_at' ? t('ap.change.when') : doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.custodian_id && doc.allocations ? t('ap.hand.at') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>key==='actual_at' && doc.supplier_credit_number ? t('ap.credit.date') : doc.tender_id && doc.case && PAID_BACK[key] ? t(PAID_BACK[key]) : became && key==='actual_at' ? t('ap.change.when') : doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.custodian_id && doc.allocations ? t('ap.hand.at') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
       if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
-        || object===doc && ['amount','reversal_amount'].includes(key) && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW') continue;
+        || object===doc && ['amount','reversal_amount'].includes(key) && value===body.amount || object===doc && value==='POST_DIFFERENCE' && key==='action' || key==='direction' && value==='OUTFLOW' || key==='basis_kind' && value==='INVOICE') continue;
       if (Array.isArray(value) && !value.length) continue;
       // A quantity says its unit. Without the name of the unit it is not said at all.
       const made=key==='planned_yield' && names.get(object.output_item_id)?.unit;     // a yield is counted in the unit of the good itself
@@ -717,12 +750,22 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
       el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
+    // Goods that went back and that the supplier's credit note is for: how much of what went back, what was credited before, and what the bill asked for them.
+    const back=names.get(x.return_line_id), billed=names.get(x.original_invoice_line_id);
+    if (back?.kind==='SUPPLIER_RETURN_LINE' && qty!==undefined && billed) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:[displayName(back.label),back.lot_code ? t('ap.move.lot')+' '+code(back.lot_code) : ''].filter(Boolean).join(' · ')}),
+      el('small',{className:'ap-card-note',text:[t('ap.credit.wentBack')+' '+code(decimalText(back.returned))+' '+unitName(back.unit),/[1-9]/.test(back.credited_before ?? '') ? t('ap.credit.before')+' '+code(decimalText(back.credited_before))+' '+unitName(back.unit) : '',
+        billed.unit_price ? t('ap.credit.price')+' '+money(billed.unit_price,currency)+' / '+unitName(billed.unit) : ''].filter(Boolean).join(' · ')})),el('strong',{text:code(decimalText(qty))+' '+unitName(back.unit)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
     // Goods of a sale that come back: how much of what was sold, and whether it is sold again.
     if (x.original_line_id && ['RESTOCK','DISCARD'].includes(x.disposition)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
       el('small',{className:'ap-card-note',text:[from?.sold===undefined ? '' : t('ap.sale.wasSold')+' '+code(decimalText(from.sold))+' '+unitName(from.unit),
         t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
       el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
+    // Goods of a delivery that go back to the supplier: how much of what came, what went back before, and in what condition they are.
+    if (x.original_line_id && x.disposition==='RETURN_TO_SUPPLIER' && from?.kind==='DELIVERY_LINE') return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(from.label)}),
+      el('small',{className:'ap-card-note',text:[t('ap.sentback.howMuch')+' '+code(decimalText(qty))+' '+unit,...[['came','received'],['back','returned_before'],['billed','billed']].map(([word,k])=>/[1-9]/.test(from[k] ?? '') ? t('ap.sentback.'+word)+' '+code(decimalText(from[k]))+' '+unitName(from.unit) : ''),
+        x.lot_id ? nameFor(x.lot_id) : '',publicName(from.site_label)].filter(Boolean).join(' · ')}),x.lot_id && !nameFor(x.lot_id) ? facts({lot_id:x.lot_id}) : null),
+      el('span',{className:'ap-chip',text:say('condition',x.condition) ?? t('ap.desk.conditionUnknown')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
     const amount=(plain ? '' : t(doc.settlement_kind ? 'ap.move.kind.'+doc.settlement_kind : doc.output_item_id ? 'ap.recipe.takes' : doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' ')+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
@@ -758,6 +801,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
       Array.isArray(body.counted_before) && body.counted_before.length ? null : el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     if (became) parts.push(el('p',{className:'ap-note',text:t('ap.change.askedWhy')}));
+    if (doc.tender_id && has('ap.payback.stays.'+doc.case)) parts.push(el('p',{className:'ap-note',text:t('ap.payback.stays.'+doc.case)}));
     if (doc.allocation_id) parts.push(el('p',{className:'ap-note',text:t('ap.off.stays')}));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
@@ -888,7 +932,7 @@ export function deskPage(ctx) {
   const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
-    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
+    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,takeback:catalog.screens?.payments_back,sentback:catalog.screens?.supplier_returns,creditnote:catalog.screens?.supplier_credits,creditback:catalog.screens?.supplier_credits_back,
     transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   // A work of another page is looked for in the group of that page.
   const on=(op,of=group)=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!of?.ops?.includes(op);
@@ -1644,7 +1688,7 @@ export function deskPage(ctx) {
         seen && !row.reversed_at ? el('div',{className:'ap-note',role:'note'},el('strong',{text:t('ap.desk.countedTitle')}),el('p',{text:t('ap.desk.countedBack')})) : null);
       const back=ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements'));
       if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
-      if (!row.can_reverse && !seen) return wrap(card,el('p',{className:'ap-note',text:t(row.billed===true ? 'ap.no.goodsBilled' : row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
+      if (!row.can_reverse && !seen) return wrap(card,el('p',{className:'ap-note',text:t(row.credited===true ? 'ap.no.goodsCredited' : row.returned===true ? 'ap.no.goodsSent' : row.billed===true ? 'ap.no.goodsBilled' : row.counted_after===true ? 'ap.no.beforeCount' : 'ap.no.source')}),back);
       if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
         await sent('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id,...told});
         await reverse.load();
@@ -1911,7 +1955,8 @@ export function deskPage(ctx) {
           : [...desk.suppliers('ap.desk.payWhom','owed','ap.desk.nothingOwed'),
             deskReady(catalog,'supplier_cash') ? ctx.open({...r,hub:'MONEY',screen:r.site ? 'S13' : 'B41',op:'supplier_cash',record:undefined},t('ap.read.supplier_cash')) : null,
             state.book.suppliers?.length && state.book.shops?.length ? button('ap.desk.payAhead',()=>{ draft.ahead=true; draw(); }) : null,
-            deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,again()]);
+            deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,
+            deskReady(catalog,'payments_back') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'payments_back',record:undefined},t('ap.read.payments_back')) : null,again()]);
       // Money that is there already is said before new money goes out: nobody pays the same bill twice (C10-REVIEW-2 on #518).
       const held=state.book.advances, spare=[...new Set(held.map(a=>a.currency))].map(c=>[c,decimalSum(held.filter(a=>a.currency===c).map(a=>a.open))]).filter(([,open])=>whole(open));
       const fits=held.some(a=>owed.some(b=>b.site_id===a.site_id && b.currency===a.currency && !a.not_for?.includes(b.open_item_id)));
@@ -2090,6 +2135,9 @@ export function deskPage(ctx) {
           if (whole(rest) && state.book.advance_ready===false) return say('ap.no.noAdvance');
           const actual_at=handpay.when(drawer);
           if (!actual_at) return;
+          // The server takes no payment from before its bill. Said here, before a voucher is written that nobody could use.
+          const newest=chosen.reduce((last,x)=>Date.parse(x.posted_at)>last ? Date.parse(x.posted_at) : last,0);
+          if (Date.parse(actual_at)<newest) return say('ap.hand.beforeBill',{time:stamp(new Date(newest).toISOString())});
           Object.assign(state,{error:null,review:{site_id:state.site,custodian_id:drawer.custodian_id,party_id:draft.supplier,amount:total(),currency,actual_at,
             allocations:chosen.map(x=>({open_item_id:x.open_item_id,amount:split[x.open_item_id]}))}});
           draw();
@@ -2131,15 +2179,15 @@ export function deskPage(ctx) {
       if (!on('b04_allocate_open_item')) return wrap(t('ap.denied'));
       if (!state.entity) return wrap(company.pick());
       const {bills:owed,advances}=state.book;
-      const ahead=x=>[code(x.bank_reference),publicName(x.site_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+      const ahead=x=>[x.supplier_credit_id ? t('ap.read.supplier_credits')+' '+code(x.credit_number) : x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),publicName(x.site_label),x.supplier_credit_id ? ctx.day(dhakaDay(x.credited_at)) : stamp(x.paid_at)].filter(Boolean).join(' · ');
       const summary=x=>{
-        const from=advances.find(a=>a.tender_id===x.tender_id), bill=owed.find(b=>b.open_item_id===x.open_item_id);
+        const from=advances.find(a=>x.supplier_credit_id ? a.supplier_credit_id===x.supplier_credit_id : a.tender_id===x.tender_id), bill=owed.find(b=>b.open_item_id===x.open_item_id);
         return el('section',{className:'ap-card'},facts([['ap.desk.supplier',desk.supplier()],['ap.desk.kind.ADVANCE',from ? ahead(from) : ''],['ap.desk.bill',bill ? desk.bill(bill) : ''],['ap.desk.useAmount',money(x.amount,x.currency)]]));
       };
       if (draft.asked) return desk.locked(summary(draft.asked),'ap.desk.useNow','b04_allocate_open_item','ap.desk.used');
       if (!draft.supplier) return wrap(company.pick(),desk.asked('use',x=>x.supplier_id,x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(x.use.amount,x.use.currency),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})]),
         desk.suppliers('ap.desk.useWhom','paid_ahead','ap.desk.noAdvance'),again());
-      const idOf=x=>x.tender_id+'/'+x.site_id, from=advances.find(x=>idOf(x)===draft.from);
+      const idOf=x=>(x.supplier_credit_id ?? x.tender_id)+'/'+x.site_id, from=advances.find(x=>idOf(x)===draft.from);
       // An advance belongs to one shop. It pays a bill of that shop only.
       const all=from ? owed.filter(x=>x.site_id===from.site_id && x.currency===from.currency) : [];
       // Who entered a bill may not have agreed to the money that pays it. The server names those bills (K-162 (3)).
@@ -2156,7 +2204,7 @@ export function deskPage(ctx) {
             if (!validMoney(draft.amount)) return say('ap.desk.amountRule');
             if (whole(draft.amount)>whole(bill.open) || whole(draft.amount)>whole(from.open)) return say('ap.no.payAbove');
             if (!later('until')) return say('ap.desk.untilRule');
-            const input={open_item_id:bill.open_item_id,tender_id:from.tender_id,amount:draft.amount,currency:from.currency};
+            const input={open_item_id:bill.open_item_id,...(from.supplier_credit_id ? {supplier_credit_id:from.supplier_credit_id} : {tender_id:from.tender_id}),amount:draft.amount,currency:from.currency};
             const body=once(JSON.stringify(input),()=>({...input,valid_until:later('until')}));
             void work(async()=>{
               const receipt=await send('request_advance_use_approval',body);
@@ -2243,6 +2291,123 @@ export function deskPage(ctx) {
         gone.length ? [el('h3',{className:'ap-h',text:t('ap.off.past')}),el('ul',{className:'ap-rows'},gone.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
           el('small',{className:'ap-card-note',text:[desk.bill(x),offbill.how(x),stamp(x.taken_back_at)].filter(Boolean).join(' · ')}),x.reason ? el('small',{className:'ap-card-note',text:x.reason}) : null,
           x.still_ahead ? el('small',{className:'ap-card-note',text:whole(x.still_ahead) ? t('ap.off.ahead',{amount:money(x.still_ahead,x.currency)}) : t('ap.off.used')}) : null),el('strong',{text:money(x.amount,x.currency)}))))] : null,
+        state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
+    }};
+
+  // ------------------------------------------------------------------ B41: a payment to a supplier that is taken back whole (C-329)
+  // Either the money came back, or it was never paid and only written here. The server gives each way as a whole request; a person adds the reason.
+  const takeback={
+    async load() {
+      if (!await company.find()) return;
+      const d=state.draft;
+      state.book=lists(await ask('payments_back',{entity_id:state.entity,...(d.supplier ? {supplier_id:d.supplier} : {}),...(d.tender ? {tender_id:d.tender} : {})},state.scope),'rows','requests','taken_back');
+      if (!d.supplier) state.payees=new Map(state.book.rows.map(x=>[x.supplier_id,displayName(x.supplier_label,'ap.desk.supplier')]));
+      if (d.request) state.request=state.book.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    dead:x=>useless(x) ?? (x?.why_not ? takeback.why(x.why_not) : null),
+    why:x=>BACK_WHY[x] ?? refusalText(x,has),
+    how:x=>x.paid_from==='CASH' || x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),
+    leave(more={}) { state.draft={entity:draft.entity,supplier:draft.supplier,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>takeback.load()); },
+    home:()=>button('ap.back',()=>takeback.leave()),
+    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
+    paper:x=>x ? [code(x.bank_reference),stamp(x.came_back_at)].filter(Boolean).join(' · ') : '',
+    about(x,request) {
+      const q=request?.request, way=x.money_back?.choices.find(c=>c.drawer && c.drawer.custodian_id===q?.custodian_id), cash=x.paid_from==='CASH' || x.in_cash===true;
+      return el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],[cash ? 'ap.hand.amount' : 'ap.desk.paidAmount',money(x.amount,x.currency)],
+        [cash ? 'ap.off.how' : 'ap.desk.bankRef',takeback.how(x)],['ap.off.paidAt',stamp(x.paid_at)+' · '+t('ap.dhaka')],
+        ...(q ? [['ap.payback.case',t('ap.payback.case.'+q.case)],['ap.cost.returnPaper',takeback.paper(request.came_back)],['ap.cost.backTo',takeback.till(way?.drawer)],['ws.field.reason',q.reason]] : [])]));
+    },
+    line:x=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',money(x.amount,x.currency),
+      el('small',{className:'ap-card-note',text:[takeback.how(x),publicName(x.drawer?.site_label),stamp(x.paid_at)].filter(Boolean).join(' · ')})],
+    // The bank says when the money came back. The account and the sum are those of the payment.
+    cameBack(x) {
+      return [el('p',{className:'ap-lead',text:t('ap.cost.returnLead')}),facts([['ap.cost.cameBack',money(x.amount,x.currency)],['ap.cost.returnTo',code(x.account_alias)]]),
+        field('ref',t('ap.desk.bankRef'),el('input',{id:'ref',type:'text',maxlength:160,autocomplete:'off',value:draft.ref ?? '',oninput:e=>{ draft.ref=latinDigits(e.target.value.trim()); }}),t('ap.desk.refRule')),
+        field('came',t('ap.cost.cameAt')+' · '+t('ap.dhaka'),moment('came',0)),
+        submit('ap.cost.keepReturn',()=>{
+          const at=instantOf('came'), {scope_id,...known}={...x.bank_paper,external_ref:draft.ref,actual_at:at};
+          if (!validNoteNumber(draft.ref)) return say('ap.desk.refRule');
+          if (!at || Date.parse(at)>clock()) return say('ap.no.future');
+          if (Date.parse(at)<Date.parse(x.paid_at)) return say('ap.cost.cameEarly');
+          void work(async()=>{
+            try { draft.choice=await keepAdvice(once('return'+JSON.stringify(known),()=>({})),known,scope_id,'open_bank_return_advice','register_bank_return_advice'); }
+            catch (error) { if (error?.reply?.status===403) error.word='ap.payback.paperWho'; throw error; }
+            Object.assign(draft,{kept:true,other:false,ref:''});
+            state.once={};
+            await takeback.load();
+          });
+        })];
+    },
+    ask(x) {
+      const back=x.money_back, wrong=x.written_wrong, fits=(back?.choices ?? []).filter(c=>c.request), idOf=c=>c.request.bank_evidence_id ?? c.request.custodian_id;
+      if (x.why_not) return [el('p',{className:'ap-note',role:'note'},t(takeback.why(x.why_not)),' ',x.why_not==='NOT_FREE' && deskReady(catalog,'paid_bills')
+        ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null)];
+      const way=field('way',t('ap.payback.case'),select('way',['MONEY_BACK','WRITTEN_WRONG'].map(c=>[c,t('ap.payback.case.'+c)]),draft.way,c=>{ draft.way=c; draw(); }));
+      if (!draft.way) return [way];
+      const again=draft.way==='MONEY_BACK', stop=again ? !fits.length && back?.why_not : wrong?.why_not;
+      const mayKeep=x.bank_paper && on('register_bank_return_advice',catalog.screens?.b04_tenders);
+      const why=stop && stop!=='BANK_DOCUMENT' ? el('p',{className:'ap-note',role:'note'},t(takeback.why(stop)),' ',stop==='NO_DRAWER' && deskReady(catalog,'cash_drawers')
+        ? ctx.open({...r,hub:'MONEY',screen:'S13',op:'cash_drawers',record:undefined},t('ap.read.cash_drawers')) : null) : null;
+      if (again && x.bank_paper && (draft.other || !fits.length)) return [way,why,...(mayKeep ? takeback.cameBack(x) : [el('p',{className:'ap-note',text:t('ap.payback.paperWho')})]),
+        draft.other ? button('ap.payback.keptPapers',()=>{ draft.other=false; draw(); }) : null];
+      if (stop) return [way,why];
+      if (again && fits.length===1) draft.choice=idOf(fits[0]);
+      const nameOf=c=>c.drawer ? takeback.till(c.drawer) : takeback.paper(c), word=x.bank_paper ? 'ap.cost.returnPaper' : 'ap.cost.backTo';
+      return [way,draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.returnKept')}) : null,
+        !again ? null : fits.length===1 ? facts([[word,nameOf(fits[0])]]) : field('choice',t(word),select('choice',fits.map(c=>[idOf(c),nameOf(c)]),draft.choice,c=>{ draft.choice=c; })),
+        again && mayKeep ? button('ap.payback.otherPaper',()=>{ Object.assign(draft,{other:true,kept:false}); draw(); }) : null,
+        el('p',{className:'ap-lead',text:t('ap.payback.stays.'+draft.way)}),el('p',{className:'ap-note',text:t('ap.payback.askWhy')}),
+        field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}),t('ap.payback.reasonHint.'+draft.way)),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=(draft.reason ?? '').trim(), chosen=again ? fits.find(c=>idOf(c)===draft.choice) : wrong;
+          if (!chosen?.request) return say(x.bank_paper ? 'ap.cost.paperRule' : 'ap.payback.drawerRule');
+          if (!reason) return say('ap.payback.reasonHint.'+draft.way);
+          if (!later('until')) return say('ap.desk.untilRule');
+          const input={...chosen.request,reason}, body=once(JSON.stringify(input),()=>({...input,valid_until:later('until')}));
+          void work(async()=>{
+            const {approval_request_id:request}=await send('request_payment_back_approval',body);
+            state.draft={entity:draft.entity,supplier:draft.supplier,tender:x.tender_id,request};
+            state.once={};
+            await takeback.load();
+          });
+        })];
+    },
+    asked(x) {
+      const dead=takeback.dead(x), may=state.book.may?.take_back===true && on('reverse_supplier_payment'), one=state.book.payment;
+      return wrap(takeback.about({...one,...x},x),
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>takeback.load())) : null,
+          may ? submit('ap.read.reverse_supplier_payment',()=>void work(async()=>{
+            state.done=await send('reverse_supplier_payment',x.request,state.scope);
+            state.draft={entity:draft.entity};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        dead && one && state.book.may?.ask===true ? button('ap.desk.askNew',()=>takeback.leave({tender:one.tender_id,way:x.request.case,reason:x.request.reason})) : null,
+        takeback.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      if (state.done) return done('ap.payback.done',state.done,ctx.open({...r,hub:'MONEY',screen:'B41',op:undefined,record:undefined},t('ap.report.supplier_payments')),fresh('ap.read.payments_back'));
+      if (!state.entity) return wrap(company.pick());
+      const {rows,requests,taken_back:past,may={},payment}=state.book, mayAsk=may.ask===true && on('request_payment_back_approval');
+      const request=draft.request && state.request;
+      if (request?.request) return takeback.asked(request);
+      if (request) return wrap(waiting(request),takeback.home());
+      if (draft.tender && payment && mayAsk) return wrap(takeback.about(payment),...takeback.ask(payment),takeback.home());
+      const asked=openRequests(requests,'request'), busy=new Set(asked.filter(x=>!takeback.dead(x)).map(x=>x.request.tender_id));
+      const cards=asked.filter(x=>!takeback.dead(x) || !busy.has(x.request.tender_id)), stand=rows.filter(x=>!busy.has(x.tender_id));
+      return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.payback.lead')}),
+        state.payees?.size>1 ? field('supplier',t('ap.desk.supplier'),el('select',{id:'supplier',onchange:e=>takeback.leave({supplier:e.target.value || undefined})},el('option',{value:'',text:t('ap.off.all'),selected:!draft.supplier}),
+          [...state.payees].map(([id,name])=>el('option',{value:id,text:name,selected:id===draft.supplier})))) : null,
+        askedCards('ap.desk.askedPayments',cards,takeback.line,x=>takeback.leave({request:x.request_id,tender:x.request.tender_id}),takeback.dead),
+        el('h3',{className:'ap-h',text:t('ap.payback.which')}),
+        !mayAsk ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        stand.length ? el('ul',{className:'ap-cards'},stand.map(x=>el('li',{},mayAsk
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>takeback.leave({tender:x.tender_id})},el('span',{className:'ap-row-name'},takeback.line(x)))
+          : el('div',{className:'ap-row'},el('span',{className:'ap-row-name'},takeback.line(x))),
+          x.why_not ? el('small',{className:'ap-card-note',text:t(takeback.why(x.why_not))}) : null))) : el('p',{text:t('ap.payback.none')}),
+        state.book.more_rows===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,
+        past.length ? [el('h3',{className:'ap-h',text:t('ap.payback.past')}),el('ul',{className:'ap-rows'},past.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
+          el('small',{className:'ap-card-note',text:[t('ap.payback.case.'+x.case),takeback.how(x),x.back_reference ? t('ap.cost.returnPaper')+' '+code(x.back_reference) : takeback.till(x.back_drawer),stamp(x.taken_back_at)].filter(Boolean).join(' · ')}),
+          x.reason ? el('small',{className:'ap-card-note',text:x.reason}) : null),el('strong',{text:money(x.amount,x.currency)}))))] : null,
         state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
     }};
 
@@ -2699,6 +2864,343 @@ export function deskPage(ctx) {
           }},text) : el('div',{className:'ap-row'},text));
         }))] : null,paper.older(),
         state.wide && on('b04_record_disposition') ? button('ap.desk.newWaste',()=>{ state.draft={fresh:true}; void work(waste.load); }) : hand,again());
+    }};
+
+  // ------------------------------------------------------------------ B20: goods go back to the supplier (C-205, K-220)
+  // The person says which goods of which delivery, how much and why. What they are worth and what the supplier then owes the server works out.
+  const BACK_CONDITIONS=['DAMAGED','EXPIRED','SPOILED','WRONG_GOODS','GOOD'];
+  const conditionWord=x=>t((['GOOD','WRONG_GOODS'].includes(x) ? 'ap.sentback.condition.' : 'ap.desk.condition.')+x);
+  const sentback={
+    read:(more={})=>ask('supplier_returns',{business_id:r.business,...(r.site ? {site_id:r.site} : {}),...more}),
+    async load() {
+      const d=state.draft, body=lists(await sentback.read(d.receipt ? {receipt_id:d.receipt} : {}),'rows','sheets','requests','returned');
+      heard(body.as_of);
+      state.ready=true;
+      // A paper that stands in a request which can still be carried out is not offered a second time.
+      const held=new Set(body.requests.filter(x=>openRequest(x) && !useless(x) && !x.why_not).map(x=>x.request?.evidence_id));
+      state.book={...body,sheets:body.sheets.filter(x=>!held.has(x.sheet_id)).map(x=>({...x,sheet_kind:'SUPPLIER_RETURN'}))};
+      if (d.request) state.request=body.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    async more() {
+      const body=lists(await sentback.read({after_receipt_id:state.book.next_after}),'rows');
+      state.book={...state.book,rows:[...state.book.rows,...body.rows],next_after:body.next_after};
+    },
+    dead:x=>useless(x) ?? (x?.why_not ? refusalText(x.why_not,has) : null),
+    why:x=>({ALL_BACK:'ap.sentback.allBack',NOTHING_HERE:'ap.sentback.noneHere',SITE_NOT_ACTIVE:'ap.no.place'})[x] ?? 'ap.no.other',
+    leave(more={}) { state.draft=more; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>sentback.load()); },
+    home:()=>button('ap.back',()=>sentback.leave()),
+    number:x=>t(x.from_market ? 'ap.desk.slipNo' : 'ap.desk.note')+' '+code(x.note_no),
+    name:x=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',sentback.number(x)],
+    where:x=>[x.from_market ? t('ap.read.direct_purchases') : code(x.order_code),r.site ? '' : publicName(x.site_label),stamp(x.received_at)].filter(Boolean).join(' · '),
+    goods:rows=>(rows ?? []).map(l=>[lotOf(l),amountOf(l.qty,l.unit)].join(' ')).join(', '),
+    // What the server keeps of a request, as it is sent again to carry it out.
+    said:q=>({receipt_id:q.receipt_id,lines:q.return_lines.map(l=>({receipt_line_id:l.original_line_id,qty:l.qty,uom_id:l.uom_id,condition:l.condition,...(l.lot_id ? {lot_id:l.lot_id} : {})})),reason:q.reason,sheet_id:q.evidence_id}),
+    about:(x,more=[])=>el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],[x.from_market ? 'ap.desk.slipNo' : 'ap.desk.note',code(x.note_no)],
+      ['ap.home.step.order',x.from_market ? '' : code(x.order_code)],['ap.site',publicName(x.site_label)],['ap.desk.arrived',stamp(x.received_at)+' · '+t('ap.dhaka')],...more])),
+    line(l,x,only) {
+      const d=(draft.lines ??= {})[l.receipt_line_id] ??= {}, id='l'+l.line_no, parts=[['came',l.received],['back',l.returned],['billed',l.billed],['here',l.here]];
+      const asked=state.book.requests.filter(q=>openRequest(q) && !sentback.dead(q) && q.request?.receipt_id===x.receipt_id)
+        .flatMap(q=>q.request.return_lines.map((y,i)=>y.original_line_id===l.receipt_line_id ? amountOf(q.lines[i].qty,q.lines[i].unit) : null)).filter(Boolean);
+      const head=el('div',{},el('strong',{text:lotOf(l)}),el('p',{className:'ap-card-note',text:parts.filter(([k,n])=>['came','here'].includes(k) || /[1-9]/.test(n)).map(([k,n])=>t('ap.sentback.'+k)+' '+amountOf(n,l.unit)).join(' · ')}),
+        asked.length ? el('p',{className:'ap-card-note',text:t('ap.sentback.askedHere')+' '+asked.join(', ')}) : null);
+      if (l.why_not || !l.units.length) return el('section',{className:'ap-card'},head,el('p',{className:'ap-note',text:t(sentback.why(l.why_not ?? 'NOTHING_HERE'))}));
+      const unit=l.units.find(u=>u.uom_id===d.unit) ?? l.units[0];
+      d.unit=unit.uom_id;
+      const named=(k,text)=>only ? text : lotOf(l)+' · '+text;       // several goods stand on one page: each field says whose it is
+      const box=(k,text,control,hint)=>{ control.setAttribute('aria-label',named(k,text)); return field(id+k,text,control,hint); };
+      return el('section',{className:'ap-card'},head,
+        box('qty',t('ap.sentback.howMuch')+(l.units.length===1 ? ' · '+unitName(unit.unit) : ''),numeric(id+'qty',d.qty,v=>{ d.qty=v; })),
+        l.units.length>1 ? box('unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(l),d.unit,v=>{ d.unit=v; })) : null,
+        box('condition',t('ap.desk.conditionTitle'),select(id+'condition',BACK_CONDITIONS.map(c=>[c,conditionWord(c)]),d.condition,v=>{ d.condition=v; })));
+    },
+    ask(x) {
+      const head=sentback.about(x);
+      if (x.why_not) return wrap(head,el('p',{className:'ap-note',role:'note',text:t(sentback.why(x.why_not))}),sentback.home());
+      const free=x.lines.filter(l=>!l.why_not && l.units.length), rows=x.lines.map(l=>sentback.line(l,x,x.lines.length===1));
+      if (!free.length) return wrap(head,...rows,sentback.home());
+      return wrap(head,el('p',{className:'ap-lead',text:t('ap.sentback.fill')}),...rows,
+        field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}),t('ap.sentback.reasonHint')),
+        paper.fields('SUPPLIER_RETURN',x.site_id),until(),el('p',{className:'ap-note',text:t('ap.sentback.askWhy')}),
+        submit('ap.desk.ask',()=>{
+          const chosen=free.map(l=>[l,draft.lines[l.receipt_line_id]]).filter(([,d])=>d.qty), reason=(draft.reason ?? '').trim();
+          if (!chosen.length) return say('ap.sentback.nothing');
+          for (const [l,d] of chosen) {
+            const most=l.units.find(u=>u.uom_id===d.unit).most;
+            if (!validRequestQuantity(d.qty)) return say('ap.qtyRule');
+            if (decimalLess(most,d.qty)===null) return say(decimalLess(l.here,decimalLess(l.received,l.returned))===null ? 'ap.no.short' : 'ap.no.sentMuch');
+            if (!d.condition) return say('ap.sentback.conditionRule');
+          }
+          if (!reason) return say('ap.sentback.reasonHint');
+          if (!paper.ready('SUPPLIER_RETURN',x.site_id)) return;
+          if (!later('until')) return say('ap.desk.untilRule');
+          void work(async()=>{
+            let sheet_id;
+            try { sheet_id=await paper.keep('SUPPLIER_RETURN',x.site_id,x.scope_id); }
+            catch (error) { if (error?.reply?.status===403) error.word='ap.sentback.paperWho'; throw error; }
+            const input={receipt_id:x.receipt_id,lines:chosen.map(([l,d])=>({receipt_line_id:l.receipt_line_id,qty:d.qty,uom_id:d.unit,condition:d.condition,...(l.lot_id ? {lot_id:l.lot_id} : {})})),reason,sheet_id};
+            const {approval_request_id:request}=await send('request_supplier_return_approval',once(JSON.stringify([input,later('until')]),()=>({...input,valid_until:later('until')})));
+            state.draft={receipt:x.receipt_id,request};
+            state.once={};
+            await sentback.load();
+          });
+        }),sentback.home());
+    },
+    asked(x) {
+      const dead=sentback.dead(x), may=state.book.may?.send_back===true && on('b04_return_supplier_goods',catalog.screens?.b04_purchase), q=x.request;
+      return wrap(sentback.about(x,[['ws.field.reason',x.reason],['ap.sentback.worth',money(x.amount,x.currency)],['ap.sentback.owes',/[1-9]/.test(x.supplier_owes ?? '') ? money(x.supplier_owes,x.currency) : '']]),
+        el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:lotOf(l)}),el('small',{className:'ap-card-note',text:conditionWord(l.condition)})),el('strong',{text:amountOf(l.qty,l.unit)})))),
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>sentback.load())) : null,
+          may && (x.mine || x.can_finish) ? submit('ap.read.b04_return_supplier_goods',()=>void work(async()=>{
+            state.done=await send('b04_return_supplier_goods',sentback.said(q));
+            state.draft={};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.sentback.askWho')}) : null,
+        dead && state.book.may?.ask===true ? button('ap.desk.askNew',()=>sentback.leave({receipt:q.receipt_id,reason:q.reason,sheet:q.evidence_id,
+          lines:Object.fromEntries(q.return_lines.map(l=>[l.original_line_id,{qty:l.qty,unit:l.uom_id,condition:l.condition}]))})) : null,
+        sentback.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      const moves=()=>ctx.open({...r,hub:'STOCK',screen:'B22',op:undefined,record:undefined},t('ap.report.stock_movements'));
+      const toCredit=()=>deskReady(catalog,'supplier_credits') ? ctx.open({...r,hub:'BUYING',screen:'B20',op:'supplier_credits',record:undefined},t('ap.read.supplier_credits')) : null;
+      if (state.done) return done('ap.sentback.done',state.done,toCredit(),moves(),fresh('ap.read.supplier_returns'));
+      const {rows,requests,returned,delivery,may={}}=state.book, mayAsk=may.ask===true && on('request_supplier_return_approval'), request=draft.request && state.request;
+      if (request?.request) return sentback.asked(request);
+      if (request) return wrap(waiting(request),sentback.home());
+      if (draft.receipt && delivery && mayAsk) return sentback.ask(delivery);
+      const asked=openRequests(requests,'request');
+      const card=x=>el('span',{className:'ap-row-name'},...sentback.name(x),el('small',{className:'ap-card-note',text:sentback.where(x)}),
+        el('small',{className:'ap-card-note',text:x.lines.filter(l=>l.why_not!=='ALL_BACK').map(l=>lotOf(l)+' '+amountOf(l.can_return,l.unit)).join(', ')}));
+      return wrap(el('p',{className:'ap-lead',text:t('ap.sentback.lead')}),
+        askedCards('ap.sentback.asked',asked,x=>[...sentback.name(x),' · ',money(x.amount,x.currency),el('small',{className:'ap-card-note',text:sentback.goods(x.lines)})],x=>sentback.leave({request:x.request_id,receipt:x.receipt_id}),sentback.dead),
+        el('h3',{className:'ap-h',text:t('ap.sentback.which')}),!mayAsk ? el('p',{className:'ap-note',text:t('ap.sentback.askWho')}) : null,
+        rows.length ? el('ul',{className:'ap-cards'},rows.map(x=>el('li',{},mayAsk && !x.why_not ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>sentback.leave({receipt:x.receipt_id})},card(x)) : el('div',{className:'ap-row'},card(x)),
+          x.why_not ? el('small',{className:'ap-card-note',text:t(sentback.why(x.why_not))}) : null))) : el('p',{text:t('ap.sentback.none')}),
+        state.book.next_after ? button('ap.sentback.older',()=>void work(()=>sentback.more())) : null,
+        returned.length ? [el('h3',{className:'ap-h',text:t('ap.sentback.past')}),el('ul',{className:'ap-rows'},returned.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
+          el('small',{className:'ap-card-note',text:x.lines.map(l=>[lotOf(l)+' '+amountOf(l.qty,l.unit),conditionWord(l.condition),l.taken_back_at && !x.taken_back ? t('ap.sentback.undone') : ''].filter(Boolean).join(' · ')).join(', ')}),
+          el('small',{className:'ap-card-note',text:[sentback.number(x),t('ap.desk.sheetNo')+' '+code(x.sheet_no),publicName(x.site_label),stamp(x.returned_at)].filter(Boolean).join(' · ')}),
+          el('small',{className:'ap-card-note',text:x.reason}),
+          x.taken_back ? el('span',{className:'ap-chip',text:t('ap.sentback.undone')}) : /[1-9]/.test(x.supplier_owes ?? '') ? el('small',{className:'ap-card-note',text:[t('ap.sentback.owed')+' '+money(x.supplier_owes,x.currency),/[1-9]/.test(x.credited ?? '') ? t('ap.credit.came')+' '+money(x.credited,x.currency) : ''].filter(Boolean).join(' · ')}) : null),
+          el(x.taken_back ? 's' : 'strong',{text:money(x.total,x.currency)})))),el('p',{className:'ap-note'},t('ap.sentback.fix'),' ',moves()),returned.some(x=>!x.taken_back && /[1-9]/.test(x.supplier_owes ?? '')) ? toCredit() : null] : null,
+        state.book.more_returned===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,again());
+    }};
+
+  // ------------------------------------------------------------------ B20, B21: the supplier's credit note for billed goods that went back (C-298, K-221)
+  // The person picks the return and compares the sum with the supplier's paper. The sum is the server's; the number and the day are on the paper.
+  const same=(a,b)=>decimalLess(a,b)!==null && decimalLess(b,a)!==null;
+  const creditnote={
+    async load() {
+      if (!await company.find()) return;
+      const d=state.draft;
+      state.book=lists(await ask('supplier_credits',{entity_id:state.entity,...(d.pair ?? {}),...(d.pair && d.said ? {credit_lines:d.said} : {})},state.scope),'rows','papers','requests','credited');
+      if (d.request) state.request=state.book.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    dead:x=>useless(x) ?? (x?.why_not ? refusalText(x.why_not,has) : null),
+    leave(more={}) { state.draft={entity:draft.entity,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>creditnote.load()); },
+    home:()=>button('ap.back',()=>creditnote.leave()),
+    bill:x=>[t('ap.desk.bill')+' '+code(x.bill_number),ctx.day(x.bill_date)].filter(Boolean).join(' · '),
+    from:x=>[t('ap.desk.sheetNo')+' '+code(x.sheet_no),publicName(x.site_label),stamp(x.returned_at)].filter(Boolean).join(' · '),
+    goods:(rows,qty)=>(rows ?? []).map(l=>lotOf(l)+' '+amountOf(l[qty],l.unit)).join(', '),
+    key:l=>l.return_line_id+'/'+l.original_invoice_line_id,
+    before:x=>[code(x.credit_number),ctx.day(dhakaDay(x.credited_at)),x.amount ? money(x.amount,x.currency) : '',x.reason].filter(Boolean).join(' · '),
+    line:x=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',money(x.amount,x.currency),el('small',{className:'ap-card-note',text:creditnote.bill(x)})],
+    about:(x,more=[])=>el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],['ap.credit.goodsBack',creditnote.from(x)],['ws.field.reason',x.reason],['ap.desk.bill',[code(x.bill_number),ctx.day(x.bill_date)].filter(Boolean).join(' · ')],...more])),
+    // Whether the bill goes down by it, and what stays with the supplier for a later bill.
+    effect:x=>[['ap.credit.billDown',/[1-9]/.test(x.bill_takes ?? '') ? money(x.bill_takes,x.currency) : ''],['ap.credit.stays',/[1-9]/.test(x.supplier_owes ?? '') ? money(x.supplier_owes,x.currency) : '']],
+    // Fewer goods than went back: the quantities are said, and the server counts the sum again.
+    fewer(x) {
+      const all=draft.all, said=draft.qty ??= Object.fromEntries(all.map(l=>[creditnote.key(l),x.lines.find(y=>creditnote.key(y)===creditnote.key(l))?.qty ?? '']));
+      return wrap(creditnote.about(x),el('p',{className:'ap-lead',text:t('ap.credit.fewerLead')}),all.map((l,i)=>{
+        const control=numeric('q'+i,said[creditnote.key(l)],v=>{ said[creditnote.key(l)]=v; }), text=t('ap.credit.onPaper')+' · '+unitName(l.unit);
+        control.setAttribute('aria-label',all.length>1 ? lotOf(l)+' · '+text : text);
+        return el('section',{className:'ap-card'},el('strong',{text:lotOf(l)}),el('p',{className:'ap-card-note',text:t('ap.credit.most')+' '+amountOf(l.most,l.unit)}),field('q'+i,text,control));
+      }),submit('ap.credit.count',()=>{
+        const chosen=all.map(l=>[l,said[creditnote.key(l)]]).filter(([,qty])=>qty && !/^0*\.?0*$/.test(qty));
+        if (!chosen.length) return say('ap.credit.nothing');
+        for (const [l,qty] of chosen) {
+          if (!validRequestQuantity(qty)) return say('ap.qtyRule');
+          if (decimalLess(l.most,qty)===null) return say('ap.no.creditMuch');
+        }
+        draft.said=chosen.map(([l,qty])=>({return_line_id:l.return_line_id,original_invoice_line_id:l.original_invoice_line_id,qty}));
+        draft.fewer=false;
+        void work(()=>creditnote.load());
+      }),button('ap.back',()=>{ draft.fewer=false; delete draft.qty; state.error=null; draw(); }));
+    },
+    // The day on the paper. For today it is this moment, for the server takes no time that is still to come.
+    dated() {
+      const today=wall(clock()).slice(0,10), day=draft.day ?? '';
+      if (!/^\d{4}-\d\d-\d\d$/.test(day) || day>today) return null;
+      return once('day'+day,()=>day===today ? new Date(clock()-5000).toISOString() : dhakaInstant(day+'T12:00').toISOString());
+    },
+    ask(x) {
+      if (!x) return wrap(el('p',{className:'ap-note',role:'note',text:t('ap.credit.gone')}),creditnote.home());
+      if (draft.fewer) return creditnote.fewer(x);
+      const {papers,requests,may={}}=state.book, held=new Set(requests.filter(q=>openRequest(q) && !creditnote.dead(q)).map(q=>q.request?.evidence_id));
+      const fits=papers.filter(p=>p.supplier_id===x.supplier_id && p.currency===x.currency && same(p.amount,x.amount) && !p.why_not && !held.has(p.paper_id));
+      const paper=fits.find(p=>p.paper_id===draft.paper), alike=paper?.similar ?? [];
+      const head=[creditnote.about(x,[['ap.desk.open',money(x.open,x.currency)]]),
+        el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:lotOf(l)}),el('small',{className:'ap-card-note',text:amountOf(l.qty,l.unit)})),el('strong',{text:money(l.amount,x.currency)})))),
+        el('p',{className:'ap-desk-total',text:t('ap.credit.sum')+' '+money(x.amount,x.currency)}),
+        el('p',{className:'ap-lead',text:t('ap.credit.compare')}),button('ap.credit.fewer',()=>{ draft.all ??= x.lines; draft.fewer=true; state.error=null; draw(); })];
+      if (x.why_not) return wrap(...head,el('p',{className:'ap-note',role:'note'},t(refusalText(x.why_not,has)),' ',/^ACCOUNT_ROLE/.test(x.why_not) && deskReady(catalog,'account_roles')
+        ? ctx.open({level:'o',hub:'MONEY',screen:'O23',op:'account_roles'},t('ap.read.account_roles')) : null),creditnote.home());
+      const mayWrite=may.register===true && on('register_supplier_credit_paper');
+      return wrap(...head,facts(creditnote.effect({...x})),
+        fits.length ? field('paper',t('ap.credit.paper'),el('select',{id:'paper',onchange:e=>{ draft.paper=e.target.value; draw(); }},el('option',{value:'',text:t(mayWrite ? 'ap.desk.newPaper' : 'ap.choose'),selected:!paper}),
+          fits.map(p=>el('option',{value:p.paper_id,text:[code(p.credit_number),ctx.day(dhakaDay(p.actual_at)),money(p.amount,p.currency)].join(' · '),selected:p===paper})))) : null,
+        paper ? null : mayWrite ? [field('creditNo',t('ap.credit.number'),el('input',{id:'creditNo',type:'text',maxlength:160,autocomplete:'off',value:draft.number ?? '',oninput:e=>{ draft.number=e.target.value; }}),t('ap.credit.numberRule')),
+          field('creditDay',t('ap.credit.date'),el('input',{id:'creditDay',type:'date',required:true,max:wall(clock()).slice(0,10),value:draft.day ?? '',oninput:e=>{ draft.day=e.target.value; }}))]
+          : fits.length ? null : el('p',{className:'ap-note',text:t('ap.credit.paperWho')}),
+        paper?.takes_place_of ? el('p',{className:'ap-note',role:'note',text:t('ap.creditback.inPlace')+' '+creditnote.before(paper.takes_place_of)}) : null,
+        alike.length ? el('section',{className:'ap-card',role:'note'},el('strong',{text:t('ap.credit.alike')}),alike.map(p=>el('p',{text:[code(p.credit_number),ctx.day(dhakaDay(p.credited_at)),money(p.amount,p.currency)].join(' · ')})),el('p',{className:'ap-card-note',text:t('ap.credit.alikeWhy')})) : null,
+        !paper && !mayWrite && !fits.length ? null : [until(),el('p',{className:'ap-note',text:t('ap.credit.askWhy')}),
+          submit(alike.length ? 'ap.credit.askOther' : 'ap.desk.ask',()=>{
+            const number=latinDigits(draft.number ?? '').trim(), actual_at=paper ? null : creditnote.dated();
+            if (!paper && !mayWrite) return say('ap.choose');
+            if (!paper && !/[A-Za-z0-9\u0980-\u09ff]/.test(number)) return say('ap.credit.numberRule');
+            if (!paper && !actual_at) return say('ap.credit.dateRule');
+            if (!paper && draft.day<x.bill_date) return say('ap.no.creditDate');
+            if (!later('until')) return say('ap.desk.untilRule');
+            void work(async()=>{
+              let use=paper;
+              if (!use) {
+                const known={supplier_id:x.supplier_id,supplier_credit_number:number,amount:x.amount,currency:x.currency,actual_at};
+                let id;
+                try { id=await keepAdvice(once('paper'+JSON.stringify(known),()=>({})),known,state.scope,'open_supplier_credit_paper','register_supplier_credit_paper'); }
+                catch (error) { if (error?.reply?.status===403) error.word='ap.credit.paperWho'; throw error; }
+                draft.paper=id;
+                await creditnote.load();
+                use=state.book.papers.find(p=>p.paper_id===id);
+                // The very same number was credited before: the paper is kept, and nobody is asked. A number much like another one: the person looks at both first.
+                if (!use) throw {failure:{failed:200,reason:'REPORT_CHANGED'}};
+                if (use.why_not) { draft.paper=''; state.error={word:refusalText(use.why_not,has)}; return; }
+                if (use.similar.length) return;
+              }
+              const input={...x.request,supplier_credit_number:use.credit_number,actual_at:use.actual_at,evidence_id:use.paper_id,...(use.similar.length ? {other_credit_notes:use.similar.map(p=>p.supplier_credit_id)} : {})};
+              const {approval_request_id:request}=await send('request_supplier_credit_approval',once(JSON.stringify([input,later('until')]),()=>({...input,valid_until:later('until')})));
+              state.draft={entity:draft.entity,pair:draft.pair,said:x.request.credit_lines,request};
+              state.once={};
+              await creditnote.load();
+            });
+          })],creditnote.home());
+    },
+    // The server keeps beside the request what kind of credit note it is; the command takes only what was asked for.
+    asked(x) {
+      const dead=creditnote.dead(x), may=state.book.may?.record===true && on('recognize_supplier_credit_note'), {basis_kind,...q}=x.request, names=new Map((state.book.credit?.lines ?? []).map(l=>[creditnote.key(l),l]));
+      return wrap(creditnote.about(x,[['ap.credit.number',code(x.credit_number)],['ap.credit.date',ctx.day(dhakaDay(q.actual_at))],['ap.credit.sum',money(x.amount,x.currency)],...(x.takes_place_of ? [['ap.creditback.inPlace',creditnote.before(x.takes_place_of)]] : []),...(dead ? [] : creditnote.effect(x))]),
+        q.credit_lines.every(l=>names.has(creditnote.key(l))) ? el('ul',{className:'ap-rows'},q.credit_lines.map(l=>el('li',{className:'ap-report-row'},el('strong',{text:lotOf(names.get(creditnote.key(l)))}),el('strong',{text:amountOf(l.qty,names.get(creditnote.key(l)).unit)})))) : null,
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>creditnote.load())) : null,
+          may && (x.mine || x.can_finish) ? submit('ap.read.recognize_supplier_credit_note',()=>void work(async()=>{
+            state.done=await send('recognize_supplier_credit_note',q,state.scope);
+            state.draft={entity:draft.entity};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.credit.askWho')}) : null,
+        dead && state.book.may?.ask===true ? button('ap.desk.askNew',()=>creditnote.leave({pair:{supplier_return_id:q.supplier_return_id,original_supplier_document_id:q.original_supplier_document_id},paper:q.evidence_id})) : null,
+        creditnote.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      const toBills=()=>ctx.open({...r,hub:'BUYING',screen:'B21',op:undefined,record:undefined},t('ap.report.supplier_payables'));
+      if (state.done) return done('ap.credit.done',state.done,toBills(),fresh('ap.read.supplier_credits'));
+      if (!state.entity) return wrap(company.pick());
+      const {rows,requests,credited,credit,may={}}=state.book, mayAsk=may.ask===true && on('request_supplier_credit_approval'), request=draft.request && state.request;
+      if (request?.request) return creditnote.asked(request);
+      if (request) return wrap(waiting(request),creditnote.home());
+      if (draft.pair && mayAsk) return creditnote.ask(credit);
+      // One credit note is for one return and one bill, so goods that are on two bills stand here twice.
+      const pairs=rows.flatMap(x=>x.bills.map(b=>({...x,...b}))), asked=openRequests(requests,'request');
+      const card=x=>el('span',{className:'ap-row-name'},...creditnote.line(x),el('small',{className:'ap-card-note',text:creditnote.goods(x.lines,'most')}),el('small',{className:'ap-card-note',text:creditnote.from(x)}));
+      return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.credit.lead')}),
+        askedCards('ap.credit.asked',asked,x=>[...creditnote.line(x),el('small',{className:'ap-card-note',text:t('ap.credit.number')+' '+code(x.credit_number)})],
+          x=>creditnote.leave({request:x.request_id,pair:{supplier_return_id:x.request.supplier_return_id,original_supplier_document_id:x.request.original_supplier_document_id},said:x.request.credit_lines}),creditnote.dead),
+        el('h3',{className:'ap-h',text:t('ap.credit.which')}),!mayAsk ? el('p',{className:'ap-note',text:t('ap.credit.askWho')}) : null,
+        pairs.length ? el('ul',{className:'ap-cards'},pairs.map(x=>el('li',{},mayAsk ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>creditnote.leave({pair:{supplier_return_id:x.supplier_return_id,original_supplier_document_id:x.bill_id}})},card(x)) : el('div',{className:'ap-row'},card(x)),
+          x.why_not ? el('small',{className:'ap-card-note',text:t(refusalText(x.why_not,has))}) : null))) : el('p',{text:t('ap.credit.none')}),
+        state.book.more_rows===true ? el('p',{className:'ap-note',text:t('ap.credit.oldestOnly')}) : null,
+        credited.length ? [el('h3',{className:'ap-h',text:t('ap.credit.past')}),el('ul',{className:'ap-rows'},credited.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
+          el('small',{className:'ap-card-note',text:[t('ap.credit.number')+' '+code(x.credit_number),ctx.day(dhakaDay(x.credited_at)),creditnote.bill(x)].join(' · ')}),el('small',{className:'ap-card-note',text:creditnote.goods(x.lines,'qty')}),
+          x.taken_back ? null : el('small',{className:'ap-card-note',text:[/[1-9]/.test(x.bill_took ?? '') ? t('ap.credit.took')+' '+money(x.bill_took,x.currency) : '',/[1-9]/.test(x.still_owed ?? '') ? t('ap.credit.stillOwed')+' '+money(x.still_owed,x.currency) : ''].filter(Boolean).join(' · ')}),
+          x.taken_back ? [el('span',{className:'ap-chip',text:t('ap.desk.undone')}),el('small',{className:'ap-card-note',text:[stamp(x.taken_back.at),x.taken_back.reason].filter(Boolean).join(' · ')})] : null),
+          el(x.taken_back ? 's' : 'strong',{text:money(x.amount,x.currency)})))),credited.some(x=>!x.taken_back) ? creditback.link('ap.creditback.wrong') : null] : null,
+        state.book.more_credited===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,again());
+    }};
+
+  // ------------------------------------------------------------------ B20, B21: a supplier's credit note that was written wrong is taken back (K-223)
+  // The whole note, with one reason and another person. Its goods wait for a credit note again, and the right one may carry the same number.
+  const creditback={
+    async load() {
+      if (!await company.find()) return;
+      const d=state.draft;
+      state.book=lists(await ask('supplier_credits_back',{entity_id:state.entity,...(d.supplier ? {supplier_id:d.supplier} : {}),...(d.note ? {supplier_credit_note_id:d.note} : {})},state.scope),'rows','requests','taken_back');
+      if (!d.supplier) state.payees=new Map(state.book.rows.map(x=>[x.supplier_id,displayName(x.supplier_label,'ap.desk.supplier')]));
+      if (d.request) state.request=state.book.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    link:word=>deskReady(catalog,'supplier_credits_back') ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'supplier_credits_back',record:undefined},t(word)) : null,
+    dead:x=>useless(x) ?? (x?.why_not ? refusalText(x.why_not,has) : null),
+    leave(more={}) { state.draft={entity:draft.entity,supplier:draft.supplier,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>creditback.load()); },
+    home:()=>button('ap.back',()=>creditback.leave()),
+    line:x=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',money(x.amount,x.currency),
+      el('small',{className:'ap-card-note',text:[t('ap.credit.number')+' '+code(x.credit_number),ctx.day(dhakaDay(x.credited_at)),creditnote.bill(x)].join(' · ')})],
+    about:(x,more=[])=>el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],['ap.credit.number',code(x.credit_number)],['ap.credit.date',ctx.day(dhakaDay(x.credited_at))],['ap.credit.sum',money(x.amount,x.currency)],
+      ['ap.desk.bill',[code(x.bill_number),ctx.day(x.bill_date)].filter(Boolean).join(' · ')],['ap.credit.goodsBack',creditnote.from(x)],...more])),
+    // What changes by it: the bill asks for more, and what the supplier owed by the note is gone.
+    effect:x=>[['ap.creditback.billUp',/[1-9]/.test(x.bill_took ?? '') ? money(x.bill_took,x.currency) : ''],['ap.creditback.openAfter',x.bill_open_after ? money(x.bill_open_after,x.currency) : ''],
+      ['ap.creditback.owedLess',/[1-9]/.test(x.supplier_owed ?? '') ? money(x.supplier_owed,x.currency) : '']],
+    used:x=>el('p',{className:'ap-note',role:'note',text:[t(refusalText(x.why_not,has)),/[1-9]/.test(x.used ?? '') ? t('ap.creditback.used',{amount:money(x.used,x.currency)}) : ''].filter(Boolean).join(' ')}),
+    goods:x=>x?.lines?.length ? el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:lotOf(l)}),el('small',{className:'ap-card-note',text:amountOf(l.qty,l.unit)})),el('strong',{text:money(l.amount,x.currency)})))) : null,
+    ask(x) {
+      if (x.why_not || !x.request) return wrap(creditback.about(x),creditback.goods(x),creditback.used(x),creditback.home());
+      return wrap(creditback.about(x,creditback.effect(x)),creditback.goods(x),el('p',{className:'ap-lead',text:t('ap.creditback.whole')}),
+        field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:200,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}),t('ap.creditback.reasonHint')),
+        until(),el('p',{className:'ap-note',text:t('ap.creditback.askWhy')}),
+        submit('ap.desk.ask',()=>{
+          const reason=(draft.reason ?? '').trim();
+          if (!reason) return say('ap.creditback.reasonHint');
+          if (!later('until')) return say('ap.desk.untilRule');
+          const input={...x.request,reason}, body=once(JSON.stringify([input,later('until')]),()=>({...input,valid_until:later('until')}));
+          void work(async()=>{
+            const {approval_request_id:request}=await send('request_supplier_credit_back_approval',body);
+            state.draft={entity:draft.entity,supplier:draft.supplier,note:x.supplier_credit_id,request};
+            state.once={};
+            await creditback.load();
+          });
+        }),creditback.home());
+    },
+    asked(x) {
+      const dead=creditback.dead(x), may=state.book.may?.take_back===true && on('reverse_supplier_credit_note');
+      return wrap(creditback.about(x,[...(dead ? [] : creditback.effect(x)),['ws.field.reason',x.reason]]),creditback.goods(state.book.credit),
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>creditback.load())) : null,
+          may && (x.mine || x.can_finish) ? submit('ap.read.reverse_supplier_credit_note',()=>void work(async()=>{
+            state.done=await send('reverse_supplier_credit_note',x.request,state.scope);
+            state.draft={entity:draft.entity};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        dead && state.book.may?.ask===true ? button('ap.desk.askNew',()=>creditback.leave({note:x.supplier_credit_id,reason:x.reason})) : null,
+        creditback.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      const toCredit=()=>deskReady(catalog,'supplier_credits') ? ctx.open({...r,hub:'BUYING',screen:'B21',op:'supplier_credits',record:undefined},t('ap.creditback.writeRight')) : null;
+      if (state.done) return done('ap.creditback.done',state.done,toCredit(),fresh('ap.read.supplier_credits_back'));
+      if (!state.entity) return wrap(company.pick());
+      const {rows,requests,taken_back:past,credit,may={}}=state.book, mayAsk=may.ask===true && on('request_supplier_credit_back_approval'), request=draft.request && state.request;
+      if (request?.request) return creditback.asked(request);
+      if (request) return wrap(waiting(request),creditback.home());
+      if (draft.note && mayAsk) return credit ? creditback.ask(credit) : wrap(el('p',{className:'ap-note',role:'note',text:t('ap.creditback.gone')}),toCredit(),creditback.home());
+      const asked=openRequests(requests,'request'), busy=new Set(asked.filter(x=>!creditback.dead(x)).map(x=>x.supplier_credit_id));
+      const cards=asked.filter(x=>!creditback.dead(x) || !busy.has(x.supplier_credit_id)), stand=rows.filter(x=>!busy.has(x.supplier_credit_id));
+      return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.creditback.lead')}),
+        state.payees?.size>1 ? field('supplier',t('ap.desk.supplier'),el('select',{id:'supplier',onchange:e=>creditback.leave({supplier:e.target.value || undefined})},el('option',{value:'',text:t('ap.off.all'),selected:!draft.supplier}),
+          [...state.payees].map(([id,name])=>el('option',{value:id,text:name,selected:id===draft.supplier})))) : null,
+        askedCards('ap.creditback.asked',cards,creditback.line,x=>creditback.leave({request:x.request_id,note:x.supplier_credit_id}),creditback.dead),
+        el('h3',{className:'ap-h',text:t('ap.creditback.which')}),!mayAsk ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        stand.length ? el('ul',{className:'ap-cards'},stand.map(x=>el('li',{},mayAsk && !x.why_not
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>creditback.leave({note:x.supplier_credit_id})},el('span',{className:'ap-row-name'},creditback.line(x)))
+          : el('div',{className:'ap-row'},el('span',{className:'ap-row-name'},creditback.line(x))),
+          x.why_not ? creditback.used(x) : null))) : el('p',{text:t('ap.creditback.none')}),
+        state.book.more_rows===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,
+        past.length ? [el('h3',{className:'ap-h',text:t('ap.creditback.past')}),el('ul',{className:'ap-rows'},past.map(x=>el('li',{className:'ap-report-row'},el('div',{},creditback.line(x).slice(0,1),creditback.line(x)[3],
+          el('small',{className:'ap-card-note',text:[stamp(x.taken_back_at),x.reason].filter(Boolean).join(' · ')}),
+          x.replaced_by ? el('small',{className:'ap-card-note',text:t('ap.creditback.replaced')+' '+[code(x.replaced_by.credit_number),money(x.replaced_by.amount,x.currency)].join(' · ')}) : null),el('s',{text:money(x.amount,x.currency)}))))] : null,
+        state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
     }};
 
   // ------------------------------------------------------------------ B23, S08, S07: goods from one place of the business to another (W-03)
@@ -4330,7 +4832,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={handpay,offbill,names,chart,goods,unit,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={handpay,offbill,takeback,sentback,creditnote,creditback,names,chart,goods,unit,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));
