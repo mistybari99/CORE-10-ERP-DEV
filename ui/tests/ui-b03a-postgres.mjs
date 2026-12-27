@@ -75,8 +75,7 @@ try{
     o.unknownUnit=(await call('owner','register_item',{...base,input:{item_name:'Synthetic Y',item_kind:'GOODS',base_uom_id:'00000000-0000-4000-8000-000000000000'},idempotency_key:key('item')})).body;
     ok(o.unknownUnit.code==='refused_invalid'&&o.unknownUnit.reason==='unit_unknown','unknown unit refused, rule named');
     ok(onlyDecisions(delta(c,await census())),'nothing written');
-    for(const [op,r] of [['register_item_variant','VARIANT_BRANCH_HELD'],['register_item_alias','ITEM_ALIAS_HELD'],['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'],
-      ['publish_unit','UNIT_REGISTRY_NOT_ADMITTED']])ok(await held(op,r,o),`${op} held (${r}) before the database`);
+    for(const [op,r] of [['register_item_variant','VARIANT_BRANCH_HELD'],['register_item_alias','ITEM_ALIAS_HELD'],['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED']])ok(await held(op,r,o),`${op} held (${r}) before the database`);
   });
 
   await test('UD-03',async(o,ok)=>{

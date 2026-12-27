@@ -788,7 +788,7 @@
     "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 172)",
     "api.record_cash_tender (RecordCashTender, migration 178)",
     "api.record_verified_refund (RecordVerifiedRefund, migration 181)",
-    "api.reverse_supplier_payment (C-329 ReverseSupplierPayment, migration 253)"
+    "api.reverse_supplier_payment (C-329 ReverseSupplierPayment, migration 263)"
    ],
    "extra": {
     "checks": {
@@ -961,7 +961,7 @@
    "fn": "reverse_supplier_payment",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "253",
+   "migration": "263",
    "produces": [
     "pay.tender"
    ]

@@ -4089,7 +4089,18 @@
         "248": "B04-W3-REVERSE-ALLOCATION",
         "249": "UI-PAYMENT-OFF-BILL",
         "250": "UI-HOME-TAKES-CASH",
-        "251": "B05-SHOP-DAY-ROADS"
+        "251": "B05-SHOP-DAY-ROADS",
+        "252": "B04-ENG-RECIPE-DEFAULT",
+        "253": "B04-ENG-REVERSAL-DEFAULT",
+        "254": "B04-ENG-PUBLISH-UNIT",
+        "255": "B04-ENG-COUNTED-REST",
+        "256": "B04-DEMO-UNIT-RIGHT",
+        "257": "B04-K212-SUPPLIER-IN-CASH",
+        "258": "UI-COUNTED-LINES-AND-UNITS",
+        "259": "B05-MARKER-ONCE",
+        "260": "B05-NEXT-SALE-QUICK",
+        "261": "UI-SUPPLIER-CASH",
+        "262": "B04-DEMO-CASH-PAYMENT-RIGHT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4294,6 +4305,11 @@
             "from": "B05-RETURN-SLIP",
             "to": "B04-W4-BANK-RETURN",
             "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+          },
+          {
+            "from": "B04-W4-BANK-RETURN",
+            "to": "B04-K212-SUPPLIER-IN-CASH",
+            "reason": "257 lets a supplier's bill be paid in cash out of a drawer (C-328, K-212)"
           }
         ],
         "api.request_method_definition": [
@@ -4375,6 +4391,11 @@
             "from": "B05-RETURN-SLIP",
             "to": "B04-W4-BANK-RETURN",
             "reason": "211 lets an expense a bank account paid be taken back with the bank's document (K-185 (6))"
+          },
+          {
+            "from": "B04-W4-BANK-RETURN",
+            "to": "B04-K212-SUPPLIER-IN-CASH",
+            "reason": "257 lets a supplier's bill be paid in cash out of a drawer (C-328, K-212)"
           }
         ],
         "api.capture_occurrence": {
@@ -4504,6 +4525,16 @@
             "from": "UI-TRANSFORMATIONS",
             "to": "UI-PAYMENT-OFF-BILL",
             "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PAYMENT-OFF-BILL",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (6)): a yield whose goods were counted before asks for its approval also when the recipe was followed."
+          },
+          {
+            "from": "B04-ENG-COUNTED-REST",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4603,6 +4634,16 @@
             "from": "UI-TRANSFORMATIONS",
             "to": "UI-PAYMENT-OFF-BILL",
             "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PAYMENT-OFF-BILL",
+            "to": "UI-COUNTED-LINES-AND-UNITS",
+            "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-COUNTED-LINES-AND-UNITS",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4652,6 +4693,11 @@
             "from": "B04-ENG-TRANSFER",
             "to": "B04-ENG-COUNTED-DELIVERY",
             "reason": "231 (Center K-194 (5)(6)) widens the block of 219: what comes in with a date up to a settled count is refused as well, and a movement older than such a count is not taken back; the counted line of a delivery goes in and out as a pair. Everything 224 decided stays"
+          },
+          {
+            "from": "B04-ENG-COUNTED-DELIVERY",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (6)(7)): the counted lines of 231 also for the lines of a yield (mfg.yield_output_line in, mfg.yield_counted out for exactly its line), and the reversal of a delivery line beside exactly its counted goods (inv.reversal_counted) in the same entry. Everything else is the body of 231."
           }
         ],
         "api.approve_count_adjustment": {
@@ -4723,6 +4769,11 @@
             "from": "B04-W3-ON-ACCOUNT",
             "to": "B05-CUSTOMER-ADVANCE",
             "reason": "L2-sale (C-261): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; a customer's advance pays that customer's bill at the same shop; the supplier's branch is unchanged"
+          },
+          {
+            "from": "B05-CUSTOMER-ADVANCE",
+            "to": "B04-K212-SUPPLIER-IN-CASH",
+            "reason": "257 keeps the cashier whose drawer paid from approving the use of what was left over (K-212 (3))"
           }
         ],
         "api._ui_may_finish": [
@@ -4780,6 +4831,11 @@
             "from": "UI-TRANSFORMATIONS",
             "to": "UI-PAYMENT-OFF-BILL",
             "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PAYMENT-OFF-BILL",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4819,6 +4875,11 @@
             "from": "B04-W4-EXPENSE-BACK",
             "to": "B05-ADVANCE-CHOICE",
             "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          },
+          {
+            "from": "B05-ADVANCE-CHOICE",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_supplier_payment_desk": [
@@ -4831,6 +4892,11 @@
             "from": "B04-W4-EXPENSE-BACK",
             "to": "B05-ADVANCE-CHOICE",
             "reason": "L2-sale (H-21.34): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; one choice of the business is added, a customer may leave an advance; a right to use an advance at a shop opens no supplier account"
+          },
+          {
+            "from": "B05-ADVANCE-CHOICE",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "pay.check_w3_allocation_tender": [
@@ -5016,6 +5082,16 @@
             "from": "B04-DEMO-MAKING-RIGHTS",
             "to": "B04-DEMO-TRANSFER-RIGHTS",
             "reason": "K-202 (10), K-209 (5), E-140, E-141: continues the switch of 220 in number order; three rights of sending goods more for the Owner of the demo, and two that the Owner may give the clerk; everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-TRANSFER-RIGHTS",
+            "to": "B04-DEMO-UNIT-RIGHT",
+            "reason": "K-214 (6), E-140, E-141: continues the switch of 226 in number order; one right more for the Owner of the demo, PublishUnit (C-330); everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-UNIT-RIGHT",
+            "to": "B04-DEMO-CASH-PAYMENT-RIGHT",
+            "reason": "K-212 (5), E-140: continues the switch of 256 in number order; one right more for the Owner of the demo, PaySupplierInCash (C-328); everything else is the prior body, which is checked by its hash first"
           }
         ],
         "api.record_cash_handover": {
@@ -5111,6 +5187,16 @@
             "from": "B05-2-UNDO",
             "to": "B04-ENG-CHART-DEFAULT",
             "reason": "Center K-196: a workspace that never adopted an approval setting has one independent reviewer for its chart of accounts. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-CHART-DEFAULT",
+            "to": "B04-ENG-RECIPE-DEFAULT",
+            "reason": "252 (Center K-209 (3)): the default route of one independent reviewer also serves the publication of a recipe while a workspace has no setting. Everything else is unchanged."
+          },
+          {
+            "from": "B04-ENG-RECIPE-DEFAULT",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "253 (Center K-210): the default route also serves the taking back of a stock entry while a workspace has no setting. Everything else is unchanged."
           }
         ],
         "pol.effect_approval_valid": {
@@ -5143,6 +5229,11 @@
             "from": "UI-EXPENSE-MOVED",
             "to": "UI-PAYMENT-OFF-BILL",
             "reason": "K-145 (1), H-21.38; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-PAYMENT-OFF-BILL",
+            "to": "UI-SUPPLIER-CASH",
+            "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_cash_drawers": {
@@ -5204,6 +5295,11 @@
             "from": "UI-MOVEMENT-REASONS",
             "to": "UI-TRANSFORMATIONS",
             "reason": "247 (C-038 on the console, H-21.38) says CHANGED for a movement of a change of goods, where it said OTHER. Every other branch is unchanged; the prior body is checked by its hash first."
+          },
+          {
+            "from": "UI-TRANSFORMATIONS",
+            "to": "UI-COUNTED-LINES-AND-UNITS",
+            "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_ledger_report": {
@@ -5250,6 +5346,28 @@
           "from": "UI-SLIP-WITHDRAWN",
           "to": "UI-MARKET-LOTS",
           "reason": "K-171: goods kept by lot bought at the market from the page; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.reverse_stock_movement": [
+          {
+            "from": "B04-E8-REVERSAL",
+            "to": "B04-ENG-REVERSAL-DEFAULT",
+            "reason": "253 (Center K-210): the body of 123 with one line changed: the approval rule its journal names is a setting or the default route."
+          },
+          {
+            "from": "B04-ENG-REVERSAL-DEFAULT",
+            "to": "B04-ENG-COUNTED-REST",
+            "reason": "255 (Center K-204 (7)): an optional member counted_at in the approved request; a delivery line of before a settled count is taken back beside its counted goods. Without the member everything is as in 253."
+          }
+        ],
+        "api.ui_shop_day": {
+          "from": "B05-SHOP-DAY-ROADS",
+          "to": "UI-COUNTED-LINES-AND-UNITS",
+          "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_item_master": {
+          "from": "H2112-OWNER-READS",
+          "to": "UI-COUNTED-LINES-AND-UNITS",
+          "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -5959,6 +6077,51 @@
         ],
         "B05-SHOP-DAY-ROADS": [
           "api.ui_shop_day"
+        ],
+        "B04-ENG-RECIPE-DEFAULT": [
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-REVERSAL-DEFAULT": [
+          "api.reverse_stock_movement",
+          "pol.default_route_serves"
+        ],
+        "B04-ENG-COUNTED-REST": [
+          "api._post_stock_movement",
+          "api._record_yield_plan",
+          "api._ui_counted_before",
+          "api._ui_production_refusal",
+          "api.record_yield",
+          "api.reverse_stock_movement",
+          "api.ui_b04_effect_basis"
+        ],
+        "B04-DEMO-UNIT-RIGHT": [
+          "api._switch_demo_members"
+        ],
+        "B04-K212-SUPPLIER-IN-CASH": [
+          "api._payment_approved_by",
+          "api.allocate_open_item",
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "UI-COUNTED-LINES-AND-UNITS": [
+          "api._ui_names",
+          "api.ui_item_master",
+          "api.ui_shop_day",
+          "api.ui_stock_documents"
+        ],
+        "B05-NEXT-SALE-QUICK": [
+          "api.commit_order"
+        ],
+        "UI-SUPPLIER-CASH": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_supplier_payment_desk",
+          "api.ui_supplier_report"
+        ],
+        "B04-DEMO-CASH-PAYMENT-RIGHT": [
+          "api._switch_demo_members"
         ]
       },
       "lane_number_map": {

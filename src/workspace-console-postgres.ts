@@ -47,7 +47,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   correct_lot_expiry:'api.correct_lot_expiry(text,uuid,jsonb,text)',
   dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
   release_work_order:'api.release_work_order(text,uuid,jsonb,text)',consume_inputs:'api.consume_inputs(text,uuid,jsonb,text)',return_inputs:'api.return_inputs(text,uuid,jsonb,text)',
-  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',transform_lot:'api.transform_lot(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
+  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',transform_lot:'api.transform_lot(text,uuid,jsonb,text)',pay_supplier_in_cash:'api.pay_supplier_in_cash(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
@@ -78,6 +78,7 @@ const recipeOf=(i:In)=>({business_id:i.business_id,output_item_id:i.output_item_
 const GOODS=['business_id','item_id','expected_revision','effective_from','roles','can_buy','can_sell','can_stock','can_manufacture','can_rent','can_maintain','accounting_class','tracking_mode','expiry_required',
   'stock_cost_per_site','stock_uom_id','purchase_uom_id','sales_uom_id'];
 const goodsOf=(i:In)=>({...Object.fromEntries(GOODS.map(f=>[f,i[f]])),valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false});
+const backOf=(i:In)=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,...(i.counted_at===undefined?{}:{counted_at:i.counted_at})});
 const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
 // R3: a payment is money that left the bank (OUTFLOW); the bank's document (147) states the same facts, written once here.
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
@@ -104,6 +105,11 @@ const takeBackOf=(i:In)=>({expense_voucher_id:i.expense_id,reason:i.reason,...sa
 const movedOf=(i:In)=>({expense_voucher_id:i.expense_id,expense_account_id:i.expense_account_id,reason:i.reason});
 const voucherOf=(i:In)=>{const body=JSON.stringify({schema:'c10.expense-voucher.synthetic.r1',label:'SYNTHETIC expense voucher (NOT OPERATIONAL)',request:spentOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// C-328 (K-212): the voucher of a supplier paid out of a drawer, made the same way.
+const cashPaidOf=said('site_id','custodian_id','party_id','amount','currency','actual_at','allocations');
+const supplierVoucherOf=(i:In)=>{const body=JSON.stringify({schema:'k212.supplier-cash-voucher.synthetic.r1',label:'SYNTHETIC voucher of a supplier paid in cash (NOT OPERATIONAL)',request:cashPaidOf(i)});
+  return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const cashPaymentOf=(i:In)=>({...cashPaidOf(i),evidence_id:i.voucher_id});
 // The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
 const slipOf=(i:In)=>{const body=JSON.stringify({schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC purchase slip (NOT OPERATIONAL)',
   note_no:i.slip_no,supplier_id:String(i.supplier_id).toLowerCase(),total:i.total});return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -268,6 +274,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   supplier_payables:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_payables',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  supplier_cash:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_cash(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,
+    ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r as Record<string,unknown>,
   supplier_payments:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_payments',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals',
@@ -406,6 +414,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   register_item:async({q,s,t,i,k})=>b03('register_item')(q,s,t,{item_name:i.item_name,item_kind:i.item_kind,base_uom_id:i.base_uom_id},k),
   publish_conversion:async({q,s,t,i,k})=>b03('publish_conversion')(q,s,t,{from_uom_id:i.from_uom_id,to_uom_id:i.to_uom_id,numerator:i.numerator,
     denominator:i.denominator,rounding:i.rounding,effective_from:i.effective_from,...(i.item_id===undefined?{}:{item_id:i.item_id})},k),
+  publish_unit:async({q,s,t,i,k})=>b03('publish_unit')(q,s,t,{unit_code:i.unit_code,dimension:i.dimension,precision:i.precision},k),
   // RegisterBarcode (062): the plain branch at the workspace root (selected scheme, pack and variant branches HELD).
   register_barcode:async({q,s,t,sc,i,k})=>b03('register_barcode')(q,s,t,{item_id:i.item_id,code:i.code,scheme:i.scheme,scope_id:sc},k),
   // CaptureOccurrence (063): the facts of one filled paper form; no evidence ids (HELD). form_hash comes from the UI-05 read and the writer
@@ -500,8 +509,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   withdraw_purchase_slip:native('withdraw_purchase_slip',i=>({evidence_id:i.slip_id,reason:i.reason})),
   request_direct_purchase_approval:askApproval('RecordDirectPurchase',boughtOf),
   b04_record_direct_purchase:native('record_direct_purchase',boughtOf),
-  request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
-  b04_reverse_stock_movement:native('reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,review_id:i.review_id})),
+  request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',backOf),
+  b04_reverse_stock_movement:native('reverse_stock_movement',i=>({...backOf(i),review_id:i.review_id})),
   // E5, E6 (158 to 160): the stock sheet, goods used at a site, waste, a count and its differences.
   open_stock_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'STOCK_SHEET',intent_key:k,target_key:'stock_sheet',version_key:'e5-r1',target_digest:sheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
@@ -579,6 +588,15 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_allocate_open_item:native('allocate_open_item',useOf),
   request_payment_off_bill_approval:askApproval('ReverseTenderAllocation',offBillOf),
   b04_reverse_tender_allocation:native('reverse_tender_allocation',offBillOf),
+  // C-328 (K-212): a supplier's bills paid out of a drawer
+  open_supplier_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SUPPLIER_CASH',intent_key:k,target_key:'supplier_cash_payment',version_key:'k212-r1',target_digest:supplierVoucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_supplier_voucher:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=supplierVoucherOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'SUPPLIER_CASH_VOUCHER',subject_kind:'SUPPLIER_CASH_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Supplier paid in cash',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_supplier_cash_approval:askApproval('PaySupplierInCash',cashPaymentOf),
+  pay_supplier_in_cash:native('pay_supplier_in_cash',cashPaymentOf),
   // C-318 (167): a shop's running cost
   open_expense_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'EXPENSE',intent_key:k,target_key:'operating_expense',version_key:'c318-r1',target_digest:voucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
@@ -633,7 +651,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
-  register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
+  register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],publish_unit:['api.publish_unit'],register_barcode:['api.register_barcode'],
   charts:['api.chart_definitions'],request_chart_definition:['api.request_method_definition'],register_chart_definition:['api.register_method_definition'],
   method_definitions:['api.ui_method_definitions'],record_release_evidence:['api.record_evidence'],review_capability_registration:['api.review_capability_registration'],
   register_capability:['api.register_capability'],request_method_definition:['api.request_method_definition'],register_method_definition:['api.register_method_definition'],
@@ -676,6 +694,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   approve_price:['api.approve_price'],commit_order:['api.commit_order'],use_customer_advance:['api.allocate_open_item'],request_advance_refund_approval:['api.request_effect_review','api.record_verified_refund'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
   supplier_invoices:['api.ui_supplier_invoices'],b04_match_supplier_invoice:['api.match_supplier_invoice'],b04_resolve_invoice_match:['api.resolve_invoice_match'],
   bank_accounts:['api.ui_bank_accounts'],request_bank_account:['api.request_action','api.register_bank_account'],register_bank_account:['api.register_bank_account'],
+  supplier_cash:['api.ui_supplier_cash'],open_supplier_voucher:['api.open_evidence_intent'],register_supplier_voucher:['api.register_evidence_artifact'],
+  request_supplier_cash_approval:['api.request_effect_review','api.pay_supplier_in_cash'],pay_supplier_in_cash:['api.pay_supplier_in_cash'],
   operating_expenses:['api.ui_operating_expenses'],open_expense_voucher:['api.open_evidence_intent'],register_expense_voucher:['api.register_evidence_artifact'],
   request_operating_expense_approval:['api.request_effect_review','api.record_operating_expense'],b04_record_operating_expense:['api.record_operating_expense'],
   request_expense_reversal_approval:['api.request_effect_review','api.reverse_operating_expense'],b04_reverse_operating_expense:['api.reverse_operating_expense'],

@@ -150,7 +150,7 @@ const NAME_ONLY={'com.price_rule':['approved_by'],'pol.tracking_version':['previ
 const APPROVER={'pay.tender':{cols:{approver_id:'iam.principal'},check:['tender_cash_other_approver','CHECK ((approver_id <> actor_id))']},
   'fin.expense_voucher':{cols:{approver_id:'iam.principal'},check:['expense_voucher_other_approver','CHECK ((approver_id <> actor_id))']},   // 167: a shop's running cost
   'fin.expense_reversal':{cols:{approver_id:'iam.principal'},check:['expense_reversal_other_approver','CHECK ((approver_id <> actor_id))']},   // 172: one that was taken back
-  'pay.supplier_payment_reversal':{cols:{approver_id:'iam.principal'},check:['supplier_payment_reversal_other_approver','CHECK ((approver_id <> actor_id))']},   // 253: a payment to a supplier that was taken back
+  'pay.supplier_payment_reversal':{cols:{approver_id:'iam.principal'},check:['supplier_payment_reversal_other_approver','CHECK ((approver_id <> actor_id))']},   // 263: a payment to a supplier that was taken back
   'fin.expense_reclassification':{cols:{approver_id:'iam.principal'},check:['expense_reclassification_other_approver','CHECK ((approver_id <> actor_id))']}};   // 210: one that was moved to another account
 // 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
 // table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
@@ -256,7 +256,7 @@ const WRITERS={
   'api.record_operating_expense/4':['fin.expense_voucher','fin.open_item','pay.tender'],   // 167 C-318: a running cost, its voucher (approver_id) and what paid it, or what is owed
   'api.reclassify_operating_expense/4':['fin.expense_reclassification'],   // 210 K-185 (6), C-326: a running cost moved to another expense account (approver_id)
   'api.reverse_operating_expense/4':['fin.expense_reversal','pay.tender'],   // 172 K-167 (8): a running cost taken back (approver_id), and the money put back into a drawer
-  'api.reverse_supplier_payment/4':['pay.supplier_payment_reversal','pay.tender'],   // 253 C-329 (K-213): a payment to a supplier taken back (approver_id), and the money that came in
+  'api.reverse_supplier_payment/4':['pay.supplier_payment_reversal','pay.tender'],   // 263 C-329 (K-213): a payment to a supplier taken back (approver_id), and the money that came in
   // fin.open_item is an effect table since 167, whose command writes one itself; the two private writers it had before
   'api._post_supplier_invoice_match/6':['fin.open_item'],                // 143 W2: what is owed for a supplier's bill
   'api._w3_advance_item/6':['fin.open_item'],                            // 144 W3: what a supplier holds of ours
@@ -387,7 +387,7 @@ const ADOPT={
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
   'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 252 C-328 (K-212): a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
-  'api.reverse_supplier_payment/4':{via:'api._enforce_native_effect'},   // 253 C-329 (K-213): a payment to a supplier taken back; whose vote does not count is asked by api._payment_approval (168)
+  'api.reverse_supplier_payment/4':{via:'api._enforce_native_effect'},   // 263 C-329 (K-213): a payment to a supplier taken back; whose vote does not count is asked by api._payment_approval (168)
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   'api.reverse_tender_allocation/4':{via:'api._enforce_native_effect'},   // 248 C-263
   // 167 C-318: always with an approval; a vote of an involved person does not count
@@ -428,7 +428,7 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,
-// 152 RecordCashHandover). 252 (K-212) calls the payment in cash (151).
+// 152 RecordCashHandover). 257 (K-212) calls the payment in cash (151).
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
   'api._reverse_supplier_payment_allocation/6':['api.reverse_tender_allocation/4'],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],

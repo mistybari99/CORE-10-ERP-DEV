@@ -505,6 +505,7 @@ def journey(browser,info,server):
             desk.close()
             assert tell('approve '+action)=='approved'
         page=person('shop')
+        arrived=page.evaluate("new Date(trueNow()+6*3600000).toISOString().slice(0,16)")      # the minute that has begun: after the order, before the count
         page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S10/f/b04_issue_stock')
         page.locator('#sheetNo').fill('IS-1')
         page.locator('#use-0-item').select_option(info['item'])
@@ -576,10 +577,74 @@ def journey(browser,info,server):
             expect(rows(page).filter(has_text=w('ap.desk.source.'+source)).filter(has_text=sheet)).to_have_count(1)
         shot(page,'movements')
         page.close()
-        page=person('maker')
-        page.goto(origin+'/#/b/'+business+'/stock/B22')
-        expect(rows(page).filter(has_text='Oil_৫L')).to_contain_text(bn(str(before-13)))
-        page.close()
+        def shelf():
+            page=person('maker')
+            page.goto(origin+'/#/b/'+business+'/stock/B22')
+            expect(rows(page).filter(has_text='Oil_৫L')).to_contain_text(bn(str(before-13)))
+            page.close()
+        shelf()
+
+        # K-215 (7): five came before that count and were written down after it. The delivery goes back by the moment of the count, and the shelf stays as it was counted.
+        if info['counted']:
+            page=person('buyer')
+            page.goto(origin+'/#/b/'+business+'/buying/B17/f/b04_authorize_purchase')
+            page.locator('#supplier').select_option(info['supplier'])
+            page.locator('#line-0-item').select_option(info['item'])
+            page.locator('#line-0-qty').fill('৫')
+            page.locator('#line-0-price').fill('70')
+            tap(page,'ap.desk.ask')
+            says(page,w('ap.desk.waitingWhy'))
+            assert tell('approve AuthorizePurchase')=='approved'
+            tap(page,'ap.desk.checkApproval')
+            tap(page,'ap.desk.giveOrder')
+            says(page,w('ap.desk.orderGiven'))
+            page.close()
+            assert tell('late order')=='granted'
+            page=person('head')
+            page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07/f/b04_record_receipt_evidence')
+            page.locator('.ap-order').first.click()
+            page.locator('#noteNo').fill('DN-9')
+            page.locator('#actual').fill(arrived)
+            page.locator('#got-0-qty').fill('৫')
+            tap(page,'ap.desk.reviewReceipt')
+            tap(page,'ap.desk.saveReceipt')
+            says(page,w('ap.desk.countedTitle'))
+            tap(page,'ap.desk.ask')
+            says(page,w('ap.desk.waitingWhy'))
+            assert tell('approve RecordReceiptEvidence')=='approved'
+            tap(page,'ap.desk.saveReceipt')
+            says(page,w('ap.desk.receiptSaved'))
+            page.goto(origin+'/#/b/'+business+'/stock/B30')
+            late=rows(page).filter(has_text=w('ap.desk.source.RECEIPT')).filter(has_text='+৫ ')
+            expect(late).to_contain_text(w('ap.desk.countedSince'))
+            # The delivery that was billed says so, and offers no way that would end in a refusal.
+            billed=rows(page).filter(has_text=w('ap.desk.source.RECEIPT')).filter(has_text=w('ap.desk.billedAlready'))
+            expect(billed.first).to_be_visible()
+            expect(billed.locator('.ap-undo')).to_have_count(0)
+            shot(page,'counted-list')
+            late.locator('.ap-undo').click()
+            says(page,w('ap.desk.countedBack'))
+            page.locator('#reason').fill('Synthetic: the wrong price')
+            with page.expect_response(origin+'/api/v1/workspace/request_stock_reversal') as saved: tap(page,'ap.desk.ask')
+            assert saved.value.status==200,saved.value.text()
+            says(page,w('ap.desk.waitingWhy'))
+            shot(page,'counted-asked')
+            desk=person('rev1')
+            desk.goto(origin+'/#/o/approvals/O06')
+            desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+            paper=desk.locator('.ap-subject')
+            for text in (w('ap.desk.whichGoods'),'Oil_৫L · +৫ ','Synthetic mill','PO-',w('ap.desk.countedTitle'),w('ap.desk.countedBack'),'Synthetic: the wrong price'): expect(paper).to_contain_text(text)
+            expect(paper).not_to_contain_text(w('ap.desk.unnamed'))
+            shot(desk,'counted-subject')
+            desk.close()
+            assert tell('approve ReverseStockMovement')=='approved'
+            tap(page,'ap.again')
+            with page.expect_response(origin+'/api/v1/workspace/b04_reverse_stock_movement') as saved: tap(page,'ap.desk.undoNow')
+            assert saved.value.status==200,saved.value.text()
+            says(page,w('ap.desk.undone'))
+            shot(page,'counted-undone')
+            page.close()
+            shelf()
     # B58: a rule of this business. Stricter is done at once; looser is asked for, approved by two others and finished here.
     if info['rules']:
         page=person('accountant')
@@ -756,8 +821,13 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','stager','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,costs,rules,counted:CONSOLE_OPS.request_stock_reversal.fields.counted_at!==undefined,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
+      if (message==='late order') {
+        await A.grant('head','RecordReceiptEvidence');      // asking is a request at the root
+        for (const action of ['RecordReceiptEvidence','RegisterGoodsReceiptEvidence']) await grantAt('head',action,siteScope);
+        console.log(JSON.stringify('granted')); continue;
+      }
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       if (message==='grant cost') { await grantAt('head','RecordOperatingExpense',siteScope); console.log(JSON.stringify('granted')); continue; }
       const action=message.replace('approve ','');

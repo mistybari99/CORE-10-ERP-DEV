@@ -89,7 +89,7 @@ export const APP_PLACEMENTS = Object.freeze([
     register_delivery_note: 'ap.read.register_delivery_note ap.desk.noteNo ap.desk.ordered',
     request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
-    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
+    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.desk.countedAt ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B19', {
     supplier_invoices: 'ap.read.supplier_invoices ap.desk.noBillWaits ap.desk.billAnswered',
     b04_resolve_invoice_match: 'ap.read.b04_resolve_invoice_match ap.read.supplier_invoices ap.desk.billOther ap.desk.billDrop ap.desk.billAlike ws.field.reason'}),
@@ -145,6 +145,12 @@ export const APP_PLACEMENTS = Object.freeze([
     business_options: 'ap.read.business_options ap.opt.lead ap.opt.today ap.opt.fromBusiness ap.opt.fromCompany ap.opt.fromStart',
     set_business_option: 'ap.read.set_business_option ap.opt.rule ap.opt.today ap.desk.changeNow ap.desk.change ap.desk.save ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from',
     request_business_option: 'ap.read.request_business_option ap.opt.rule ap.opt.today ap.desk.ask ap.no.optionLoose ap.desk.roleFor ap.opt.asked ap.opt.limit ws.field.reason ws.field.effective_from ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-hand-pay', 'B41 S13', {
+    supplier_cash: 'ap.read.supplier_cash ap.hand.lead ap.hand.owed ap.desk.owed ap.hand.past',
+    open_supplier_voucher: 'ap.read.open_supplier_voucher ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.cost.saveVoucher',
+    register_supplier_voucher: 'ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.cost.saveVoucher',
+    request_supplier_cash_approval: 'ap.read.request_supplier_cash_approval ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ws.field.valid_until ap.desk.ask',
+    pay_supplier_in_cash: 'ap.read.pay_supplier_in_cash ap.read.register_supplier_voucher ap.site ap.cost.whose ap.desk.supplier ap.hand.amount ap.hand.at ap.desk.payThis ap.desk.payNow'}),
   ...at('task', 'app-buying.js', 'app-running-cost', 'B41 S13', {
     operating_expenses: 'ap.read.operating_expenses ap.cost.lead ap.cost.recorded ap.cost.none',
     open_expense_voucher: 'ap.read.open_expense_voucher ap.read.register_expense_voucher ap.cost.new ap.site ap.cost.what ap.cost.account ap.cost.amount ap.cost.at ap.cost.from ap.cost.party ap.cost.whose ap.desk.bankFrom ap.desk.bankRef ap.desk.bankPaper ap.desk.due',
@@ -160,6 +166,8 @@ export const APP_PLACEMENTS = Object.freeze([
     item_settings: 'ap.read.item_settings ap.goods.lead ap.goods.unsaid ap.goods.next',
     set_item_settings: 'ap.read.set_item_settings ap.goods.what ap.goods.does ap.goods.buy ap.goods.sell ap.goods.make ap.goods.used ap.goods.pack ap.goods.rent ap.goods.maintain ap.goods.kept ap.goods.cost ap.goods.unit ap.goods.buyUnit ap.goods.sellUnit ws.field.effective_from ap.desk.save ap.goods.again ap.goods.set ap.opt.today',
     set_item_aside: 'ap.read.set_item_aside ap.goods.stop ap.goods.stopWhy ap.goods.stopNow ws.field.effective_from ap.goods.set ap.opt.today'}),
+  ...at('task', 'app-buying.js', 'app-new-unit', 'B08', {
+    publish_unit: 'ws.op.publish_unit ap.newUnit.lead ap.newUnit.which ap.newUnit.kind ap.newUnit.parts ap.newUnit.forGood ap.newUnit.add ap.newUnit.saved ap.newUnit.none'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {
     stock_transfers: 'ap.read.stock_transfers ap.move.lead ap.move.none ap.move.onWay',
     b04_dispatch_stock: 'ap.read.b04_dispatch_stock ap.move.from ap.move.to ap.move.sentAt ap.desk.sheetNo ws.field.item_id ws.field.qty ap.move.saveSend'}),
@@ -269,6 +277,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   withdraw_purchase_slip: Object.freeze({slip_id: 'ap.desk.slipNo'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   set_account_name: Object.freeze({account_id: 'ap.desk.account', names: 'ap.name.BN ap.name.EN ap.name.ENG_BNG', expected_revision: 'ap.name.give'}),
+  publish_unit: Object.freeze({unit_code: 'ap.newUnit.which', dimension: 'ap.newUnit.kind', precision: 'ap.newUnit.parts'}),
   set_item_settings: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.set', expected_revision: 'ap.opt.today', roles: 'ap.goods.does', can_buy: 'ap.goods.buy', can_sell: 'ap.goods.sell', can_stock: 'ap.goods.what',
     can_manufacture: 'ap.goods.make', can_rent: 'ap.goods.rent', can_maintain: 'ap.goods.maintain', accounting_class: 'ap.goods.what', tracking_mode: 'ap.goods.kept', expiry_required: 'ap.goods.kept', stock_cost_per_site: 'ap.goods.cost',
     stock_uom_id: 'ap.goods.unit', purchase_uom_id: 'ap.goods.buyUnit', sales_uom_id: 'ap.goods.sellUnit'}),
@@ -293,7 +302,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   register_delivery_note: Object.freeze({intent_id: 'ap.desk.noteNo', po_id: 'ap.desk.ordered', note_no: 'ap.desk.noteNo', captured_at: 'ap.desk.noteNo'}),
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
-  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
+  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements', counted_at: 'ap.desk.countedAt'}),
   commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.itemFlow.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
     delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
   ...Object.fromEntries(['request_sale_return_approval', 'cancel_order'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason',
@@ -334,6 +343,9 @@ export const APP_FIELD_WORDS = Object.freeze({
     party_id: 'ap.cost.party', custodian_id: 'ap.cost.whose', bank_account_id: 'ap.desk.bankFrom', external_ref: 'ap.desk.bankRef', bank_evidence_id: 'ap.desk.bankPaper', due_date: 'ap.desk.due',
     intent_id: 'ap.read.register_expense_voucher', expires_at: 'ap.read.register_expense_voucher', captured_at: 'ap.read.register_expense_voucher', voucher_id: 'ap.read.register_expense_voucher'})])),
   ...Object.fromEntries(['request_expense_reversal_approval', 'b04_reverse_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', reason: 'ws.field.reason', custodian_id: 'ap.cost.backTo', bank_evidence_id: 'ap.cost.returnPaper'})])),
+  ...Object.fromEntries(['open_supplier_voucher', 'register_supplier_voucher', 'request_supplier_cash_approval', 'pay_supplier_in_cash'].map(op => [op, Object.freeze({
+    site_id: 'ap.site', custodian_id: 'ap.cost.whose', party_id: 'ap.desk.supplier', amount: 'ap.hand.amount', currency: 'ap.hand.amount', actual_at: 'ap.hand.at', allocations: 'ap.desk.payThis',
+    intent_id: 'ap.read.register_supplier_voucher', expires_at: 'ap.read.register_supplier_voucher', captured_at: 'ap.read.register_supplier_voucher', voucher_id: 'ap.read.register_supplier_voucher'})])),
   ...Object.fromEntries(['open_bank_return_advice', 'register_bank_return_advice'].map(op => [op, Object.freeze({bank_account_id: 'ap.cost.returnTo', external_ref: 'ap.desk.bankRef', amount: 'ap.cost.cameBack', currency: 'ap.cost.cameBack',
     actual_at: 'ap.cost.cameAt', expires_at: 'ap.cost.keepReturn', intent_id: 'ap.cost.keepReturn', captured_at: 'ap.cost.keepReturn'})])),
   ...Object.fromEntries(['request_expense_move_approval', 'b04_reclassify_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', expense_account_id: 'ap.cost.moveTo', reason: 'ws.field.reason'})])),
@@ -372,6 +384,7 @@ export const APP_SCREENS = Object.freeze({
     request_operating_expense_approval: ['operating_expenses'], b04_record_operating_expense: [],
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
+  supplier_cash: group('B04', 'supplier_cash', 'PaySupplierInCash', {open_supplier_voucher: ['supplier_cash'], register_supplier_voucher: ['supplier_cash'], request_supplier_cash_approval: ['supplier_cash'], pay_supplier_in_cash: ['supplier_cash']}),
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),

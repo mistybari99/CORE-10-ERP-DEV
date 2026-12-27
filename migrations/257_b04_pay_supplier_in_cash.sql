@@ -1,4 +1,4 @@
--- 252 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
+-- 257 (lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
 -- Sources: Center K-145 (4), K-155 (8) and K-162 (3); K-212, ruled 2026-12-27 (the number C-328, the command, its key and its paper; the second person is a control, never an option); H-20.3;
 --   H-21.2 (a); 151 (the writer), 144 (what a payment does to a bill), 150 and 152 (the drawer), 167 (a voucher of a shop), 168 (who may approve a payment).
 --
@@ -21,18 +21,18 @@
 -- Lock order: the key, the custodian, the voucher, the account roles (shared), the ledger account of the advance, the bills in id order. 151 takes its own of these in the same order.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (211), api._payment_approved_by (168) and api.allocate_open_item (190), each checked by hash first; signature, owner
 --   and ACL unchanged; the changes are the pair SUPPLIER_CASH in the first two, the second key in the third and the cashier in the last. One new key, PaySupplierInCash.
--- Renumbering: the file name, the marks and the '252' of the registry rows. Tests: tests/b04-pay-supplier-in-cash-postgres.mjs (receipt key b04_psc_postgres).
+-- Renumbering: the file name, the marks and the '257' of the registry rows. Tests: tests/b04-pay-supplier-in-cash-postgres.mjs (receipt key b04_psc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_supplier_cash_payment(uuid,uuid,uuid,uuid,uuid,jsonb,jsonb,jsonb)') IS NULL OR to_regprocedure('api._payment_approval(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL THEN
-        RAISE EXCEPTION '252 requires 151 and 168' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '257 requires 151 and 168' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api.open_evidence_intent(text,uuid,jsonb,text)','9594638bcda2bd6d021a951a01953cabde3cbfa7e4ff56838405ed571dc2f620'),
             ('api.register_evidence_artifact(text,uuid,jsonb,text)','4ca567da1ac6698673a7d2a807d06617b0ee5f095d003fd382e23edc6c4dcc44'),
             ('api._payment_approved_by(uuid,uuid)','1bb75a277f4abe591b5ef11a0bae266151c2f3e746b3de2df85ac0c074a13955'),
             ('api.allocate_open_item(text,uuid,jsonb,text)','87704d22d2ee3312345bac9d254e058c416d4671d167f7d57b82597a8ebac546')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '252 requires 168, 190 and 211: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '257 requires 168, 190 and 211: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the request (pure: it reads no table)
@@ -158,7 +158,7 @@ BEGIN
     -- 211: BANK_RETURN alone names money that came back into a bank account
     IF (q->>'intent_kind') = 'BANK_RETURN' AND (q->>'target_key') <> 'bank_return' THEN
         RAISE EXCEPTION 'evidence_intent_bank_return_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 252: SUPPLIER_CASH alone names a supplier paid out of a drawer
+    -- 257: SUPPLIER_CASH alone names a supplier paid out of a drawer
     IF (q->>'intent_kind') = 'SUPPLIER_CASH' AND (q->>'target_key') <> 'supplier_cash_payment' THEN
         RAISE EXCEPTION 'evidence_intent_supplier_cash_target_invalid' USING ERRCODE='23514'; END IF;
     -- 187: SALE_RETURN alone names a return of goods by a customer
@@ -223,7 +223,7 @@ BEGIN
     IF (q->>'intent_kind') = 'BANK_RETURN'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_bank_return_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 252: a supplier is paid out of a drawer of one shop, at a current SITE scope
+    -- 257: a supplier is paid out of a drawer of one shop, at a current SITE scope
     IF (q->>'intent_kind') = 'SUPPLIER_CASH'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_supplier_cash_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -259,7 +259,7 @@ CREATE OR REPLACE FUNCTION api.register_evidence_artifact(p_subject text, p_tena
 RETURNS TABLE (artifact_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; bank boolean; cash boolean; sheet boolean; spent boolean; slip boolean; ret boolean; /* 252 */ handed boolean; pk text; psk text;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; bank boolean; cash boolean; sheet boolean; spent boolean; slip boolean; ret boolean; /* 257 */ handed boolean; pk text; psk text;
         ik text; act text; v text;
         sc uuid; aid uuid; b bytea; cap timestamptz; it ops.evidence_intent; w record; prior ops.command_receipt; src jsonb; h text; res jsonb;
         at timestamptz; s bigint; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); prov uuid := gen_random_uuid();
@@ -276,7 +276,7 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 167: the expense voucher; 187: the return slip; 211: the bank's document of money that came back; 252: the voucher of a supplier paid in cash; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 167: the expense voucher; 187: the return slip; 211: the bank's document of money that came back; 257: the voucher of a supplier paid in cash; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
                                                ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),
                                                ('STOCK_SHEET','STOCK_SHEET_INTENT'),
@@ -509,7 +509,7 @@ BEGIN
     reqid := api._payment_approval(p_tenant, root, 'AllocateOpenItem', w.actor_id, plan->>'amount', plan->>'currency', plan->>'effect_digest',
                (SELECT p.origin_actor_id FROM pay.tender t JOIN ops.artifact_provenance p ON p.tenant_id = t.tenant_id AND p.artifact_id = t.evidence_id
                  WHERE t.tenant_id = p_tenant AND t.id = (q->>'tender_id')::uuid) || api._bills_entered_by(p_tenant, ARRAY[(q->>'open_item_id')::uuid])
-               -- 252: and of the cashier whose drawer paid it
+               -- 257: and of the cashier whose drawer paid it
                || ARRAY(SELECT c.custodian_id FROM pay.tender t JOIN pay.cash_shift c ON c.tenant_id = t.tenant_id AND c.id = t.cash_shift_id WHERE t.tenant_id = p_tenant AND t.id = (q->>'tender_id')::uuid));
     SELECT * INTO e FROM api._enforce_native_effect(p_subject, p_tenant, root, 'AllocateOpenItem', plan->>'amount', plan->>'currency', plan->>'effect_digest', reqid);
     PERFORM api._aud_context(p_tenant);
@@ -675,7 +675,7 @@ GRANT EXECUTE ON FUNCTION api.pay_supplier_in_cash(text,uuid,jsonb,text) TO c10_
 REVOKE ALL ON FUNCTION ops.supplier_cash_voucher_schema(), ops.supplier_cash_voucher_violation(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ops.supplier_cash_voucher_schema(), ops.supplier_cash_voucher_violation(bytea) TO c10_definer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('PaySupplierInCash','MONETARY','pay_supplier_in_cash','252','SUPPORTED',false);
+    ('PaySupplierInCash','MONETARY','pay_supplier_in_cash','257','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('PaySupplierInCash','MANDATORY','{pay_supplier_in_cash}','252',
+    ('PaySupplierInCash','MANDATORY','{pay_supplier_in_cash}','257',
      'B04 C-328 PaySupplierInCash r1 (Center K-155 (8), K-212): synthetic-only, a supplier''s bills paid in cash out of a cashier''s drawer, with its voucher and always with a second person');

@@ -69,6 +69,8 @@ START=r"""async ([catalog,lang])=>{
   const RULE='eeeeee14-1111-4111-8111-111111111111';
   names.push(N(RULE,'METHOD','TransformLot/1'));
   window.becameOther=()=>{ asked[15]=['TransformLot','640','BDT',{actual_at:at,loss_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'0.5'}],input_lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'8',location_id:PLACE}],output_lines:[{line_key:'1',item_id:CAKE,uom_id:KG,qty:'7.5',location_id:PLACE,lot_code:'MC-8',expiry_date:'2027-01-06'}],cost_evidence_ids:[SHEET],method_version_id:RULE}]; };
+  window.unnamed=()=>{ names.pop(); };
+  window.countedBack=()=>{ names.push(N(MOVE,'MOVEMENT','T20 flour',{quantity:'12.500',unit:'kg',direction:'IN',site_label:'North',supplier_label:'Synthetic mill',occurred_at:at})); asked[15]=['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Wrong price',evidence_id:NOTE,counted_at:'2026-12-25T10:00:00.123456Z'}]; };
   window.madeWrong=()=>{ asked[15]=['ReverseYield','3105','BDT',{yield_id:MADE,reason:'Written twice',evidence_id:SHEET}]; };
   // what was counted too much or too little in a drawer: which drawer, which count and how much. A drawer that still runs says only how much
   const TILL='eeeeeee0-1111-4111-8111-111111111111', KEEPER='eeeeeeee-2222-4222-8222-222222222222';
@@ -232,6 +234,21 @@ with sync_playwright() as engine:
         for word in (w('ap.desk.ordered')+' '+d('18'),w('ap.desk.arrived'),w('ap.lot.dateRight'),w('ap.desk.unnamed')): assert word not in paper.inner_text(),word
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('made')
+        # The same goods were counted since (K-215): the order is finished and the counted quantity stays. The page does not say that the recipe was not followed, for it does not know.
+        page.evaluate("world.seen=[{line_no:1,item_id:'eeeeee12-1111-4111-8111-111111111111',item_label:'Milk cake',counted_at:'2026-12-25T10:00:00Z'}];0"); show(1); show(15)
+        for text in (w('ap.desk.countedTitle'),w('ap.make.countedWhy'),w('ap.make.materials')): expect(paper).to_contain_text(text)
+        for word in (w('ap.make.askedWhy'),w('ap.desk.countedWhy')): assert word not in paper.inner_text(),word
+        expect(paper.locator('[role=note] li')).to_contain_text('Milk cake')
+        fits('made-counted')
+        page.evaluate('world.seen=null')
+        # A delivery that goes back after a count: which count it was, and that the counted goods stay.
+        expect(paper).not_to_contain_text(w('ap.desk.countedBack'))
+        # The approver reads which goods they are, not only that something goes back.
+        page.evaluate("countedBack()"); show(1); show(15)
+        for text in ('Wrong price',w('ap.desk.whichGoods'),d('T20 flour')+' · +'+d('12.5'),'Synthetic mill','North',w('ap.desk.countedAt'),d('25'),w('ap.desk.countedTitle'),w('ap.desk.countedBack')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(1)
+        fits('counted-back')
+        page.evaluate('unnamed()')
         page.evaluate('madeWrong()'); show(1); show(15)
         for text in (w('ap.make.whichMade'),w('ap.make.no').replace('{n}',d('12')),'Milk cake',w('ap.make.goodQty')+' '+d('18'),'Written twice'): expect(paper).to_contain_text(text)
         assert w('ap.make.badQty') not in paper.inner_text(),'nothing was spoiled'

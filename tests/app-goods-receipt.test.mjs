@@ -465,9 +465,38 @@ async function exercise(socketDir,database) {
     assert.deepEqual(paperOf.counted_before.map(({counted_at,...x})=>[x.line_no,x.item_label,Date.parse(counted_at)>Date.parse(counted)]),[[3,'Synthetic flour',true]],'only the goods the count saw; not the damaged, and not what nobody counted');
     assert.deepEqual([(await subject('rev1',more.approval_request_id)).counted_before,(await subject('rev1',ask.approval_request_id)).counted_before],[null,null],'a paper that was used, and an order');
     assert.equal((await reviewBy('rev1',lateAsked.approval_request_id)).status,200);await done('head','b04_record_receipt_evidence',(await open_('head',{po_id:po},one.scope))[0].receipt,one.scope);
-    assert.deepEqual((await moves()).rows.slice(0,3).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.can_reverse,r.counted_after]).sort(),
-      [['flour','IN','5','RECEIPT',false,true],['flour','OUT','5','COUNT',false,true],['sugar','IN','0.5','RECEIPT',true,false]],'the bill has its goods and the shelf stays as counted');
-    assert.deepEqual((await read('maker','stock_on_hand',here)).rows.map(r=>[r.item_label,r.quantity]),[['Synthetic flour','60'],['Synthetic sugar','3']]);
+    assert.deepEqual((await moves()).rows.slice(0,3).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.can_reverse,r.counted_after,r.counted_at!==null,r.billed]).sort(),
+      [['flour','IN','5','RECEIPT',false,true,true,false],['flour','OUT','5','COUNT',false,true,false,false],['sugar','IN','0.5','RECEIPT',true,false,false,false]],'the bill has its goods and the shelf stays as counted');
+    const shelf=async()=>(await read('maker','stock_on_hand',here)).rows.map(r=>[r.item_label,r.quantity]);
+    assert.deepEqual(await shelf(),[['Synthetic flour','60'],['Synthetic sugar','3']]);
+
+    // ---- that delivery goes back by the name of the count that saw it. The list gives the moment; what was counted stays on the shelf (K-215 (7))
+    {const wrong=(await moves()).rows.find(r=>r.quantity==='5'&&r.direction==='IN'),[{seen}]=await admin`SELECT to_char(snapshot_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') seen FROM inv.count_session WHERE tenant_id=${A.T}`;
+    assert.equal(wrong.counted_at,seen,'the moment of the count, letter by letter');
+    const takeBack={movement_id:wrong.movement_id,reason:'Synthetic: another price',evidence_id:wrong.evidence_id};
+    const askBack=async q=>{const {request_id}=await done('head','request_stock_reversal',{...q,valid_until:until()});const paper=await subject('rev1',request_id);
+      for(const who of ['rev1','rev2'])assert.equal((await reviewBy(who,request_id)).status,200);
+      return {paper,request:(await moves()).rows.find(r=>r.movement_id===wrong.movement_id).request};};
+    const takenBack=(q,review_id)=>send('head','b04_reverse_stock_movement',{...q,review_id});
+    const blind=await askBack(takeBack);assert.equal(blind.request.counted_at,null);
+    await quiet(async()=>refused(takenBack(takeBack,blind.request.review_id),409,'STOCK_BEFORE_COUNT_HELD'));
+    const other=now(-90000),guess=await askBack({...takeBack,counted_at:other});await quiet(async()=>refused(takenBack({...takeBack,counted_at:other},guess.request.review_id),409,'STOCK_BEFORE_COUNT_HELD'));
+    const named={...takeBack,counted_at:wrong.counted_at},good=await askBack(named);
+    assert.deepEqual([good.request.state,good.request.counted_at,good.paper.document.counted_at],['APPROVED',seen,seen],'who agrees reads which count it is');
+    const goods=good.paper.names.find(n=>n.id===wrong.movement_id);
+    assert.deepEqual([goods.kind,goods.label,goods.quantity,goods.unit,goods.direction,goods.site_label,goods.location_code,goods.order_code,goods.supplier_label,goods.lot_code,Date.parse(goods.occurred_at)],
+      ['MOVEMENT','Synthetic flour','5','kg','IN','Synthetic ONE','STORE-ONE','PO-000001','Synthetic mill',null,Date.parse(counted)]);
+    await quiet(async()=>{assert.equal((await takenBack({...named,counted_at:'yesterday'},good.request.review_id)).status,400);assert.notEqual((await takenBack(takeBack,good.request.review_id)).status,200,'the approval is for this count');});
+    const bk=key('back');assert.equal((await send('head','b04_reverse_stock_movement',{...named,review_id:good.request.review_id},A.R,bk)).status,200);
+    assert.equal((await send('head','b04_reverse_stock_movement',{...named,review_id:good.request.review_id},A.R,bk)).body.status,'REPLAYED');
+    const undone=await moves(),gone5=undone.rows.find(r=>r.movement_id===wrong.movement_id);
+    assert.deepEqual(undone.rows.slice(0,2).map(r=>[r.item_label.slice(10),r.direction,r.quantity,r.source,r.can_reverse,r.counted_at,r.reverses_id]).sort(),
+      [['flour','IN','5','COUNT',false,null,null],['flour','OUT','5','REVERSAL',false,null,wrong.movement_id]],'the delivery went back, and the count kept its goods');
+    assert.deepEqual([gone5.reversed_at!==null,gone5.can_reverse,gone5.counted_at],[true,false,null]);
+    assert.deepEqual(await shelf(),[['Synthetic flour','60'],['Synthetic sugar','3']]);
+    // a delivery nobody counted names no count
+    const loose=undone.rows.find(r=>r.item_label==='Synthetic sugar'&&r.quantity==='0.5');wrong.movement_id=loose.movement_id;
+    const extra={movement_id:loose.movement_id,reason:'Synthetic: not counted',evidence_id:loose.evidence_id,counted_at:seen},none=await askBack(extra);await quiet(async()=>refused(takenBack(extra,none.request.review_id),422,'stock_reversal_not_counted'));}
 
     // ---- long lists: 1,100 more movements and receipts of one line, 130 more orders (copies of the real rows)
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -488,7 +517,7 @@ async function exercise(socketDir,database) {
       const seen=[];let page=await read(who,op,here,scope),t=Date.now();
       for(;;){seen.push(...page.rows.map(r=>r.receipt_id?r.receipt_id+r.line_no:r.movement_id));if(!page.next_page)break;
         page=await read(who,op,{...here,as_of:page.as_of,page:page.next_page,snapshot:page.snapshot},scope);}
-      assert.deepEqual([seen.length,new Set(seen).size],[1107,1107],op);assert.ok(Date.now()-t<15000,op+' '+(Date.now()-t));
+      const all=op==='receipts'?1107:1109;assert.deepEqual([seen.length,new Set(seen).size],[all,all],op);assert.ok(Date.now()-t<15000,op+' '+(Date.now()-t));
       assert.equal((await call(who,op,{...here,page:1},scope)).status,400);
     }
     const p1=await read('buyer','purchase_orders',{}),p2=await read('buyer','purchase_orders',{after_po_id:p1.next_after});
