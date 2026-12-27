@@ -1,4 +1,4 @@
--- 268 (PROVISIONAL number; lane L4, C10-CONNECT). Goods go back to a supplier, on the console: C-205 ReturnSupplierGoods (263, #537; Center K-220, not ruled yet).
+-- 269 (PROVISIONAL number; lane L4, C10-CONNECT). Goods go back to a supplier, on the console: C-205 ReturnSupplierGoods (263, #537; Center K-220, not ruled yet).
 -- Read only: no table, grant, hold or registry row changes here, and no new right.
 --   * api.ui_supplier_returns (new): one business, or one site of it. The deliveries, ordered or bought at the market, of which something can still go back, the newest first, 100 at a time: of each line what came, what
 --     went back, what is billed and what lies at the place that received it. For the delivery that is named (p_receipt) also the units a line can be given back in, as they held on the day of the delivery, the most in
@@ -9,19 +9,19 @@
 --   * api.ui_stock_documents (258): a delivery with a standing return cannot be reversed (C-210 refuses it), and says why with returned; goods that went back have the source SUPPLIER_RETURN with the number,
 --     the reason and the paper of the return, so a return written wrong can be taken back from here; a delivery line says how much of it went back.
 --   * api.ui_supplier_invoices (156): what went back can no longer be billed: left is received, less billed, less returned, as the check of the bill counts it.
---   * api._ui_names (267): the approver reads the delivery and its lines by name; a movement of a return says of which order and supplier it is.
--- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '268' in the messages and 263 in the comments. Tests: tests/app-supplier-returns.test.mjs.
+--   * api._ui_names (268): the approver reads the delivery and its lines by name; a movement of a return says of which order and supplier it is.
+-- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '269' in the messages and 263 in the comments. Tests: tests/app-supplier-returns.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM '3906728b80848445db3fdbf81786ecafbfa780912abb29526b3a27d470be2bbb' THEN
-        RAISE EXCEPTION '268 base differs from the reviewed body of api.ui_stock_documents (258)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_stock_documents (258)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_invoices(text,uuid,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM '437ea0a2bde8002afba1428b7f437c165e4657c188dc8a019427e81d54a93a40' THEN
-        RAISE EXCEPTION '268 base differs from the reviewed body of api.ui_supplier_invoices (156)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_supplier_invoices (156)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '88eed616856cdf65fee2506320e4113061228aeb4966b692c071cfbb0c953801' THEN
-        RAISE EXCEPTION '268 base differs from the reviewed body of api._ui_names (267)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_names (268)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 DO $needs$ BEGIN
-    IF to_regprocedure('api._supplier_return_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._supplier_returned(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '268 requires 263' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._supplier_return_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._supplier_returned(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '269 requires 263' USING ERRCODE='55000'; END IF;
 END $needs$;
 
 CREATE FUNCTION api._ui_supplier_return_now(p_tenant uuid, p_request uuid, p_document jsonb) RETURNS jsonb

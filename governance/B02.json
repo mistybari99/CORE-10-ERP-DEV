@@ -4102,7 +4102,8 @@
         "261": "UI-SUPPLIER-CASH",
         "262": "B04-DEMO-CASH-PAYMENT-RIGHT",
         "263": "B04-ENG-SUPPLIER-RETURN",
-        "264": "B04-ENG-SUPPLIER-CREDIT"
+        "264": "B04-ENG-SUPPLIER-CREDIT",
+        "265": "B04-ENG-SUPPLIER-CREDIT-BACK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4557,6 +4558,11 @@
             "from": "B04-ENG-SUPPLIER-RETURN",
             "to": "B04-ENG-SUPPLIER-CREDIT",
             "reason": "264 (Center K-221 (8)): one more action, RecognizeSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 263."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-CREDIT",
+            "to": "B04-ENG-SUPPLIER-CREDIT-BACK",
+            "reason": "265 (Center K-223): one more action, ReverseSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 264."
           }
         ],
         "api.record_receipt_evidence": [
@@ -5433,11 +5439,18 @@
           "to": "UI-COUNTED-LINES-AND-UNITS",
           "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
-        "pur.guard_w2_invoiced_receipt": {
-          "from": "B04-ENG-SUPPLIER-RETURN",
-          "to": "B04-ENG-SUPPLIER-CREDIT",
-          "reason": "264 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 263."
-        }
+        "pur.guard_w2_invoiced_receipt": [
+          {
+            "from": "B04-ENG-SUPPLIER-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "264 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 263."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-CREDIT",
+            "to": "B04-ENG-SUPPLIER-CREDIT-BACK",
+            "reason": "265 (Center K-223): only a credit note that stands holds the return behind it; one that was taken back does not. Everything else is the body of 264."
+          }
+        ]
       },
       "may_replace": {
         "D": [
@@ -6215,6 +6228,13 @@
           "api.reverse_stock_movement",
           "api.ui_b04_effect_basis",
           "pay.check_w3_allocation_tender",
+          "pur.guard_w2_invoiced_receipt"
+        ],
+        "B04-ENG-SUPPLIER-CREDIT-BACK": [
+          "api._supplier_credit_plan",
+          "api.recognize_supplier_credit_note",
+          "api.ui_b04_effect_basis",
+          "pur.check_supplier_credit_allocation",
           "pur.guard_w2_invoiced_receipt"
         ]
       },

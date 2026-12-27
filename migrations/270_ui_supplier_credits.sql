@@ -1,35 +1,35 @@
--- 269 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's credit note for goods that went back, on the console: C-298 RecognizeSupplierCreditNote (264, #538; Center K-221, not ruled yet).
+-- 270 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's credit note for goods that went back, on the console: C-298 RecognizeSupplierCreditNote (264, #538; Center K-221, not ruled yet).
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_supplier_credits (new): one legal entity. The returns that wait for a credit note, each with the bills that asked for those goods, how much of which line, and the amount that fits, so that a person
 --     sees before the paper is registered whether the supplier's number is right. For a return and a bill that are named: the amount of exactly the quantities that are said, what of it takes the bill
 --     down and what the supplier then owes. The registered papers no credit note used, with the earlier numbers they resemble (K-151). What was asked for and is not carried out yet, with what the
 --     command would answer now. The last credit notes, and what of each still waits for a bill.
---   * api.ui_supplier_payment_desk (261), api.ui_supplier_report (267), api._ui_business_figures (197): these expected a payment behind every entry of a supplier. What a supplier owes because of a credit note is counted and
---     offered like money paid ahead, and named by the credit note. supplier_payments has one new kind of row, CREDIT_NOTE. api._ui_business_steps (265): a credit note is no payment, so it does not
+--   * api.ui_supplier_payment_desk (261), api.ui_supplier_report (268), api._ui_business_figures (197): these expected a payment behind every entry of a supplier. What a supplier owes because of a credit note is counted and
+--     offered like money paid ahead, and named by the credit note. supplier_payments has one new kind of row, CREDIT_NOTE. api._ui_business_steps (266): a credit note is no payment, so it does not
 --     tick the step "a supplier is paid".
---   * api._ui_involved (267), api._ui_may_finish (267), api._ui_names (268): whose vote does not count, who may finish, and what the approver reads: the return, its lines, the bill and what is
+--   * api._ui_involved (268), api._ui_may_finish (268), api._ui_names (269): whose vote does not count, who may finish, and what the approver reads: the return, its lines, the bill and what is
 --     open of it, the paper with its number and amount.
---   * api.ui_stock_documents (268), api.ui_supplier_returns (268): goods the supplier credited do not come back by an opposite; a return says how much was credited.
--- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '269' in the messages and 264 here. Tests: tests/app-supplier-credits.test.mjs.
+--   * api.ui_stock_documents (269), api.ui_supplier_returns (269): goods the supplier credited do not come back by an opposite; a return says how much was credited.
+-- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '270' in the messages and 264 here. Tests: tests/app-supplier-credits.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM '0c07762f13e901f22ee74f4f9c825f620d62e36fb774dbdedb039f5a2b9aaed3' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_supplier_payment_desk (261)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api.ui_supplier_payment_desk (261)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM '8762b019826e76ad62d692439ee960998016d215b6d8b317906d23348fa21ff1' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_supplier_report (267)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api.ui_supplier_report (268)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_business_figures(uuid,uuid,uuid)')) IS DISTINCT FROM 'b7231632c1e5b64cd0f7f22c8fdd0525752413a14e06cd96f2df313a1350de25' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_business_figures (197)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api._ui_business_figures (197)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_business_steps(uuid,uuid,uuid,uuid,boolean,jsonb)')) IS DISTINCT FROM '94428bf2a02b6ecc8bfa0c3a1315366fdbcd61332c735f388644458ae62819bd' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_business_steps (265)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM 'c0378f21846041531b0d987734e23f20e285d8829fbeb20f4e5f5f8b63e906bc' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_involved (267)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api._ui_business_steps (266)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM 'd5d5c7ac1cbd6ec8a22b25a2cdf0e68a6eb31369d9c0a7bc4c1489d499e9636c' THEN
+        RAISE EXCEPTION '270 base differs from the reviewed body of api._ui_involved (268)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM 'd7794645d2d7e62b6a6f42a48a2f4adf3bf599d6275b18262ca36551cdd46e15' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_may_finish (267)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api._ui_may_finish (268)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '600dae92600c9a9b4d98cceb542627f944cd7bfd9a864e680734f1af54085405' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api._ui_names (268)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api._ui_names (269)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM 'db0221ffff9c78054cfd614db28368fb8c81cfbfa5f44c328b29eb0ea189d854' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_stock_documents (268)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api.ui_stock_documents (269)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_returns(text,uuid,uuid,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM '0fdad697ed52bbf23d217e88c565e223c9c007fad3559a7f6b7a600ba3487465' THEN
-        RAISE EXCEPTION '269 base differs from the reviewed body of api.ui_supplier_returns (268)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '270 base differs from the reviewed body of api.ui_supplier_returns (269)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- What the command would answer now to a request that waits, and how it divides. The plan locks the delivery, the number, the account roles and the bill. The block always ends in an exception, which lets those
@@ -630,7 +630,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
         SELECT v.origin_actor_id FROM ops.artifact_provenance v
          WHERE v.tenant_id = p_tenant AND v.artifact_id IN ((p_document->>'evidence_id')::uuid, (p_document->>'bank_evidence_id')::uuid) AND p_action IN ('RecordOperatingExpense','RecordManualBankTender','ReverseOperatingExpense','PaySupplierInCash','ReverseSupplierPayment','RecognizeSupplierCreditNote')
         UNION ALL SELECT (p_document->>'custodian_id')::uuid WHERE p_action IN ('RecordOperatingExpense','PaySupplierInCash','ReverseSupplierPayment')
-        -- a whole payment taken back (266): who recorded it, who registered its paper, the cashier whose drawer paid
+        -- a whole payment taken back (267): who recorded it, who registered its paper, the cashier whose drawer paid
         UNION ALL SELECT unnest(ARRAY[y.actor_id, v.origin_actor_id, s.custodian_id]) FROM pay.tender t JOIN ops.occurrence y ON y.tenant_id = p_tenant AND y.id = t.occurrence_id
                   LEFT JOIN ops.artifact_provenance v ON v.tenant_id = p_tenant AND v.artifact_id = t.evidence_id LEFT JOIN pay.cash_shift s ON s.tenant_id = p_tenant AND s.id = t.cash_shift_id
          WHERE p_action = 'ReverseSupplierPayment' AND t.tenant_id = p_tenant AND t.id = (p_document->>'tender_id')::uuid

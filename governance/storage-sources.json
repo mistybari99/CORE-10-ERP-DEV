@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 92,
+    "count": 93,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1939,6 +1939,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-transfer-postgres.mjs"
+        ]
+      },
+      "pur.supplier_credit_reversal": {
+        "migration": "migrations/265_b04_eng_supplier_credit_back.sql",
+        "line": 40,
+        "purpose": "The supplier's credit notes that were written wrong and taken back: one append-only row per note with the reason, who approved it, the moment, the opposite journals and the entry that opens the bill again; the note itself stays",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-223 (asked for in K-221 (11); a design of C10-ENGINE, not ruled yet): a wrong credit note is taken back whole by a command of its own",
+          "C10-OWNER-MASTER H-20.3 (nothing is deleted or rewritten)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.reverse_supplier_credit_note"
+        ],
+        "sole_writer": "api.reverse_supplier_credit_note",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-supplier-credit-back-postgres.mjs"
         ]
       }
     }
