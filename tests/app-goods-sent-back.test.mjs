@@ -73,7 +73,7 @@ def journey(browser,info,server):
     hint,unit=flour.locator('.ap-field small').first,flour.locator('select[id$=unit]'); expect(flour).to_contain_text('১০০ কেজি')
     expect(hint).to_have_text(most('৪ বস্তা','১০০ কেজি')); bags=unit.input_value(); unit.select_option(label='কেজি'); expect(hint).to_have_text(most('১০০ কেজি'))
     # What is wrong is said of the goods it is about, and the unit that was chosen is still chosen.
-    amount(flour).fill('101'); tap('ap.desk.ask'); expect(alert).to_contain_text('Synthetic flour: '+most('১০০ কেজি')); expect(unit.locator('option:checked')).to_have_text('কেজি')
+    amount(flour).fill('101'); tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.sentback.of').replace('{goods}','Synthetic flour').replace('{what}',most('১০০ কেজি'))); expect(unit.locator('option:checked')).to_have_text('কেজি')
     page.locator('.ap-sheet select').first.select_option('EN'); expect(unit.locator('option:checked')).to_have_text('kg'); page.locator('.ap-sheet select').first.select_option('BN'); expect(unit.locator('option:checked')).to_have_text('কেজি')
     unit.select_option(bags); amount(flour).fill('5'); tap('ap.desk.ask'); expect(alert).to_contain_text(most('৪ বস্তা','১০০ কেজি')+' '+w('ap.no.sentMuch')); amount(flour).scroll_into_view_if_needed(); shot('most')
     amount(flour).fill('1'); tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.sentback.conditionRule'))
