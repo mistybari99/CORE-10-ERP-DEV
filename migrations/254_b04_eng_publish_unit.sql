@@ -1,8 +1,8 @@
--- 254 (PROVISIONAL file number; the final number is set at the train, H-21.33; card K-201, lane L1, C10-ENGINE): a workspace makes its own units.
--- Sources: Center K-201 (not ruled yet: this file goes into no train before the ruling), H-21.39 (5), H-20.3; 061 (mdm.unit, D-10), 062 (RegisterItem, PublishConversion).
+-- 254 (cards K-201 and K-214, lane L1, C10-ENGINE): a workspace makes its own units.
+-- Sources: Center K-201 and K-214 (ruled 2026-12-27), H-21.39 (5), H-20.3; 061 (mdm.unit, D-10), 062 (RegisterItem, PublishConversion).
 --
 -- Until now no public command wrote mdm.unit, so a workspace that starts from zero could register no item.
--- PublishUnit (api.publish_unit; the C number is asked of control) makes one unit of the workspace: a code, what it measures, how many decimals.
+-- PublishUnit (C-330, api.publish_unit) makes one unit of the workspace: a code, what it measures, how many decimals.
 --   * WHAT IT MEASURES is one of COUNT, MASS, VOLUME, LENGTH, AREA, TIME, the same for every trade. PublishConversion converts for all items only between
 --     two units of one kind, and a unit never changes, so a misspelled kind would keep the unit apart for good.
 --   * THE CODE: 1 to 24 characters, a letter first, so that '10 5' is never a quantity with a unit. One code once in a workspace, whatever the capitals: nobody can tell 'KG'

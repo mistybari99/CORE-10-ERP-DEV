@@ -1,4 +1,4 @@
-// B04 engine, a workspace makes its own units (migration 254 PROVISIONAL, Center K-201), receipt key b04_un_postgres. H-21.39 (5), H-20.3.
+// B04 engine, a workspace makes its own units (migration 254, C-330; Center K-201, K-214), receipt key b04_un_postgres. H-21.39 (5), H-20.3.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (key un).
 //   UN-01  structure: one command for the application, the table still behind its one private writer, the registry.
 //   UN-02  before a live marker: HELD.

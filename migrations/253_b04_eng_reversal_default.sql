@@ -1,6 +1,6 @@
--- 253 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): a workspace that never adopted an approval
+-- 253 (lane L1, C10-ENGINE): a workspace that never adopted an approval
 -- setting can take a stock entry back. K-210.
--- Sources: Center K-210, K-209 (3), K-158 (1), K-165, K-166 (4), H-20.3, H-21.5; 123, 132, 164, 252.
+-- Sources: Center K-210 (ruled 2026-12-27), K-209 (3), K-158 (1), K-165, K-166 (4), H-20.3, H-21.5; 123, 132, 164, 252.
 --
 -- THE GAP. C-210 takes a wrong stock entry back after another person approved exactly that. In a workspace without a setting there was nobody to ask:
 --   the request ended with review_route_unavailable, and the wrong entry stayed in the stock.

@@ -37,21 +37,47 @@ const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.met
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
 // One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
 const HANDS=String.raw`
-import json, os, re, sys, time
+import contextlib, greenlet, json, os, re, subprocess, sys, threading, time, traceback
 from playwright.sync_api import sync_playwright, expect
-info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=time.time(); taken=[0]
+info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=start=time.time(); taken=[0]
 t=lambda key: info['words'][key]
 CLERK,OWNER,APPROVER,REGISTRAR,CHECKER='demo_clerk','owner','demo_approver','registrar','checker'
 B='b/'+info['business']; SHOP=B+'/s/'+info['site']; METHOD='o/money/O23/'+info['T']+'/f/method_definitions'
 WHY='কাল্পনিক: মিলিয়ে দেখেছি'
+
+still=[]
+def watch(seconds):
+    # some calls of the browser have no time limit of their own; a walk that stands still says on which line, and ends as a failure
+    walk=greenlet.getcurrent()
+    def bark():
+        still.append(True)
+        try: print('THE WALK STANDS STILL AFTER '+str(seconds)+' s, HERE:',*traceback.format_stack(walk.gr_frame or sys._current_frames()[threading.main_thread().ident]),sep='\n',file=sys.stderr,flush=True)
+        finally:                                                                         # whatever went wrong with the telling: the browser goes, so the call that waits ends too
+            threading.Timer(30,lambda:os._exit(1)).start(); below=[str(os.getpid())]
+            for one in below: below+=subprocess.run(['pgrep','-P',one],capture_output=True,text=True).stdout.split()
+            subprocess.run(['kill','-KILL',*below[1:]])
+    dog=threading.Timer(seconds,bark); dog.daemon=True; dog.start(); return dog
+dog=watch(float(os.getenv('WALK_LIMIT','720')))
 
 def store(page,one):
     user=dict(id=one['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
     session=dict(access_token=one['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
     return "localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');"
 
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium')); pages={}; refused=[]
+pages={}; answers=[]; asked={}; moved={}
+@contextlib.contextmanager
+def told():
+    # a walk that ends as a failure says what each person had before them, and what the server answered last
+    try: yield
+    except BaseException:
+        for who,page in ({} if still else pages).items():                                # a browser that is gone answers nothing
+            try: seen=page.url.split('#')[-1]+' | '+page.locator('#app').inner_text(timeout=3000)[:900].replace('\n',' | ')
+            except Exception as e: seen='no answer from the page: '+str(e)[:120]
+            print('ON THE PHONE OF',who+':',seen,file=sys.stderr,flush=True)
+        print('LAST ANSWERS:',*answers[-25:],sep='\n  ',file=sys.stderr,flush=True); raise
+
+with sync_playwright() as pw, told():
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium')); refused=[]
 
     def seat(sessions):
         # a page per person; a renewed session is a new page
@@ -59,17 +85,32 @@ with sync_playwright() as pw:
             if one['who'] in pages: pages[one['who']].close()
             page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2); page.set_default_timeout(15000)
             page.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
-            page.on('response',lambda r: refused.append([r.status,r.url.split('/')[-1]]) if r.status>=400 and r.request.method=='POST' else None)
+            written=lambda r: 'idempotency_key' in (r.post_data or '')                    # a command, not a question: a page may ask what this person may not see
+            page.on('response',lambda r: refused.append([r.status,r.url.split('/')[-1]]) if r.status>=400 and written(r.request) else None)
+            page.on('requestfailed',lambda r: refused.append([r.failure,r.url.split('/')[-1]]) if written(r) else None)
+            page.on('response',lambda r,who=one['who']: answers.append((who,round(time.time()-start),r.status,r.url.split('/')[-1])) if '/api/' in r.url or r.status>=400 else None)
+            page.on('requestfailed',lambda r,who=one['who']: answers.append((who,round(time.time()-start),r.failure,r.url.split('/')[-1])))
+            def begun(r,page=page):
+                if '/api/' in r.url: asked[page].add(r); moved[page]=time.time()
+            def over_(r,page=page):
+                if r in asked[page]: asked[page].discard(r); moved[page]=time.time()
+            asked[page]=set(); moved[page]=0; page.on('request',begun); page.on('requestfinished',over_); page.on('requestfailed',over_)
             page.add_init_script(store(page,one)); pages[one['who']]=page
     seat(info['sessions'])
 
-    def calm(page): page.wait_for_load_state('networkidle'); page.wait_for_timeout(350)
+    def calm(page):
+        # nobody leaves a page that still waits for its answer: what was pressed would be lost, and the walk would call it done. 'networkidle' alone says
+        # nothing after the first time on a page. Quiet is: every question to the server answered, and no new one for a moment
+        page.wait_for_load_state('networkidle'); page.wait_for_timeout(350); late=time.time()+30
+        while asked[page] or time.time()-moved[page]<.35:
+            assert time.time()<late,('no answer from the server in 30 s',[r.url.split('/')[-1] for r in asked[page]])
+            page.wait_for_timeout(50)
     def text(page): return re.sub(r'\s+',' ',page.inner_text('#app'))
     def open_(who,path):
         global born
         if time.time()-born>180:
             print(json.dumps({'renew':True}),flush=True); seat(json.loads(sys.stdin.readline())); born=time.time()
-        page=pages[who]; page.goto('about:blank'); page.goto(origin+'/#/'+path); expect(page.locator('#app h1, #app h2').first).to_be_visible(); calm(page); return page
+        page=pages[who]; calm(page); page.goto('about:blank'); asked[page].clear(); page.goto(origin+'/#/'+path); expect(page.locator('#app h1, #app h2').first).to_be_visible(); calm(page); return page
     def press(page,name,role='button',exact=True): page.locator('#app').get_by_role(role,name=name,exact=exact).first.click(); calm(page)
     def says(page,*words):
         for one in words: expect(page.locator('#app')).to_contain_text(one)
@@ -86,8 +127,12 @@ with sync_playwright() as pw:
     def shot(page,name):
         taken[0]+=1
         if shots: page.screenshot(path=os.path.join(shots,'%02d-%s.png'%(taken[0],name)),full_page=True)
+    def refusal(op):                                                                     # the one the walk asked for, and no other
+        assert [name for code,name in refused]==[op],refused
+        refused.clear()
     def done(step,page=None):
         if page: shot(page,step)
+        assert not refused,('a command was refused or lost',refused)
         print(json.dumps({'done':step}),flush=True)
 
 `;
@@ -133,7 +178,7 @@ async function walkDemo(host,steps,after) {
     await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
 
     // ======================================================================== the walk; a session is renewed before it runs out
-    child=spawn('python3',['-c',HANDS+steps+'\n    browser.close()\n'],{stdio:['pipe','pipe','inherit']});
+    child=spawn('python3',['-c',HANDS+steps+'\n    browser.close()\ndog.cancel()\n'],{stdio:['pipe','pipe','inherit']});
     const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('the walk stopped: '+c))));gone.catch(()=>{});
     const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
     put({origin:'http://127.0.0.1:'+app.address().port,words,T,business,site,other,sessions:await sessions()});
@@ -169,13 +214,13 @@ const WALK=STOCK_RULE+String.raw`
     press(page,t('ap.desk.reviewReceipt')); says(page,'১৫,৫৬০'); shot(page,'opening-read')
     press(page,t('ap.open.save'))
     page=turn(OWNER); press(page,t('ap.desk.ask')); approve()
-    page=turn(OWNER); press(page,t('ap.desk.postOpening')); done('opening',page)
+    page=turn(OWNER); press(page,t('ap.desk.postOpening')); says(page,t('ap.desk.openingPosted').split('{')[0]); done('opening',page)
 
     # ------------------------------------------------------------------ an order, and fewer eggs than were ordered
     page=turn(OWNER); choose(page,'#supplier','সরবরাহকারী'); choose(page,'#line-0-item','ময়দা'); page.locator('#line-0-qty').fill('৫০'); page.locator('#line-0-price').fill('৬৬')
     press(page,t('ap.addItem')); choose(page,'#line-1-item','ডিম'); page.locator('#line-1-qty').fill('৩০০'); page.locator('#line-1-price').fill('১২')
     press(page,t('ap.desk.ask')); approve()
-    page=turn(OWNER); press(page,'৳৬,৯০০',exact=False); press(page,t('ap.desk.giveOrder')); done('order',page)
+    page=turn(OWNER); press(page,'৳৬,৯০০',exact=False); press(page,t('ap.desk.giveOrder')); says(page,t('ap.desk.orderGiven')); done('order',page)
 
     page=turn(OWNER); choose(page,'#site','শাখা ১')
     expect(page.locator('#site option:checked')).to_have_text('ডেমো শাখা ১')         # the shop that was chosen, at the first press
@@ -210,12 +255,12 @@ const WALK=STOCK_RULE+String.raw`
     # ------------------------------------------------------------------ a customer without a name, the rules, the prices, the drawer
     for name in ['খুচরা খদ্দের (কাল্পনিক)','রহিম (কাল্পনিক)']:
         page=open_(CLERK,B+'/parties/B10/f/register_party'); page.locator('#ap-input-party_name').fill(name); page.locator('#ap-input-role_key').select_option('customer'); press(page,t('ap.check'))
-    page=open_(CLERK,B+'/sales/B32/f/set_sales_settings'); choose(page,'#walkIn','খুচরা খদ্দের'); choose(page,'#customer_credit_allowed',t('ap.sc.yes')); press(page,t('ap.desk.save')); done('settings',page)
+    page=open_(CLERK,B+'/sales/B32/f/set_sales_settings'); choose(page,'#walkIn','খুচরা খদ্দের'); choose(page,'#customer_credit_allowed',t('ap.sc.yes')); press(page,t('ap.desk.save')); says(page,t('ap.desk.saved')); done('settings',page)
     page=open_(CLERK,B+'/sales/B32/f/prepare_price_list'); press(page,t('ap.sale.firstList')); fields=page.locator('#app input[id^=price-]')
     expect(fields).to_have_count(3)
     for name,price in [('কেক','৫০'),('পাউরুটি','৪০'),('বিস্কুট','৩০০')]: page.get_by_label(re.compile(name)).first.fill(price)
-    press(page,t('ap.sale.saveList')); press(page,t('ap.sale.publish')); done('prices',page)
-    DRAWER=SHOP+'/money/S13/f/b04_manage_cash_shift'; page=open_(CLERK,DRAWER); page.locator('#count').fill('০'); press(page,t('ap.sale.do.OPEN')); press(page,t('ap.sale.do.OPEN')); done('drawer',page)
+    press(page,t('ap.sale.saveList')); press(page,t('ap.sale.publish')); says(page,t('ap.sale.published')); done('prices',page)
+    DRAWER=SHOP+'/money/S13/f/b04_manage_cash_shift'; page=open_(CLERK,DRAWER); page.locator('#count').fill('০'); press(page,t('ap.sale.do.OPEN')); press(page,t('ap.sale.do.OPEN')); says(page,t('ap.sale.did.OPEN')); done('drawer',page)
 
     # ------------------------------------------------------------------ two cakes and a loaf, 200 in the hand, 60 back
     COUNTER=SHOP+'/sales/S12/f/commit_order'
@@ -242,7 +287,7 @@ const WALK=STOCK_RULE+String.raw`
     page=open_(OWNER,SHOP+'/business/f/configure_location'); choose(page,'#app select[required]:not([id])','ডেমো শাখা ১'); page.locator('#ap-input-location_code').fill('SAFE-1'); page.locator('#ap-input-location_kind').select_option('SAFE')
     press(page,t('ap.check')); says(page,t('ap.saved')); done('safe',page)
     page=open_(CLERK,DRAWER); press(page,t('ap.sale.hand')); page.locator('#hand').select_option(index=1); page.locator('#handed').fill('১২০'); press(page,t('ap.sale.do.HAND')); says(page,'৳১২০'); press(page,t('ap.sale.do.HAND'))
-    says(page,t('ap.sale.no.till'))                                                                                       # 100 is there: more than that does not leave it
+    says(page,t('ap.sale.no.till')); refusal('b04_record_cash_handover')                                                                                       # 100 is there: more than that does not leave it
     press(page,t('ap.sale.hand')); page.locator('#hand').select_option(index=1); page.locator('#handed').fill('৭০'); press(page,t('ap.sale.do.HAND')); says(page,'৳৭০'); press(page,t('ap.sale.do.HAND')); says(page,t('ap.sale.did.HAND')); done('handover',page)
 
     # ------------------------------------------------------------------ one more sale, the drawer counted, and what the Owner reads of the day
@@ -294,12 +339,12 @@ const MAKES=STOCK_RULE+String.raw`
         if n: press(page,t('ap.addItem'))
         choose(page,f'#open-{n}-place','শাখা '+shop); choose(page,f'#open-{n}-item',item); page.locator(f'#open-{n}-qty').fill(qty); page.locator(f'#open-{n}-price').fill(price)
     press(page,t('ap.desk.reviewReceipt')); says(page,'১৪,৯৬০'); press(page,t('ap.open.save'))
-    page=turn(OWNER); press(page,t('ap.desk.ask')); approve(); page=turn(OWNER); press(page,t('ap.desk.postOpening')); done('opening',page)
+    page=turn(OWNER); press(page,t('ap.desk.ask')); approve(); page=turn(OWNER); press(page,t('ap.desk.postOpening')); says(page,t('ap.desk.openingPosted').split('{')[0]); done('opening',page)
 
     # ------------------------------------------------------------------ this shop makes goods, and the cake is one of them
-    page=step(OWNER,MAKE); press(page,t('ap.desk.change'),exact=False); page.locator('#mode').select_option('true'); calm(page); page.locator('#reason').fill('কাল্পনিক: এই দোকান নিজে বানায়'); press(page,t('ap.desk.save')); done('makes',page)
+    page=step(OWNER,MAKE); press(page,t('ap.desk.change'),exact=False); page.locator('#mode').select_option('true'); calm(page); page.locator('#reason').fill('কাল্পনিক: এই দোকান নিজে বানায়'); press(page,t('ap.desk.save')); says(page,t('ap.opt.saved')); done('makes',page)
     for good in ['কেক','বিস্কুট']:                                                                                       # the home leads to the first one and asks for no second
-        page=step(OWNER,MAKE) if good=='কেক' else open_(OWNER,GOODS); page.locator('#app li').filter(has_text='ডেমো '+good).get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save'))
+        page=step(OWNER,MAKE) if good=='কেক' else open_(OWNER,GOODS); page.locator('#app li').filter(has_text='ডেমো '+good).get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save')); says(page,t('ap.goods.saved').replace('{name}','ডেমো '+good))
     done('made_here',page)
     page.wait_for_timeout(2500)                                                                                          # it is in force a moment later
 

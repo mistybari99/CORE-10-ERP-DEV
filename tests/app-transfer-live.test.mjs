@@ -274,7 +274,8 @@ async function serve(socketDir,database) {
     for(const who of ['books','lead'])await grantAt(who,'PostJournal',one.scope);await grantAt('books','SwitchContext',one.scope);      // it opens the day of the shop, not its shipments
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
     if (!CONSOLE_OPS.opening_sheet) for (const who of ['sender','lead']) await A.grant(who,'ConfigureLocation');
-    await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
+    // The page dates a transfer two seconds back and drops the part of a second: up to three seconds before now. What it needs must be in force by then.
+    await new Promise(resolve=>setTimeout(resolve,3500));
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
     const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();
       await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
