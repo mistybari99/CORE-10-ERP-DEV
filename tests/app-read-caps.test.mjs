@@ -54,12 +54,7 @@ const READ_OPS=Object.keys(CONSOLE_OPS).filter(op=>CONSOLE_OPS[op].kind==='read'
 const KINDS=['MEMBER','GRANT','CAPTURE','APPROVAL','EVIDENCE','BUSINESS','ENTITY','SITE','ITEM','CREDIT','FORM','REQUEST','PARTY','UNIT','BARCODE'];
 // Reads whose function has a LIMIT but which the app does not cap, each with its reason. Add here, never silently; remove a line when the
 // app gains the cap (RC-01/RC-02 then check it; a stale line here is not detected).
-const KNOWN_UNCAPPED=new Map([
-  // Finding RC-F1 (this test, 21 Dec): 109 api.ui_grant_places returns at most 500 PLACE rows; app-main.js lists grant_places in LIST_READS
-  // and app-actions.js uses it as the place picker, but possiblyLimited() has no cap for it, so a tenant with more than 500 places gets a
-  // silently short picker. Fix belongs to the app lane (add grant_places: 500 to listLimits), not to this test.
-  ['grant_places','RC-F1: SQL LIMIT 500 (109), no app cap yet'],
-]);
+const KNOWN_UNCAPPED=new Map();
 
 const listCaps=new Map(READ_OPS.map(op=>[op,capOf(op,null)]).filter(([,c])=>c!==null));
 const kindCaps=new Map(READ_OPS.map(op=>[op,Object.fromEntries(KINDS.map(k=>[k,listCaps.has(op)?null:capOf(op,k)]).filter(([,c])=>c!==null))])

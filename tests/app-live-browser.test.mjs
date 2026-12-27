@@ -20,7 +20,8 @@ test('real app: read-only navigation then one explicitly confirmed synthetic rev
   });
   const reads = Object.keys(CONSOLE_OPS).filter(k => CONSOLE_OPS[k].kind === 'read');
   execFileSync('python3', ['-c', String.raw`
-import json, os, subprocess, sys, tempfile
+import json, os, signal, subprocess, sys, tempfile, threading, time
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
@@ -31,7 +32,36 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False, compose=False):
+LIMIT = int(os.environ.get('APP_WALK_SECONDS','120'))
+@contextmanager
+def deadline(browser, walk):
+    # Some calls of Playwright wait for the browser without any limit (set_viewport_size, evaluate). Once the browser never answered one, and CI stood
+    # still for 25 minutes without a word (run 52022006078). A walk that takes too long loses its browser: the waiting call fails at its own line.
+    pid = next(x['id'] for x in browser.new_browser_cdp_session().send('SystemInfo.getProcessInfo')['processInfo'] if x['type']=='browser')
+    late = []
+    def stop():
+        try:
+            late.extend((page.url,page.viewport_size) for context in browser.contexts for page in context.pages)
+        finally:                                              # whatever the reading of the pages does, the browser is stopped
+            late.append('stopped')
+            os.kill(pid,signal.SIGKILL)
+    timer, began = threading.Timer(LIMIT,stop), time.monotonic()
+    timer.start()
+    try:
+        yield
+    except BaseException as error:
+        if late:
+            raise AssertionError(f'the browser did not answer: walk {walk} had {LIMIT} s; its pages {late[:-1]}') from error
+        raise
+    finally:
+        timer.cancel()
+    if os.environ.get('APP_WALK_TIMES'): print(walk,round(time.monotonic()-began,1),file=sys.stderr)
+
+def exercise(info, browser, lang, actor="manager", **kind):
+    with deadline(browser,(lang,actor,*kind)):
+        return walk(info,browser,lang,actor,**kind)
+
+def walk(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False, compose=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
