@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "a0b8c8efd47279ef892a09705ac5e446c11cb2989dcf22728efb988775f82b87",
- "inputs": 338,
+ "source_sha256": "d7d59a4a8d03cc12b10cf445f2d1f7213b10f960d29822e3b47862e08a44ba79",
+ "inputs": 339,
  "app_places_sha256": "f7cf9dd21c207132449d6af91bfa9cb19377b00eb3ef3913fb491a1e76ffb8bd",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 325,
+  "ops": 328,
   "covered": 317,
   "held": 80,
-  "gap_functions": 120
+  "gap_functions": 119
  },
  "ops": [
   {
@@ -11620,6 +11620,68 @@
    "covered": false
   },
   {
+   "op": "supplier_credits_back",
+   "route": "POST /api/v1/workspace/supplier_credits_back",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_supplier_credits_back",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_supplier_credit_back_approval",
+   "route": "POST /api/v1/workspace/request_supplier_credit_back_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseSupplierCreditNote",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_supplier_credit_back_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "reverse_supplier_credit_note",
+   "route": "POST /api/v1/workspace/reverse_supplier_credit_note",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseSupplierCreditNote",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.reverse_supplier_credit_note",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.reverse_supplier_credit_note"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_record_purchase_request",
    "route": "POST /api/v1/workspace/b04_record_purchase_request",
    "kind": "command",
@@ -16770,10 +16832,6 @@
   {
    "function": "api.stock_transfers",
    "migration": "224_b04_eng_transfer.sql"
-  },
-  {
-   "function": "api.reverse_supplier_credit_note",
-   "migration": "270_b04_eng_supplier_credit_back.sql"
   }
  ]
 }
