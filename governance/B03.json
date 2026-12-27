@@ -20603,6 +20603,16 @@
         "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
         "reason": "Issue #272: a definition must still lie in the future when its second reviewer has signed; on a loaded machine the 2 and 3 seconds of V1 and M1..M3 ran out on the way (23514 typed_definition_effective_window_invalid). They now start 12 seconds later, and HW5-03 waits for them as before. No case id or assertion changed, and the guard stays as it is"
+      },
+      {
+        "id": "SA-086",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "fb10efff756119306d4fa57d07a6c9eec6e93801163219f124e7c5feb8e50a2b",
+        "sha256_after": "863fe2834feeeaa84a34f96ce3b098453d8621e7b71d281141257b6d1b21a7c1",
+        "required_by": "migrations/264_b04_pay_reverse_supplier_payment.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-213, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. This file adds seven (the reversal of a supplier payment: its workspace, occurrence, payment, money, asker and approver, and the tender's link back): 0/1735 -> 0/1742, every FK still validated. No case id or other assertion changes."
       }
     ]
   },
