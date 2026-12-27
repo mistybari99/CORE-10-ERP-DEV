@@ -6,7 +6,7 @@
 //   SD-02  who reads it: the Owner, and who keeps the books at exactly this site; not who only sets the sales choices or keeps a drawer.
 //   SD-03  a day without a drawer; a running drawer says neither what is in it nor what should be.
 //   SD-04  the sales are the rows of daily_sales, and the cash of the customers is the same number from the drawers; when it is not, the page says so.
-//   SD-05  every other cash by its reason; from one drawer to another nothing leaves the shop.
+//   SD-05  every other cash by its reason, also a supplier's payment taken back; from one drawer to another nothing leaves the shop.
 //   SD-06  stock: what each item began with, how it moved and what is left, which is what stock_on_hand says.
 //   SD-07  the day is settled when every drawer is closed and every difference is in the books, the one of the opening too.
 //   SD-08  what is still open, and how much of it is from earlier days.
@@ -96,6 +96,10 @@ await test('SD-05',async(o,ok)=>{
   const r=o.r=await shopDay();ok(at(r,'RUNNING_COST')==='-7'&&at(r,'SUPPLIERS')==='-20'&&at(r,'COST_BACK')==='2'&&at(r,'TO_SAFE')==='-50'&&at(r,'FROM_SAFE')==='5','each by its reason');
   ok(r.cash.length===7&&r.cash_net==='42','from one drawer to the other is no cash of the shop: 112-7-20+2-50+5 = 42');ok(r.cash_agrees,'and none of it touches the customers\' cash');
   const p=[await F.position(A,SH),await F.position(A,SH2)];ok(Number(p[0].expected)+Number(p[1].expected)===100+Number(r.cash_net),'what the two drawers should hold is what they opened with and the cash of the day');
+  // a payment to a supplier that is taken back (C-329): it came in, and no customer brought it
+  const sb=await paper(SH,3,{direction:'INFLOW',supplier_reversal_id:uuid()}),z=o.back=await shopDay();
+  ok(at(z,'SUPPLIERS_BACK')==='3'&&at(z,'SUPPLIERS')==='-20'&&at(z,'CUSTOMERS_IN')===at(r,'CUSTOMERS_IN')&&z.cash_net==='45','it has its own row, and the cash of the day counts it');ok(z.cash_agrees,'the drawers and the sales still agree');
+  ok(Number((await F.position(A,SH)).expected)===Number(p[0].expected)+3,'the drawer holds it');await move(tx=>tx`DELETE FROM pay.tender WHERE id=${sb}`);ok(same((await shopDay()).cash,r.cash),'put back');
 });
 
 const onHand=()=>as('owner',tx=>tx`SELECT api.ui_stock_report(${S('owner')},${A.T}::uuid,${A.R}::uuid,${X.B.id}::uuid,${X.S.id}::uuid,'stock_on_hand') r`).then(r=>r[0].r.rows);

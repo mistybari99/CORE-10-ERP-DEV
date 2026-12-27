@@ -13030,6 +13030,7 @@
   "ap.close.cash.CUSTOMERS_IN": {"type": "label", "terms": [], "EN": "From customers", "BN": "খদ্দেরের কাছ থেকে", "ENG_BNG": "Customer-এর কাছ থেকে"},
   "ap.close.cash.CUSTOMERS_BACK": {"type": "label", "terms": [], "EN": "Given back to customers", "BN": "খদ্দেরকে ফেরত", "ENG_BNG": "Customer-কে ফেরত"},
   "ap.close.cash.SUPPLIERS": {"type": "label", "terms": [], "EN": "Paid to suppliers", "BN": "সরবরাহকারীকে দেওয়া", "ENG_BNG": "Supplier-কে দেওয়া"},
+  "ap.close.cash.SUPPLIERS_BACK": {"type": "label", "terms": [], "EN": "Payments to suppliers taken back", "BN": "সরবরাহকারীর পেমেন্ট ফেরত", "ENG_BNG": "Supplier-এর payment ফেরত"},
   "ap.close.cash.RUNNING_COST": {"type": "label", "terms": [], "EN": "Running costs", "BN": "চলতি খরচ", "ENG_BNG": "চলতি খরচ"},
   "ap.close.cash.COST_BACK": {"type": "label", "terms": [], "EN": "Costs taken back", "BN": "খরচের টাকা ফেরত এসেছে", "ENG_BNG": "খরচের টাকা ফেরত এসেছে"},
   "ap.close.cash.TO_SAFE": {"type": "label", "terms": [], "EN": "Put into the safe", "BN": "সিন্দুকে রাখা", "ENG_BNG": "Safe-এ রাখা"},

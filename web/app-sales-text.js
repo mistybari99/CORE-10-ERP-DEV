@@ -365,6 +365,7 @@ export default {
 "ap.close.cash.CUSTOMERS_IN":["খদ্দেরের কাছ থেকে","Customer-এর কাছ থেকে","From customers"],
 "ap.close.cash.CUSTOMERS_BACK":["খদ্দেরকে ফেরত","Customer-কে ফেরত","Given back to customers"],
 "ap.close.cash.SUPPLIERS":["সরবরাহকারীকে দেওয়া","Supplier-কে দেওয়া","Paid to suppliers"],
+"ap.close.cash.SUPPLIERS_BACK":["সরবরাহকারীর পেমেন্ট ফেরত","Supplier-এর payment ফেরত","Payments to suppliers taken back"],
 "ap.close.cash.RUNNING_COST":["চলতি খরচ",0,"Running costs"],
 "ap.close.cash.COST_BACK":["খরচের টাকা ফেরত এসেছে",0,"Costs taken back"],
 "ap.close.cash.TO_SAFE":["সিন্দুকে রাখা","Safe-এ রাখা","Put into the safe"],

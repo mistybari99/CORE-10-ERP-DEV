@@ -33,11 +33,14 @@ test('Money goes into an open drawer of the person, or of another one only where
   assert.deepEqual(ids({cash_only_into_own_drawer:false}),[1,2]);
   assert.deepEqual(ids(null),[1]);
 });
-test('Each reason for which the day of a shop says that goods moved has a word',()=>{
-  const words=JSON.parse(readFileSync('web/app-locales.json','utf8')).messages, file=readdirSync('migrations').find(f=>f.endsWith('_b05_ui_shop_day.sql'));
-  const said=/CASE o\.origin_namespace ([\s\S]*?) AS kind/.exec(readFileSync('migrations/'+file,'utf8'))[1], kinds=new Set([...said.matchAll(/(?:THEN|ELSE) '([A-Z_]+)'/g)].map(m=>m[1]));
-  assert.ok(kinds.size>=13,[...kinds].join(' '));
-  for (const k of kinds) assert.ok(words['ap.close.move.'+k]?.BN,k);
+test('Each reason for which the day of a shop says that goods or cash moved has a word',()=>{
+  // the newest body of the read says which reasons there are
+  const words=JSON.parse(readFileSync('web/app-locales.json','utf8')).messages, head='FUNCTION api.ui_shop_day(', body=readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('migrations/'+f,'utf8')).filter(x=>x.includes(head)).at(-1).split(head)[1];
+  for (const [part,end,name,least] of [['moved','AS kind','move',13],['flows','GROUP BY','cash',8]]) {
+    const said=body.split(part+' AS MATERIALIZED (')[1].split(end)[0], kinds=new Set([...said.matchAll(/(?:THEN|ELSE) '([A-Z_]+)'/g)].map(m=>m[1]));
+    assert.ok(kinds.size>=least,[...kinds].join(' '));
+    for (const k of kinds) assert.ok(words[`ap.close.${name}.${k}`]?.BN,k);
+  }
 });
 test('A refusal of a sale has its own words, and an unknown one is still explained',()=>{
   assert.equal(salesRefusal('stock_negative_not_allowed'),'ap.sale.no.stock');
@@ -189,7 +192,7 @@ async function start(words) {
     shop_day:input=>{ const today='2026-12-24',day=input.day ?? today,past=day<today,till=world.closeDrawer ?? {}; return {as_of:at,complete:!world.longDay,business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',day,today,from_at:at,to_at:at,over:past,state:past?'SETTLED':'OPEN',
       drawers:past ? [] : [{cash_shift_id:TILL,custodian_id:world.me,mine:true,opened_at:at,counted_at:null,state:'OPEN',currency:'BDT'},{cash_shift_id:RECEIPT,custodian_id:OTHER,mine:false,opened_at:at,counted_at:at,state:'CLOSED',currency:'BDT',opening:'100',tenders_in:'24',tenders_out:'7',handovers_in:'0',handovers_out:'50',expected:'67',counted:'64',difference:'-3',difference_posted:false,opening_difference:'2',opening_difference_posted:true,...till}],
       sales:past ? [] : [{currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'123456.75',back_orders:0,back_parts:0,back_net:'0',back_cost:'3.5',back_waste:'0',given_back:'0',to_give_back:'0',advance_in:'0',advance_back:'0',from_advance:'0'}],
-      cash:past ? [] : [{kind:'CUSTOMERS_IN',count:2,amount:'24',currency:'BDT'},{kind:'RUNNING_COST',count:1,amount:'-7',currency:'BDT'},{kind:'TO_SAFE',count:1,amount:'-50',currency:'BDT'}],cash_net:past?'0':'-33',cash_agrees:!world.cashOff,
+      cash:past ? [] : [{kind:'CUSTOMERS_IN',count:2,amount:'24',currency:'BDT'},{kind:'RUNNING_COST',count:1,amount:'-7',currency:'BDT'},{kind:'TO_SAFE',count:1,amount:'-50',currency:'BDT'},...world.cashBack ?? []],cash_net:past?'0':'-33',cash_agrees:!world.cashOff,
       stock:[{item_id:CAKE,item_label:label[CAKE],unit:'pcs',began:'12',moves:past?[]:[{kind:'SOLD',qty:'-3'},{kind:'WASTED',qty:'-1.5'}],left:past?'12':'7.5'}],
       open:past ? [] : world.waits ? world.waits.map(kind=>({kind,count:1,earlier:0})) : [{kind:'DRAWER_RUNNING',count:1,earlier:0},{kind:'DIFFERENCE_NOT_POSTED',count:1,earlier:0},{kind:'SALE_UNPAID',count:3,earlier:2,amount:'10'}]}; },
     below_cost:input=>list(input,[{id:RECEIPT,order_id:SALE(1),order_code:'BK-1',sold_at:at,day:'2026-12-24',item_id:CAKE,item_label:label[CAKE],qty:'1',unit:'pcs',net:'8',cost:'10.5',loss:'2.5',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT'}]),
@@ -524,8 +527,8 @@ async function start(words) {
       await go(s+'/money/S13/f/shop_day');
       delete world.waits; },
     async()=>{ await fill('day','2026-12-23'); await sees('ap.close.state.SETTLED'); same(last0('shop_day').input,{business_id:B,site_id:S,day:'2026-12-23'}); await sees('ap.close.nothing'); await sees('ap.close.noSales'); await sees('ap.close.noCash'); hides('ap.close.soFar'); hides('ap.sale.myDrawer'); await says(w('ap.close.leftThen')+' ১২'); return 'day-settled'; },
-    async()=>{ world.cashOff=true; world.longDay=true; world.closeDrawer={difference:'0',opening_difference:null}; await go(b+'/money/B43/f/shop_day'); await fill('day','2026-12-24'); await sees('ap.close.disagree'); await sees('ap.close.cut'); await sees('ap.close.even');
-      for (const k of ['cashOff','longDay','closeDrawer']) delete world[k]; answers.shop_day=()=>no(403,'not_authorized'); await tap('ap.again'); await sees('ap.denied'); return 'day-refused'; },
+    async()=>{ world.cashOff=true; world.cashBack=[{kind:'SUPPLIERS_BACK',count:1,amount:'9',currency:'BDT'}]; world.longDay=true; world.closeDrawer={difference:'0',opening_difference:null}; await go(b+'/money/B43/f/shop_day'); await fill('day','2026-12-24'); await sees('ap.close.disagree'); await sees('ap.close.cash.SUPPLIERS_BACK'); await says('৳৯'); await sees('ap.close.cut'); await sees('ap.close.even');
+      for (const k of ['cashOff','cashBack','longDay','closeDrawer']) delete world[k]; answers.shop_day=()=>no(403,'not_authorized'); await tap('ap.again'); await sees('ap.denied'); return 'day-refused'; },
     // Who sells in one shop only opens a receipt of that shop, though the link says only the business. Who may read it nowhere is told so, and a server that does not answer is not taken for a refusal.
     async()=>{ const one=answers.sale, places=answers.grant_places, link=b+'/sales/B31/f/sale/'+SALE(1), tries=()=>asked.filter(x=>x.op==='sale').length; answers.grant_places=()=>({rows:places().rows.filter(x=>x.scope_kind==='SITE')}); answers.sale=(input,scope)=>scope===SS ? one(input) : no(403,'not_authorized');
       await go(link); await sees('ap.sale.soldAt'); same(last0('sale').scope_id,SS); answers.sale=()=>no(403,'not_authorized'); let n=tries(); await go(b+'/sales/B31'); await go(link); await sees('ap.denied'); same(tries()-n,2);
