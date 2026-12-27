@@ -38,10 +38,10 @@ const TABLES=['fin.open_item','fin.open_item_allocation'];
 // items only; its behaviour is tests/b04-pur-invoice-post-postgres.mjs, receipt key b04_pip_postgres).
 // 144 (card #179 W3): fin.open_item_allocation is produced by the private payment writers, which also write the supplier advance open items
 // (tests/b04-pay-supplier-payment-postgres.mjs, receipt key b04_psp_postgres).
-const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item','commit_order','record_cash_tender','record_operating_expense'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation','_use_customer_advance','record_cash_tender','record_verified_refund']};
+const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item','commit_order','record_cash_tender','record_operating_expense'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation','_use_customer_advance','recognize_supplier_credit_note','record_cash_tender','record_verified_refund']};
 // B05 (177, 178, 181, 191): the counter sale, cash from a customer and cash given back are public commands that write their own open items and
-// allocations (tests/b05-*-postgres.mjs), and so does a running cost that is still owed (167, tests/b04-pay-expense-postgres.mjs); 190: the private writer behind AllocateOpenItem for a customer's advance.
-const COMMANDS={commit_order:'CommitOrder',record_cash_tender:'RecordCashTender',record_operating_expense:'RecordOperatingExpense',record_verified_refund:'RecordVerifiedRefund'};
+// allocations (tests/b05-*-postgres.mjs), so does a supplier's credit note (269, tests/b04-eng-supplier-credit-postgres.mjs), and so does a running cost that is still owed (167, tests/b04-pay-expense-postgres.mjs); 190: the private writer behind AllocateOpenItem for a customer's advance.
+const COMMANDS={commit_order:'CommitOrder',record_cash_tender:'RecordCashTender',record_operating_expense:'RecordOperatingExpense',recognize_supplier_credit_note:'RecognizeSupplierCreditNote',record_verified_refund:'RecordVerifiedRefund'};
 // 248: ReverseTenderAllocation is built (tests/b04-pay-reverse-allocation-postgres.mjs, b04_pra_postgres). 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
 const HELPERS=['_post_advance_use','_post_payment_effects','_use_customer_advance','_w3_advance_item'];
 const PRODUCED=Object.fromEntries(Object.entries(WRITERS).map(([t,f])=>[t,f.map(n=>'api.'+n).join(' and ')]));
@@ -90,13 +90,14 @@ await test('O-01',async(o,ok)=>{
     'open_item_allocation_slot_unique UNIQUE (tenant_id, occurrence_id, allocation_slot)',
     'open_item_allocation_tenant_id_open_item_id_fkey FOREIGN KEY (tenant_id, open_item_id) REFERENCES fin.open_item(tenant_id, id) ON DELETE RESTRICT',
     'open_item_allocation_tender_id_fkey FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT',
+    'open_item_allocation_supplier_credit_id_fkey FOREIGN KEY (tenant_id, supplier_credit_id) REFERENCES pur.supplier_credit_note(tenant_id, id) ON DELETE RESTRICT','open_item_allocation_one_basis CHECK ((num_nonnulls(tender_id, supplier_credit_id) = 1))',
     'open_item_allocation_tenant_id_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT',
     'open_item_allocation_tenant_id_original_allocation_id_fkey FOREIGN KEY (tenant_id, original_allocation_id) REFERENCES fin.open_item_allocation(tenant_id, id) ON DELETE RESTRICT'])
     ok(al.includes(c),'open_item_allocation: '+c);
   o.open_item_columns=(await admin`SELECT string_agg(attname,',' ORDER BY attnum) s FROM pg_attribute WHERE attrelid='fin.open_item'::regclass AND attnum>0 AND NOT attisdropped`)[0].s;
   ok(o.open_item_columns==='id,tenant_id,version,created_at,updated_at,entity_id,party_id,journal_line_id,due_date,original_amount,currency,state','open_item: Master columns only, no stored balance');
   o.fk_state=(await admin`SELECT count(*)::int n, count(*) FILTER (WHERE NOT convalidated)::int unvalidated FROM pg_constraint WHERE conrelid IN ('fin.open_item'::regclass,'fin.open_item_allocation'::regclass) AND contype='f'`)[0];
-  ok(o.fk_state.n===9&&o.fk_state.unvalidated===0,'9 FKs, all validated');
+  ok(o.fk_state.n===10&&o.fk_state.unvalidated===0,'10 FKs, all validated');   // 269: the supplier's credit note
   o.unindexed_fks=(await admin`SELECT c.conrelid::regclass::text||':'||c.conname AS fk FROM pg_constraint c
     WHERE c.conrelid IN (to_regclass('fin.open_item'),to_regclass('fin.open_item_allocation')) AND c.contype='f' AND NOT EXISTS (SELECT FROM pg_index i WHERE i.indrelid=c.conrelid
       AND (i.indkey::int2[])[0:array_length(c.conkey,1)-1]=c.conkey) ORDER BY 1`).map(r=>r.fk);

@@ -20633,6 +20633,16 @@
         "required_by": "migrations/268_b04_eng_supplier_return.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-220, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total. 268 adds three (the approval of a return; the base unit and the difference journal of its line), so the pin moves 0/1742 -> 0/1745, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-089",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "e51892fc28d85649f2a16826602d1fd85f3b2e8650f709f0d4ca2d6de2bd84de",
+        "sha256_after": "5f260af32f454df9d472ef6646e53a710e1e06c4c57b9e5a061a10d76a929713",
+        "required_by": "migrations/269_b04_eng_supplier_credit.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-221, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 269 adds five (the bill's open item, the advance item and the advance journal of a credit note; the credit note behind an entry on an open item; the intent of the credit note's paper), so the pin moves 0/1745 -> 0/1750, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
