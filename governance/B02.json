@@ -4101,7 +4101,11 @@
         "260": "B05-NEXT-SALE-QUICK",
         "261": "UI-SUPPLIER-CASH",
         "262": "B04-DEMO-CASH-PAYMENT-RIGHT",
-        "263": "UI-HOME-SUPPLIER-CASH"
+        "263": "UI-HOME-SUPPLIER-CASH",
+        "264": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+        "265": "UI-SUPPLIER-PAYMENT-BACK",
+        "266": "B05-SHOP-DAY-SUPPLIER-BACK",
+        "267": "B04-DEMO-PAYMENT-BACK-RIGHT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4536,6 +4540,11 @@
             "from": "B04-ENG-COUNTED-REST",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.record_receipt_evidence": [
@@ -4645,6 +4654,11 @@
             "from": "UI-COUNTED-LINES-AND-UNITS",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4837,6 +4851,11 @@
             "from": "UI-PAYMENT-OFF-BILL",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4881,6 +4900,11 @@
             "from": "B05-ADVANCE-CHOICE",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_supplier_payment_desk": [
@@ -5093,6 +5117,11 @@
             "from": "B04-DEMO-UNIT-RIGHT",
             "to": "B04-DEMO-CASH-PAYMENT-RIGHT",
             "reason": "K-212 (5), E-140: continues the switch of 256 in number order; one right more for the Owner of the demo, PaySupplierInCash (C-328); everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-CASH-PAYMENT-RIGHT",
+            "to": "B04-DEMO-PAYMENT-BACK-RIGHT",
+            "reason": "K-213 (6), E-140: continues the switch of 262 in number order; one right more for the Owner of the demo, ReverseSupplierPayment (C-329); everything else is the prior body, which is checked by its hash first"
           }
         ],
         "api.record_cash_handover": {
@@ -5235,6 +5264,11 @@
             "from": "UI-PAYMENT-OFF-BILL",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_cash_drawers": {
@@ -5367,11 +5401,18 @@
             "reason": "255 (Center K-204 (7)): an optional member counted_at in the approved request; a delivery line of before a settled count is taken back beside its counted goods. Without the member everything is as in 253."
           }
         ],
-        "api.ui_shop_day": {
-          "from": "B05-SHOP-DAY-ROADS",
-          "to": "UI-COUNTED-LINES-AND-UNITS",
-          "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
-        },
+        "api.ui_shop_day": [
+          {
+            "from": "B05-SHOP-DAY-ROADS",
+            "to": "UI-COUNTED-LINES-AND-UNITS",
+            "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-COUNTED-LINES-AND-UNITS",
+            "to": "B05-SHOP-DAY-SUPPLIER-BACK",
+            "reason": "#539 / C-329 and #537 / C-205; two names of rows (cash and goods that go back between the shop and a supplier); every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
         "api.ui_item_master": {
           "from": "H2112-OWNER-READS",
           "to": "UI-COUNTED-LINES-AND-UNITS",
@@ -5381,6 +5422,26 @@
           "from": "UI-HOME-OF-A-DAY",
           "to": "UI-HOME-SUPPLIER-CASH",
           "reason": "C-328 on the home of a business, C10-REVIEW-2 8115346782; continues the newest body in number order; the prior body is checked by its hash first"
+        },
+        "api._plan_supplier_payment": {
+          "from": "B04-W3-ON-ACCOUNT",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: a bank reference that a payment written wrong used is free again (C-329, K-213)"
+        },
+        "api._manual_bank_tender_plan": {
+          "from": "B04-W3-ON-ACCOUNT",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: the same payment after it was taken back as written wrong is an effect of its own, with an approval of its own (C-329, K-213)"
+        },
+        "api._operating_expense_plan": {
+          "from": "B04-W4-OPTIONS",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: a bank reference that a payment written wrong used is free again (C-329, K-213)"
+        },
+        "api.ui_supplier_cash": {
+          "from": "UI-HOME-SUPPLIER-CASH",
+          "to": "UI-SUPPLIER-PAYMENT-BACK",
+          "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -6141,6 +6202,28 @@
           "api._ui_supplier_in_cash_refusal",
           "api.ui_business_home",
           "api.ui_supplier_cash"
+        ],
+        "B04-K213-REVERSE-SUPPLIER-PAYMENT": [
+          "api._cash_shift_lowest",
+          "api._manual_bank_tender_plan",
+          "api._operating_expense_plan",
+          "api._plan_supplier_payment",
+          "api._supplier_in_cash_plan"
+        ],
+        "UI-SUPPLIER-PAYMENT-BACK": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_paid_bills",
+          "api.ui_supplier_cash",
+          "api.ui_supplier_report"
+        ],
+        "B05-SHOP-DAY-SUPPLIER-BACK": [
+          "api.ui_shop_day"
+        ],
+        "B04-DEMO-PAYMENT-BACK-RIGHT": [
+          "api._switch_demo_members"
         ]
       },
       "lane_number_map": {

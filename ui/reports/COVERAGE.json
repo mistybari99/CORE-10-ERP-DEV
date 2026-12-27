@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "5ac74fe777a92d012ed7073cfed9b3e5c83383b91f610847c479f344294b88e4",
- "inputs": 329,
- "app_places_sha256": "1305aff565e2d602992c67723b49238345cd61b88e3257ab121f0849324c1069",
+ "source_sha256": "0a9686e240b4634afa9e8fdf7b44df4c48caaf55cba0516de1e820105765605f",
+ "inputs": 333,
+ "app_places_sha256": "671da4f0978f1a0b2f76eaf1aef2186210837c5d5914460229bae5806901d1d2",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 315,
-  "covered": 315,
+  "ops": 318,
+  "covered": 318,
   "held": 81,
   "gap_functions": 120
  },
@@ -13871,6 +13871,164 @@
    ],
    "tests": [
     "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "payments_back",
+   "route": "POST /api/v1/workspace/payments_back",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_payments_back",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.payments_back",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-payback.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_payment_back_approval",
+   "route": "POST /api/v1/workspace/request_payment_back_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseSupplierPayment",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_payment_back_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.case",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.returnPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.backTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-payback.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "reverse_supplier_payment",
+   "route": "POST /api/v1/workspace/reverse_supplier_payment",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReverseSupplierPayment",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.reverse_supplier_payment",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.reverse_supplier_payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.case",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.returnPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.backTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-payback.test.mjs"
    ],
    "screenshots": [],
    "covered": true

@@ -98,6 +98,16 @@ def exercise(info,browser,count):
     p.close()
     assert count()==before
 
+    # Who may give and take back duties, and may not read the list of the staff, still gets the form.
+    p=open_page('manager','BN')
+    asked=[]
+    def closed(route):
+        asked.append(1); route.fulfill(status=403,content_type='application/json',body=json.dumps(dict(code='not_authorized')))
+    p.route(endpoint+'staff',closed)
+    p.locator('.ap-role',has_text='stock_checker').locator('a[href*="/revoke_role/"]').click()
+    expect(p.locator('#ap-input-reason')).to_be_visible(); expect(p.locator('.ap-sheet button[type=submit]')).to_be_enabled(); assert asked
+    p.close()
+
     p=open_page('manager','EN')
     def assignment(key,person):
         return p.locator('.ap-role',has_text=key+' · '+info['users'][person]['principal'][:8])
