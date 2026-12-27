@@ -26,7 +26,7 @@
 -- Lock order: the key, the payment, the bank account or the one cashier, the open items in id order. 144, 149, 151 and 248 take their own of these in the same order.
 -- K-3: replaces api._plan_supplier_payment and api._manual_bank_tender_plan (168), api._operating_expense_plan (199), api._cash_shift_lowest (150) and api._supplier_in_cash_plan (C-328), one place each (3),
 --   and two constraints of pay.tender, each checked by hash first; signature, owner, ACL kept.
--- Renumbering: the file name, the marks and the '253' of the registry rows. Tests: tests/b04-pay-reverse-payment-postgres.mjs (receipt key b04_prp_postgres).
+-- Renumbering: the file name, the marks and the '253' of the registry rows, and two places in b04/design/S8.json (what writes pay.tender). Tests: tests/b04-pay-reverse-payment-postgres.mjs (receipt key b04_prp_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._advance_items(uuid,uuid)') IS NULL OR to_regprocedure('api._payment_approval(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL OR to_regprocedure('ops.bank_return_advice_schema()') IS NULL
