@@ -12,8 +12,8 @@
 //   SD-08  what is still open, and how much of it is from earlier days.
 //   SD-09  a day begins and ends at the business's own midnight; a drawer kept over midnight stands on both days.
 //   SD-10  another shop's day is not in it.
-//   SD-11  every row policy asks for the live marker once (252), and the tables a day reads show the same rows as before; the calls do not grow with the rows.
-//   SD-12  the next sale of a drawer works out what is owed only for a bill that got less than its price (253), and still finds each unpaid one.
+//   SD-11  every row policy asks for the live marker once (259), and the tables a day reads show the same rows as before; the calls do not grow with the rows.
+//   SD-12  the next sale of a drawer works out what is owed only for a bill that got less than its price (260), and still finds each unpaid one.
 //   SD-13  goods on the way between two shops (251): who has to take them in, who still waits for it, and what never arrived, until it is settled.
 // Usage: node tests/b05-shop-day-postgres.mjs local <unix-socket-dir> <database>
 import {harness,ROUTE_MEMBERS,uuid} from './lib-b04.mjs';

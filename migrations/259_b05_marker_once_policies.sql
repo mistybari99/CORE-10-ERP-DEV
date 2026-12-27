@@ -1,4 +1,4 @@
--- 252 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): every row policy reads the live synthetic
+-- 259 (lane L2-sale, C10-SALES): every row policy reads the live synthetic
 -- marker once per statement instead of once per row, as 122 did for fin.journal (K-143 (b)).
 -- Sources: K-203 (A) (measured by C10-FLOW; ruled YES 2026-12-27), H-21.37 (a read answers within five seconds), K-143 (b) and 122 (the ruled form), H-20.3 (tenant isolation and
 -- 'synthetic is never promoted': unchanged).
@@ -20,11 +20,11 @@ BEGIN
               WHERE replace(pg_get_expr(p.polqual, p.polrelid), '( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)', '') LIKE '%live_synthetic_marker%' ORDER BY 1, 2 LOOP
         IF NOT r.polpermissive OR r.polroles <> ARRAY['c10_definer'::regrole::oid] OR r.q NOT IN ('((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))',
                                                                        '((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))') THEN
-            RAISE EXCEPTION '252 does not know the policy % of %', r.polname, r.t USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '259 does not know the policy % of %', r.polname, r.t USING ERRCODE='55000'; END IF;
         EXECUTE format('ALTER POLICY %I ON %s USING (%s)', r.polname, r.t, replace(r.q, 'sas.live_synthetic_marker()', '(SELECT sas.live_synthetic_marker())'));
         n := n+1;
     END LOOP;
     -- the result is checked, not a number of policies: other files move some to this form by themselves (219) and bring new ones
     IF EXISTS (SELECT FROM pg_policy p WHERE replace(pg_get_expr(p.polqual, p.polrelid), '( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)', '') LIKE '%live_synthetic_marker%') THEN
-        RAISE EXCEPTION '252 left a policy that asks for the marker row by row (% changed)', n USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '259 left a policy that asks for the marker row by row (% changed)', n USING ERRCODE='55000'; END IF;
 END $policies$;

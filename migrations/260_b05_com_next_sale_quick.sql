@@ -1,16 +1,16 @@
--- 253 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the next sale of a drawer does not get
+-- 260 (lane L2-sale, C10-SALES): the next sale of a drawer does not get
 -- slower with every sale before it.
 -- Sources: K-203 (B) (measured by C10-FLOW; ruled YES 2026-12-27), H-21.39 (6), H-21.37. H-20.3 unchanged: the rule 'the last bill is paid before the next sale' is the same rule.
 -- Why: with that rule commit_order worked out what is still owed for every earlier sale of the drawer. Asking first whether a bill got less than its price is
 -- one index read, and the rest is worked out only where it did. No unpaid bill is missed: what is owed is the price less what came back less what was
 -- received, so it is never more than the price less what was received.
 -- What it changes: api.commit_order, that one condition, by body hash (K-3). The rest is the text of 177. No refusal, right, table or result changes.
--- Order: with 252 (the row policies), which is the other half of K-203. Tests: tests/b05-shop-day-postgres.mjs SD-12, and the suites of the sale as they are.
+-- Order: with 259 (the row policies), which is the other half of K-203. Tests: tests/b05-shop-day-postgres.mjs SD-12, and the suites of the sale as they are.
 
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.commit_order(text,uuid,jsonb,text)'))
        IS DISTINCT FROM 'b34696a81280fc5fbf48911ba1f79a113b341361004a9d6a5be3b5e237be7056' THEN
-        RAISE EXCEPTION '253 expects commit_order as 177 left it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '260 expects commit_order as 177 left it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.commit_order(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
