@@ -50,7 +50,7 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     -- the approval holds for the drawer that was running, and for the parts the payment was in, when it was asked for. A choice nobody has asked about yet (no request) has neither
     RETURN coalesce(why, CASE WHEN p_request IS NOT NULL AND plan->>'effect_digest' IS DISTINCT FROM (SELECT x.effect_digest::text FROM pol.effect_subject x WHERE x.tenant_id = p_tenant AND x.request_id = p_request)
-        THEN CASE WHEN (SELECT s.opened_at FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = (plan->>'cash_shift_id')::uuid) > (SELECT r.created_at FROM pol.action_request r WHERE r.tenant_id = p_tenant AND r.id = p_request)
+        THEN CASE WHEN (SELECT s.opened_at FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = (plan->>'cash_shift_id')::uuid) > (SELECT x.recorded_at FROM pol.effect_subject x WHERE x.tenant_id = p_tenant AND x.request_id = p_request)
                   THEN 'DRAWER_CHANGED' ELSE 'PAYMENT_CHANGED' END END);
 END $$;
 ALTER FUNCTION api._ui_payment_back_refusal(uuid, uuid, jsonb) OWNER TO c10_definer;
