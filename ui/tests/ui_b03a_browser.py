@@ -131,7 +131,7 @@ try:
                 expect(kg).to_contain_text('1000')
                 expect(kg).to_contain_text(later_no)
                 assert '12.000000000000' not in ws.inner_text(), 'factors shown exactly, without padding'
-                expect(ws.locator('details.ws-action[data-op=publish_unit] summary')).to_contain_text(held)
+                expect(ws.locator('details.ws-action[data-op=publish_unit] summary')).not_to_contain_text(held)   # open since C-330
                 o[lang + '-conversion'] = box.inner_text()
                 shot(page, f'{lang}-17-units')
                 screen(page, 'barcodes')

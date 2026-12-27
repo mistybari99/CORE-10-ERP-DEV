@@ -1,4 +1,4 @@
-// A supplier's bills paid in cash out of a drawer (PaySupplierInCash, C10-PURCHASE's 252; Center K-212, K-145 (4), K-155 (8), K-162 (3), K-168 (4)). From the voucher to the books through
+// A supplier's bills paid in cash out of a drawer (PaySupplierInCash, C-328; Center K-212, K-145 (4), K-155 (8), K-162 (3), K-168 (4)). From the voucher to the books through
 // the production route, as the restricted application login, in a throwaway synthetic database. Checked here:
 //   * one read gives a shop its suppliers, bills and running drawers, and never what a drawer holds; a bill of another shop is not among them;
 //   * the voucher, the approval and the payment say the same thing; what stands against an approval is said before somebody tries;

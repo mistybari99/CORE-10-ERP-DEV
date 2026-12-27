@@ -29,10 +29,11 @@ export function validAccountNames(value:unknown):boolean {
   return Object.values(value).every(n=>typeof n==='string'&&n.trim().length>0&&[...n].length<=200&&!n.includes('\0'));
 }
 
-// Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
-// its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
+// C-263: one payment taken off the bill it paid. Only the reason is typed; paid_bills gives the rest.
 const offTheBill={allocation_id:'uuid',reversal_amount:'decimal',currency:'key',evidence_id:'uuid',reason:'text'} as const;
 
+// Every account role the books know (fin.account_role_assignment, ara_role_known). A role missing here cannot be set by anybody on a screen, and what needs
+// its account is held for ever: tests/app-stock-transfer.test.mjs compares this list with the database.
 export const ACCOUNT_ROLES=['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE',
   'SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE','WORK_IN_PROGRESS','GOODS_IN_TRANSIT'] as const;
 export const LEDGER_OPS = {

@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"a5b192c2681072c81c2ec20e44af54bffd3e17c38fd93347b005d1df309fd80a","operations":"acbd524db52e9cbddf23d1d1a377eed0e530cbb16658f7040fc970ffdf18974f"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"33b668967d3d536ed3fa5f4699336890f5a88203d9c8090e91203bf197ffb29a","operations":"6696e4db91535b0bca605639b291b5c8d8bd6578e65b5661c99e1d5ae3376ced"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},
@@ -346,7 +346,7 @@
   "register_item_alias": {"action":"RegisterItem","fields":[["item_id","text",1],["alias","text",1]]},
   "retire_master_identity": {"action":"RetireMasterIdentity","fields":[["subject_ref","text",1],["subject_kind","key",1],["reason","text",1],["evidence_id","uuid",1],["successor_ref","text",3]]},
   "publish_conversion": {"action":"PublishConversion","fields":[["from_uom_id","select",1],["to_uom_id","select",1],["numerator","decimal",1],["denominator","decimal",1],["rounding","key",1],["effective_from","start",1],["item_id","select",3]]},
-  "publish_unit": {"action":"PublishUnit","fields":[]},
+  "publish_unit": {"action":"PublishUnit","fields":[["unit_code","key",0],["dimension","choice",0],["precision","int",0]]},
   "register_barcode": {"action":"RegisterBarcode","fields":[["item_id","select",1],["code","key",1],["scheme","key",1]]},
   "register_barcode_variant": {"action":"RegisterBarcode","fields":[]},
   "register_barcode_scheme": {"action":"RegisterBarcode","fields":[]},
@@ -422,8 +422,8 @@
   "b04_reverse_tender_allocation": {"action":"ReverseTenderAllocation","fields":[["allocation_id","uuid",0],["reversal_amount","decimal",0],["currency","key",0],["evidence_id","uuid",0],["reason","text",0]]},
   "b04_reserve_stock": {"action":"ReserveStock","fields":[["item_id","text",1],["location_id","text",1],["qty","decimal",1],["purpose_ref","text",1],["lot_id","text",3],["expires_at","instant",3],["serial_ids","list",3]]},
   "b04_release_reservation": {"action":"ReleaseReservation","fields":[["expected_version","int",1],["reservation_id","uuid",1],["reason","text",1]]},
-  "request_stock_reversal": {"action":"ReverseStockMovement","fields":[["movement_id","uuid",0],["reason","text",0],["evidence_id","uuid",0],["valid_until","instant",0]]},
-  "b04_reverse_stock_movement": {"action":"ReverseStockMovement","fields":[["movement_id","uuid",1],["reason","text",1],["evidence_id","uuid",1],["review_id","uuid",1]]},
+  "request_stock_reversal": {"action":"ReverseStockMovement","fields":[["movement_id","uuid",0],["reason","text",0],["evidence_id","uuid",0],["counted_at","instant",0],["valid_until","instant",0]]},
+  "b04_reverse_stock_movement": {"action":"ReverseStockMovement","fields":[["movement_id","uuid",1],["reason","text",1],["evidence_id","uuid",1],["review_id","uuid",1],["counted_at","instant",0]]},
   "request_lot_expiry": {"action":"CorrectLotExpiry","fields":[["lot_id","uuid",0],["current_expiry_date","date",0],["expiry_date","date",0],["reason","text",0],["sheet_id","uuid",0],["valid_until","instant",0]]},
   "correct_lot_expiry": {"action":"CorrectLotExpiry","fields":[["lot_id","uuid",0],["current_expiry_date","date",0],["expiry_date","date",0],["reason","text",0],["sheet_id","uuid",0],["review_id","uuid",0]]},
   "open_stock_sheet": {"action":"OpenEvidenceIntent","fields":[["sheet_kind","choice",0],["sheet_no","key",0],["expires_at","instant",0]]},

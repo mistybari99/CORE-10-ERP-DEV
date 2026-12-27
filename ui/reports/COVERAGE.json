@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "a5b192c2681072c81c2ec20e44af54bffd3e17c38fd93347b005d1df309fd80a",
- "inputs": 319,
+ "source_sha256": "33b668967d3d536ed3fa5f4699336890f5a88203d9c8090e91203bf197ffb29a",
+ "inputs": 324,
  "app_places_sha256": "e7e4808a2903afa28d6cc6227eb4eb50e15e3a50cf1549df64281c00ecb25eb3",
  "viewports": [
   320,
@@ -22,8 +22,8 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 315,
-  "covered": 315,
-  "held": 82,
+  "covered": 314,
+  "held": 81,
   "gap_functions": 120
  },
  "ops": [
@@ -2727,6 +2727,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -2859,9 +2860,9 @@
    "op": "publish_unit",
    "route": "POST /api/v1/workspace/publish_unit",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "PublishUnit",
-   "held_reason": "UNIT_REGISTRY_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -2870,24 +2871,18 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.publish_unit",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.publish_unit",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
     "ui/tests/lib-ui-money.mjs",
-    "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py",
-    "tests/ui-workspace-route.test.mjs"
+    "ui/tests/ui_b03a_browser.py"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -8159,7 +8154,7 @@
     "tests/app-slice1-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_reverse_stock_movement",

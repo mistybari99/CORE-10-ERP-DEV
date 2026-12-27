@@ -78,6 +78,7 @@
  "ws.field.denominator": {"BN":"যত দিয়ে ভাগ","ENG_BNG":"Divide By","EN":"Divide by"},
  "ws.field.rounding": {"BN":"রাউন্ডিংয়ের নিয়ম","ENG_BNG":"Rounding Rule","EN":"Rounding rule"},
  "ws.op.publish_unit": {"BN":"একক যোগ করুন","ENG_BNG":"Add Unit","EN":"Add a unit"},
+ "ws.field.dimension": {"BN":"যা মাপে","ENG_BNG":"Dimension","EN":"Measures"},
  "ws.op.register_barcode": {"BN":"বারকোড যোগ করুন","ENG_BNG":"Add Barcode","EN":"Add a barcode"},
  "ws.field.code": {"BN":"কোড","ENG_BNG":"Code","EN":"Code"},
  "ws.field.scheme": {"BN":"বারকোডের ধরন","ENG_BNG":"Barcode Type","EN":"Barcode type"},

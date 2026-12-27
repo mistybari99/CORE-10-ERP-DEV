@@ -172,6 +172,8 @@ async function exercise(socketDir,database) {
     const short=whole.replace('LIMIT 201)','LIMIT 2)').replace('d.n<=200','d.n<=1').replace('count(*)>200','count(*)>1');assert.equal(whole.length-short.length,6);
     assert.equal((await bills()).more_orders,false);
     await admin.unsafe(short);try{const cut=await bills();assert.deepEqual([cut.orders.map(o=>o.po_id),cut.more_orders],[[po1],true]);}finally{await admin.unsafe(whole);}
+    const goodsOf=async()=>(await read('owner','stock_movements',{business_id:business},A.R)).rows.map(r=>[r.quantity,r.billed,r.can_reverse]).sort();
+    assert.deepEqual(await goodsOf(),[['10',false,true],['5',false,true]],'no bill took them yet');
     const open1=await bills('clerk',{po_id:po1});
     assert.deepEqual([open1.supplier_id,open1.approved_limit,open1.rows.map(r=>[r.item_label,r.unit,r.unit_price,r.ordered,r.billed]),
         open1.receipt_lines.map(r=>[r.po_line_id===open1.rows[0].po_line_id,r.business_label,r.site_label,r.received,r.unit,r.left,r.base_unit,/^\d{4}-\d\d-\d\d$/.test(r.received_on)])],
@@ -198,6 +200,13 @@ async function exercise(socketDir,database) {
     const after=await bills('clerk',{po_id:po1});
     assert.deepEqual([after.rows[0].billed,after.receipt_lines,(await bills()).orders.map(o=>o.po_id)],['10',[],[po2]]);
     assert.deepEqual(await bills('maker',{po_id:po1},A.R),after,'the Owner, at the root');
+
+    // goods a bill took go back through a return, never as a wrong entry: the list says so before anybody is asked, and the command holds to it
+    assert.deepEqual(await goodsOf(),[['10',true,false],['5',false,true]]);
+    const [m1]=await admin`SELECT mv.id,re.evidence_ref FROM inv.movement mv JOIN pur.receipt_evidence re ON re.tenant_id=mv.tenant_id AND re.occurrence_id=mv.occurrence_id WHERE re.po_id=${po1}`;
+    const vain={movement_id:m1.id,reason:'Synthetic: too late',evidence_id:m1.evidence_ref};await approve((await done('owner','request_stock_reversal',{...vain,valid_until:until()})).request_id);
+    const {review_id:vote}=(await read('owner','stock_movements',{business_id:business},A.R)).rows.find(r=>r.movement_id===m1.id).request;
+    await quiet(async()=>refused(send('owner','b04_reverse_stock_movement',{...vain,review_id:vote}),409,'INVOICED_RECEIPT_REVERSAL_HELD'));
 
     // what was damaged is not billed, and what was taken back is not offered: the order leaves the list
     assert.deepEqual((await bills('clerk',{po_id:po2})).receipt_lines.map(r=>[r.received,r.left]),[['5','5']]);

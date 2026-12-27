@@ -1,30 +1,30 @@
--- 253 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's bills paid in cash out of a drawer, on the console: PaySupplierInCash (252, Center K-212, not ruled yet: this goes into no train before the ruling).
+-- 258 (PROVISIONAL number; lane L4, C10-CONNECT). A supplier's bills paid in cash out of a drawer, on the console: PaySupplierInCash (C-328, 257; Center K-212).
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_supplier_cash (new): one shop: whom it owes, the bills of one supplier, the running drawers (never what one of them holds, K-168 (4)), the vouchers no payment has used, the approvals that wait, each with the
 --     reason why the command would refuse it now, and the last payments. At the root without a shop: the same lists of papers, approvals and payments for every shop. For the Owner, and for whoever has the command at
 --     that place; who may only register vouchers does not read it, because it tells what is owed.
 --   * api._ui_supplier_in_cash_refusal (new, private): what stands against an approved payment now: nobody is sent to finish something that can only be refused.
---   * api.ui_b04_effect_basis (249) knows PaySupplierInCash; api._ui_may_finish (249): the right at the shop and at the root.
+--   * api.ui_b04_effect_basis (255) knows PaySupplierInCash; api._ui_may_finish (249): the right at the shop and at the root.
 --   * api._ui_involved (249): the cashier, who registered the voucher, who entered a bill; and for the use of money left over from such a payment, the cashier whose drawer paid.
---   * api.ui_supplier_report (189), api.ui_supplier_payment_desk (189), api._ui_names (249): a payment out of a drawer has no reference of a bank; they say in_cash.
--- K-3: the six replaced bodies are checked by hash first. Renumbering: the file name, the '253' in the messages and 252 in the comments. Tests: tests/app-supplier-cash.test.mjs.
+--   * api.ui_supplier_report (189), api.ui_supplier_payment_desk (189), api._ui_names (256): a payment out of a drawer has no reference of a bank; they say in_cash.
+-- K-3: the six replaced bodies are checked by hash first. Renumbering: the file name, the '258' in the messages and 257 in the comments. Tests: tests/app-supplier-cash.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM 'e55566557c537d5320af510db7df1ce791aac883be23d0849e9d1bb05040e126' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_may_finish (249)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api._ui_may_finish (249)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_involved(uuid,text,jsonb)')) IS DISTINCT FROM '30f4aece46b20f061c575b1c7bd59bd2b8f1964fcf76ba3a31ab094fe41b9c04' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_involved (249)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '103e47a5f7c97c420c1167c11fd9b6840e4d920c011b909da3261483c98e0f39' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api._ui_names (249)' USING ERRCODE='55000'; END IF;
-    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)')) IS DISTINCT FROM '42cb05ccacc82972f3e37b13aa7037c35cd88b2d612311550d6143f524d5dd99' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_b04_effect_basis (249)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api._ui_involved (249)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM 'a4843b169518758a58c2ac1ca74db9ee06a5648beee1b51bf6a9cec7b42d12be' THEN
+        RAISE EXCEPTION '258 base differs from the reviewed body of api._ui_names (256)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)')) IS DISTINCT FROM 'd28b421256fbb4656adf1d2782d5433b3807641845354aa9e7377e7e57c579f9' THEN
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_b04_effect_basis (255)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM 'e112b250a77822c8116f3c2055b80e53270e9b0bde3ef436d554318b8ced3e9d' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_supplier_report (189)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_supplier_report (189)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM 'fe495947d5486ce1eb60dd284b3e3b25c6b1a0e0135744e309c3db64650654b3' THEN
-        RAISE EXCEPTION '253 base differs from the reviewed body of api.ui_supplier_payment_desk (189)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_supplier_payment_desk (189)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 DO $needs$ BEGIN
-    IF to_regprocedure('api._supplier_in_cash_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '253 requires 252' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._supplier_in_cash_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '258 requires 257' USING ERRCODE='55000'; END IF;
 END $needs$;
 
 CREATE FUNCTION api._ui_supplier_in_cash_refusal(p_tenant uuid, p_request uuid, p_document jsonb) RETURNS text
@@ -108,7 +108,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
         SELECT v.origin_actor_id FROM ops.artifact_provenance v
          WHERE v.tenant_id = p_tenant AND v.artifact_id IN ((p_document->>'evidence_id')::uuid, (p_document->>'bank_evidence_id')::uuid) AND p_action IN ('RecordOperatingExpense','RecordManualBankTender','ReverseOperatingExpense','PaySupplierInCash')
         UNION ALL SELECT (p_document->>'custodian_id')::uuid WHERE p_action IN ('RecordOperatingExpense','PaySupplierInCash')
-        -- what a cash payment to a supplier left over: the cashier whose drawer paid it (252)
+        -- what a cash payment to a supplier left over: the cashier whose drawer paid it (257)
         UNION ALL SELECT s.custodian_id FROM pay.tender t JOIN pay.cash_shift s ON s.tenant_id = p_tenant AND s.id = t.cash_shift_id
          WHERE p_action = 'AllocateOpenItem' AND t.tenant_id = p_tenant AND t.id = (p_document->>'tender_id')::uuid AND t.direction = 'OUTFLOW'
         -- taken back: who recorded the expense, who registered its voucher, whose drawer paid and whose gets the money
@@ -155,6 +155,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     UNION ALL SELECT i.id, 'LOCATION', s.name || ' / ' || t.location_code, NULL FROM ids i JOIN org.location t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
     UNION ALL SELECT i.id, 'PARTY', t.name, NULL FROM ids i JOIN mdm.party t ON t.tenant_id = p_tenant AND t.id = i.id
     UNION ALL SELECT i.id, 'ITEM', t.name, NULL FROM ids i JOIN mdm.item t ON t.tenant_id = p_tenant AND t.id = i.id
+    -- goods that moved: which, how much, where and when; a delivery also by its order
+    UNION ALL SELECT i.id, 'MOVEMENT', y.name, jsonb_build_object('quantity', trim_scale(m.qty)::text, 'unit', u.unit_code, 'direction', CASE WHEN m.to_account_id IS NOT NULL THEN 'IN' ELSE 'OUT' END, 'occurred_at', m.occurred_at,
+                'site_label', s.name, 'location_code', l.location_code, 'lot_code', g.lot_code, 'order_code', w.order_code, 'supplier_label', p.name)
+                FROM ids i JOIN inv.movement m ON m.tenant_id = p_tenant AND m.id = i.id JOIN inv.stock_account k ON k.tenant_id = p_tenant AND k.id = coalesce(m.to_account_id, m.from_account_id)
+                JOIN mdm.item y ON y.tenant_id = p_tenant AND y.id = k.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = m.uom_id
+                JOIN org.location l ON l.tenant_id = p_tenant AND l.id = k.location_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id LEFT JOIN inv.stock_lot g ON g.tenant_id = p_tenant AND g.id = k.lot_id
+                LEFT JOIN pur.receipt_evidence e ON e.tenant_id = p_tenant AND e.occurrence_id = m.occurrence_id LEFT JOIN pur.purchase_order w ON w.tenant_id = p_tenant AND w.id = e.po_id
+                LEFT JOIN mdm.party p ON p.tenant_id = p_tenant AND p.id = w.supplier_id
     -- a lot by its goods and what is printed on it
     UNION ALL SELECT i.id, 'LOT', m.name, jsonb_build_object('lot_code', t.lot_code, 'expiry_date', api._lot_expiry(p_tenant, t.id)) FROM ids i JOIN inv.stock_lot t ON t.tenant_id = p_tenant AND t.id = i.id
                 JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id
@@ -341,7 +349,7 @@ BEGIN
             plan := api._record_yield_plan(p_tenant, api._record_yield_request(q), clock_timestamp());
             PERFORM api._ui_yield_sheet_once(p_tenant, (plan->>'site_id')::uuid, (plan->>'evidence_id')::uuid, plan->>'sheet_no');
             -- nobody is asked to agree to what needs no second person
-            IF (plan->>'recipe_followed')::boolean THEN RAISE EXCEPTION 'yield_needs_no_approval' USING ERRCODE='23514'; END IF;
+            IF NOT (plan->>'needs_approval')::boolean THEN RAISE EXCEPTION 'yield_needs_no_approval' USING ERRCODE='23514'; END IF;
         ELSE plan := api._reverse_yield_plan(p_tenant, api._reverse_yield_request(q)); END IF;
         -- nobody types the amount: it is what the materials are worth in the books. A worth may have eight places and an approval carries six, and it is the highest value covered, so it goes up
         d := plan->>'effect_digest'; amt := trim_scale(ceil((plan->>'value')::numeric * 1000000) * 0.000001)::text; cur := plan->>'currency';

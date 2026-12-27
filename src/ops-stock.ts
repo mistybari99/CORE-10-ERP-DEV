@@ -40,8 +40,9 @@ export const STOCK_OPS = {
   b04_reserve_stock:H('ReserveStock','STOCK_SOURCE_NOT_ADMITTED'),
   b04_release_reservation:H('ReleaseReservation','STOCK_SOURCE_NOT_ADMITTED'),
   // E4 (123): a movement of an opening or a goods receipt goes back whole, once, after the review of exactly this request.
-  request_stock_reversal:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',valid_until:'instant'}),requiresReads:['stock_movements']},
-  b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',review_id:'uuid'}),requiresReads:['stock_movements']},
+  // counted_at (K-215 (7)): of a delivery that a settled count saw, the moment of that count, as the list of movements gives it.
+  request_stock_reversal:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',counted_at:'instant?',valid_until:'instant'}),requiresReads:['stock_movements']},
+  b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',counted_at:'instant?',review_id:'uuid'}),requiresReads:['stock_movements']},
   // E5, E6 (158 to 160): the paper of an issue, a waste or a count is opened, then registered with the same two facts, at the site it belongs to.
   stock_places:R({location_id:'uuid?',after_account_id:'uuid?'}),
   // C-319 (194): goods kept by lot, and a wrong expiry date put right with a paper of kind LOT_DATE and another person's approval of exactly this.
