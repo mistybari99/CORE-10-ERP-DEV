@@ -89,7 +89,7 @@ export const APP_PLACEMENTS = Object.freeze([
     register_delivery_note: 'ap.read.register_delivery_note ap.desk.noteNo ap.desk.ordered',
     request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
-    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
+    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.desk.countedAt ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B19', {
     supplier_invoices: 'ap.read.supplier_invoices ap.desk.noBillWaits ap.desk.billAnswered',
     b04_resolve_invoice_match: 'ap.read.b04_resolve_invoice_match ap.read.supplier_invoices ap.desk.billOther ap.desk.billDrop ap.desk.billAlike ws.field.reason'}),
@@ -166,6 +166,8 @@ export const APP_PLACEMENTS = Object.freeze([
     item_settings: 'ap.read.item_settings ap.goods.lead ap.goods.unsaid ap.goods.next',
     set_item_settings: 'ap.read.set_item_settings ap.goods.what ap.goods.does ap.goods.buy ap.goods.sell ap.goods.make ap.goods.used ap.goods.pack ap.goods.rent ap.goods.maintain ap.goods.kept ap.goods.cost ap.goods.unit ap.goods.buyUnit ap.goods.sellUnit ws.field.effective_from ap.desk.save ap.goods.again ap.goods.set ap.opt.today',
     set_item_aside: 'ap.read.set_item_aside ap.goods.stop ap.goods.stopWhy ap.goods.stopNow ws.field.effective_from ap.goods.set ap.opt.today'}),
+  ...at('task', 'app-buying.js', 'app-new-unit', 'B08', {
+    publish_unit: 'ws.op.publish_unit ap.newUnit.lead ap.newUnit.which ap.newUnit.kind ap.newUnit.parts ap.newUnit.forGood ap.newUnit.add ap.newUnit.saved ap.newUnit.none'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {
     stock_transfers: 'ap.read.stock_transfers ap.move.lead ap.move.none ap.move.onWay',
     b04_dispatch_stock: 'ap.read.b04_dispatch_stock ap.move.from ap.move.to ap.move.sentAt ap.desk.sheetNo ws.field.item_id ws.field.qty ap.move.saveSend'}),
@@ -275,6 +277,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   withdraw_purchase_slip: Object.freeze({slip_id: 'ap.desk.slipNo'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   set_account_name: Object.freeze({account_id: 'ap.desk.account', names: 'ap.name.BN ap.name.EN ap.name.ENG_BNG', expected_revision: 'ap.name.give'}),
+  publish_unit: Object.freeze({unit_code: 'ap.newUnit.which', dimension: 'ap.newUnit.kind', precision: 'ap.newUnit.parts'}),
   set_item_settings: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.set', expected_revision: 'ap.opt.today', roles: 'ap.goods.does', can_buy: 'ap.goods.buy', can_sell: 'ap.goods.sell', can_stock: 'ap.goods.what',
     can_manufacture: 'ap.goods.make', can_rent: 'ap.goods.rent', can_maintain: 'ap.goods.maintain', accounting_class: 'ap.goods.what', tracking_mode: 'ap.goods.kept', expiry_required: 'ap.goods.kept', stock_cost_per_site: 'ap.goods.cost',
     stock_uom_id: 'ap.goods.unit', purchase_uom_id: 'ap.goods.buyUnit', sales_uom_id: 'ap.goods.sellUnit'}),
@@ -299,7 +302,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   register_delivery_note: Object.freeze({intent_id: 'ap.desk.noteNo', po_id: 'ap.desk.ordered', note_no: 'ap.desk.noteNo', captured_at: 'ap.desk.noteNo'}),
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
-  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
+  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements', counted_at: 'ap.desk.countedAt'}),
   commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.itemFlow.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
     delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
   ...Object.fromEntries(['request_sale_return_approval', 'cancel_order'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason',

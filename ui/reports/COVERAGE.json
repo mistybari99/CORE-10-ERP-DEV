@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "33b668967d3d536ed3fa5f4699336890f5a88203d9c8090e91203bf197ffb29a",
  "inputs": 324,
- "app_places_sha256": "e7e4808a2903afa28d6cc6227eb4eb50e15e3a50cf1549df64281c00ecb25eb3",
+ "app_places_sha256": "bdc16ad5c597a8808d644823de7c83ae2a1ce5eb5c979a2d55bb3a26ac9353cd",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 315,
-  "covered": 314,
+  "covered": 315,
   "held": 81,
   "gap_functions": 120
  },
@@ -8138,6 +8138,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.desk.countedAt",
+     "all_profiles": true
+    },
+    {
      "message": "ap.report.stock_movements",
      "all_profiles": true
     },
@@ -8154,7 +8158,7 @@
     "tests/app-slice1-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_reverse_stock_movement",
