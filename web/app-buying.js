@@ -561,17 +561,23 @@ export const decimalLess=(from,part)=>whole(from)<whole(part) ? null : plainNumb
 export const validMoney=value=>/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value ?? '') && /[1-9]/.test(value);
 // A safe is a place of a shop too, but no goods go into it.
 const forGoods=body=>{ if (Array.isArray(body.places)) body.places=body.places.filter(x=>x.location_kind!=='SAFE'); return body; };
-// Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
-// left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
+// Which received goods a bill line is for, oldest first, in the unit of the order. The server says what is left in that unit where it comes out exactly.
+// Elsewhere it is known in the base unit only, and the line with the most left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
 export function billAllocations(row,receipts,qty) {
-  const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id}));
+  const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id,told:whole(x.left_in_order_unit)}));
   const full=lines.reduce((a,b)=>b.left*a.got>a.left*b.got ? b : a,lines[0]);
   let need=whole(qty);
   return lines.flatMap(x=>{
-    const free=x.same ? x.left : x.left*full.got/full.left, take=free<need ? free : need;
+    const free=x.told ?? (x.same ? x.left : x.left*full.got/full.left), take=free<need ? free : need;
     need-=take;
     return take>0n ? [{receipt_line_id:x.id,quantity:plainNumber(take),uom_id:row.uom_id}] : [];
   });
+}
+// What came and is not billed yet, in the unit the bill is asked in. The unit of the stock stands beside it when it is another one.
+export function leftToBill(row,got,say) {
+  const base=say(decimalSum(got.map(x=>x.left)),got[0].base_unit);
+  if (got[0].base_uom_id===row.uom_id) return base;
+  return got.every(x=>x.left_in_order_unit) ? say(decimalSum(got.map(x=>x.left_in_order_unit)),row.unit)+' ('+base+')' : null;
 }
 // An approval is asked for an amount with at most six decimals, never below the total.
 export function approvalLimit(total,places=6) {
@@ -1363,7 +1369,10 @@ export function deskPage(ctx) {
       const known=ready ? PACKS[a.code]?.[b.code] : undefined, mine=ready ? goods.filter(g=>g.base_uom_id===big || g.base_uom_id===small) : [];
       const choose=(id,word)=>field(id,t(word),select(id,units.map(u=>[u.id,unitName(u.code)]),draft[id],x=>{
         state.draft={big,small,[id]:x}; state.error=null;
-        const [c,d]=[state.draft.big,state.draft.small].map(u=>units.find(v=>v.id===u)), fixed=c && d && PACKS[c.code]?.[d.code];
+        let [c,d]=[state.draft.big,state.draft.small].map(u=>units.find(v=>v.id===u));
+        // Twelve dozen in a piece is nobody's meaning: a pair that is the same everywhere is put the right way round.
+        if (c && d && PACKS[d.code]?.[c.code]) { [c,d]=[d,c]; Object.assign(state.draft,{big:c.id,small:d.id}); }
+        const fixed=c && d && PACKS[c.code]?.[d.code];
         // A kilogram is the same for every item. How many go into a box or a packet is not, so there the item is asked for.
         if (c && d && c!==d && c.dimension===d.dimension && (fixed || c.dimension!=='COUNT')) state.draft.who='*';
         if (fixed) state.draft.count=fixed;
@@ -1866,11 +1875,13 @@ export function deskPage(ctx) {
         field('billDate',t('ap.desk.billDate'),el('input',{id:'billDate',type:'date',required:true,value:draft.date ?? '',oninput:e=>{ draft.date=e.target.value; }})),
         el('p',{className:'ap-lead',text:t('ap.desk.billPaper')}),
         lines.map(({row,got},i)=>{
-          const x=entry(row.po_line_id), id='bill-'+i+'-';
+          const x=entry(row.po_line_id), id='bill-'+i+'-', per=t('ap.desk.per',{unit:unitName(row.unit)});
+          const amount=(n,unit)=>digits(n)+' '+unitName(unit), left=leftToBill(row,got,amount);
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(row.item_label)}),
-            el('small',{className:'ap-card-note',text:[t('ap.desk.notBilled')+' '+digits(decimalSum(got.map(z=>z.left)))+' '+unitName(got[0].base_unit),t('ap.desk.orderPrice')+' '+money(row.unit_price,order.currency)].join(' · ')}),
+            el('small',{className:'ap-card-note',text:[t('ap.desk.notBilled')+' '+(left ?? amount(decimalSum(got.map(z=>z.left)),got[0].base_unit)),t('ap.desk.orderPrice')+' '+money(row.unit_price,order.currency)+' '+per].join(' · ')}),
+            left ? null : el('p',{className:'ap-note',text:t('ap.desk.billUnit',{unit:unitName(row.unit)})}),
             field(id+'qty',t('ws.field.qty')+' · '+unitName(row.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); })),
-            field(id+'price',t('ap.desk.price')+' · '+taka(order.currency),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
+            field(id+'price',t('ap.desk.priceOne')+' '+per+' · '+taka(order.currency),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
         }),sum,el('small',{text:t('ap.desk.billTax')}),
         submit('ap.desk.reviewReceipt',()=>{
           const number=draft.number?.trim(), used=priced();

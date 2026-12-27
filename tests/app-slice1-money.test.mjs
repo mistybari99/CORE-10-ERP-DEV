@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {billAllocations,decimalLess,decimalSum,refusalText,validMoney} from '../web/app-buying.js';
+import {billAllocations,decimalLess,decimalSum,leftToBill,refusalText,validMoney} from '../web/app-buying.js';
 import {deskOps,stepOps} from '../web/app-actions.js';
 import {CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
 import {MENU,screenOps,taskOps,validReport} from '../web/app-main.js';
@@ -20,6 +20,16 @@ test('A bill line takes the received goods oldest first, in the unit of the orde
   const sack={po_line_id:'l',uom_id:'sack'};
   assert.deepEqual(plain(sack,[got('a','4','200'),got('b','2','100')],'5'),[['a','4','sack'],['b','1','sack']]);
   assert.deepEqual(plain(sack,[got('a','4','50'),got('b','2','100')],'2'),[['a','1','sack'],['b','1','sack']],'three sacks of the first receipt were billed before');
+});
+test('What is left to bill is said in the unit the bill is asked in, with the unit of the stock beside it',()=>{
+  const line={uom_id:'dozen',unit:'dozen'}, say=(n,unit)=>n+' '+unit, got=(left,left_in_order_unit,more)=>({po_line_id:'l',receipt_line_id:'a',received:left,left,left_in_order_unit,base_uom_id:'pc',base_unit:'pc',...more});
+  assert.equal(leftToBill(line,[got('60','5')],say),'5 dozen (60 pc)');
+  assert.equal(leftToBill(line,[got('60','5'),got('6','0.5')],say),'5.5 dozen (66 pc)');
+  assert.equal(leftToBill({uom_id:'pc',unit:'pc'},[got('60','60')],say),'60 pc');
+  assert.equal(leftToBill(line,[got('60','5'),got('55',null)],say),null,'55 pieces are no number of dozens: it is not guessed');
+  // Goods that came counted in pieces, on an order in dozens: the bill takes the dozens the server says are left, not one dozen for each piece.
+  const row={po_line_id:'l',uom_id:'dozen'};
+  assert.deepEqual(billAllocations(row,[got('24','2'),got('36','3',{receipt_line_id:'b'})],'4').map(x=>[x.receipt_line_id,x.quantity,x.uom_id]),[['a','2','dozen'],['b','2','dozen']]);
 });
 test('Money is added and taken away exactly',()=>{
   assert.equal(decimalSum(['0.1','0.2','600']),'600.3');
@@ -83,8 +93,8 @@ SCRIPT=r'''async(before)=>{
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     supplier_invoices:(input,scope)=>scope!==ES?no(403,'forbidden'):input.po_id?{entity_id:E,po_id:PO,order_code:'PO-000001',state:'RECEIVED',supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',approved_limit:'601',
-        rows:[{po_line_id:LINE,line_no:1,item_label:'T20 flour',uom_id:KG,unit:'kg',unit_price:'60',ordered:'10',billed:'0'}],
-        receipt_lines:world.posted?[]:[{receipt_id:REC,receipt_line_id:GOT,po_line_id:LINE,received_at:at,received_on:'2026-12-24',business_label:'Bakery',site_label:'North WH-1',received:'10',unit:'kg',left:'10',base_uom_id:KG,base_unit:'kg'}]}
+        rows:[{po_line_id:LINE,line_no:1,item_label:'T20 flour',uom_id:world.pack?PO:KG,unit:world.pack?'dozen':'kg',unit_price:'60',ordered:'10',billed:'0'}],
+        receipt_lines:world.posted?[]:[{receipt_id:REC,receipt_line_id:GOT,po_line_id:LINE,received_at:at,received_on:'2026-12-24',business_label:'Bakery',site_label:'North WH-1',received:'10',unit:'kg',left:'10',base_uom_id:KG,base_unit:'kg',...world.pack}]}
       // The first page is full of older bills. The new one is on the next page.
       :input.after_match_id?{entity_id:E,rows:world.held&&world.late?[world.held]:[],next_after:null,orders:[],answered:[]}
       :{entity_id:E,rows:world.held&&!world.late?[world.held]:[],next_after:world.late?ALIKE:null,more_orders:world.many,answered:world.answered,orders:world.posted?[]:[{po_id:PO,order_code:'PO-000001',supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',ordered_at:at}]},
@@ -200,7 +210,17 @@ with sync_playwright() as p:
     tap('ap.again')
     expect(app).to_contain_text(w('ap.list.bound'))
     page.get_by_role('button',name='PO-').click()
-    expect(app).to_contain_text(w('ap.desk.notBilled')+' ১০')
+    expect(app).to_contain_text(w('ap.desk.notBilled')+' ১০ কেজি · ')
+    # Ordered in dozens, kept in pieces: what is left and the price are said in dozens, as the bill is asked. Pieces that make no dozen: said, never guessed.
+    per=w('ap.desk.per').replace('{unit}','ডজন')
+    for left,exact,text in (('60','5','৫ ডজন (৬০ পিস)'),('55',None,'৫৫ পিস')):
+        page.evaluate("pack=>{ world.pack=pack; }",dict(received='5',unit='dozen',left=left,base_unit='pc',left_in_order_unit=exact))
+        tap('ap.back'); page.get_by_role('button',name='PO-').click()
+        expect(app).to_contain_text(w('ap.desk.notBilled')+' '+text+' · '+w('ap.desk.orderPrice')+' ৳৬০ '+per)
+        expect(page.locator('label[for=bill-0-qty]')).to_contain_text('ডজন'); expect(page.locator('label[for=bill-0-price]')).to_contain_text(per)
+        expect(app.get_by_text(w('ap.desk.billUnit').replace('{unit}','ডজন'),exact=True)).to_have_count(0 if exact else 1)
+        look('bill-dozen' if exact else 'bill-odd')
+    page.evaluate('delete world.pack'); tap('ap.back'); page.get_by_role('button',name='PO-').click()
     expect(page.locator('#bill-0-qty')).to_have_value('')
     expect(page.locator('#bill-0-price')).to_have_value('')
     # Another price: the bill is kept, and the page finds it among the waiting ones, on whichever page of the list.
