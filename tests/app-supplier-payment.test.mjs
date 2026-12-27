@@ -208,6 +208,13 @@ async function exercise(socketDir,database) {
     const {review_id:vote}=(await read('owner','stock_movements',{business_id:business},A.R)).rows.find(r=>r.movement_id===m1.id).request;
     await quiet(async()=>refused(send('owner','b04_reverse_stock_movement',{...vain,review_id:vote}),409,'INVOICED_RECEIPT_REVERSAL_HELD'));
 
+    // counted since: a delivery without a bill can still go back by the name of the count (255), one with a bill cannot, and no page is told that it could
+    for(const action of ['RecordCount','RegisterStockSheetEvidence'])await grantAt('shop',action,one.scope);
+    const [{shelf}]=await admin`SELECT k.id shelf FROM inv.stock_account k WHERE k.tenant_id=${A.T} AND k.location_id=${one.place} AND k.item_id=${flour} AND k.status='AVAILABLE'`,sheet={sheet_kind:'COUNT',sheet_no:'CT-1'};
+    const drawn=await done('shop','open_stock_sheet',{...sheet,expires_at:until()},one.scope),sheet_id=(await done('shop','register_stock_sheet',{...sheet,intent_id:drawn.intent_id,captured_at:now(-10)},one.scope)).artifact_id;
+    await done('shop','b04_record_count',{location_id:one.place,snapshot_at:now(),observations:[{account_id:shelf,observed_qty:'15',uom_id:kg}],sheet_id},one.scope);
+    assert.deepEqual((await read('owner','stock_movements',{business_id:business},A.R)).rows.map(r=>[r.quantity,r.billed,r.can_reverse,r.counted_at!==null]).sort(),[['10',true,false,false],['5',false,false,true]]);
+
     // what was damaged is not billed, and what was taken back is not offered: the order leaves the list
     assert.deepEqual((await bills('clerk',{po_id:po2})).receipt_lines.map(r=>[r.received,r.left]),[['5','5']]);
     const po0=await delivered(3,20);

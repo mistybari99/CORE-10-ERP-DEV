@@ -132,8 +132,17 @@ def journey(browser,info,server):
     def ask(amount):
         owes('৭০').click(); bill('Synthetic water').locator('input').fill(amount); tap('ap.desk.reviewReceipt')
         answer('register_supplier_voucher','ap.cost.saveVoucher'); answer('request_supplier_cash_approval','ap.desk.ask'); says(w('ap.desk.waitingWhy')); tell('approve rev1','approved')
+    # A voucher that nobody has asked about, for a bill that is paid by then (263): it stands apart with its reason, and it cannot be asked about.
+    def write(amount):
+        owes('৭০').click(); bill('Synthetic water').locator('input').fill(amount); tap('ap.desk.reviewReceipt')
+        answer('register_supplier_voucher','ap.cost.saveVoucher'); says(w('ap.hand.askWhy'))
+    write('65'); tap('ap.back'); says(w('ap.cost.vouchers')); expect(app).not_to_contain_text(w('ap.hand.stuck'))
     ask('60'); tap('ap.back'); ask('20'); tap('ap.desk.checkApproval'); answer('pay_supplier_in_cash','ap.desk.payNow'); says(w('ap.desk.paid'))
     tap('ap.read.supplier_cash'); page.locator('#site').select_option(label='Synthetic shop')
+    expect(app).not_to_contain_text(w('ap.cost.vouchers')); says(w('ap.hand.stuck')); expect(card('৬৫')).to_contain_text(w('ap.no.payAbove'))
+    shot('stuck-list'); card('৬৫').click()
+    says(w('ap.no.payAbove')); says(w('ap.hand.stuckNew')); expect(app).not_to_contain_text(w('ap.hand.askWhy')); expect(page.locator('.ap-buy-send')).to_have_count(0)
+    shot('stuck'); tap('ap.back')
     says(w('ap.no.payAbove')); card('৬০').click()
     says(w('ap.no.payAbove')); expect(page.get_by_role('button',name=w('ap.desk.payNow'),exact=True)).to_have_count(0); expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_have_count(0)
     shot('dead')
