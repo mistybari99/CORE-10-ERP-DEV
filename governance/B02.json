@@ -4107,7 +4107,8 @@
         "266": "B05-SHOP-DAY-SUPPLIER-BACK",
         "267": "B04-DEMO-PAYMENT-BACK-RIGHT",
         "268": "B04-ENG-SUPPLIER-RETURN",
-        "269": "B04-ENG-SUPPLIER-CREDIT"
+        "269": "B04-ENG-SUPPLIER-CREDIT",
+        "270": "B04-ENG-SUPPLIER-CREDIT-BACK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4567,6 +4568,11 @@
             "from": "B04-ENG-SUPPLIER-RETURN",
             "to": "B04-ENG-SUPPLIER-CREDIT",
             "reason": "269 (Center K-221 (8)): one more action, RecognizeSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 268."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-CREDIT",
+            "to": "B04-ENG-SUPPLIER-CREDIT-BACK",
+            "reason": "270 (Center K-223): one more action, ReverseSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 269."
           }
         ],
         "api.record_receipt_evidence": [
@@ -5507,11 +5513,18 @@
           "to": "UI-SUPPLIER-PAYMENT-BACK",
           "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
-        "pur.guard_w2_invoiced_receipt": {
-          "from": "B04-ENG-SUPPLIER-RETURN",
-          "to": "B04-ENG-SUPPLIER-CREDIT",
-          "reason": "269 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 268."
-        }
+        "pur.guard_w2_invoiced_receipt": [
+          {
+            "from": "B04-ENG-SUPPLIER-RETURN",
+            "to": "B04-ENG-SUPPLIER-CREDIT",
+            "reason": "269 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 268."
+          },
+          {
+            "from": "B04-ENG-SUPPLIER-CREDIT",
+            "to": "B04-ENG-SUPPLIER-CREDIT-BACK",
+            "reason": "270 (Center K-223): only a credit note that stands holds the return behind it; one that was taken back does not. Everything else is the body of 269."
+          }
+        ]
       },
       "may_replace": {
         "D": [
@@ -6317,6 +6330,13 @@
           "api.reverse_stock_movement",
           "api.ui_b04_effect_basis",
           "pay.check_w3_allocation_tender",
+          "pur.guard_w2_invoiced_receipt"
+        ],
+        "B04-ENG-SUPPLIER-CREDIT-BACK": [
+          "api._supplier_credit_plan",
+          "api.recognize_supplier_credit_note",
+          "api.ui_b04_effect_basis",
+          "pur.check_supplier_credit_allocation",
           "pur.guard_w2_invoiced_receipt"
         ]
       },
