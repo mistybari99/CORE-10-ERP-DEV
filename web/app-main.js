@@ -1833,7 +1833,7 @@ export function mountApp(root, options = {}) {
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' ? t('ap.desk.source.'+moveSource(row)) : '',
-      supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
+      supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t(row.kind==='REVERSAL' && row.credit_number ? 'ap.desk.kind.CREDIT_BACK' : 'ap.desk.kind.'+row.kind) : '',
       row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
       row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
       row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : nameOf(row.description),

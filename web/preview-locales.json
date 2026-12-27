@@ -283,6 +283,8 @@
  "ws.op.register_supplier_credit_paper": {"BN":"সরবরাহকারীর ক্রেডিট নোট রাখা","ENG_BNG":"Supplier-এর credit note রাখা","EN":"Keep a supplier's credit note"},
  "ws.op.request_supplier_credit_approval": {"BN":"ক্রেডিট নোটের অনুমোদন চাওয়া","ENG_BNG":"Credit note-এর approval চাওয়া","EN":"Ask for approval of a credit note"},
  "ws.op.recognize_supplier_credit_note": {"BN":"হিসাবে তুলুন","ENG_BNG":"হিসাবে তুলুন","EN":"Enter it in the books"},
+ "ws.op.request_supplier_credit_back_approval": {"BN":"ক্রেডিট নোট বাতিলের অনুমোদন চাওয়া","ENG_BNG":"Credit note বাতিলের approval চাওয়া","EN":"Ask for approval to take a credit note back"},
+ "ws.op.reverse_supplier_credit_note": {"BN":"বাতিল করুন","ENG_BNG":"বাতিল করুন","EN":"Take it back"},
  "ws.op.b04_record_purchase_request": {"BN":"কিছু কেনার অনুরোধ","ENG_BNG":"Purchase Request করা","EN":"Ask to buy something"},
  "ws.op.b04_register_non_invoice_supplier_credit_basis": {"BN":"বিল ছাড়া সরবরাহকারীর ক্রেডিট রেকর্ড","ENG_BNG":"Invoice ছাড়া Supplier Credit Record","EN":"Record a supplier credit without a bill"},
  "ws.op.set_sales_settings": {"BN":"বিক্রির নিয়ম","ENG_BNG":"Sales settings","EN":"Sales choices"},

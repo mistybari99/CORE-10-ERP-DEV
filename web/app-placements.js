@@ -120,6 +120,10 @@ export const APP_PLACEMENTS = Object.freeze([
     register_supplier_credit_paper: 'ap.read.register_supplier_credit_paper ap.desk.supplier ap.credit.number ap.credit.sum ap.credit.date',
     request_supplier_credit_approval: 'ap.read.request_supplier_credit_approval ap.credit.goodsBack ap.desk.bill ap.credit.onPaper ap.credit.sum ap.credit.number ap.credit.date ap.credit.paper ap.credit.alike ws.field.valid_until ap.desk.ask',
     recognize_supplier_credit_note: 'ap.read.recognize_supplier_credit_note ap.credit.goodsBack ap.desk.bill ap.credit.onPaper ap.credit.sum ap.credit.number ap.credit.date ap.credit.paper ap.credit.alike'}),
+  ...at('task', 'app-buying.js', 'app-credit-note-back', 'B21', {
+    supplier_credits_back: 'ap.read.supplier_credits_back ap.creditback.lead ap.creditback.which ap.creditback.past',
+    request_supplier_credit_back_approval: 'ap.read.request_supplier_credit_back_approval ap.read.supplier_credits ws.field.reason ws.field.valid_until ap.desk.ask',
+    reverse_supplier_credit_note: 'ap.read.reverse_supplier_credit_note ap.read.supplier_credits ws.field.reason'}),
   ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
     direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
     open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
@@ -367,6 +371,7 @@ export const APP_FIELD_WORDS = Object.freeze({
     custodian_id: 'ap.cost.backTo', evidence_id: 'ap.desk.papers', reason: 'ws.field.reason'})])),
   ...Object.fromEntries(['request_supplier_return_approval', 'b04_return_supplier_goods'].map(op => [op, Object.freeze({receipt_id: 'ap.sentback.delivery', lines: 'ap.sentback.howMuch ap.desk.conditionTitle ap.make.lot',
     reason: 'ws.field.reason', sheet_id: 'ap.desk.sheetNo'})])),
+  ...Object.fromEntries(['request_supplier_credit_back_approval', 'reverse_supplier_credit_note'].map(op => [op, Object.freeze({supplier_credit_note_id: 'ap.read.supplier_credits'})])),
   ...Object.fromEntries(['open_supplier_credit_paper', 'register_supplier_credit_paper'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', supplier_credit_number: 'ap.credit.number', amount: 'ap.credit.sum', currency: 'ap.credit.sum',
     actual_at: 'ap.credit.date', expires_at: 'ap.credit.number', intent_id: 'ap.credit.number', captured_at: 'ap.credit.number'})])),
   ...Object.fromEntries(['request_supplier_credit_approval', 'recognize_supplier_credit_note'].map(op => [op, Object.freeze({supplier_return_id: 'ap.credit.goodsBack', original_supplier_document_id: 'ap.desk.bill', supplier_credit_number: 'ap.credit.number',
@@ -409,6 +414,7 @@ export const APP_SCREENS = Object.freeze({
   supplier_cash: group('B04', 'supplier_cash', 'PaySupplierInCash', {open_supplier_voucher: ['supplier_cash'], register_supplier_voucher: ['supplier_cash'], request_supplier_cash_approval: ['supplier_cash'], pay_supplier_in_cash: ['supplier_cash']}),
   payments_back: group('B04', 'payments_back', 'ReverseSupplierPayment', {request_payment_back_approval: ['payments_back'], reverse_supplier_payment: ['payments_back']}),
   supplier_returns: group('B04', 'supplier_returns', 'ReturnSupplierGoods', {request_supplier_return_approval: ['supplier_returns']}),
+  supplier_credits_back: group('B04', 'supplier_credits_back', 'ReverseSupplierCreditNote', {request_supplier_credit_back_approval: ['supplier_credits_back'], reverse_supplier_credit_note: ['supplier_credits_back']}),
   supplier_credits: group('B04', 'supplier_credits', 'RecognizeSupplierCreditNote', {open_supplier_credit_paper: ['supplier_credits'], register_supplier_credit_paper: ['supplier_credits'], request_supplier_credit_approval: ['supplier_credits'],
     recognize_supplier_credit_note: ['supplier_credits']}),
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
