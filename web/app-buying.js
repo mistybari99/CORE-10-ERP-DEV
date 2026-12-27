@@ -1290,9 +1290,8 @@ export function deskPage(ctx) {
       const [kind,parts]=own ? [draft.kind,draft.parts] : UNITS[draft.unit] ?? [];
       const list=units.length ? [el('h3',{className:'ap-h',text:t('ap.newUnit.have')}),el('ul',{className:'ap-rows'},units.map(u=>el('li',{className:'ap-report-row'},el('strong',{text:unitName(u.code)}),
         el('small',{className:'ap-card-note',text:unit.tell(u.dimension,u.unit_precision)}))))] : el('p',{className:'ap-note',text:t('ap.newUnit.none')});
-      // Two units of one kind: only a person knows how many of the one are in the other.
-      const next=saved ? [on('publish_conversion') && units.some(u=>u.id!==saved.id && u.dimension===saved.dimension) ? ctx.open(at('publish_conversion'),t('ap.newUnit.convert')) : null,
-        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null] : null;
+      // The form for "how many of one are in the other" asks more than a shopkeeper can answer, so nobody is sent there from here.
+      const next=saved && on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null;
       const told=saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.newUnit.saved',{name:unitName(saved.code)})}) : null;
       if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.newUnit.readOnly')}),list,again());
       return wrap(told,next,el('p',{className:'ap-lead',text:t('ap.newUnit.lead')}),

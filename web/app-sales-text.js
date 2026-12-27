@@ -1238,7 +1238,6 @@ export default {
 "ap.newUnit.forGood":["একবার মিলিয়ে নিন: একক পরে বদলানো বা মোছা যায় না।","একবার মিলিয়ে নিন: unit পরে বদলানো বা মোছা যায় না।","Look at it once more: a unit cannot be changed or removed later."],
 "ap.newUnit.add":["এই একক যোগ করুন","এই unit যোগ করুন","Add this unit"],
 "ap.newUnit.saved":["{name} যোগ হয়েছে।",0,"{name} is added.",{"params":{"name":"text"}}],
-"ap.newUnit.convert":["একটায় আরেকটা কত, বলুন",0,"Say how many of one are in the other"],
 "ap.newUnit.item":["পণ্য যোগ করুন","Item যোগ করুন","Add an item"],
 "ap.newUnit.have":["যে এককগুলো আছে","যে unit-গুলো আছে","Units you have"],
 "ap.newUnit.none":["এখনো কোনো একক নেই। প্রথম পণ্যের আগে একটা লাগবে।","এখনো কোনো unit নেই। প্রথম item-এর আগে একটা লাগবে।","There is no unit yet. The first item needs one."],

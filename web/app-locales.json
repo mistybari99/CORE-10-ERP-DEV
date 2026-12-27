@@ -14222,7 +14222,6 @@
   "ap.newUnit.forGood": {"type": "label", "terms": [], "EN": "Look at it once more: a unit cannot be changed or removed later.", "BN": "একবার মিলিয়ে নিন: একক পরে বদলানো বা মোছা যায় না।", "ENG_BNG": "একবার মিলিয়ে নিন: unit পরে বদলানো বা মোছা যায় না।"},
   "ap.newUnit.add": {"type": "label", "terms": [], "EN": "Add this unit", "BN": "এই একক যোগ করুন", "ENG_BNG": "এই unit যোগ করুন"},
   "ap.newUnit.saved": {"type": "label", "terms": [], "params": {"name": "text"}, "EN": "{name} is added.", "BN": "{name} যোগ হয়েছে।", "ENG_BNG": "{name} যোগ হয়েছে।"},
-  "ap.newUnit.convert": {"type": "label", "terms": [], "EN": "Say how many of one are in the other", "BN": "একটায় আরেকটা কত, বলুন", "ENG_BNG": "একটায় আরেকটা কত, বলুন"},
   "ap.newUnit.item": {"type": "label", "terms": [], "EN": "Add an item", "BN": "পণ্য যোগ করুন", "ENG_BNG": "Item যোগ করুন"},
   "ap.newUnit.have": {"type": "label", "terms": [], "EN": "Units you have", "BN": "যে এককগুলো আছে", "ENG_BNG": "যে unit-গুলো আছে"},
   "ap.newUnit.none": {"type": "label", "terms": [], "EN": "There is no unit yet. The first item needs one.", "BN": "এখনো কোনো একক নেই। প্রথম পণ্যের আগে একটা লাগবে।", "ENG_BNG": "এখনো কোনো unit নেই। প্রথম item-এর আগে একটা লাগবে।"},

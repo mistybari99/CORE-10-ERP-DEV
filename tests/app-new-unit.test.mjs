@@ -95,6 +95,7 @@ with sync_playwright() as p:
     says=lambda key:expect(app).to_contain_text(w(key))
     warns=lambda key:expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w(key))
     link=lambda key:page.get_by_role('link',name=w(key),exact=True)
+    to_factor=lambda:page.locator('.ap-desk a[href*="publish_conversion"]')
     pick=lambda name,value:page.locator('#'+name).select_option(value)
     offered=lambda:page.locator('#unit option').all_inner_texts()[1:]
     have=lambda:page.locator('.ap-desk .ap-report-row strong').all_inner_texts()
@@ -155,14 +156,15 @@ with sync_playwright() as p:
     assert sent()[0]['input']=={'unit_code':'kg','dimension':'MASS','precision':3} and sent()[0]['scope_id']==ids['T']
     expect(page.locator('.ap-desk .ap-report-row small')).to_have_text(w('ap.newUnit.MASS')+' · '+w('ap.newUnit.partly').replace('{n}','১.১২৫'))
     assert have()==['কেজি'] and 'কেজি' not in offered()
-    expect(link('ap.newUnit.convert')).to_have_count(0)                  # one unit alone turns into nothing
+    expect(to_factor()).to_have_count(0)
     expect(link('ap.newUnit.item')).to_be_visible()
 
-    # ------------------------------------------------ a second one of the same kind: how many of one are in the other
+    # ------------------------------------------------ a second one of the same kind: still nobody is sent to the form of factors
     pick('unit','g')
     tap('ap.newUnit.add')
     expect(page.locator('.ap-desk-done')).to_have_text(w('ap.newUnit.saved').replace('{name}','গ্রাম'))
-    expect(link('ap.newUnit.convert')).to_be_visible()
+    expect(to_factor()).to_have_count(0)
+    expect(link('ap.newUnit.item')).to_be_visible()
     look('saved')
 
     # ------------------------------------------------ one of their own: asked in words, checked before it is sent
@@ -180,7 +182,7 @@ with sync_playwright() as p:
     tap('ap.newUnit.add')
     expect(page.locator('.ap-desk-done')).to_have_text(w('ap.newUnit.saved').replace('{name}','Big-tray'))
     assert sent()[-1]['input']=={'unit_code':'Big-tray','dimension':'COUNT','precision':1},sent()[-1]
-    expect(link('ap.newUnit.convert')).to_have_count(0)                  # nothing else is counted yet
+    expect(to_factor()).to_have_count(0)
     pick('unit','*')
     page.locator('#name').fill('KG')
     pick('kind','MASS'); pick('parts','0')
