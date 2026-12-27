@@ -18,7 +18,7 @@ import {activationRead,activationReady,activationWrite,packRead,packWrites} from
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
-import { actionPlan, actionSheet, keyWord, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
+import { valuationTarget, valuationFacts, checkedValuation, actionPlan, actionSheet, keyWord, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
 import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -1481,6 +1481,16 @@ export function mountApp(root, options = {}) {
       ...(f.reviews.kind==='pending' ? slots : counts()),
       kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       reports.length ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
+    // Platform-only members need a way to inspect O23 without a business
+    // directory. A shared method read never identifies a checker or registrar.
+    for (const ws of session.workspaces) {
+      const catalog=data.catalogs.get(ws.tenant_id);
+      if (ws.scope_kind==='TENANT' && synthetic(data.markers.get(ws.tenant_id),ws) &&
+          deskReady(catalog,'method_definitions') && opState(catalog,'method_definitions')==='LIVE')
+        page.push(link({level:'o',hub:'MONEY',screen:'O23',tenant:ws.tenant_id,op:'method_definitions'},'ap-card ap-method-view',
+          el('strong',{text:displayName(data.markers.get(ws.tenant_id).tenant_name || ws.name,'ap.companyInfo')}),
+          el('span',{className:'ap-card-note',text:t('ap.home.step.price_rule')+' · '+t('ap.home.path')})));
+    }
     return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
   }
   function businessCards() {
@@ -2335,13 +2345,16 @@ export function mountApp(root, options = {}) {
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
   function profileWorkflow(b) {
     const type=typeOf(b.type);
-    const groups=workflowGroups(type);
+    // The seeded shop is not a T01 profile. Offer only its shared catalog
+    // navigation and use the actual business name, without enabling a pack.
+    const demoShop=b.type==='synthetic-basic-shop' && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace);
+    const groups=demoShop ? [['catalog',['B06','B08','B09','B11']]] : workflowGroups(type);
     if (!groups.length) return null;
     const key=[b.workspace.tenant_id,b.workspace.scope_id,b.id,type].join('/');
     const memory=data.workflows ??= new Map();
     if (!memory.has(key)) memory.set(key,{open:false,group:groups[0][0]});
     const state=memory.get(key);
-    const heading=t('ap.flow.title',{type:typeText(b)});
+    const heading=t('ap.flow.title',{type:demoShop ? displayName(b.name,'ap.screen.B01') : typeText(b)});
     const panel=el('details',{className:'ap-flow',open:state.open});
     const summary=el('summary',{text:heading});
     const body=el('div',{className:'ap-flow-body'});
@@ -2465,17 +2478,21 @@ export function mountApp(root, options = {}) {
         const why=step.reason ? label('ap.home.why.'+step.reason,label('ws.hold.'+step.reason,label('ws.reason.'+step.reason,''))) : '';
         // Rights nobody holds yet are given one at a time; the home is read again after each.
         const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
-        const grant=give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
+        const valuation=step.key==='price_rule' || step.then==='record_release_evidence';
+        const guide=valuation && opState(catalog,'record_release_evidence')==='LIVE' &&
+          catalog.ops.record_release_evidence.action==='RecordEvidence' && valuationTarget(ws,b.id,home);
+        const grant=(!valuation || guide) && give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
-        const whole=grant && ['grant_authority_below_root','grant_authority'].every(op=>opState(catalog,op)==='LIVE') ? jobFor(rights,give.to) : null;
+        const whole=!valuation && grant && ['grant_authority_below_root','grant_authority'].every(op=>opState(catalog,op)==='LIVE') ? jobFor(rights,give.to) : null;
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
             el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
             rights.length>1 && !whole && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+          give && valuation && !grant ? el('p',{className:'ap-note',text:t('ap.mstate.VERIFICATION_FAILED')}) : null,
           whole ? el('button',{type:'button',className:main,text:t('ap.home.giveJob',{job:t('ap.job.'+whole)}),onclick:()=>openJob(ws,b,{id:give.to_id,kind:whole,site:rights.find(x=>x.place_kind==='SITE')?.place_id})}) : null,
-          grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
+          grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of,guide)}) : null);
       }));
       const all=home.steps.every(stepOver);
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
@@ -2526,13 +2543,15 @@ export function mountApp(root, options = {}) {
     go(to);
   }
   // The right named by the server is filled in; the person looks it over and sends it.
-  function openGrant(ws,op,person,right,asOf) {
+  function openGrant(ws,op,person,right,asOf,guide) {
     // One year from the server's day; the form reads this field by the clock of Dhaka.
     const end=new Date(Date.parse(asOf)+365*864e5);
     const until=new Date(+end+6*36e5).toISOString().slice(0,16);
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
-    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
+    const key=[ws.tenant_id,ws.scope_id,routeHash(to)].join('/');
+    if (data.actions.get(key)?.attempt?.busy) return;
+    data.actions.set(key,{guide,asOf,prefill:{now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
       place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
     go(to);
   }
@@ -3479,6 +3498,7 @@ export function mountApp(root, options = {}) {
     if (!entry) {
       const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
       const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? cached.prefill.job ? cached.prefill : { draft:cached.prefill } : {}) };
+      if (cached?.guide) Object.assign(pending.attempt,{guide:cached.guide,asOf:cached.asOf});
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
@@ -3537,6 +3557,16 @@ export function mountApp(root, options = {}) {
       if (state!=='OPERATIONAL') return wrap(el('section',{className:'ap-card'},chip(state),
         el('p',{role:'alert',text:t(entry.authority?.rows?.[0]?.allowed===false?'ap.noMasterWrite':'ap.denied')}),
         el('button',{type:'button',className:'ap-button',text:t('ap.again'),onclick:refresh})));
+    }
+    const attempt=entry.attempt, guide=attempt.guide;
+    const homeLink=()=>link({level:'b',business:guide.business},'ap-button ap-buy-send',t('ap.open.home'));
+    const stopped=()=>wrap(el('p',{role:'alert',className:'ap-note',text:t('ap.mstate.VERIFICATION_FAILED')}),homeLink());
+    if (guide && !attempt.done) {
+      const facts=valuationFacts(guide,entry.rows.staff,entry.rows.my_authority,attempt.asOf);
+      if (attempt.stopped || !facts || !entry.serverNow || JSON.stringify(facts.missing)!==JSON.stringify(guide.missing) ||
+          guide.tenant!==ws.tenant_id || guide.scope!==ws.scope_id || r.op!=='grant_authority' || spec.action!=='GrantAuthority') return stopped();
+      attempt.member ??= facts.member;
+      if (attempt.member!==facts.member) return stopped();
     }
     const permission = !masterOps.has(r.op) && entry.rows.my_authority?.[0];
     if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
@@ -3635,7 +3665,7 @@ export function mountApp(root, options = {}) {
         el('strong',{text:rightName(grant.action,catalog)}),
         el('p',{text:label('ws.value.'+grant.effect,t('ap.saved'))}),
         el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
-        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
+        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · ')),guide ? homeLink() : null));
     }
     const partOf = person => entry.rows.staff?.find(x => x.kind==='MEMBER' && x.principal_id===person)?.part;
     // What has a name of its own is known by it. The day it was made stands with it only where two have the same name.
@@ -3672,21 +3702,54 @@ export function mountApp(root, options = {}) {
     };
     // Nobody has to approve an amount alone: what was asked stands above the decision.
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
-    const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    const signal=routeReads.signal;
+    async function valuationPost(body) {
+      const here=()=>active() && !signal.aborted && cache.get(key)===entry;
+      const reload=async()=>{
+        let clock;
+        const [home,staff,authority,status]=await Promise.all([
+          read(ws,'business_home',{business_id:guide.business},date=>{ clock=Date.parse(date); }),read(ws,'staff'),
+          read(ws,'my_authority',{actions:['GrantAuthority']}),read(ws,'status')]);
+        if (!here() || !homeShape(home,{id:guide.business}) || !synthetic(status.rows?.[0],ws) ||
+            !(Math.abs(clock-Date.parse(home.as_of))<15000) || Date.parse(home.as_of)<Date.parse(attempt.asOf)) return null;
+        return {ws,home,facts:valuationFacts(guide,staff.rows,authority.rows,home.as_of)};
+      };
+      let answer;
+      try {
+        answer=await checkedValuation(guide,attempt.member,body,{active:here,reload,send:request=>session.post(r.op,request)});
+        return answer;
+      } finally {
+        if (!answer) attempt.stopped=true;
+        if (here()) {
+          delete current.homes;
+          current.lists.clear();
+        } else if (cache.get(key)===entry) cache.delete(key);
+      }
+    }
+    const post=(op,body)=>guide ? valuationPost(body) : current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
-    const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
+    const jobs=!guide && ['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
       reload:()=>{ cache.delete(key); draw(); },home:business=>{ cache.delete(key); go({level:'b',business}); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    const businessName=guide && current.businesses.find(x=>x.id===guide.business && x.workspace.tenant_id===guide.tenant)?.name;
+    const review=guide ? el('section',{className:'ap-card'},el('strong',{text:t('ap.home.step.price_rule')+' · '+t('ap.home.who.CLERK')}),
+      el('p',{text:displayName(businessName,'ap.screen.B01')+' · '+t('ap.job.company')}),
+      el('ol',{},guide.missing.map((name,i)=>el('li',{text:rightName(name,catalog)+(i===0?' · '+t('ap.home.giveOpen'):'')})))) : null;
+    const discard=r.op==='register_item' ? el('button',{type:'button',className:'ap-button ap-discard',text:t('ap.pick.close')+' · '+t('ap.screen.B06'),onclick:()=>{
+      if (!active() || attempt.busy || attempt.done) return;
+      cache.delete(key);
+      go({...r,op:undefined,record:undefined});
+    }}) : null;
+    return wrap([asked,jobs,review].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:(v,year) => formatAsOf(new Date(v),prof(),year), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {
-          if (active() && !attached) draw();
+          if (active() && (!attached || guide)) draw();
           return;
         }
         if (entry.attempt.review) decisions.set([ws.tenant_id,ws.scope_id,plan.context[0]].join('/'),entry.attempt.review);
@@ -3708,7 +3771,7 @@ export function mountApp(root, options = {}) {
         if (entry.attempt.siteId) void reloadSite();
         if (active()) { if (!attached || entry.attempt.masterReceipt || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
-      } }));
+      } }),discard);
   }
 
   function settingsPage(r, ws, catalog, bar) {
@@ -4331,6 +4394,10 @@ export function mountApp(root, options = {}) {
     }
     // The home is read anew each time it is opened: a step may have been done in between.
     if (kept) { delete kept.ledgerView; delete kept.homes; }
+    // A Home confirmation belongs to this visit, not a future visit to O08.
+    for (const [key,entry] of kept?.actions ?? []) {
+      if (entry.attempt?.guide && !entry.attempt.busy) kept.actions.delete(key);
+    }
     routeReads.abort();
     routeReads=new AbortController();
     pending.clear();

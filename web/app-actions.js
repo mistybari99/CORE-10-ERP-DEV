@@ -158,6 +158,82 @@ export function eligibleRows(plan, data, route) {
   });
 }
 const receiptId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// A Home suggestion is not permission. Only the single next right can be
+// confirmed. The server also checks the caller and the target when writing.
+const methodRights=['RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition'];
+export function valuationTarget(ws,business,home) {
+  const steps=Array.isArray(home?.steps) && home.steps.filter(x=>x?.key==='price_rule');
+  const step=steps?.[0], give=step?.give, rights=give?.rights;
+  if (ws?.scope_kind!=='TENANT' || ![ws.tenant_id,ws.scope_id,business,give?.to_id].every(id=>typeof id==='string' && receiptId.test(id)) ||
+      home.business_id!==business || steps.length!==1 || step.state!=='YOURS' || step.task!=='GIVE_RIGHT' ||
+      step.op!=='grant_authority' || step.then!=='record_release_evidence' || give.to!=='CLERK' ||
+      !Array.isArray(rights) || !rights.length || rights.length>3 ||
+      !rights.every(x=>x?.place_kind==='TENANT' && x.place_id===ws.scope_id && methodRights.includes(x.action_key))) return null;
+  const missing=rights.map(x=>x.action_key);
+  if (new Set(missing).size!==missing.length) return null;
+  return {tenant:ws.tenant_id,scope:ws.scope_id,business,person:give.to_id,missing};
+}
+
+// ui_staff_authority can truncate each kind at 500. A principal alone
+// cannot bind a grant to the current membership. Reject ambiguous reads.
+export function valuationFacts(target,staff,authority,at) {
+  const now=Date.parse(at);
+  const current=x=>!x.ended_at && Date.parse(x.valid_from)<=now && (x.valid_to===null || Date.parse(x.valid_to)>now);
+  const fact=authority?.[0];
+  if (!Number.isFinite(now) || !Array.isArray(authority) || authority.length!==1 ||
+      fact?.action_key!=='GrantAuthority' || fact.fact!=='ROOT_ALLOW_FACT' || fact.allowed!==true ||
+      !(fact.valid_to===null || Date.parse(fact.valid_to)>now) ||
+      !Array.isArray(staff) || staff.some(x=>!x || !['MEMBER','GRANT','ACTION'].includes(x.kind)) ||
+      ['MEMBER','GRANT'].some(kind=>staff.filter(x=>x.kind===kind).length>=500)) return null;
+  const members=staff.filter(x=>x.kind==='MEMBER' && x.principal_id===target.person && x.state==='ACTIVE');
+  const member=members[0];
+  if (members.length!==1 || member.part!=='CLERK' || member.scope_id!==target.scope ||
+      !receiptId.test(member.id) || member.membership_id!==member.id || !current(member)) return null;
+  const held=new Map();
+  for (const key of ['OpenEvidenceIntent',...methodRights]) {
+    const actions=staff.filter(x=>x.kind==='ACTION' && x.action_key===key);
+    if (actions.length!==1 || actions[0].state!=='SUPPORTED') return null;
+    for (const row of staff) {
+      if (row.kind!=='GRANT' || row.action_key!==key ||
+          (row.principal_id!==target.person && row.membership_id!==member.id) ||
+          ['REVOKED','EXPIRED'].includes(row.state)) continue;
+      if (row.state!=='CURRENT' || row.principal_id!==target.person || row.membership_id!==member.id ||
+          row.scope_id!==target.scope || row.effect!=='ALLOW' || !current(row) || row.parent_grant_id!==null ||
+          !receiptId.test(row.id) || held.has(key)) return null;
+      held.set(key,row.id);
+    }
+  }
+  if (!held.has('OpenEvidenceIntent')) return null;
+  return {member:member.id,held,missing:methodRights.filter(key=>!held.has(key))};
+}
+
+export async function checkedValuation(target,member,body,{reload,active,send}) {
+  const {subject_id,action_key,effect,delegable,valid_from,valid_to}=body.input;
+  if (!active() || body.tenant_id!==target.tenant || body.scope_id!==target.scope || subject_id!==target.person ||
+      action_key!==target.missing[0] || effect!=='ALLOW' || delegable!==false || !(Date.parse(valid_to)>Date.parse(valid_from))) return null;
+  const before=await reload();
+  const matches=snapshot=>snapshot?.facts?.member===member && snapshot.home?.business_id===target.business &&
+    snapshot.ws?.tenant_id===target.tenant && snapshot.ws.scope_id===target.scope && snapshot.ws.scope_kind==='TENANT';
+  if (!matches(before) || JSON.stringify(valuationTarget(before.ws,target.business,before.home))!==JSON.stringify(target) ||
+      JSON.stringify(before.facts.missing)!==JSON.stringify(target.missing) || !active()) return null;
+  // No replay here. Even a lost reply is followed by reads, never a second post.
+  const reply=await send(body).catch(()=>null);
+  if (!active()) return null;
+  const after=await reload();
+  const receipt=reply?.body?.receipt;
+  if (!active() || !matches(after) || actionResult('grant_authority',reply)!=='ws.value.COMMITTED' ||
+      receipt.state!=='COMMITTED' || !receiptId.test(receipt.command_id) || !receiptId.test(receipt.grant_id) ||
+      after.facts.held.get(action_key)!==receipt.grant_id ||
+      [...before.facts.held].some(([key,id])=>after.facts.held.get(key)!==id)) return null;
+  const next=after.home.steps?.filter(x=>x.key==='price_rule');
+  if (next?.length!==1) return null;
+  if (after.facts.missing.length) {
+    const fresh=valuationTarget(after.ws,target.business,after.home);
+    if (!fresh || fresh.person!==target.person || JSON.stringify(fresh.missing)!==JSON.stringify(after.facts.missing)) return null;
+  } else if (next[0].give || !['WAITING','DONE'].includes(next[0].state)) return null;
+  return reply;
+}
+
 export function actionResult(op, reply) {
   if (reply?.status !== 200 || !['COMMITTED','REPLAYED'].includes(reply.body?.status) ||
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
@@ -576,6 +652,10 @@ export function actionSheet(ctx) {
     },true);
     form.addEventListener('input',()=>{ if (!message.hidden) explain(); });
   }
+  if (state.guide) {
+    for (const {name,control} of fields) if (['subject_id','action_key','effect','delegable'].includes(name)) control.disabled=true;
+    if (now) now.disabled=true;
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     connectivity();
@@ -622,7 +702,7 @@ export function actionSheet(ctx) {
     submit.disabled = true;
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
-    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined,!!state.guide);
     if (state.result==='ap.saved' && op==='b04_publish_chart_of_accounts' && reply.body.receipt.account_plan_id)
       state.bookReceipt = {op,id:reply.body.receipt.account_plan_id,receipt:reply.body.receipt.command_receipt_id,approval:route.record};
     if (state.result==='ap.saved' && op==='b04_request_period_approval' && reply.body.receipt.request_id)
