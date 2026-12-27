@@ -6,7 +6,7 @@
 //   SD-02  who reads it: the Owner, and who keeps the books at exactly this site; not who only sets the sales choices or keeps a drawer.
 //   SD-03  a day without a drawer; a running drawer says neither what is in it nor what should be.
 //   SD-04  the sales are the rows of daily_sales, and the cash of the customers is the same number from the drawers; when it is not, the page says so.
-//   SD-05  every other cash by its reason; from one drawer to another nothing leaves the shop.
+//   SD-05  every other cash by its reason, also a supplier's payment taken back; from one drawer to another nothing leaves the shop.
 //   SD-06  stock: what each item began with, how it moved and what is left, which is what stock_on_hand says.
 //   SD-07  the day is settled when every drawer is closed and every difference is in the books, the one of the opening too.
 //   SD-08  what is still open, and how much of it is from earlier days.
@@ -96,6 +96,10 @@ await test('SD-05',async(o,ok)=>{
   const r=o.r=await shopDay();ok(at(r,'RUNNING_COST')==='-7'&&at(r,'SUPPLIERS')==='-20'&&at(r,'COST_BACK')==='2'&&at(r,'TO_SAFE')==='-50'&&at(r,'FROM_SAFE')==='5','each by its reason');
   ok(r.cash.length===7&&r.cash_net==='42','from one drawer to the other is no cash of the shop: 112-7-20+2-50+5 = 42');ok(r.cash_agrees,'and none of it touches the customers\' cash');
   const p=[await F.position(A,SH),await F.position(A,SH2)];ok(Number(p[0].expected)+Number(p[1].expected)===100+Number(r.cash_net),'what the two drawers should hold is what they opened with and the cash of the day');
+  // a payment to a supplier that is taken back (C-329): it came in, and no customer brought it
+  const sb=await paper(SH,3,{direction:'INFLOW',supplier_reversal_id:uuid()}),z=o.back=await shopDay();
+  ok(at(z,'SUPPLIERS_BACK')==='3'&&at(z,'SUPPLIERS')==='-20'&&at(z,'CUSTOMERS_IN')===at(r,'CUSTOMERS_IN')&&z.cash_net==='45','it has its own row, and the cash of the day counts it');ok(z.cash_agrees,'the drawers and the sales still agree');
+  ok(Number((await F.position(A,SH)).expected)===Number(p[0].expected)+3,'the drawer holds it');await move(tx=>tx`DELETE FROM pay.tender WHERE id=${sb}`);ok(same((await shopDay()).cash,r.cash),'put back');
 });
 
 const onHand=()=>as('owner',tx=>tx`SELECT api.ui_stock_report(${S('owner')},${A.T}::uuid,${A.R}::uuid,${X.B.id}::uuid,${X.S.id}::uuid,'stock_on_hand') r`).then(r=>r[0].r.rows);
@@ -103,7 +107,7 @@ await test('SD-06',async(o,ok)=>{
   let r=o.r=await shopDay();ok(good(r,cake).began==='0'&&went(r,cake,'SOLD')==='-9'&&went(r,cake,'RETURNED')==='2'&&good(r,cake).left==='993'&&good(r,cake).unit==='PCS'&&good(r,cake).item_label==='Synthetic cake','nine sold, two came back, 993 left');ok(went(r,bun,'SOLD')==='-2'&&good(r,bun).left==='38','two buns sold');
   const names=[['mdm.opening_posting','OPENING'],['pur.receipt_evidence','RECEIVED'],['inv.count_adjustment','COUNTED'],['inv.movement_reversal','UNDONE'],['inv.disposition','WASTED'],['inv.stock_issue','USED'],['synthetic.other','OTHER'],
     // goods that are made here and goods that go to another place, by the names their own migrations write (trains 11 and 12)
-    ['mfg.yield','MADE'],['mfg.wip_record','FOR_MAKING'],['mfg.input_return','FOR_MAKING'],['mfg.transformation','MADE'],['inv.transfer','SENT'],['inv.transfer_event','ARRIVED'],['mfg.yield_reversal','UNDONE']];
+    ['mfg.yield','MADE'],['mfg.wip_record','FOR_MAKING'],['mfg.input_return','FOR_MAKING'],['mfg.transformation','MADE'],['inv.transfer','SENT'],['inv.transfer_event','ARRIVED'],['mfg.yield_reversal','UNDONE'],['pur.supplier_return','SENT_BACK']];
   for(const [i,[ns]] of names.entries()){const id=await X.stock(cake,pcs,i+1,i+1);await move(tx=>tx`UPDATE ops.occurrence SET origin_namespace=${ns} WHERE id=(SELECT occurrence_id FROM inv.movement WHERE id=${id.movement_id??id})`);}
   r=await shopDay();for(const [ns,k] of names)ok(Number(went(r,cake,k))===names.reduce((n,x,i)=>n+(x[1]===k?i+1:0),k==='OTHER'?1000:0),ns+' is '+k);
   // what a transformation takes from the shelf is not what it makes
@@ -115,7 +119,7 @@ await test('SD-06',async(o,ok)=>{
   // goods that may not be sold are not on the shelf
   const shelf=status=>move(tx=>tx`UPDATE inv.stock_account SET status=${status} WHERE item_id=${bun}`);await shelf('QUARANTINE');const held=await shopDay();ok(!good(held,bun)&&good(held,cake).left===good(r,cake).left,'what is put aside is not counted as left to sell');await shelf('AVAILABLE');
   const h=await onHand();ok(h.length===r.stock.length&&h.every(x=>good(r,x.item_id).left===x.quantity),'what is left is what stock_on_hand says');for(const g of r.stock)ok(Number(g.began)+g.moves.reduce((n,x)=>n+Number(x.qty),0)===Number(g.left),g.item_label+': it adds up');
-  await move(tx=>tx`UPDATE inv.movement SET occurred_at=occurred_at-interval '1 day' WHERE id=${m0.movement_id??m0}`);r=await shopDay();ok(good(r,cake).began==='1000'&&went(r,cake,'OTHER')==='7'&&good(r,cake).left==='1098','what came yesterday is what today began with');
+  await move(tx=>tx`UPDATE inv.movement SET occurred_at=occurred_at-interval '1 day' WHERE id=${m0.movement_id??m0}`);r=await shopDay();ok(good(r,cake).began==='1000'&&went(r,cake,'OTHER')==='7'&&good(r,cake).left==='1113','what came yesterday is what today began with');
   const y=await shopDay('owner',{day:ago(DAY,1)});ok(y.stock.length===1&&good(y,cake).began==='0'&&good(y,cake).left==='1000'&&y.over===true,'and yesterday ended with it');
 });
 
