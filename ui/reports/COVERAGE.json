@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "7981b643a2dd71def2ba3f6a8d4338fe477772d3d0b579bdea3593f9a6fa79da",
- "inputs": 322,
- "app_places_sha256": "f349a7fe8fab08c6ec84c3ca2fb43882876e5faaecc804861c7a283493d49cf4",
+ "source_sha256": "a5170d059bf23f419bbbd5f776655d438d35e1089c24087fad6ed0e2de48f69f",
+ "inputs": 328,
+ "app_places_sha256": "bdc16ad5c597a8808d644823de7c83ae2a1ce5eb5c979a2d55bb3a26ac9353cd",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 310,
-  "covered": 310,
-  "held": 82,
-  "gap_functions": 121
+  "ops": 315,
+  "covered": 315,
+  "held": 81,
+  "gap_functions": 120
  },
  "ops": [
   {
@@ -2727,6 +2727,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
     "tests/ui-workspace-route.test.mjs"
@@ -2859,9 +2860,9 @@
    "op": "publish_unit",
    "route": "POST /api/v1/workspace/publish_unit",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "PublishUnit",
-   "held_reason": "UNIT_REGISTRY_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -2870,24 +2871,18 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.publish_unit",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.publish_unit",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
     "ui/tests/lib-ui-money.mjs",
-    "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py",
-    "tests/ui-workspace-route.test.mjs"
+    "ui/tests/ui_b03a_browser.py"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -8140,6 +8135,10 @@
     },
     {
      "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.countedAt",
      "all_profiles": true
     },
     {
@@ -13563,6 +13562,320 @@
    "covered": true
   },
   {
+   "op": "supplier_cash",
+   "route": "POST /api/v1/workspace/supplier_cash",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_supplier_cash",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.supplier_cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.owed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.owed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "open_supplier_voucher",
+   "route": "POST /api/v1/workspace/open_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.saveVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_supplier_voucher",
+   "route": "POST /api/v1/workspace/register_supplier_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterExpenseEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.saveVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_supplier_cash_approval",
+   "route": "POST /api/v1/workspace/request_supplier_cash_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_supplier_cash_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "pay_supplier_in_cash",
+   "route": "POST /api/v1/workspace/pay_supplier_in_cash",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PaySupplierInCash",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.pay_supplier_in_cash",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.pay_supplier_in_cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_supplier_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.hand.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payThis",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.payNow",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-hand-pay.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "operating_expenses",
    "route": "POST /api/v1/workspace/operating_expenses",
    "kind": "read",
@@ -16161,10 +16474,6 @@
   {
    "function": "api.stock_transfers",
    "migration": "224_b04_eng_transfer.sql"
-  },
-  {
-   "function": "api.publish_unit",
-   "migration": "254_b04_eng_publish_unit.sql"
   }
  ]
 }

@@ -20583,6 +20583,16 @@
         "required_by": "migrations/259_b05_marker_once_policies.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-143 (b), K-203, K-206, K-3 slice B05-MARKER-ONCE, synthetic-only",
         "reason": "O-09 pins the policies of ops.paper_form_version by their exact text. The select policy now asks for the live marker once per statement and not once per row; the case requires exactly the new text. The rows admitted, the insert policy and every case id are unchanged."
+      },
+      {
+        "id": "SA-084",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1ad6e2f13dda543261d1d01c42700b61b1d30f5ac5d9f60066eaee7c328f02ce",
+        "sha256_after": "fb10efff756119306d4fa57d07a6c9eec6e93801163219f124e7c5feb8e50a2b",
+        "required_by": "migrations/257_b04_pay_supplier_in_cash.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-212, card #180, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 257 adds one (the subject of the supplier's cash voucher): 0/1734 -> 0/1735, every FK still validated. No case id or other assertion changes."
       }
     ]
   },
