@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "7551b1ed341775b775d114e076bac20eb1139c5668365a055630c6df14630b5f",
- "inputs": 336,
+ "source_sha256": "c2794e9509843ad2ac71416a28816da5827016d5e28d5847abcee2470ccf01fd",
+ "inputs": 337,
  "app_places_sha256": "f7cf9dd21c207132449d6af91bfa9cb19377b00eb3ef3913fb491a1e76ffb8bd",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 320,
-  "covered": 318,
+  "ops": 325,
+  "covered": 317,
   "held": 80,
-  "gap_functions": 120
+  "gap_functions": 119
  },
  "ops": [
   {
@@ -11514,6 +11514,112 @@
    "covered": true
   },
   {
+   "op": "supplier_credits",
+   "route": "POST /api/v1/workspace/supplier_credits",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_supplier_credits",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "open_supplier_credit_paper",
+   "route": "POST /api/v1/workspace/open_supplier_credit_paper",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_supplier_credit_paper"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_supplier_credit_paper",
+   "route": "POST /api/v1/workspace/register_supplier_credit_paper",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterBankPaymentEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_supplier_credit_paper"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_supplier_credit_approval",
+   "route": "POST /api/v1/workspace/request_supplier_credit_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecognizeSupplierCreditNote",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_supplier_credit_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "recognize_supplier_credit_note",
+   "route": "POST /api/v1/workspace/recognize_supplier_credit_note",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecognizeSupplierCreditNote",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.recognize_supplier_credit_note",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.recognize_supplier_credit_note"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_record_purchase_request",
    "route": "POST /api/v1/workspace/b04_record_purchase_request",
    "kind": "command",
@@ -13595,7 +13701,7 @@
     "tests/app-slice1-money.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "supplier_cash",
@@ -16664,10 +16770,6 @@
   {
    "function": "api.stock_transfers",
    "migration": "224_b04_eng_transfer.sql"
-  },
-  {
-   "function": "api.recognize_supplier_credit_note",
-   "migration": "269_b04_eng_supplier_credit.sql"
   }
  ]
 }

@@ -28,6 +28,9 @@ const takeBack={expense_id:'uuid',reason:'text',custodian_id:'uuid?',bank_eviden
 const paymentBack={tender_id:'uuid',case:['MONEY_BACK','WRITTEN_WRONG'],reason:'text',bank_evidence_id:'uuid?',custodian_id:'uuid?',evidence_id:'uuid?'} as const;
 const moved={expense_id:'uuid',expense_account_id:'uuid',reason:'text'} as const;
 const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'} as const;
+// C-202 for a supplier: what is left with them came from a payment, or (C-298) from their credit note. Exactly one of the two is named.
+export const leftWithSupplier={open_item_id:'uuid',tender_id:'uuid?',supplier_credit_id:'uuid?',amount:'decimal',currency:'key'} as const;
+export const usesOneSource=(i:Record<string,unknown>)=>(i.tender_id===undefined)!==(i.supplier_credit_id===undefined);
 
 export const PAYMENTS_OPS = {
   // B40, S12 (178): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe.
@@ -50,8 +53,8 @@ export const PAYMENTS_OPS = {
   register_bank_advice:{...C('RegisterBankPaymentEvidence',{...advice,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_payment_desk']},
   request_supplier_payment_approval:{...C('RecordManualBankTender',{...payment,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_manual_bank_tender:{...C('RecordManualBankTender',payment),requiresReads:['supplier_payment_desk']},
-  // C-202 (149): a part of what a payment left with the supplier, used for a later bill of the same shop
-  request_advance_use_approval:{...C('AllocateOpenItem',{...use,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
+  // C-202 (149): a part of what a payment, or a credit note, left with the supplier, used for a later bill of the same shop
+  request_advance_use_approval:{...C('AllocateOpenItem',{...leftWithSupplier,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   // C-328 (K-212): the same bills paid in cash. The voucher is registered at the shop; the payment always needs the approval of another person, asked for at the tenant root.
   supplier_cash:R({site_id:'uuid?',supplier_id:'uuid?'}),
   open_supplier_voucher:{...C('OpenEvidenceIntent',{...paidInCash,expires_at:'instant'}),requiresReads:['supplier_cash']},
