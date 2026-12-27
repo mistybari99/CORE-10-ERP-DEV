@@ -14,7 +14,7 @@ const test=async(id,f)=>{const observed={},failed=[];try{await f(observed,(c,l)=
 await test('TNL-01',async(o,ok)=>{
   const ROLL=new Error('rollback'),A=uuid(),B=uuid();
   const FRESH=new Set(['invoice_line_id','receipt_line_id','return_id','movement_ref']);      // each attempt is a row of its own, so no unique key answers first
-  const BASE=uuid(),NONE={'pur.invoice_receipt_allocation':'OK','pur.supplier_return_line':'OK'};      // 143 and 263: no conversion exactly in the base unit; the third must name one
+  const BASE=uuid(),NONE={'pur.invoice_receipt_allocation':'OK','pur.supplier_return_line':'OK'};      // 143 and 268: no conversion exactly in the base unit; the third must name one
   const CASES=[
     ['pur.invoice_receipt_allocation','conversion_version_ref','mdm.conversion',{invoice_line_id:uuid(),receipt_line_id:uuid(),base_qty:'1',base_uom_id:BASE,uom_id:uuid(),occurrence_id:uuid()}],
     ['pur.supplier_return_line','conversion_version_ref','mdm.conversion',{return_id:uuid(),receipt_line_id:uuid(),qty:'1',unit_id:uuid(),line_no:1,movement_ref:uuid(),base_qty:'1',base_uom_id:BASE,value:'1'}],

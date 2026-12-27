@@ -1,4 +1,4 @@
-// Card K-213 (lane L2, C10-PURCHASE), migration 265: C-329 ReverseSupplierPayment r1, a whole payment to a supplier taken back, because the money came back or because it was written wrong.
+// Card K-213 (lane L2, C10-PURCHASE), migration 264: C-329 ReverseSupplierPayment r1, a whole payment to a supplier taken back, because the money came back or because it was written wrong.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. Orders, receipts, bills, bank accounts, documents, drawers, payments (C-261, C-328), bills taken off
 // a payment (C-263) and the use of an advance (C-202) are made by their public commands (tests/lib-b04.mjs says what is not).
 //   PRP-01 structure   PRP-02 no live marker   PRP-03 the request   PRP-04 written wrong at a bank, and the right one with the same reference   PRP-05 the bank sent it back

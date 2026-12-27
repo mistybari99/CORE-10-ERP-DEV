@@ -1,4 +1,4 @@
--- 263 (card C-205 ReturnSupplierGoods, Center K-220, not ruled yet; lane L1, C10-ENGINE), on 256 to 262.
+-- 268 (card C-205 ReturnSupplierGoods, Center K-220, not ruled yet; lane L1, C10-ENGINE), on 256 to 267.
 -- Goods go back to a supplier. C-205 was HELD since 091; a billed delivery could not go back at all and an unbilled one only as a whole line (C-210).
 -- Sources: Center K-220 (the design); BP_Command_Fields C-205; 091 (tables and stub); 137 / 141 (the delivery), 143 (the bill), 159 (waste: approval and sheet), 255 (engine, C-210);
 --   H-20.3 (never relaxed), H-21.5 (reversal by link only), H-21.34 (the second person is a control, so no option).
@@ -26,16 +26,16 @@
 --   503 "try again" at the console). It takes the goods first now, as every other stock command.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority, resource admission, replay (another actor or payload 23505), plan,
 --   sheet, approval, writes. K-3: replaces nine functions, all checked by hash first; signature, owner and ACL stay.
--- Synthetic only. Renumbering: the file name and every '263' below. Tests: tests/b04-eng-supplier-return-postgres.mjs (receipt key b04_sr_postgres).
+-- Synthetic only. Renumbering: the file name and every '268' below. Tests: tests/b04-eng-supplier-return-postgres.mjs (receipt key b04_sr_postgres).
 
 DO $check$ DECLARE r record; BEGIN
     IF to_regprocedure('api._lock_stock_pools(uuid,uuid,uuid,uuid,uuid[])') IS NULL OR to_regprocedure('api._base_conversion_at(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL
        OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL OR to_regprocedure('api._stock_sheet_place(uuid,uuid,text,uuid,timestamptz,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '263 requires 137, 142 and 159' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '268 requires 137, 142 and 159' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._supplier_return_plan(uuid,jsonb,timestamptz)') IS NOT NULL
        OR (SELECT count(*) FROM pg_constraint WHERE conname IN ('supplier_return_unadmitted','supplier_return_line_unadmitted','supplier_return_line_lot_id_c029')) <> 3
        OR NOT EXISTS (SELECT FROM iam.grantable_action g WHERE (g.action_key, g.handler, g.handler_migration, g.state) = ('ReturnSupplierGoods', 'return_supplier_goods', '073', 'HELD')) THEN
-        RAISE EXCEPTION '263 expects ReturnSupplierGoods HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '268 expects ReturnSupplierGoods HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR r IN SELECT * FROM (VALUES
         ('api.return_supplier_goods(text,uuid,jsonb,text)', 'f13e91331bffb61e95af6813400251aa0058eac6cb769003e0ac353b7ea4ac92'),
         ('ops.stock_sheet_schema()', '57d3f024b1bf5ac6d2e3002f3471aab4baaf98bf7b902b4d532c3619f67e6b2c'),
@@ -45,9 +45,9 @@ DO $check$ DECLARE r record; BEGIN
         ('api._post_supplier_invoice_match(uuid,uuid,uuid,timestamptz,jsonb,jsonb)', '13cfdb4cebf7927a94eac8401438f0982265d63dd1358805f33ecf4d82b67d38'),
         ('pur.guard_w2_invoiced_receipt()', 'b210e160ff2e6963769711fbbf01a397d8c3680f5a2fdeca41883fd4cc7bb3f6'),
         ('api._reversible_stock_sources()', '650117d83692c41eeaa330c34498da5df8e23de952a2a30dd34b6c5c085283fe'),
-        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '0bc7d1791fefc096c9d8ff446db7b18dfa9cee4e9ad26660cd436dd135acb26c')) v(sig, h) LOOP
+        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '248caf6e90b21859ccfff5782da7452efab4c23ffb2c70891ed7a48125ff38ce')) v(sig, h) LOOP
         IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(r.sig)) IS DISTINCT FROM r.h THEN
-            RAISE EXCEPTION '263 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '268 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -241,7 +241,7 @@ BEGIN
            OR coalesce(r->>'offset_account_id', '') COLLATE "C" !~ uuid_re OR coalesce(r->>'method_version_ref', '') COLLATE "C" !~ uuid_re
            OR jsonb_typeof(r->'qty') IS DISTINCT FROM 'string' OR (r->>'qty') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,12})?$'
            OR (r->>'direction' = 'RECEIPT' AND (jsonb_typeof(r->'value') IS DISTINCT FROM 'string' OR (r->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,8})?$'))
-           OR (r->>'direction' = 'ISSUE' AND (r ? 'value') <> (p_slot COLLATE "C" ~ '^pur[.]supplier_return_line:'))          -- 263: goods that go back to their supplier name their price
+           OR (r->>'direction' = 'ISSUE' AND (r ? 'value') <> (p_slot COLLATE "C" ~ '^pur[.]supplier_return_line:'))          -- 268: goods that go back to their supplier name their price
            OR (r ? 'value' AND (jsonb_typeof(r->'value') IS DISTINCT FROM 'string' OR (r->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,8})?$'))
            OR (r ? 'counted' AND (r->'counted' IS DISTINCT FROM 'true'::jsonb OR p_slot COLLATE "C" !~ CASE r->>'direction' WHEN 'RECEIPT' THEN '^(pur[.]receipt_line|mfg[.]yield_output_line):' ELSE '^(pur[.]receipt_counted|mfg[.]yield_counted):' END))
            OR (r ? 'lot_id' AND coalesce(r->>'lot_id', '') COLLATE "C" !~ uuid_re)
@@ -335,7 +335,7 @@ BEGIN
         prof := api._stock_profile_at(p_tenant, biz, itm, p_occurred_at, p_slot = 'inv.disposition' OR starts_with(p_slot, 'inv.count_discrepancy:')
                                        OR starts_with(p_slot, 'inv.transfer_event_line:')         -- 224: goods that were on the way may still arrive or come back
                                        OR p_slot = 'inv.reversal_counted'                         -- 255: the counted goods of a delivery that is taken back stay
-                                       OR starts_with(p_slot, 'pur.supplier_return_line:'));      -- 263: goods that are not used any more may go back to their supplier
+                                       OR starts_with(p_slot, 'pur.supplier_return_line:'));      -- 268: goods that are not used any more may go back to their supplier
         IF NOT prof.can_stock THEN RAISE EXCEPTION 'stock_item_not_stockable' USING ERRCODE='23514'; END IF;
         -- 166: how the item is tracked is, like its cost scope, a property of all its stock here, so the newest revision decides
         SELECT * INTO trk FROM api._stock_tracking(p_tenant, biz, itm);
@@ -470,7 +470,7 @@ BEGIN
                     USING ERRCODE='55000'; END IF;
             RAISE EXCEPTION 'stock_negative_not_allowed' USING ERRCODE='23514';
         END IF;
-        -- 263 (K-220 (3)): goods that go back to their supplier leave at the price they came with, when what stays is still consistent; if not, as any other goods, and the caller books the difference
+        -- 268 (K-220 (3)): goods that go back to their supplier leave at the price they came with, when what stays is still consistent; if not, as any other goods, and the caller books the difference
         IF val IS NOT NULL AND ((qs = oh_q AND val = oh_v) OR (qs < oh_q AND val < oh_v)) THEN NULL;
         ELSIF qs = oh_q THEN val := oh_v;                                      -- the pool empties: the whole remaining value, no residue
         ELSE x := oh_v * qs * 100000000; d := div(x, oh_q);                    -- half-up at 8 places, integer arithmetic
@@ -696,7 +696,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement_reversal:' || p_tenant::text || ':' || mid::text, 0));
     IF EXISTS (SELECT FROM inv.movement x WHERE x.tenant_id = p_tenant AND x.original_movement_id = mid) THEN
         RAISE EXCEPTION 'stock_movement_already_reversed' USING ERRCODE='23505'; END IF;
-    -- 263: the stock before the adoption. The adoption writes the audit chain of the workspace, and every other command holds its goods when it comes to that; the other way
+    -- 268: the stock before the adoption. The adoption writes the audit chain of the workspace, and every other command holds its goods when it comes to that; the other way
     -- round a reversal and any entry of the same goods at the same moment wait for each other and one of them fails. The delivery (143) likewise
     PERFORM api._lock_stock_pools(p_tenant, m.title_entity_id, m.business_id, m.site_id, ARRAY[m.item_id]);
     IF starts_with(m.movement_slot, 'pur.receipt_line:') THEN
@@ -737,7 +737,7 @@ BEGIN
     END IF;
     out := api._post_stock_movement(p_tenant, occ, 'reversal', pv, at, NULL, mid);
     PERFORM api._aud_context(p_tenant);
-    -- 263 (K-220 (7)): goods come back from a supplier: the difference that was booked beside them goes back with them
+    -- 268 (K-220 (7)): goods come back from a supplier: the difference that was booked beside them goes back with them
     PERFORM api._post_native_journal(p_tenant, m.title_entity_id, occ, 'FIN_JOURNAL', 'pur.supplier_return_difference:reversal', pv, at, NULL, x.difference_journal_id)
        FROM pur.supplier_return_line x WHERE x.tenant_id = p_tenant AND x.movement_ref = mid AND x.difference_journal_id IS NOT NULL;
     PERFORM api._aud_context(p_tenant);
@@ -761,7 +761,7 @@ BEGIN
                 WHERE re.tenant_id = NEW.tenant_id AND re.occurrence_id = o.occurrence_id AND 'pur.receipt_line:' || rl.line_no = o.movement_slot) THEN
         RAISE EXCEPTION 'HELD: INVOICED_RECEIPT_REVERSAL_HELD: a supplier invoice is matched against this receipt; goods already billed go back through a supplier return and its credit note (C-205, C-298), not through a reversal of the receipt'
             USING ERRCODE='55000'; END IF;
-    -- 263 (K-220 (7)): goods of this line went back to the supplier: that is taken back first
+    -- 268 (K-220 (7)): goods of this line went back to the supplier: that is taken back first
     IF EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id = re.tenant_id AND rl.parent_id = re.id
                 WHERE re.tenant_id = NEW.tenant_id AND re.occurrence_id = o.occurrence_id AND 'pur.receipt_line:' || rl.line_no = o.movement_slot AND api._supplier_returned(re.tenant_id, rl.id) > 0) THEN
         RAISE EXCEPTION 'HELD: RETURNED_RECEIPT_REVERSAL_HELD: goods of this delivery line went back to the supplier; re-entry the reversal of that return, then of the delivery'
@@ -921,7 +921,7 @@ BEGIN
                     WHEN cr.id IS NOT NULL AND mod(k.qty_received * cr.numerator * E12, cr.denominator) = 0
                     THEN div(k.qty_received * cr.numerator * E12, cr.denominator) * U12 END AS r_base,
                EXISTS (SELECT FROM inv.movement rv WHERE rv.tenant_id = p_tenant AND rv.original_movement_id = mv.id) AS reversed,
-               -- 263 (K-220 (6)): what went back to the supplier is not billed: received, less billed before, less returned (a return that was taken back does not count)
+               -- 268 (K-220 (6)): what went back to the supplier is not billed: received, less billed before, less returned (a return that was taken back does not count)
                (b.back > 0 AND b.back + b.taken + sum(k.a_base) OVER (PARTITION BY k.receipt_line_id) > mv.qty) AS returned,
                (mv.occurred_at > p_posted_at) AS early, g.account_id AS grni, g.credit_base AS mv_value,
                (g.account_id = pay_acct OR g.account_kind <> 'LIABILITY') AS bad_account
@@ -1006,7 +1006,7 @@ BEGIN
                               'payload_hash', h, 'replayed', false);
 END $$;
 
--- ---------------------------------------------------------------- 8. what the approver is asked (261's body and one action)
+-- ---------------------------------------------------------------- 8. what the approver is asked (265's body and one action)
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
 RETURNS TABLE (amount text, currency text, effect_digest text, request jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -1020,7 +1020,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','ReverseTenderAllocation','RecordDirectPurchase','ReturnSupplierGoods','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','ReverseTenderAllocation','ReverseSupplierPayment','RecordDirectPurchase','ReturnSupplierGoods','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -1125,6 +1125,14 @@ BEGIN
         IF NOT EXISTS (SELECT FROM fin.open_item_allocation x WHERE x.tenant_id = p_tenant AND x.id = (q->>'allocation_id')::uuid) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
         plan := api._allocation_reversal_plan(p_tenant, q);
         d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'ReverseSupplierPayment' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a payment to a supplier is taken back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        q := api._supplier_payment_reversal_request(q);
+        -- what is no payment to a supplier of this workspace is refused in the words of a missing right, as the command does
+        IF api._ui_supplier_payment_entity(p_tenant, (q->>'tender_id')::uuid) IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+        plan := api._supplier_payment_reversal_plan(p_tenant, q);
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action = 'PaySupplierInCash' THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -1205,6 +1213,6 @@ DO $$ DECLARE f text; BEGIN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f); EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', f);
     END LOOP;
 END $$;
-SELECT iam._promote_grantable_action('ReturnSupplierGoods', 'return_supplier_goods', '073', '263');
+SELECT iam._promote_grantable_action('ReturnSupplierGoods', 'return_supplier_goods', '073', '268');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReturnSupplierGoods','MANDATORY','{return_supplier_goods}','263','B04 C-205 ReturnSupplierGoods r1 (K-220): synthetic-only return of delivered goods with another person''s approval, stock and journal in one transaction');
+    ('ReturnSupplierGoods','MANDATORY','{return_supplier_goods}','268','B04 C-205 ReturnSupplierGoods r1 (K-220): synthetic-only return of delivered goods with another person''s approval, stock and journal in one transaction');

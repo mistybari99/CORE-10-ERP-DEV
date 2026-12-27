@@ -1,4 +1,4 @@
--- 265 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-329 ReverseSupplierPayment, a whole payment to a supplier taken back.
+-- 264 (lane L2, C10-PURCHASE): C-329 ReverseSupplierPayment, a whole payment to a supplier taken back.
 -- Sources: Center K-213, ruled 2026-12-27 (the number C-329; always a second person; two cases told apart; "written wrong" at a bank on synthetic data only, before real use only against a bank
 --   statement); K-145 (1), H-20.3 (by link, never an edit); 144 (what a payment writes), 149 (a payment's advances), 248 (C-263), 211 and 212 (the same for a running cost), 150 (the drawer).
 --
@@ -26,12 +26,12 @@
 -- Lock order: the key, the payment, the bank account or the one cashier, the open items in id order. 144, 149, 151 and 248 take their own of these in the same order.
 -- K-3: replaces api._plan_supplier_payment and api._manual_bank_tender_plan (168), api._operating_expense_plan (199), api._cash_shift_lowest (150) and api._supplier_in_cash_plan (C-328), one place each (3),
 --   and two constraints of pay.tender, each checked by hash first; signature, owner, ACL kept.
--- Renumbering: the file name, the marks and the '265' of the registry rows, and two places in b04/design/S8.json (what writes pay.tender). Tests: tests/b04-pay-reverse-payment-postgres.mjs (receipt key b04_prp_postgres).
+-- Renumbering: the file name, the marks and the '264' of the registry rows, and two places in b04/design/S8.json (what writes pay.tender). Tests: tests/b04-pay-reverse-payment-postgres.mjs (receipt key b04_prp_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._advance_items(uuid,uuid)') IS NULL OR to_regprocedure('api._payment_approval(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL OR to_regprocedure('ops.bank_return_advice_schema()') IS NULL
        OR to_regprocedure('api.pay_supplier_in_cash(text,uuid,jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '265 requires 149, 168, 211 and C-328' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 requires 149, 168, 211 and C-328' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api._plan_supplier_payment(uuid,jsonb,jsonb)','650549c48f3b95a3faf7bb05ec6adabc53267767799fa2ec5df27e1031fc94ea'),
             ('api._operating_expense_plan(uuid,jsonb)','514ffaf1c97e242d1566545d1f9e0f5e96bb5aa80af6ecf364914c28a3d4f41e'),
@@ -39,10 +39,10 @@ DO $check$ BEGIN
             ('api._cash_shift_lowest(uuid,uuid,timestamptz)','61cda045412f0a0e3ea5444e468f498c37f164e9f0c01f0064ba67602e70ebd5'),
             ('api._supplier_in_cash_plan(uuid,jsonb)','fb53fb3f555ec4941e221d2104bb694fea4a7b9e200732bdeb1b5cc58fa222c1')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '265 requires 150, 168, 199 and C-328: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 requires 150, 168, 199 and C-328: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid = 'pay.tender'::regclass AND c.conname IN ('tender_facts_of_one_source','tender_bank_reference_once')) IS DISTINCT FROM '4845869c1f4296bdfdadca56890318e22774241bb6727f17f82a3a90886e52fe' THEN
-        RAISE EXCEPTION '265: a rule of the tender differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264: a rule of the tender differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -160,7 +160,7 @@ GRANT SELECT, INSERT ON pay.supplier_payment_reversal TO c10_definer;
 CREATE POLICY c10_definer_select ON pay.supplier_payment_reversal FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
 CREATE POLICY c10_definer_insert ON pay.supplier_payment_reversal FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
 
--- ---------------------------------------------------------------- 2. the bodies that must know that a payment was written wrong; only the lines marked 265 are new
+-- ---------------------------------------------------------------- 2. the bodies that must know that a payment was written wrong; only the lines marked 264 are new
 -- the two plans that ask whether a bank reference was used (168, 199)
 CREATE OR REPLACE FUNCTION api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -198,7 +198,7 @@ BEGIN
             USING ERRCODE='55000'; END IF;
 
     -- one tender per bank transaction; the writer holds the bank account's lock here
-    IF pay.bank_reference_in_use(p_tenant, ba.id, t->>'external_ref') THEN                   -- 265: free again when what used it was written wrong
+    IF pay.bank_reference_in_use(p_tenant, ba.id, t->>'external_ref') THEN                   -- 264: free again when what used it was written wrong
         RAISE EXCEPTION 'supplier_payment_duplicate_reference' USING ERRCODE='23505'; END IF;
     outs := api._plan_payment_allocations(p_tenant, ba.entity_id, (t->>'party_id')::uuid, t->>'currency', (t->>'actual_at')::timestamptz, al);
     SELECT coalesce(sum((e->>'amount')::numeric), 0) INTO total FROM jsonb_array_elements(outs) e;
@@ -289,7 +289,7 @@ BEGIN
         doc := api._bank_tender_request((doc - 'schema' - 'label') || jsonb_build_object('party_id', nobody, 'evidence_id', nobody, 'direction', 'OUTFLOW')) - 'party_id' - 'evidence_id' - 'direction';
         SELECT string_agg(e.key, ',' ORDER BY e.key) INTO k FROM jsonb_each(doc) e WHERE q->e.key IS DISTINCT FROM e.value;
         IF k IS NOT NULL THEN RAISE EXCEPTION 'expense_bank_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
-        IF pay.bank_reference_in_use(p_tenant, ba.id, q->>'external_ref') THEN               -- 265: free again when what used it was written wrong
+        IF pay.bank_reference_in_use(p_tenant, ba.id, q->>'external_ref') THEN               -- 264: free again when what used it was written wrong
             RAISE EXCEPTION 'expense_bank_reference_used' USING ERRCODE='23505'; END IF;
         credit := ba.ledger_account_id;
     ELSE credit := api._account_role_at(p_tenant, st.entity_id, st.business_id, CASE src WHEN 'PAYABLE' THEN 'SUPPLIER_PAYABLE' ELSE 'OWNER_SUSPENSE' END, spent_at); END IF;
@@ -363,7 +363,7 @@ BEGIN
     END LOOP;
     plan := api._plan_supplier_payment(p_tenant, t, al);
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);                      -- the plan hands the caller's context back
-    SELECT count(*) INTO n FROM pay.supplier_payment_reversal r JOIN pay.tender x ON x.tenant_id = r.tenant_id AND x.id = r.payment_tender_id            -- 265: the same request again, after the payment was taken back as written wrong, is another effect
+    SELECT count(*) INTO n FROM pay.supplier_payment_reversal r JOIN pay.tender x ON x.tenant_id = r.tenant_id AND x.id = r.payment_tender_id            -- 264: the same request again, after the payment was taken back as written wrong, is another effect
      WHERE r.tenant_id = p_tenant AND r.reversal_case = 'WRITTEN_WRONG' AND x.bank_account_id = ba.id AND x.external_ref = t->>'external_ref';
     clerks := api._bills_entered_by(p_tenant, ARRAY(SELECT (e->>'open_item_id')::uuid FROM jsonb_array_elements(al) e));
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -377,7 +377,7 @@ CREATE OR REPLACE FUNCTION api._cash_shift_lowest(p_tenant uuid, p_shift uuid, p
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     WITH m AS (SELECT v.at, sum(v.moved) AS moved FROM (
                    SELECT t.actual_at AS at, CASE t.direction WHEN 'INFLOW' THEN t.amount ELSE -t.amount END AS moved FROM pay.tender t WHERE t.tenant_id = p_tenant AND t.cash_shift_id = p_shift
-                      AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.reversal_case = 'WRITTEN_WRONG' AND t.id IN (r.payment_tender_id, r.tender_id))   -- 265: that cash never left the drawer
+                      AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.reversal_case = 'WRITTEN_WRONG' AND t.id IN (r.payment_tender_id, r.tender_id))   -- 264: that cash never left the drawer
                    UNION ALL SELECT g.actual_at, -g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.cash_shift_id = p_shift
                    UNION ALL SELECT g.actual_at, g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.to_cash_shift_id = p_shift) v GROUP BY v.at)
     SELECT s.opening_amount + (SELECT min(b.balance) FROM (
@@ -418,7 +418,7 @@ BEGIN
     -- the same handing over under another voucher: this drawer, this supplier, this amount, this moment
     IF EXISTS (SELECT FROM pay.tender x JOIN fin.open_item_allocation o ON o.tenant_id = x.tenant_id AND o.tender_id = x.id WHERE x.tenant_id = p_tenant AND x.cash_shift_id = sid AND x.direction = 'OUTFLOW'
                   AND x.party_id = (q->>'party_id')::uuid AND x.amount = (q->>'amount')::numeric AND x.actual_at = paid_at
-                  AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.payment_tender_id = x.id AND r.reversal_case = 'WRITTEN_WRONG')) THEN   -- 265: unless it was taken back as written wrong
+                  AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.payment_tender_id = x.id AND r.reversal_case = 'WRITTEN_WRONG')) THEN   -- 264: unless it was taken back as written wrong
         RAISE EXCEPTION 'cash_payment_already_recorded' USING ERRCODE='23505'; END IF;
     IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND f.state <> 'CLOSED' AND (paid_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
         RAISE EXCEPTION 'cash_payment_period_closed' USING ERRCODE='23514'; END IF;
@@ -641,7 +641,7 @@ DO $$ DECLARE r record; BEGIN
 END $$;
 GRANT EXECUTE ON FUNCTION api.reverse_supplier_payment(text,uuid,jsonb,text) TO c10_app_writer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReverseSupplierPayment','MONETARY','reverse_supplier_payment','265','SUPPORTED',false);
+    ('ReverseSupplierPayment','MONETARY','reverse_supplier_payment','264','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReverseSupplierPayment','MANDATORY','{reverse_supplier_payment}','265',
+    ('ReverseSupplierPayment','MANDATORY','{reverse_supplier_payment}','264',
      'B04 C-329 ReverseSupplierPayment r1 (Center K-213): synthetic-only, a whole payment to a supplier taken back by linked opposites, because the money came back or was written wrong; always with a second person');

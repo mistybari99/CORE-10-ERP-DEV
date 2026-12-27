@@ -146,10 +146,13 @@ const grantAt=async(k,action,scope)=>admin`INSERT INTO iam.authority_grant (id,t
 }
 R=(await admin`SELECT pol.tracking_manifest_resolved() AS r`)[0].r;
 const fvrDoc=()=>{const d={scope_id:A.R};for(const f of R.order){if(CHAIN.includes(f))continue;d[f]=f==='supported_profile_pack_versions'?[PAIR]:R.fields[f].value;}return d;};
-// TR-02 sources: V1 effective in 3 s, V2 effective only tomorrow (registered, not yet effective)
+// #272: a definition must still lie in the future when the last of its reviewers signs, so every window here starts LEAD later; on a loaded machine the two
+// seconds of before ran out on the way (23514 typed_definition_effective_window_invalid). HW5-03 waits until the latest of them has begun.
+const LEAD=12_000;
+// TR-02 sources: V1 effective in LEAD, V2 effective only tomorrow (registered, not yet effective)
 const TOMORROW=future(86_400_000);
-// one definition key: V1 [now+3 s, tomorrow), V2 [tomorrow, open) (no overlap; V2 registered but not yet effective)
-V1=await register(A,FVR,MODEL,MODEL+'/1',FVR_SCHEMA,fvrDoc(),future(3000),TOMORROW);
+// one definition key: V1 [now+LEAD, tomorrow), V2 [tomorrow, open) (no overlap; V2 registered but not yet effective)
+V1=await register(A,FVR,MODEL,MODEL+'/1',FVR_SCHEMA,fvrDoc(),future(LEAD),TOMORROW);
 V2=await register(A,FVR,MODEL,MODEL+'/2',FVR_SCHEMA,fvrDoc(),TOMORROW);
 H.OUT.setup_sources={status:V1.id&&V2.id?'PASS':'FAIL',observed:{V1:V1.id,V2:V2.id,biz:BIZ}};
 let M1,M2,M3,MV1,MV2,MV3,RP1;
@@ -163,12 +166,12 @@ await test('HW5-02',async(o,ok)=>{
   const f=await nw(()=>treq('req',A,{family:FREF,dkey:'METRIC_COVERAGE:LOT',version:ver,schema:MC_SCHEMA,...wrongFam,key:key('fam')}));o.foreign=f.out;
   ok(f.out==='23503:typed_definition_parent_unknown'&&empty(f.changed),'a version of another family is not a tracking source');
   const ws=await nw(()=>treq('req',A,{family:FREF,dkey:'METRIC_COVERAGE:LOT',version:ver,schema:'x.v1',...bad,key:key('ws')}));ok(ws.out==='23514:typed_definition_schema_not_selected','schema version pinned');
-  M1=await register(A,FREF,'METRIC_COVERAGE:LOT',ver,MC_SCHEMA,mdoc(),future(2000));
+  M1=await register(A,FREF,'METRIC_COVERAGE:LOT',ver,MC_SCHEMA,mdoc(),future(LEAD));
   const [row]=await admin`SELECT family_key,version_key,schema_version,definition_hash,definition_artifact_id FROM pol.registered_definition WHERE id=${M1.id}`;o.row=row;
   ok(row.family_key===FREF&&row.version_key===ver&&row.schema_version===MC_SCHEMA&&row.definition_hash===M1.hash&&row.definition_artifact_id===M1.artifact,'one formula_ref definition: exactly the reviewed native artifact');
   o.acceptance={kind:'SYNTHETIC_ACCEPTANCE',label:'NOT QUALIFIED / NOT OPERATIONAL',reviewers:[S('rev1'),S('rev2')],oa:'OA-R1 real qualified reviewer pending'};
-  M2=await register(A,FREF,'METRIC_COVERAGE:EXPIRY','METRIC_COVERAGE:EXPIRY/1',MC_SCHEMA,mdoc({dimension_key:'EXPIRY',required_source_version_ids:[V1.id,V2.id]}),future(2000));
-  M3=await register(A,FREF,'METRIC_COVERAGE:SYNTH_DIM','METRIC_COVERAGE:SYNTH_DIM/1',MC_SCHEMA,mdoc({dimension_key:'SYNTH_DIM'}),future(2000));
+  M2=await register(A,FREF,'METRIC_COVERAGE:EXPIRY','METRIC_COVERAGE:EXPIRY/1',MC_SCHEMA,mdoc({dimension_key:'EXPIRY',required_source_version_ids:[V1.id,V2.id]}),future(LEAD));
+  M3=await register(A,FREF,'METRIC_COVERAGE:SYNTH_DIM','METRIC_COVERAGE:SYNTH_DIM/1',MC_SCHEMA,mdoc({dimension_key:'SYNTH_DIM'}),future(LEAD));
   ok(M2.id&&M3.id,'three metric definitions (LOT, EXPIRY, SYNTH_DIM)');
   o.immutable=await refusal(()=>admin`UPDATE pol.registered_definition SET effective_to=now()+interval '1 day' WHERE id=${M1.id}`);ok(o.immutable!=='OK','immutable');
 });

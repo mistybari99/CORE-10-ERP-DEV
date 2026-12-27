@@ -410,11 +410,11 @@ const REFUSALS={
   billFix:'INVOICE_RELEASE_HELD INVOICE_STILL_HELD supplier_invoice_confirmation_mismatch INVOICE_REQUEST_NOT_KEPT',
   billOwn:'invoice_resolution_needs_another_person',
   bankName:'bank_account_alias_exists',
-  payTwice:'expense_reversal_bank_reference_used supplier_payment_duplicate_reference expense_bank_reference_used',
+  payTwice:'supplier_payment_reversal_bank_reference_used expense_reversal_bank_reference_used supplier_payment_duplicate_reference expense_bank_reference_used',
   payEarly:'supplier_payment_before_bill PAYMENT_BEFORE_BILL_HELD',
   payShop:'PAYMENT_ADVANCE_SITE_HELD ADVANCE_OTHER_SHOP_HELD',
   payAbove:'supplier_payment_over_allocated supplier_payment_exceeds_tender allocate_open_item_above_advance allocate_open_item_above_bill open_item_allocation_exceeds_tender',
-  payPaper:'expense_reversal_bank_evidence_mismatch expense_reversal_bank_evidence_unknown supplier_payment_evidence_mismatch supplier_payment_evidence_unknown expense_bank_evidence_mismatch expense_bank_evidence_unknown',
+  payPaper:'supplier_payment_reversal_bank_evidence_mismatch supplier_payment_reversal_bank_evidence_unknown supplier_payment_reversal_evidence_not_of_payment expense_reversal_bank_evidence_mismatch expense_reversal_bank_evidence_unknown supplier_payment_evidence_mismatch supplier_payment_evidence_unknown expense_bank_evidence_mismatch expense_bank_evidence_unknown',
   tookPart:'cash_payment_same_person expense_same_person payment_same_person expense_reversal_same_person expense_reclassification_same_person',
   // The same words as the list of costs uses for one that cannot be taken back (BACK_WHY).
   backBank:'EXPENSE_BANK_REVERSAL_HELD',
@@ -423,8 +423,14 @@ const REFUSALS={
   backBefore:'expense_reversal_before_move EXPENSE_BANK_REVERSAL_BEFORE_MOVE',
   moveSame:'expense_reclassification_same_account',
   moveClosed:'expense_reclassification_old_account_inactive expense_reclassification_account_invalid',
-  backDrawer:'expense_reversal_custodian_unknown expense_reversal_no_shift expense_reversal_shift_state expense_reversal_cash_account expense_reversal_drawer_shop',
+  backDrawer:'supplier_payment_reversal_custodian_unknown supplier_payment_reversal_no_shift supplier_payment_reversal_shift_state supplier_payment_reversal_cash_account expense_reversal_custodian_unknown expense_reversal_no_shift expense_reversal_shift_state expense_reversal_cash_account expense_reversal_drawer_shop',
   backChanged:'expense_reversal_other_drawer',
+  // NOT_FREE, USED_LATER and PAYMENT_CHANGED are the words of the list of payments; the others are what the command answers.
+  backOnBills:'NOT_FREE supplier_payment_reversal_not_free',
+  backUsed:'USED_LATER',
+  backParts:'PAYMENT_CHANGED',
+  backShut:'SUPPLIER_PAYMENT_DRAWER_CLOSED',
+  backOlder:'SUPPLIER_PAYMENT_BACK_BEFORE_ADVANCE',
   cashShort:'cash_payment_not_enough_cash expense_not_enough_cash',
   drawer:'cash_payment_no_shift cash_payment_shift_state cash_payment_custodian_unknown expense_no_shift expense_shift_state expense_custodian_unknown',
   drawerTime:'cash_payment_before_last_event expense_before_last_event',
@@ -432,12 +438,12 @@ const REFUSALS={
   drawerOpen:'site_cash_drawer_running',
   noValue:'STOCK_ZERO_VALUE_HELD',
   usedSince:'STOCK_REVERSAL_REVALUE_HELD',
-  period:'expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
+  period:'supplier_payment_reversal_period_closed expense_reclassification_period_closed expense_period_closed expense_reversal_period_closed',
   voucher:'expense_evidence_mismatch expense_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
   offChanged:'ADVANCE_ACCOUNT_CHANGED',
   offHeld:'PAYMENT_PARTIAL_REVERSAL_HELD ADVANCE_USE_REVERSAL_HELD CUSTOMER_CASH_REVERSAL_HELD PAYMENT_TENDER_LINE_HELD allocation_reversal_amount_not_enforceable allocation_reversal_of_reversal',
-  done:'allocation_reversal_already_reversed transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
+  done:'supplier_payment_reversal_already allocation_reversal_already_reversed transfer_already_dispatched expense_reclassification_taken_back expense_reversal_already opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment expense_voucher_used invoice_match_not_held evidence_intent_already_consumed',
   sheet:'stock_sheet_of_another_site yield_reversal_evidence_unknown stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
   short:'stock_negative_not_allowed NEGATIVE_STOCK_HELD',
   expiredLeft:'stock_only_expired_left stock_lot_expired',
@@ -454,6 +460,9 @@ const REFUSALS={
   goodsFixed:'CLASS_CHANGE_HELD COST_SCOPE_CHANGE_HELD TRACKING_CHANGE_HELD',
   goodsUnit:'item_profile_unit_without_conversion',
   unitTwice:'unit_code_exists',
+  packBack:'conversion_inverse_exists',
+  packAhead:'conversion_not_later conversion_exists',
+  packKind:'conversion_dimension_mismatch',
   unitRule:'publish_unit_request_invalid unit_dimension_unknown',
   makeEnded:'work_order_completed work_order_cancelled yield_already_reversed',
   makeRecipe:'work_order_recipe_not_in_force work_order_recipe_unknown work_order_recipe_of_another_item',
@@ -476,7 +485,7 @@ const REFUSALS={
   slipTotal:'direct_purchase_total_differs_from_note',
   slipTwice:'direct_purchase_note_no_already_recorded',
   slipOther:'direct_purchase_note_names_another_supplier direct_purchase_note_is_a_delivery_note direct_purchase_note_unknown',
-  account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
+  account:'supplier_payment_reversal_account_invalid stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid expense_credit_account_invalid expense_reversal_account_invalid',
   method:'TRANSFORM_VALUATION_HELD TRANSFORM_VALUATION_AMBIGUOUS YIELD_METHOD_HELD YIELD_METHOD_AMBIGUOUS TRANSFER_VALUATION_HELD TRANSFER_VALUATION_AMBIGUOUS OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
   profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
   unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD stock_unit_unknown stock_conversion_missing stock_conversion_inexact',
@@ -558,17 +567,23 @@ export const decimalLess=(from,part)=>whole(from)<whole(part) ? null : plainNumb
 export const validMoney=value=>/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value ?? '') && /[1-9]/.test(value);
 // A safe is a place of a shop too, but no goods go into it.
 const forGoods=body=>{ if (Array.isArray(body.places)) body.places=body.places.filter(x=>x.location_kind!=='SAFE'); return body; };
-// Which received goods a bill line is for, oldest first, in the unit of the order. What is left is known in the base unit only; the line with the most
-// left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
+// Which received goods a bill line is for, oldest first, in the unit of the order. The server says what is left in that unit where it comes out exactly.
+// Elsewhere it is known in the base unit only, and the line with the most left of what came gives the size of one order unit. A bill for more than came takes all of it, and the server keeps that bill for another person.
 export function billAllocations(row,receipts,qty) {
-  const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id}));
+  const lines=receipts.filter(x=>x.po_line_id===row.po_line_id).map(x=>({id:x.receipt_line_id,left:whole(x.left),got:whole(x.received),same:x.base_uom_id===row.uom_id,told:whole(x.left_in_order_unit)}));
   const full=lines.reduce((a,b)=>b.left*a.got>a.left*b.got ? b : a,lines[0]);
   let need=whole(qty);
   return lines.flatMap(x=>{
-    const free=x.same ? x.left : x.left*full.got/full.left, take=free<need ? free : need;
+    const free=x.told ?? (x.same ? x.left : x.left*full.got/full.left), take=free<need ? free : need;
     need-=take;
     return take>0n ? [{receipt_line_id:x.id,quantity:plainNumber(take),uom_id:row.uom_id}] : [];
   });
+}
+// What came and is not billed yet, in the unit the bill is asked in. The unit of the stock stands beside it when it is another one.
+export function leftToBill(row,got,say) {
+  const base=say(decimalSum(got.map(x=>x.left)),got[0].base_unit);
+  if (got[0].base_uom_id===row.uom_id) return base;
+  return got.every(x=>x.left_in_order_unit) ? say(decimalSum(got.map(x=>x.left_in_order_unit)),row.unit)+' ('+base+')' : null;
 }
 // An approval is asked for an amount with at most six decimals, never below the total.
 export function approvalLimit(total,places=6) {
@@ -631,6 +646,8 @@ export const validOption=(kind,value)=>({BOOL:/^(true|false)$/,WHOLE:/^(0|[1-9]\
 const OPTION_FROM={BUSINESS:'ap.opt.fromBusiness',ENTITY:'ap.opt.fromCompany',DEFAULT:'ap.opt.fromStart'};
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 // A payment comes off a bill whole: its sum is the sum asked for, and it is always a supplier's bill.
+// The paper of a payment that is taken back.
+const PAID_BACK=Object.freeze({tender_id:'ap.payback.payment',case:'ap.payback.case',custodian_id:'ap.cost.backTo',bank_evidence_id:'ap.cost.returnPaper'});
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id','final','allocation_kind'];
 const SUBJECT_MONEY=['reversal_amount','approved_limit','amount','unit_price','counted','expected'];
 export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,profile,chart,actions=[]}) {
@@ -657,7 +674,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
     if (x.kind==='TRANSFER') return [code(x.label),[publicName(x.from_label),publicName(x.to_label)].filter(Boolean).join(' → '),stamp(x.sent_at)].filter(Boolean).join(' · ');
-    if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    if (x.kind==='PAYMENT') return [publicName(x.supplier_label),x.in_cash===true ? t('ap.cost.from.CASH') : x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     if (x.kind==='EXPENSE') return [publicName(x.label),publicName(x.site_label),has('ap.cost.from.'+x.paid_from) ? t('ap.cost.from.'+x.paid_from) : '',accountWords(x.account_code,x.account_names,{code,publicName,profile}),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ');
     if (x.kind==='DRAWER') return [publicName(x.label),x.opened_at ? t('ap.cost.openedAt',{time:stamp(x.opened_at)}) : ''].filter(Boolean).join(' · ');
     if (x.kind==='CASH_SHIFT') return [publicName(x.label),[stamp(x.opened_at),x.closed_at ? stamp(x.closed_at) : ''].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
@@ -676,6 +693,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
     if (['condition','disposition_kind'].includes(key)) return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
     if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
+    if (key==='case') return has('ap.payback.case.'+value) ? t('ap.payback.case.'+value) : null;
     if (key==='settlement_kind') return has('ap.move.kind.'+value) ? t('ap.move.kind.'+value) : null;
     if (key==='paid_from') return has('ap.cost.from.'+value) ? t('ap.cost.from.'+value) : null;
     if (key==='description') return publicName(value) || null;
@@ -689,7 +707,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   };
   // Goods that became other goods: both sides are on the paper. A recipe has only what goes in, and says itself what is made.
   const became=!!(doc?.input_lines && doc.output_lines);
-  const wordOf=key=>became && key==='actual_at' ? t('ap.change.when') : doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.custodian_id && doc.allocations ? t('ap.hand.at') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>doc.tender_id && doc.case && PAID_BACK[key] ? t(PAID_BACK[key]) : became && key==='actual_at' ? t('ap.change.when') : doc.output_lines && ['actual_at','lot_code','expiry_date'].includes(key) ? t({actual_at:'ap.make.madeAt',lot_code:'ap.make.lot',expiry_date:'ap.make.expiry'}[key]) : key==='actual_at' && doc.settlement_kind ? t('ap.move.when') : key==='actual_at' && doc.custodian_id && doc.allocations ? t('ap.hand.at') : key==='actual_at' && doc.cash_shift_id ? t('ap.sale.off.at') : key==='custodian_id' && doc.expense_voucher_id ? t('ap.cost.backTo') : doc.expense_voucher_id && key==='expense_account_id' ? t('ap.cost.moveTo') : doc.expense_voucher_id && key==='bank_evidence_id' ? t('ap.cost.returnPaper') : key==='actual_at' && doc.paid_from ? t('ap.cost.at') : key==='party_id' && doc.paid_from ? t('ap.cost.party') : key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
       // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
@@ -758,6 +776,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('strong',{text:displayName(m.item_label)}),el('span',{text:[m.planned_qty ? t('ap.make.need')+' '+much(m.planned_qty,m.unit) : '',t('ap.make.in')+' '+much(m.used_qty ?? '0',m.unit)].filter(Boolean).join(' · ')})))),
       Array.isArray(body.counted_before) && body.counted_before.length ? null : el('p',{className:'ap-note',text:t('ap.make.askedWhy')}));
     if (became) parts.push(el('p',{className:'ap-note',text:t('ap.change.askedWhy')}));
+    if (doc.tender_id && has('ap.payback.stays.'+doc.case)) parts.push(el('p',{className:'ap-note',text:t('ap.payback.stays.'+doc.case)}));
     if (doc.allocation_id) parts.push(el('p',{className:'ap-note',text:t('ap.off.stays')}));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
@@ -867,8 +886,10 @@ const SHEET_STEPS=['open_evidence_intent','register_opening_source_evidence','st
 
 // The usual units: what each measures, and how many decimals it is written with. Their names in Bangla stand in ap.unit.
 const KINDS=['COUNT','MASS','VOLUME','LENGTH','AREA','TIME'];
-export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUNT',0],box:['COUNT',0],bag:['COUNT',0],bottle:['COUNT',0],kg:['MASS',3],g:['MASS',0],litre:['VOLUME',3],ml:['VOLUME',0],
+export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUNT',0],box:['COUNT',0],bag:['COUNT',0],bottle:['COUNT',0],tray:['COUNT',0],hali:['COUNT',0],hari:['COUNT',0],kg:['MASS',3],g:['MASS',0],mon:['MASS',3],litre:['VOLUME',3],ml:['VOLUME',0],
   m:['LENGTH',2],ft:['LENGTH',2],sqft:['AREA',2],hour:['TIME',2]});
+// What is the same everywhere needs no counting. A maund is left out: it is not the same weight in every market.
+const PACKS={dozen:{pc:'12'},hali:{pc:'4'},kg:{g:'1000'},litre:{ml:'1000'}};
 
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
@@ -888,8 +909,8 @@ export function deskPage(ctx) {
   const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
-    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
+    bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,handpay:catalog.screens?.supplier_cash,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,takeback:catalog.screens?.payments_back,
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,pack:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   // A work of another page is looked for in the group of that page.
   const on=(op,of=group)=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!of?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
@@ -929,10 +950,11 @@ export function deskPage(ctx) {
   const clock=()=>Date.now()+(state.skew ?? 0);
   // The same confirmed step keeps its key and its times until the server answers, so sending again never does it twice.
   const once=(name,make)=>state.once[name] ??= make();
-  async function send(op,input,scope_id=ws.scope_id) {
+  // startNow: the act starts at this moment. The same press keeps its moment, and one that came too late is sent once more with a new one.
+  async function send(op,input,scope_id=ws.scope_id,startNow) {
     if (offline()) throw {failure:{failed:0}};
     const attempt={};
-    const reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id},input,attempts);
+    const reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id},input,attempts,startNow);
     if (attempt.result!=='ap.saved') throw {sent:true,reply};
     return reply.body.receipt;
   }
@@ -1290,8 +1312,8 @@ export function deskPage(ctx) {
       const [kind,parts]=own ? [draft.kind,draft.parts] : UNITS[draft.unit] ?? [];
       const list=units.length ? [el('h3',{className:'ap-h',text:t('ap.newUnit.have')}),el('ul',{className:'ap-rows'},units.map(u=>el('li',{className:'ap-report-row'},el('strong',{text:unitName(u.code)}),
         el('small',{className:'ap-card-note',text:unit.tell(u.dimension,u.unit_precision)}))))] : el('p',{className:'ap-note',text:t('ap.newUnit.none')});
-      // The form for "how many of one are in the other" asks more than a shopkeeper can answer, so nobody is sent there from here.
-      const next=saved && on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null;
+      const next=saved ? [units.length>1 && on('publish_conversion') ? ctx.open(at('publish_conversion'),t('ap.read.publish_conversion')) : null,
+        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:r.level==='o' ? undefined : 'B06'},t('ap.newUnit.item')) : null] : null;
       const told=saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.newUnit.saved',{name:unitName(saved.code)})}) : null;
       if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.newUnit.readOnly')}),list,again());
       return wrap(told,next,el('p',{className:'ap-lead',text:t('ap.newUnit.lead')}),
@@ -1311,6 +1333,85 @@ export function deskPage(ctx) {
             await unit.load();
           });
         })] : null,list,again());
+    }};
+
+  // ------------------------------------------------------------------ B08: how many of one unit are in another (C/19, K-215)
+  // Asked as people say it: 1 dozen = 12 pieces. A shop counts its goods in one unit and only the way into that unit is used (091 and later), so the page finds the way itself.
+  const sole=(a,n,b)=>digits('1')+' '+a+' = '+digits(n)+' '+b;
+  const pack={
+    async load() {
+      const {rows}=await ask('units');
+      if (!Array.isArray(rows)) throw Error();
+      const of=kind=>rows.filter(x=>x?.kind===kind && uuid.test(x.id));
+      state.units=of('UNIT').filter(x=>typeof x.code==='string');
+      state.goods=of('ITEM').filter(x=>x.state==='ACTIVE' && uuid.test(x.base_uom_id));
+      state.rules=of('CONVERSION').toSorted((a,b)=>Date.parse(b.effective_from)-Date.parse(a.effective_from));
+      state.cut=ctx.limited('units',rows);
+      state.may=on('publish_conversion') && await mayDo([catalog.ops.publish_conversion.action]);
+      state.ready=true;
+    },
+    name:id=>unitName(state.units.find(u=>u.id===id)?.code ?? ''),
+    // A rule reads with one of the bigger unit first, whichever way it is kept.
+    tell(x) {
+      const [a,b]=[unitName(x.from_unit),unitName(x.to_unit)];
+      return x.denominator==='1' ? sole(a,x.numerator,b) : x.numerator==='1' ? sole(b,x.denominator,a) : digits(x.denominator)+' '+a+' = '+digits(x.numerator)+' '+b;
+    },
+    // The way a rule has to go: into the unit the goods are counted in. Nobody can turn it round once it is there.
+    way(who) {
+      const {big,small}=draft, pair=state.rules.filter(x=>[x.from_uom_id,x.to_uom_id].every(u=>u===big || u===small)), item=state.goods.find(x=>x.id===who);
+      const into=new Set((item ? pair.filter(x=>!x.item_id || x.item_id===item.id) : pair).map(x=>x.to_uom_id)), kept=u=>state.goods.some(x=>x.base_uom_id===u);
+      const to=item ? item.base_uom_id : into.size ? [...into][0] : !kept(small) && kept(big) ? big : small, from=to===big ? small : big;
+      const [last]=pair.filter(x=>x.from_uom_id===from && (x.item_id ?? null)===(item?.id ?? null));
+      return {item,from,to,shut:into.size>1 || into.size===1 && !into.has(to),last,ahead:last?.in_effect===false,
+        general:item && pair.find(x=>!x.item_id && x.from_uom_id===from && x.in_effect===true),misses:!item && kept(from)};
+    },
+    view() {
+      const {units,goods,rules,may}=state, {saved}=draft, shown=rules.filter(x=>x.in_effect===true || Date.parse(x.effective_from)>clock());
+      const forWhom=x=>x.item_id ? displayName(x.item_label) : t('ap.pack.all');
+      const list=shown.length ? [el('h3',{className:'ap-h',text:t('ap.pack.have')}),el('ul',{className:'ap-rows'},shown.map(x=>el('li',{className:'ap-report-row'},el('strong',{text:pack.tell(x)}),
+        el('small',{className:'ap-card-note',text:[forWhom(x),x.in_effect ? '' : t('ap.pack.from',{time:stamp(x.effective_from)})].filter(Boolean).join(' · ')}))))] : null;
+      const more=on('publish_unit') ? ctx.open({...r,op:'publish_unit',record:undefined},t('ws.op.publish_unit')) : null, cut=state.cut ? el('p',{className:'ap-note',text:t('ap.pickerLimited')}) : null;
+      const told=saved ? [el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.pack.saved',{what:sole(unitName(saved[0]),saved[1],unitName(saved[2]))})}),
+        r.business && deskReady(catalog,'item_settings') ? ctx.open({...r,screen:'B07',op:'item_settings',record:undefined},t('ap.read.item_settings')) : null] : null;
+      if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.pack.readOnly')}),list,cut,again());
+      if (units.length<2) return wrap(told,cut ?? el('p',{className:'ap-note',text:t('ap.pack.two')}),more,list,again());
+      const {big,small}=draft, [a,b]=[big,small].map(id=>units.find(u=>u.id===id)), ready=a && b && a!==b, same=ready && a.dimension===b.dimension;
+      const known=ready ? PACKS[a.code]?.[b.code] : undefined, mine=ready ? goods.filter(g=>g.base_uom_id===big || g.base_uom_id===small) : [];
+      const choose=(id,word)=>field(id,t(word),select(id,units.map(u=>[u.id,unitName(u.code)]),draft[id],x=>{
+        state.draft={big,small,[id]:x}; state.error=null;
+        let [c,d]=[state.draft.big,state.draft.small].map(u=>units.find(v=>v.id===u));
+        // Twelve dozen in a piece is nobody's meaning: a pair that is the same everywhere is put the right way round.
+        if (c && d && PACKS[d.code]?.[c.code]) { [c,d]=[d,c]; Object.assign(state.draft,{big:c.id,small:d.id}); }
+        const fixed=c && d && PACKS[c.code]?.[d.code];
+        // A kilogram is the same for every item. How many go into a box or a packet is not, so there the item is asked for.
+        if (c && d && c!==d && c.dimension===d.dimension && (fixed || c.dimension!=='COUNT')) state.draft.who='*';
+        if (fixed) state.draft.count=fixed;
+        draw();
+      }));
+      const both=[choose('big','ap.pack.big'),choose('small','ap.pack.small')];
+      if (!ready) return wrap(told,el('p',{className:'ap-lead',text:t('ap.pack.lead')}),both,a && a===b ? el('p',{className:'ap-note',role:'alert',text:t('ap.pack.other')}) : null,list,cut,more,again());
+      if (!same && !mine.length) return wrap(told,both,el('p',{className:'ap-note',text:t('ap.pack.noGoods',{a:unitName(a.code),b:unitName(b.code)})}),list,cut,more,again());
+      const count=numeric('count',draft.count,x=>{ draft.count=x; });
+      count.style.width='8rem';
+      const way=draft.who && pack.way(draft.who), note=(word,params)=>el('p',{className:'ap-note',text:t(word,params)});
+      const stands=!way ? null : way.shut ? note(way.item ? 'ap.pack.shut' : 'ap.pack.shutAll') : way.ahead ? note('ap.pack.ahead',{what:pack.tell(way.last),time:stamp(way.last.effective_from)})
+        : [way.last ? note('ap.pack.now',{what:pack.tell(way.last)}) : way.general ? note('ap.pack.general',{what:pack.tell(way.general)}) : null,way.misses ? note('ap.pack.misses',{unit:pack.name(way.from)}) : null];
+      return wrap(told,both,
+        field('who',t('ap.pack.who'),select('who',[...(same ? [['*',t('ap.pack.all')]] : []),...mine.map(g=>[g.id,displayName(g.label)])],draft.who,x=>{ draft.who=x; state.error=null; draw(); }),known ? null : t(same ? 'ap.pack.whoSame' : 'ap.pack.whoHint')),
+        el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'count',text:t('ap.pack.count')})),el('div',{className:'ap-tools'},el('strong',{text:digits('1')+' '+unitName(a.code)+' ='}),count,el('strong',{text:unitName(b.code)}))),
+        stands,way && (way.shut || way.ahead) ? null : submit('ap.pack.save',()=>{
+          const n=latinDigits(draft.count ?? '').trim();
+          if (!draft.who) return say('ap.pack.pickWho');
+          if (!validRequestQuantity(n)) return say('ap.qtyRule');
+          const {from,to,item,last}=way, [numerator,denominator]=to===small ? [n,'1'] : ['1',n];
+          if (last && last.numerator===numerator && last.denominator===denominator) return say('ap.pack.same');
+          const input={from_uom_id:from,to_uom_id:to,numerator,denominator,rounding:'HALF_EVEN',...(item ? {item_id:item.id} : {})};
+          void work(async()=>{
+            await send('publish_conversion',input,ws.scope_id,()=>new Date(clock()).toISOString());
+            state.draft={saved:[a.code,n,b.code]};
+            await pack.load();
+          });
+        }),list,cut,more,again());
     }};
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
@@ -1784,11 +1885,13 @@ export function deskPage(ctx) {
         field('billDate',t('ap.desk.billDate'),el('input',{id:'billDate',type:'date',required:true,value:draft.date ?? '',oninput:e=>{ draft.date=e.target.value; }})),
         el('p',{className:'ap-lead',text:t('ap.desk.billPaper')}),
         lines.map(({row,got},i)=>{
-          const x=entry(row.po_line_id), id='bill-'+i+'-';
+          const x=entry(row.po_line_id), id='bill-'+i+'-', per=t('ap.desk.per',{unit:unitName(row.unit)});
+          const amount=(n,unit)=>digits(n)+' '+unitName(unit), left=leftToBill(row,got,amount);
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(row.item_label)}),
-            el('small',{className:'ap-card-note',text:[t('ap.desk.notBilled')+' '+digits(decimalSum(got.map(z=>z.left)))+' '+unitName(got[0].base_unit),t('ap.desk.orderPrice')+' '+money(row.unit_price,order.currency)].join(' · ')}),
+            el('small',{className:'ap-card-note',text:[t('ap.desk.notBilled')+' '+(left ?? amount(decimalSum(got.map(z=>z.left)),got[0].base_unit)),t('ap.desk.orderPrice')+' '+money(row.unit_price,order.currency)+' '+per].join(' · ')}),
+            left ? null : el('p',{className:'ap-note',text:t('ap.desk.billUnit',{unit:unitName(row.unit)})}),
             field(id+'qty',t('ws.field.qty')+' · '+unitName(row.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); })),
-            field(id+'price',t('ap.desk.price')+' · '+taka(order.currency),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
+            field(id+'price',t('ap.desk.priceOne')+' '+per+' · '+taka(order.currency),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })));
         }),sum,el('small',{text:t('ap.desk.billTax')}),
         submit('ap.desk.reviewReceipt',()=>{
           const number=draft.number?.trim(), used=priced();
@@ -1911,7 +2014,8 @@ export function deskPage(ctx) {
           : [...desk.suppliers('ap.desk.payWhom','owed','ap.desk.nothingOwed'),
             deskReady(catalog,'supplier_cash') ? ctx.open({...r,hub:'MONEY',screen:r.site ? 'S13' : 'B41',op:'supplier_cash',record:undefined},t('ap.read.supplier_cash')) : null,
             state.book.suppliers?.length && state.book.shops?.length ? button('ap.desk.payAhead',()=>{ draft.ahead=true; draw(); }) : null,
-            deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,again()]);
+            deskReady(catalog,'paid_bills') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null,
+            deskReady(catalog,'payments_back') ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'payments_back',record:undefined},t('ap.read.payments_back')) : null,again()]);
       // Money that is there already is said before new money goes out: nobody pays the same bill twice (C10-REVIEW-2 on #518).
       const held=state.book.advances, spare=[...new Set(held.map(a=>a.currency))].map(c=>[c,decimalSum(held.filter(a=>a.currency===c).map(a=>a.open))]).filter(([,open])=>whole(open));
       const fits=held.some(a=>owed.some(b=>b.site_id===a.site_id && b.currency===a.currency && !a.not_for?.includes(b.open_item_id)));
@@ -2090,6 +2194,9 @@ export function deskPage(ctx) {
           if (whole(rest) && state.book.advance_ready===false) return say('ap.no.noAdvance');
           const actual_at=handpay.when(drawer);
           if (!actual_at) return;
+          // The server takes no payment from before its bill. Said here, before a voucher is written that nobody could use.
+          const newest=chosen.reduce((last,x)=>Date.parse(x.posted_at)>last ? Date.parse(x.posted_at) : last,0);
+          if (Date.parse(actual_at)<newest) return say('ap.hand.beforeBill',{time:stamp(new Date(newest).toISOString())});
           Object.assign(state,{error:null,review:{site_id:state.site,custodian_id:drawer.custodian_id,party_id:draft.supplier,amount:total(),currency,actual_at,
             allocations:chosen.map(x=>({open_item_id:x.open_item_id,amount:split[x.open_item_id]}))}});
           draw();
@@ -2103,7 +2210,9 @@ export function deskPage(ctx) {
       if (request?.payment) return handpay.asked(request);
       if (request) return wrap(waiting(request),handpay.home());
       const voucher=draft.voucher && state.book.vouchers.find(x=>x.voucher_id===draft.voucher);
-      if (voucher) return wrap(draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.voucherSaved')}) : null,handpay.about(voucher.payment,voucher),...handpay.ask(voucher.payment),handpay.home());
+      if (voucher) return wrap(draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.voucherSaved')}) : null,handpay.about(voucher.payment,voucher),
+        // Money that comes into the drawer later does not help an old voucher: the drawer must have held it when it was given (_cash_shift_lowest).
+        ...(voucher.why_not ? [el('p',{className:'ap-note',role:'note',text:t(handpay.dead(voucher))}),el('p',{className:'ap-lead',text:t('ap.hand.stuckNew')})] : handpay.ask(voucher.payment)),handpay.home());
       if (draft.supplier) return handpay.write();
       const here=x=>r.site ? x===r.site : state.site ? x===state.site : ctx.sites.some(s=>s.id===x);
       const all=openRequests(state.book.requests,'payment').filter(x=>here(x.payment.site_id)), taken=new Set(all.filter(x=>!handpay.dead(x)).map(x=>x.payment.voucher_id));
@@ -2112,8 +2221,10 @@ export function deskPage(ctx) {
       const paid=state.book.payments.filter(x=>state.book.site_id || ctx.sites.some(s=>s.name===x.site_label));
       return wrap(siteField(),el('p',{className:'ap-lead',text:t('ap.hand.lead')}),
         askedCards('ap.desk.askedPayments',asked,handpay.line,x=>handpay.open(x,{request:x.request_id}),handpay.dead),
-        papers.length ? [el('h3',{className:'ap-h',text:t('ap.cost.vouchers')}),el('ul',{className:'ap-cards'},papers.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.open(x,{voucher:x.voucher_id})},
-          el('span',{className:'ap-row-name'},handpay.line(x))))))] : null,
+        // A paper nobody can pay with stands apart from those that wait for somebody to ask.
+        [['ap.cost.vouchers',papers.filter(x=>!x.why_not)],['ap.hand.stuck',papers.filter(x=>x.why_not)]].flatMap(([word,list])=>list.length ? [el('h3',{className:'ap-h',text:t(word)}),
+          el('ul',{className:'ap-cards'},list.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.open(x,{voucher:x.voucher_id})},
+            el('span',{className:'ap-row-name'},handpay.line(x),x.why_not ? el('small',{className:'ap-card-note',text:t(handpay.dead(x))}) : null)))))] : []),
         state.book.more_vouchers===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         !state.book.site_id ? el('p',{className:'ap-note',text:t('ap.hand.chooseShop')})
           : [el('h3',{className:'ap-h',text:t('ap.hand.owed')}),state.book.rows.length ? el('ul',{className:'ap-cards'},state.book.rows.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.leave({supplier:x.supplier_id})},
@@ -2243,6 +2354,123 @@ export function deskPage(ctx) {
         gone.length ? [el('h3',{className:'ap-h',text:t('ap.off.past')}),el('ul',{className:'ap-rows'},gone.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
           el('small',{className:'ap-card-note',text:[desk.bill(x),offbill.how(x),stamp(x.taken_back_at)].filter(Boolean).join(' · ')}),x.reason ? el('small',{className:'ap-card-note',text:x.reason}) : null,
           x.still_ahead ? el('small',{className:'ap-card-note',text:whole(x.still_ahead) ? t('ap.off.ahead',{amount:money(x.still_ahead,x.currency)}) : t('ap.off.used')}) : null),el('strong',{text:money(x.amount,x.currency)}))))] : null,
+        state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
+    }};
+
+  // ------------------------------------------------------------------ B41: a payment to a supplier that is taken back whole (C-329)
+  // Either the money came back, or it was never paid and only written here. The server gives each way as a whole request; a person adds the reason.
+  const takeback={
+    async load() {
+      if (!await company.find()) return;
+      const d=state.draft;
+      state.book=lists(await ask('payments_back',{entity_id:state.entity,...(d.supplier ? {supplier_id:d.supplier} : {}),...(d.tender ? {tender_id:d.tender} : {})},state.scope),'rows','requests','taken_back');
+      if (!d.supplier) state.payees=new Map(state.book.rows.map(x=>[x.supplier_id,displayName(x.supplier_label,'ap.desk.supplier')]));
+      if (d.request) state.request=state.book.requests.find(x=>x.request_id===d.request) ?? {state:'CLOSED'};   // the server lists open ones only
+    },
+    dead:x=>useless(x) ?? (x?.why_not ? takeback.why(x.why_not) : null),
+    why:x=>BACK_WHY[x] ?? refusalText(x,has),
+    how:x=>x.paid_from==='CASH' || x.in_cash===true ? t('ap.cost.from.CASH') : code(x.bank_reference),
+    leave(more={}) { state.draft={entity:draft.entity,supplier:draft.supplier,...more}; Object.assign(state,{request:null,error:null,once:{}}); void work(()=>takeback.load()); },
+    home:()=>button('ap.back',()=>takeback.leave()),
+    till:x=>x ? [publicName(x.site_label),t('ap.cost.openedAt',{time:stamp(x.opened_at)})].filter(Boolean).join(' · ') : '',
+    paper:x=>x ? [code(x.bank_reference),stamp(x.came_back_at)].filter(Boolean).join(' · ') : '',
+    about(x,request) {
+      const q=request?.request, way=x.money_back?.choices.find(c=>c.drawer && c.drawer.custodian_id===q?.custodian_id), cash=x.paid_from==='CASH' || x.in_cash===true;
+      return el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],[cash ? 'ap.hand.amount' : 'ap.desk.paidAmount',money(x.amount,x.currency)],
+        [cash ? 'ap.off.how' : 'ap.desk.bankRef',takeback.how(x)],['ap.off.paidAt',stamp(x.paid_at)+' · '+t('ap.dhaka')],
+        ...(q ? [['ap.payback.case',t('ap.payback.case.'+q.case)],['ap.cost.returnPaper',takeback.paper(request.came_back)],['ap.cost.backTo',takeback.till(way?.drawer)],['ws.field.reason',q.reason]] : [])]));
+    },
+    line:x=>[el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),' · ',money(x.amount,x.currency),
+      el('small',{className:'ap-card-note',text:[takeback.how(x),publicName(x.drawer?.site_label),stamp(x.paid_at)].filter(Boolean).join(' · ')})],
+    // The bank says when the money came back. The account and the sum are those of the payment.
+    cameBack(x) {
+      return [el('p',{className:'ap-lead',text:t('ap.cost.returnLead')}),facts([['ap.cost.cameBack',money(x.amount,x.currency)],['ap.cost.returnTo',code(x.account_alias)]]),
+        field('ref',t('ap.desk.bankRef'),el('input',{id:'ref',type:'text',maxlength:160,autocomplete:'off',value:draft.ref ?? '',oninput:e=>{ draft.ref=latinDigits(e.target.value.trim()); }}),t('ap.desk.refRule')),
+        field('came',t('ap.cost.cameAt')+' · '+t('ap.dhaka'),moment('came',0)),
+        submit('ap.cost.keepReturn',()=>{
+          const at=instantOf('came'), {scope_id,...known}={...x.bank_paper,external_ref:draft.ref,actual_at:at};
+          if (!validNoteNumber(draft.ref)) return say('ap.desk.refRule');
+          if (!at || Date.parse(at)>clock()) return say('ap.no.future');
+          if (Date.parse(at)<Date.parse(x.paid_at)) return say('ap.cost.cameEarly');
+          void work(async()=>{
+            try { draft.choice=await keepAdvice(once('return'+JSON.stringify(known),()=>({})),known,scope_id,'open_bank_return_advice','register_bank_return_advice'); }
+            catch (error) { if (error?.reply?.status===403) error.word='ap.payback.paperWho'; throw error; }
+            Object.assign(draft,{kept:true,other:false,ref:''});
+            state.once={};
+            await takeback.load();
+          });
+        })];
+    },
+    ask(x) {
+      const back=x.money_back, wrong=x.written_wrong, fits=(back?.choices ?? []).filter(c=>c.request), idOf=c=>c.request.bank_evidence_id ?? c.request.custodian_id;
+      if (x.why_not) return [el('p',{className:'ap-note',role:'note'},t(takeback.why(x.why_not)),' ',x.why_not==='NOT_FREE' && deskReady(catalog,'paid_bills')
+        ? ctx.open({...r,hub:'MONEY',screen:'B41',op:'paid_bills',record:undefined},t('ap.read.paid_bills')) : null)];
+      const way=field('way',t('ap.payback.case'),select('way',['MONEY_BACK','WRITTEN_WRONG'].map(c=>[c,t('ap.payback.case.'+c)]),draft.way,c=>{ draft.way=c; draw(); }));
+      if (!draft.way) return [way];
+      const again=draft.way==='MONEY_BACK', stop=again ? !fits.length && back?.why_not : wrong?.why_not;
+      const mayKeep=x.bank_paper && on('register_bank_return_advice',catalog.screens?.b04_tenders);
+      const why=stop && stop!=='BANK_DOCUMENT' ? el('p',{className:'ap-note',role:'note'},t(takeback.why(stop)),' ',stop==='NO_DRAWER' && deskReady(catalog,'cash_drawers')
+        ? ctx.open({...r,hub:'MONEY',screen:'S13',op:'cash_drawers',record:undefined},t('ap.read.cash_drawers')) : null) : null;
+      if (again && x.bank_paper && (draft.other || !fits.length)) return [way,why,...(mayKeep ? takeback.cameBack(x) : [el('p',{className:'ap-note',text:t('ap.payback.paperWho')})]),
+        draft.other ? button('ap.payback.keptPapers',()=>{ draft.other=false; draw(); }) : null];
+      if (stop) return [way,why];
+      if (again && fits.length===1) draft.choice=idOf(fits[0]);
+      const nameOf=c=>c.drawer ? takeback.till(c.drawer) : takeback.paper(c), word=x.bank_paper ? 'ap.cost.returnPaper' : 'ap.cost.backTo';
+      return [way,draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.returnKept')}) : null,
+        !again ? null : fits.length===1 ? facts([[word,nameOf(fits[0])]]) : field('choice',t(word),select('choice',fits.map(c=>[idOf(c),nameOf(c)]),draft.choice,c=>{ draft.choice=c; })),
+        again && mayKeep ? button('ap.payback.otherPaper',()=>{ Object.assign(draft,{other:true,kept:false}); draw(); }) : null,
+        el('p',{className:'ap-lead',text:t('ap.payback.stays.'+draft.way)}),el('p',{className:'ap-note',text:t('ap.payback.askWhy')}),
+        field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:500,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}),t('ap.payback.reasonHint.'+draft.way)),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=(draft.reason ?? '').trim(), chosen=again ? fits.find(c=>idOf(c)===draft.choice) : wrong;
+          if (!chosen?.request) return say(x.bank_paper ? 'ap.cost.paperRule' : 'ap.payback.drawerRule');
+          if (!reason) return say('ap.payback.reasonHint.'+draft.way);
+          if (!later('until')) return say('ap.desk.untilRule');
+          const input={...chosen.request,reason}, body=once(JSON.stringify(input),()=>({...input,valid_until:later('until')}));
+          void work(async()=>{
+            const {approval_request_id:request}=await send('request_payment_back_approval',body);
+            state.draft={entity:draft.entity,supplier:draft.supplier,tender:x.tender_id,request};
+            state.once={};
+            await takeback.load();
+          });
+        })];
+    },
+    asked(x) {
+      const dead=takeback.dead(x), may=state.book.may?.take_back===true && on('reverse_supplier_payment'), one=state.book.payment;
+      return wrap(takeback.about({...one,...x},x),
+        dead ? el('p',{className:'ap-note',role:'note',text:t(dead)}) : waiting(x,[x.mine ? button('ap.desk.checkApproval',()=>void work(()=>takeback.load())) : null,
+          may ? submit('ap.read.reverse_supplier_payment',()=>void work(async()=>{
+            state.done=await send('reverse_supplier_payment',x.request,state.scope);
+            state.draft={entity:draft.entity};
+          })) : null].filter(Boolean)),
+        !dead && !may ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        dead && one && state.book.may?.ask===true ? button('ap.desk.askNew',()=>takeback.leave({tender:one.tender_id,way:x.request.case,reason:x.request.reason})) : null,
+        takeback.home(),el('small',{text:t('ap.desk.sameRequest')}));
+    },
+    view() {
+      if (state.done) return done('ap.payback.done',state.done,ctx.open({...r,hub:'MONEY',screen:'B41',op:undefined,record:undefined},t('ap.report.supplier_payments')),fresh('ap.read.payments_back'));
+      if (!state.entity) return wrap(company.pick());
+      const {rows,requests,taken_back:past,may={},payment}=state.book, mayAsk=may.ask===true && on('request_payment_back_approval');
+      const request=draft.request && state.request;
+      if (request?.request) return takeback.asked(request);
+      if (request) return wrap(waiting(request),takeback.home());
+      if (draft.tender && payment && mayAsk) return wrap(takeback.about(payment),...takeback.ask(payment),takeback.home());
+      const asked=openRequests(requests,'request'), busy=new Set(asked.filter(x=>!takeback.dead(x)).map(x=>x.request.tender_id));
+      const cards=asked.filter(x=>!takeback.dead(x) || !busy.has(x.request.tender_id)), stand=rows.filter(x=>!busy.has(x.tender_id));
+      return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.payback.lead')}),
+        state.payees?.size>1 ? field('supplier',t('ap.desk.supplier'),el('select',{id:'supplier',onchange:e=>takeback.leave({supplier:e.target.value || undefined})},el('option',{value:'',text:t('ap.off.all'),selected:!draft.supplier}),
+          [...state.payees].map(([id,name])=>el('option',{value:id,text:name,selected:id===draft.supplier})))) : null,
+        askedCards('ap.desk.askedPayments',cards,takeback.line,x=>takeback.leave({request:x.request_id,tender:x.request.tender_id}),takeback.dead),
+        el('h3',{className:'ap-h',text:t('ap.payback.which')}),
+        !mayAsk ? el('p',{className:'ap-note',text:t('ap.off.who')}) : null,
+        stand.length ? el('ul',{className:'ap-cards'},stand.map(x=>el('li',{},mayAsk
+          ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>takeback.leave({tender:x.tender_id})},el('span',{className:'ap-row-name'},takeback.line(x)))
+          : el('div',{className:'ap-row'},el('span',{className:'ap-row-name'},takeback.line(x))),
+          x.why_not ? el('small',{className:'ap-card-note',text:t(takeback.why(x.why_not))}) : null))) : el('p',{text:t('ap.payback.none')}),
+        state.book.more_rows===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,
+        past.length ? [el('h3',{className:'ap-h',text:t('ap.payback.past')}),el('ul',{className:'ap-rows'},past.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.supplier_label,'ap.desk.supplier')}),
+          el('small',{className:'ap-card-note',text:[t('ap.payback.case.'+x.case),takeback.how(x),x.back_reference ? t('ap.cost.returnPaper')+' '+code(x.back_reference) : takeback.till(x.back_drawer),stamp(x.taken_back_at)].filter(Boolean).join(' · ')}),
+          x.reason ? el('small',{className:'ap-card-note',text:x.reason}) : null),el('strong',{text:money(x.amount,x.currency)}))))] : null,
         state.book.more_taken_back===true ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
     }};
 
@@ -4330,7 +4558,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={handpay,offbill,names,chart,goods,unit,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={handpay,offbill,takeback,names,chart,goods,unit,pack,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));

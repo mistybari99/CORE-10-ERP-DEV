@@ -106,6 +106,10 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-buying.js', 'app-off-bill', 'B41 B21', {
     paid_bills: 'ap.read.paid_bills ap.off.lead ap.off.which ap.off.past',
     request_payment_off_bill_approval: 'ap.read.request_payment_off_bill_approval ap.off.stays ap.desk.bill ap.off.amount ap.desk.papers ws.field.reason ws.field.valid_until ap.desk.ask'}),
+  ...at('task', 'app-buying.js', 'app-payback', 'B41', {
+    payments_back: 'ap.read.payments_back ap.payback.lead ap.payback.which ap.payback.past',
+    request_payment_back_approval: 'ap.read.request_payment_back_approval ap.payback.payment ap.payback.case ap.cost.returnPaper ap.cost.backTo ap.desk.papers ws.field.reason ws.field.valid_until ap.desk.ask',
+    reverse_supplier_payment: 'ap.read.reverse_supplier_payment ap.payback.payment ap.payback.case ap.cost.returnPaper ap.cost.backTo ap.desk.papers ws.field.reason'}),
   ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
     direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
     open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
@@ -168,6 +172,8 @@ export const APP_PLACEMENTS = Object.freeze([
     set_item_aside: 'ap.read.set_item_aside ap.goods.stop ap.goods.stopWhy ap.goods.stopNow ws.field.effective_from ap.goods.set ap.opt.today'}),
   ...at('task', 'app-buying.js', 'app-new-unit', 'B08', {
     publish_unit: 'ws.op.publish_unit ap.newUnit.lead ap.newUnit.which ap.newUnit.kind ap.newUnit.parts ap.newUnit.forGood ap.newUnit.add ap.newUnit.saved ap.newUnit.none'}),
+  ...at('task', 'app-buying.js', 'app-pack-size', 'B08', {
+    publish_conversion: 'ap.read.publish_conversion ap.pack.lead ap.pack.big ap.pack.small ap.pack.who ap.pack.count ap.pack.save ap.pack.saved'}),
   ...at('task', 'app-buying.js', 'app-transfer', 'B23 S08', {
     stock_transfers: 'ap.read.stock_transfers ap.move.lead ap.move.none ap.move.onWay',
     b04_dispatch_stock: 'ap.read.b04_dispatch_stock ap.move.from ap.move.to ap.move.sentAt ap.desk.sheetNo ws.field.item_id ws.field.qty ap.move.saveSend'}),
@@ -278,6 +284,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   set_account_name: Object.freeze({account_id: 'ap.desk.account', names: 'ap.name.BN ap.name.EN ap.name.ENG_BNG', expected_revision: 'ap.name.give'}),
   publish_unit: Object.freeze({unit_code: 'ap.newUnit.which', dimension: 'ap.newUnit.kind', precision: 'ap.newUnit.parts'}),
+  publish_conversion: Object.freeze({from_uom_id: 'ap.pack.big', to_uom_id: 'ap.pack.small', numerator: 'ap.pack.count', denominator: 'ap.pack.count', rounding: 'ap.pack.count', effective_from: 'ap.pack.save', item_id: 'ap.pack.who'}),
   set_item_settings: Object.freeze({business_id: 'ap.read.item_settings', item_id: 'ap.goods.set', expected_revision: 'ap.opt.today', roles: 'ap.goods.does', can_buy: 'ap.goods.buy', can_sell: 'ap.goods.sell', can_stock: 'ap.goods.what',
     can_manufacture: 'ap.goods.make', can_rent: 'ap.goods.rent', can_maintain: 'ap.goods.maintain', accounting_class: 'ap.goods.what', tracking_mode: 'ap.goods.kept', expiry_required: 'ap.goods.kept', stock_cost_per_site: 'ap.goods.cost',
     stock_uom_id: 'ap.goods.unit', purchase_uom_id: 'ap.goods.buyUnit', sales_uom_id: 'ap.goods.sellUnit'}),
@@ -349,6 +356,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   ...Object.fromEntries(['open_bank_return_advice', 'register_bank_return_advice'].map(op => [op, Object.freeze({bank_account_id: 'ap.cost.returnTo', external_ref: 'ap.desk.bankRef', amount: 'ap.cost.cameBack', currency: 'ap.cost.cameBack',
     actual_at: 'ap.cost.cameAt', expires_at: 'ap.cost.keepReturn', intent_id: 'ap.cost.keepReturn', captured_at: 'ap.cost.keepReturn'})])),
   ...Object.fromEntries(['request_expense_move_approval', 'b04_reclassify_operating_expense'].map(op => [op, Object.freeze({expense_id: 'ap.cost.what', expense_account_id: 'ap.cost.moveTo', reason: 'ws.field.reason'})])),
+  ...Object.fromEntries(['request_payment_back_approval', 'reverse_supplier_payment'].map(op => [op, Object.freeze({tender_id: 'ap.payback.payment', case: 'ap.payback.case', bank_evidence_id: 'ap.cost.returnPaper',
+    custodian_id: 'ap.cost.backTo', evidence_id: 'ap.desk.papers', reason: 'ws.field.reason'})])),
   request_payment_off_bill_approval: Object.freeze({allocation_id: 'ap.desk.bill', reversal_amount: 'ap.off.amount', currency: 'ap.off.amount', evidence_id: 'ap.desk.papers', reason: 'ws.field.reason'}),
   request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
   ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
@@ -385,6 +394,7 @@ export const APP_SCREENS = Object.freeze({
     request_expense_reversal_approval: ['operating_expenses'], b04_reverse_operating_expense: [],
     open_bank_return_advice: ['operating_expenses'], register_bank_return_advice: ['operating_expenses'], request_expense_move_approval: ['operating_expenses'], b04_reclassify_operating_expense: []}),
   supplier_cash: group('B04', 'supplier_cash', 'PaySupplierInCash', {open_supplier_voucher: ['supplier_cash'], register_supplier_voucher: ['supplier_cash'], request_supplier_cash_approval: ['supplier_cash'], pay_supplier_in_cash: ['supplier_cash']}),
+  payments_back: group('B04', 'payments_back', 'ReverseSupplierPayment', {request_payment_back_approval: ['payments_back'], reverse_supplier_payment: ['payments_back']}),
   b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk'], request_payment_off_bill_approval: ['paid_bills']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),

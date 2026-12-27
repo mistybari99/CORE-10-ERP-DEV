@@ -1,8 +1,8 @@
--- 264 (card C-298 RecognizeSupplierCreditNote, Center K-221, not ruled yet; lane L1, C10-ENGINE), on 263.
+-- 269 (card C-298 RecognizeSupplierCreditNote, Center K-221, not ruled yet; lane L1, C10-ENGINE), on 268.
 -- The supplier's credit note for goods that went back. HELD since 091; until now the answer of a return said what the supplier owes and the bill still asked for the full amount.
 -- Sources: Center K-221 (the design), K-220 (the return); BP_Command_Fields C-298 (one FIN adjustment, no stock and no money moves); governance/B04.json, synthetic_completion_plan (S7: a separate
 --   reviewed synthetic version; the 0.24r / 07E35R held version stays denied and gets no route); 091 (tables), 142 / 143 (the bill, its number, its price), 144 / 149 / 190 (what takes a bill
---   down, C-202), 168 (who may approve), 211 (how a kind of paper is added), 248 (C-263), 263 (the return, C-210); K-144 (tax), K-151 (numbers), H-20.3, H-21.34.
+--   down, C-202), 168 (who may approve), 211 (how a kind of paper is added), 248 (C-263), 268 (the return, C-210); K-144 (tax), K-151 (numbers), H-20.3, H-21.34.
 --
 -- WHAT IT DOES. The supplier's paper is registered as a paper of its own kind, SUPPLIER_CREDIT_NOTE, at the legal entity. The request names the return, the bill, the supplier's number, how much of
 --   which returned line it covers, the amount and that paper. In one entry, dated when it is posted: Dr the account the bill stands on / Cr the account the delivery credited. This closes there
@@ -25,17 +25,17 @@
 -- The page's side is C10-CONNECT's: the operation, the lists, and the reads that expect a payment behind every entry of a bill (155, 156, 171, 172, 189, 249).
 -- AUTHORITY at the legal entity, as for a bill; the approval lives at the tenant root. The paper is registered with RegisterBankPaymentEvidence: whoever may register the papers of supplier money
 --   there registers this one too (as 211).
--- Lock order: request key, the delivery (143), the number, the account roles (shared), the bill, audit. As 143 and 263: the delivery before the bill; as 248: the roles before the bill.
--- K-3: replaces twelve functions, all checked by hash first; signature, owner and ACL stay; the changed lines are marked 264.
--- Synthetic only. Renumbering: the file name and every '264' below. Tests: tests/b04-eng-supplier-credit-postgres.mjs (receipt key b04_cn_postgres).
+-- Lock order: request key, the delivery (143), the number, the account roles (shared), the bill, audit. As 143 and 268: the delivery before the bill; as 248: the roles before the bill.
+-- K-3: replaces twelve functions, all checked by hash first; signature, owner and ACL stay; the changed lines are marked 269.
+-- Synthetic only. Renumbering: the file name and every '269' below. Tests: tests/b04-eng-supplier-credit-postgres.mjs (receipt key b04_cn_postgres).
 
 DO $check$ DECLARE r record; BEGIN
     IF to_regprocedure('api._supplier_return_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._payment_approval(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL
        OR to_regprocedure('api._invoice_number_loose_key(text)') IS NULL OR to_regprocedure('api._w3_advance_item(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '264 requires 142, 144, 168 and 263' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '269 requires 142, 144, 168 and 268' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api.recognize_supplier_credit_note(text,uuid,jsonb,text)') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key = 'RecognizeSupplierCreditNote')
        OR (SELECT count(*) FROM pg_constraint WHERE conname IN ('supplier_credit_note_unadmitted','supplier_credit_line_unadmitted')) <> 2 THEN
-        RAISE EXCEPTION '264 expects RecognizeSupplierCreditNote without a route and its tables closed' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '269 expects RecognizeSupplierCreditNote without a route and its tables closed' USING ERRCODE='55000'; END IF;
     FOR r IN SELECT * FROM (VALUES
         ('api.open_evidence_intent(text,uuid,jsonb,text)', '366a54d74dc23ea9903f3fc15dfe36caf799ebc7a00b66c4079075a7c9d01ba2'),
         ('api.register_evidence_artifact(text,uuid,jsonb,text)', 'f59235cf40bda39302064da006cdd8d2302fe08c28a9bb281eaee9e964931b4c'),
@@ -46,11 +46,11 @@ DO $check$ DECLARE r record; BEGIN
         ('api._post_advance_use(uuid,uuid,uuid,timestamptz,jsonb,jsonb)', '4631dbd7fd3026569f056a33e11013d6652366febe0c8ae33c512560dc0cde7e'),
         ('api.allocate_open_item(text,uuid,jsonb,text)', '6c8c0c3148e0b66a5493528401cb53fa98c97ac705572d27c994ac5c429e1dbc'),
         ('api._allocation_reversal_plan(uuid,jsonb)', '11f80e8667fde5b63b8de478081b7f6828bce1301738d197752f5dbec4a98a51'),
-        ('api.reverse_stock_movement(text,uuid,jsonb,text)', '08a77517c345c5ce1a5ab2013d483329ef7f0e5d971358f23c8728961ffd755e'),
-        ('pur.guard_w2_invoiced_receipt()', '5edad9dd6ec5b22dc0ce97e9d838b5ab083e9b96f1112393e96cfeb69a53cebe'),
-        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '2fc2f32f8e8f50fb6ee116e86b5139835472333925a48fdbcded692a91f9f712')) v(sig, h) LOOP
+        ('api.reverse_stock_movement(text,uuid,jsonb,text)', 'fbd0d6ecc2be12baafb9d34e2c6e201635a002569d602970baf5f0b3acd9a38a'),
+        ('pur.guard_w2_invoiced_receipt()', '6e843dcb87f4f929811bfba8a83aa27c7ce4688f8b04ad6ad9dd72ecb811c6ca'),
+        ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '7a886818f601af3bdfedb965fcb8002b828cfe64ccc2085dc24e1dafe0e1fd7d')) v(sig, h) LOOP
         IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(r.sig)) IS DISTINCT FROM r.h THEN
-            RAISE EXCEPTION '264 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '269 base differs from the reviewed body of %', r.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -117,7 +117,7 @@ BEGIN
     -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (178)
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
                  JOIN fin.journal j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
-                WHERE n.original_allocation_id IS NULL AND l.debit_base > 0 AND n.tender_id IS NOT NULL             -- 264: a credit note has a check of its own
+                WHERE n.original_allocation_id IS NULL AND l.debit_base > 0 AND n.tender_id IS NOT NULL             -- 269: a credit note has a check of its own
                   AND NOT EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = n.tenant_id AND t.id = n.tender_id AND t.direction = 'INFLOW')
                   AND NOT EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = n.tenant_id AND t.id = n.tender_id AND t.occurrence_id = j.occurrence_id)
                   AND NOT EXISTS (SELECT FROM fin.open_item_allocation r WHERE r.tenant_id = n.tenant_id AND r.tender_id = n.tender_id AND r.occurrence_id = j.occurrence_id AND r.original_allocation_id IS NOT NULL)) THEN
@@ -303,7 +303,7 @@ BEGIN
     -- 257: SUPPLIER_CASH alone names a supplier paid out of a drawer
     IF (q->>'intent_kind') = 'SUPPLIER_CASH' AND (q->>'target_key') <> 'supplier_cash_payment' THEN
         RAISE EXCEPTION 'evidence_intent_supplier_cash_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 264: SUPPLIER_CREDIT alone names a supplier's credit note
+    -- 269: SUPPLIER_CREDIT alone names a supplier's credit note
     IF (q->>'intent_kind') = 'SUPPLIER_CREDIT' AND (q->>'target_key') <> 'supplier_credit' THEN
         RAISE EXCEPTION 'evidence_intent_supplier_credit_target_invalid' USING ERRCODE='23514'; END IF;
     -- 187: SALE_RETURN alone names a return of goods by a customer
@@ -372,7 +372,7 @@ BEGIN
     IF (q->>'intent_kind') = 'SUPPLIER_CASH'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_supplier_cash_scope_not_site' USING ERRCODE='23514'; END IF;
-    -- 264: a supplier's credit note belongs to the legal entity that owes the bill, at a current ENTITY scope
+    -- 269: a supplier's credit note belongs to the legal entity that owes the bill, at a current ENTITY scope
     IF (q->>'intent_kind') = 'SUPPLIER_CREDIT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_supplier_credit_scope_not_entity' USING ERRCODE='23514'; END IF;
@@ -425,7 +425,7 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 167: the expense voucher; 187: the return slip; 211: the bank's document of money that came back; 257: the voucher of a supplier paid in cash; 264: a supplier's credit note; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 167: the expense voucher; 187: the return slip; 211: the bank's document of money that came back; 257: the voucher of a supplier paid in cash; 269: a supplier's credit note; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
                                                ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),
                                                ('STOCK_SHEET','STOCK_SHEET_INTENT'),
@@ -719,7 +719,7 @@ BEGIN
         v := trim_scale(div(2 * x.worth * (done_q + q) * E8 + x.received, 2 * x.received) * 0.00000001 - done_v);
         IF v <= 0 THEN RAISE EXCEPTION 'HELD: SUPPLIER_CREDIT_ZERO_VALUE_HELD: so little is credited that it is worth nothing at 8 places; re-entry a larger quantity' USING ERRCODE='55000', DETAIL=l.line_id::text; END IF;
         total := total + v;
-        -- one return is of one shop (263), and one delivery credited one account
+        -- one return is of one shop (268), and one delivery credited one account
         SELECT x.business_id, x.site_id INTO place;
         grni := (SELECT z.account_id FROM fin.journal j JOIN fin.journal_line z ON z.tenant_id = j.tenant_id AND z.journal_id = j.id AND z.credit_base > 0
                   WHERE j.tenant_id = p_tenant AND j.entity_id = r.entity_id AND j.occurrence_id = r.occurrence_id AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = 'inv.movement:pur.receipt_line:' || x.receipt_line_no LIMIT 1);
@@ -852,7 +852,7 @@ DECLARE q jsonb := p_request; bad text; f record;
 BEGIN
     IF q IS NULL OR jsonb_typeof(q) <> 'object' THEN bad := 'request';
     ELSIF EXISTS (SELECT FROM jsonb_object_keys(q) k WHERE k NOT IN ('open_item_id','tender_id','supplier_credit_id','amount','currency')) THEN bad := 'request: unknown key';
-    ELSIF q ? 'supplier_credit_id' AND q ? 'tender_id' THEN bad := 'supplier_credit_id';                          -- 264: a payment or a credit note, never both
+    ELSIF q ? 'supplier_credit_id' AND q ? 'tender_id' THEN bad := 'supplier_credit_id';                          -- 269: a payment or a credit note, never both
     ELSE
         FOR f IN SELECT * FROM (VALUES ('open_item_id','uuid'),(CASE WHEN q ? 'supplier_credit_id' THEN 'supplier_credit_id' ELSE 'tender_id' END,'uuid'),('amount','amount'),('currency','currency')) v(k, kind) LOOP
             bad := api._w3_field_fault(q, f.k, f.kind); EXIT WHEN bad IS NOT NULL;
@@ -870,7 +870,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                         UNION SELECT a.occurrence_id FROM fin.open_item_allocation a WHERE a.tenant_id = p_tenant AND a.tender_id = p_tender AND a.original_allocation_id IS NOT NULL) x
       JOIN fin.journal j ON j.tenant_id = p_tenant AND j.occurrence_id = x.o JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.journal_id = j.id AND l.debit_base > 0
       JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.journal_line_id = l.id
-    UNION ALL                                                                        -- 264: what a supplier's credit note left over, named by the credit note
+    UNION ALL                                                                        -- 269: what a supplier's credit note left over, named by the credit note
     SELECT c.advance_open_item_id, c.posted_at FROM pur.supplier_credit_note c WHERE c.tenant_id = p_tenant AND c.id = p_tender AND c.advance_open_item_id IS NOT NULL
      ORDER BY 2, 1
 $$;
@@ -892,7 +892,7 @@ BEGIN
     IF bill->>'side' IS DISTINCT FROM 'PAYABLE' THEN
         RAISE EXCEPTION 'HELD: ALLOCATION_SIDE_HELD: only a supplier''s bill takes an advance in r1; re-entry the receivable producer (B05)' USING ERRCODE='55000'; END IF;
     -- a payment or a credit note of another legal entity is answered like one that does not exist
-    IF p_q ? 'supplier_credit_id' THEN                                               -- 264
+    IF p_q ? 'supplier_credit_id' THEN                                               -- 269
         SELECT x.id, x.supplier_id AS party_id, x.currency INTO t FROM pur.supplier_credit_note x WHERE x.tenant_id = p_tenant AND x.id = tid AND x.entity_id = (bill->>'entity_id')::uuid;
         IF NOT FOUND THEN RAISE EXCEPTION 'allocate_open_item_credit_unknown' USING ERRCODE='23503'; END IF;
     ELSE
@@ -981,7 +981,7 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     PERFORM sas.resource_admission('AllocateOpenItem');
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item_allocation.key:' || p_tenant::text || ':' || p_idempotency_key, 0));
-    IF sale AND q ? 'supplier_credit_id' THEN RAISE EXCEPTION 'allocate_open_item_credit_unknown' USING ERRCODE='23503'; END IF;       -- 264: a customer's bill is not paid by a supplier
+    IF sale AND q ? 'supplier_credit_id' THEN RAISE EXCEPTION 'allocate_open_item_credit_unknown' USING ERRCODE='23503'; END IF;       -- 269: a customer's bill is not paid by a supplier
     IF sale THEN
         RETURN QUERY SELECT * FROM api._use_customer_advance(p_tenant, w.actor_id, sc, q, p_idempotency_key, h);
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
@@ -1031,7 +1031,7 @@ LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp A
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); o record; amt numeric := (p_q->>'reversal_amount')::numeric; acct uuid; clerks uuid[]; plan jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-    IF EXISTS (SELECT FROM fin.open_item_allocation a WHERE a.tenant_id = p_tenant AND a.id = (p_q->>'allocation_id')::uuid AND a.supplier_credit_id IS NOT NULL) THEN          -- 264
+    IF EXISTS (SELECT FROM fin.open_item_allocation a WHERE a.tenant_id = p_tenant AND a.id = (p_q->>'allocation_id')::uuid AND a.supplier_credit_id IS NOT NULL) THEN          -- 269
         RAISE EXCEPTION 'HELD: SUPPLIER_CREDIT_REVERSAL_HELD: a supplier''s credit note took this off the bill, no payment did; re-entry the card of the way back of a credit note (C-298)' USING ERRCODE='55000'; END IF;
     SELECT a.id, a.amount, a.original_allocation_id, a.occurrence_id, a.open_item_id, i.entity_id, i.currency, l.business_id, t.id AS tender_id, t.occurrence_id AS paid_in, t.direction, t.evidence_id,
            y.actor_id AS recorded_by, p.origin_actor_id AS paper_by, c.custodian_id AS paid_by INTO STRICT o
@@ -1136,12 +1136,12 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement_reversal:' || p_tenant::text || ':' || mid::text, 0));
     IF EXISTS (SELECT FROM inv.movement x WHERE x.tenant_id = p_tenant AND x.original_movement_id = mid) THEN
         RAISE EXCEPTION 'stock_movement_already_reversed' USING ERRCODE='23505'; END IF;
-    -- 263: the stock before the adoption. The adoption writes the audit chain of the workspace, and every other command holds its goods when it comes to that; the other way
+    -- 268: the stock before the adoption. The adoption writes the audit chain of the workspace, and every other command holds its goods when it comes to that; the other way
     -- round a reversal and any entry of the same goods at the same moment wait for each other and one of them fails. The delivery (143) likewise
     PERFORM api._lock_stock_pools(p_tenant, m.title_entity_id, m.business_id, m.site_id, ARRAY[m.item_id]);
     IF starts_with(m.movement_slot, 'pur.receipt_line:') THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('pur.receipt_post:' || p_tenant::text || ':' || m.occurrence_id::text, 0)); END IF;
-    IF starts_with(m.movement_slot, 'pur.supplier_return_line:') THEN                -- 264: a credit note for this return holds the same lock while it is written
+    IF starts_with(m.movement_slot, 'pur.supplier_return_line:') THEN                -- 269: a credit note for this return holds the same lock while it is written
         PERFORM pg_advisory_xact_lock(hashtextextended('pur.receipt_post:' || p_tenant::text || ':' || re.occurrence_id::text, 0))
            FROM pur.supplier_return_line x JOIN pur.supplier_return z ON z.tenant_id = x.tenant_id AND z.id = x.return_id JOIN pur.receipt_evidence re ON re.tenant_id = z.tenant_id AND re.id = z.receipt_id
           WHERE x.tenant_id = p_tenant AND x.movement_ref = mid; END IF;
@@ -1181,7 +1181,7 @@ BEGIN
     END IF;
     out := api._post_stock_movement(p_tenant, occ, 'reversal', pv, at, NULL, mid);
     PERFORM api._aud_context(p_tenant);
-    -- 263 (K-220 (7)): goods come back from a supplier: the difference that was booked beside them goes back with them
+    -- 268 (K-220 (7)): goods come back from a supplier: the difference that was booked beside them goes back with them
     PERFORM api._post_native_journal(p_tenant, m.title_entity_id, occ, 'FIN_JOURNAL', 'pur.supplier_return_difference:reversal', pv, at, NULL, x.difference_journal_id)
        FROM pur.supplier_return_line x WHERE x.tenant_id = p_tenant AND x.movement_ref = mid AND x.difference_journal_id IS NOT NULL;
     PERFORM api._aud_context(p_tenant);
@@ -1198,7 +1198,7 @@ DECLARE o record;
 BEGIN
     IF NEW.original_movement_id IS NULL THEN RETURN NEW; END IF;
     SELECT m.occurrence_id, m.movement_slot INTO o FROM inv.movement m WHERE m.tenant_id = NEW.tenant_id AND m.id = NEW.original_movement_id;
-    -- 264 (K-221 (9)): goods that went back and that the supplier credited do not come back by an opposite: the credit would stand for nothing
+    -- 269 (K-221 (9)): goods that went back and that the supplier credited do not come back by an opposite: the credit would stand for nothing
     IF FOUND AND starts_with(o.movement_slot, 'pur.supplier_return_line:') THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('pur.receipt_post:'||NEW.tenant_id::text||':'||re.occurrence_id::text, 0))
            FROM pur.supplier_return_line x JOIN pur.supplier_return z ON z.tenant_id = x.tenant_id AND z.id = x.return_id JOIN pur.receipt_evidence re ON re.tenant_id = z.tenant_id AND re.id = z.receipt_id
@@ -1214,7 +1214,7 @@ BEGIN
                 WHERE re.tenant_id = NEW.tenant_id AND re.occurrence_id = o.occurrence_id AND 'pur.receipt_line:' || rl.line_no = o.movement_slot) THEN
         RAISE EXCEPTION 'HELD: INVOICED_RECEIPT_REVERSAL_HELD: a supplier invoice is matched against this receipt; goods already billed go back through a supplier return and its credit note (C-205, C-298), not through a reversal of the receipt'
             USING ERRCODE='55000'; END IF;
-    -- 263 (K-220 (7)): goods of this line went back to the supplier: that is taken back first
+    -- 268 (K-220 (7)): goods of this line went back to the supplier: that is taken back first
     IF EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id = re.tenant_id AND rl.parent_id = re.id
                 WHERE re.tenant_id = NEW.tenant_id AND re.occurrence_id = o.occurrence_id AND 'pur.receipt_line:' || rl.line_no = o.movement_slot AND api._supplier_returned(re.tenant_id, rl.id) > 0) THEN
         RAISE EXCEPTION 'HELD: RETURNED_RECEIPT_REVERSAL_HELD: goods of this delivery line went back to the supplier; re-entry the reversal of that return, then of the delivery'
@@ -1236,7 +1236,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','ReverseTenderAllocation','RecordDirectPurchase','ReturnSupplierGoods','RecognizeSupplierCreditNote','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','PaySupplierInCash','AllocateOpenItem','ReverseTenderAllocation','ReverseSupplierPayment','RecordDirectPurchase','ReturnSupplierGoods','RecognizeSupplierCreditNote','RecordDisposition','ApproveCountAdjustment','SettleTransfer','RecordYield','ReverseYield','TransformLot','RecordOperatingExpense','ReverseOperatingExpense','ReclassifyOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund','ManageCashShift') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -1341,6 +1341,14 @@ BEGIN
         IF NOT EXISTS (SELECT FROM fin.open_item_allocation x WHERE x.tenant_id = p_tenant AND x.id = (q->>'allocation_id')::uuid) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
         plan := api._allocation_reversal_plan(p_tenant, q);
         d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
+    ELSIF p_action = 'ReverseSupplierPayment' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a payment to a supplier is taken back only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        q := api._supplier_payment_reversal_request(q);
+        -- what is no payment to a supplier of this workspace is refused in the words of a missing right, as the command does
+        IF api._ui_supplier_payment_entity(p_tenant, (q->>'tender_id')::uuid) IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+        plan := api._supplier_payment_reversal_plan(p_tenant, q);
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action = 'PaySupplierInCash' THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -1430,6 +1438,6 @@ DO $$ DECLARE f text; BEGIN
 END $$;
 GRANT EXECUTE ON FUNCTION api.recognize_supplier_credit_note(text,uuid,jsonb,text) TO c10_app_writer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RecognizeSupplierCreditNote','MONETARY','recognize_supplier_credit_note','264','SUPPORTED',false);
+    ('RecognizeSupplierCreditNote','MONETARY','recognize_supplier_credit_note','269','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecognizeSupplierCreditNote','MANDATORY','{recognize_supplier_credit_note}','264','B04 C-298 RecognizeSupplierCreditNote r1 (K-221): synthetic-only credit note of a supplier for returned goods with another person''s approval, journal and bill in one transaction');
+    ('RecognizeSupplierCreditNote','MANDATORY','{recognize_supplier_credit_note}','269','B04 C-298 RecognizeSupplierCreditNote r1 (K-221): synthetic-only credit note of a supplier for returned goods with another person''s approval, journal and bill in one transaction');

@@ -1,4 +1,4 @@
-// B04 engine, card C-298 RecognizeSupplierCreditNote (Center K-221, migration 264): a supplier's credit note for goods that went back, receipt key b04_cn_postgres.
+// B04 engine, card C-298 RecognizeSupplierCreditNote (Center K-221, migration 269): a supplier's credit note for goods that went back, receipt key b04_cn_postgres.
 // Center K-221, K-220, H-20.3, H-21.5, H-21.34; BP_Command_Fields C-298; governance/B04.json synthetic_completion_plan S7. Real PostgreSQL, SYNTHETIC data only,
 // a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key cn).
 //   CN-01  structure: the replaced functions keep signature, owner and ACL; the two tables are written by the definer only; the registry.

@@ -4101,8 +4101,13 @@
         "260": "B05-NEXT-SALE-QUICK",
         "261": "UI-SUPPLIER-CASH",
         "262": "B04-DEMO-CASH-PAYMENT-RIGHT",
-        "263": "B04-ENG-SUPPLIER-RETURN",
-        "264": "B04-ENG-SUPPLIER-CREDIT"
+        "263": "UI-HOME-SUPPLIER-CASH",
+        "264": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+        "265": "UI-SUPPLIER-PAYMENT-BACK",
+        "266": "B05-SHOP-DAY-SUPPLIER-BACK",
+        "267": "B04-DEMO-PAYMENT-BACK-RIGHT",
+        "268": "B04-ENG-SUPPLIER-RETURN",
+        "269": "B04-ENG-SUPPLIER-CREDIT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4316,7 +4321,7 @@
           {
             "from": "B04-K212-SUPPLIER-IN-CASH",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
+            "reason": "269 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
           }
         ],
         "api.request_method_definition": [
@@ -4407,7 +4412,7 @@
           {
             "from": "B04-K212-SUPPLIER-IN-CASH",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
+            "reason": "269 (Center K-221 (1)): one more kind of paper, a supplier's credit note, registered with the right that bank papers already use. Everything else is the body before it."
           }
         ],
         "api.capture_occurrence": {
@@ -4550,13 +4555,18 @@
           },
           {
             "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-PAYMENT-BACK",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (5)): one more action, ReturnSupplierGoods; its amount is what the goods cost in their delivery. Everything else is the body of 261."
+            "reason": "268 (Center K-220 (5)): one more action, ReturnSupplierGoods; its amount is what the goods cost in their delivery. Everything else is the body of 265."
           },
           {
             "from": "B04-ENG-SUPPLIER-RETURN",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (8)): one more action, RecognizeSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 263."
+            "reason": "269 (Center K-221 (8)): one more action, RecognizeSupplierCreditNote; its amount is that of the credit note. Everything else is the body of 268."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4585,7 +4595,7 @@
           {
             "from": "B04-E5-ISSUE-WASTE",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (7)): one more document whose movements C-210 takes back, pur.supplier_return. Nothing else changes."
+            "reason": "268 (Center K-220 (7)): one more document whose movements C-210 takes back, pur.supplier_return. Nothing else changes."
           }
         ],
         "api._ui_names": [
@@ -4673,6 +4683,11 @@
             "from": "UI-COUNTED-LINES-AND-UNITS",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.request_action": {
@@ -4731,7 +4746,7 @@
           {
             "from": "B04-ENG-COUNTED-REST",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (2)(3)): goods that go back to their supplier (slot pur.supplier_return_line:n, and only there) leave at the price they came with, when what stays is still consistent; if not, at the average as before. An item set aside may still go back. Everything else is the body of 255."
+            "reason": "268 (Center K-220 (2)(3)): goods that go back to their supplier (slot pur.supplier_return_line:n, and only there) leave at the price they came with, when what stays is still consistent; if not, at the average as before. An item set aside may still go back. Everything else is the body of 255."
           }
         ],
         "api.approve_count_adjustment": {
@@ -4812,7 +4827,7 @@
           {
             "from": "B04-K212-SUPPLIER-IN-CASH",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (6)): C-202 takes a supplier's credit note in place of a payment; whoever approved that note cannot have entered the bill. Everything else is the body before it."
+            "reason": "269 (Center K-221 (6)): C-202 takes a supplier's credit note in place of a payment; whoever approved that note cannot have entered the bill. Everything else is the body before it."
           }
         ],
         "api._ui_may_finish": [
@@ -4875,6 +4890,11 @@
             "from": "UI-PAYMENT-OFF-BILL",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_review_subject": [
@@ -4919,6 +4939,11 @@
             "from": "B05-ADVANCE-CHOICE",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_supplier_payment_desk": [
@@ -4952,7 +4977,7 @@
           {
             "from": "B05-CUSTOMER-ADVANCE",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (5)): the check by payment leaves an entry that rests on a credit note to pur.check_supplier_credit_allocation. Everything else is the body before it."
+            "reason": "269 (Center K-221 (5)): the check by payment leaves an entry that rests on a credit note to pur.check_supplier_credit_allocation. Everything else is the body before it."
           }
         ],
         "api._order_unpaid": {
@@ -5136,6 +5161,11 @@
             "from": "B04-DEMO-UNIT-RIGHT",
             "to": "B04-DEMO-CASH-PAYMENT-RIGHT",
             "reason": "K-212 (5), E-140: continues the switch of 256 in number order; one right more for the Owner of the demo, PaySupplierInCash (C-328); everything else is the prior body, which is checked by its hash first"
+          },
+          {
+            "from": "B04-DEMO-CASH-PAYMENT-RIGHT",
+            "to": "B04-DEMO-PAYMENT-BACK-RIGHT",
+            "reason": "K-213 (6), E-140: continues the switch of 262 in number order; one right more for the Owner of the demo, ReverseSupplierPayment (C-329); everything else is the prior body, which is checked by its hash first"
           }
         ],
         "api.record_cash_handover": {
@@ -5206,7 +5236,7 @@
           {
             "from": "B04-ENG-TRANSFER",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
+            "reason": "268 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
           }
         ],
         "ops.stock_sheet_violation": [
@@ -5223,7 +5253,7 @@
           {
             "from": "B04-ENG-TRANSFER",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
+            "reason": "268 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
           }
         ],
         "api._work_order_state": {
@@ -5288,6 +5318,11 @@
             "from": "UI-PAYMENT-OFF-BILL",
             "to": "UI-SUPPLIER-CASH",
             "reason": "C-328, K-212; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.ui_cash_drawers": {
@@ -5391,11 +5426,18 @@
           "to": "UI-ASK-AGAIN",
           "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
-        "api._ui_business_steps": {
-          "from": "UI-ASK-AGAIN",
-          "to": "UI-HOME-OF-A-DAY",
-          "reason": "H-21.39: the home shows the way through a whole day, to somebody who can open and finish it; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
-        },
+        "api._ui_business_steps": [
+          {
+            "from": "UI-ASK-AGAIN",
+            "to": "UI-HOME-OF-A-DAY",
+            "reason": "H-21.39: the home shows the way through a whole day, to somebody who can open and finish it; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-HOME-OF-A-DAY",
+            "to": "UI-HOME-SUPPLIER-CASH",
+            "reason": "C-328 on the home of a business, C10-REVIEW-2 8115346782; continues the newest body in number order; the prior body is checked by its hash first"
+          }
+        ],
         "api.ui_direct_purchases": {
           "from": "UI-SLIP-WITHDRAWN",
           "to": "UI-MARKET-LOTS",
@@ -5415,28 +5457,60 @@
           {
             "from": "B04-ENG-COUNTED-REST",
             "to": "B04-ENG-SUPPLIER-RETURN",
-            "reason": "263 (Center K-220 (7)): the difference journal of a return goes back with its goods; the stock and the delivery are locked before the adoption, as every other stock command does, so that a reversal beside another entry of the same goods no longer ends in a deadlock. Everything else is the body of 255."
+            "reason": "268 (Center K-220 (7)): the difference journal of a return goes back with its goods; the stock and the delivery are locked before the adoption, as every other stock command does, so that a reversal beside another entry of the same goods no longer ends in a deadlock. Everything else is the body of 255."
           },
           {
             "from": "B04-ENG-SUPPLIER-RETURN",
             "to": "B04-ENG-SUPPLIER-CREDIT",
-            "reason": "264 (Center K-221 (9)): the delivery of a returned line is locked before the return is read, so that a credit note and the reversal of its return never both go through. Everything else is the body of 263."
+            "reason": "269 (Center K-221 (9)): the delivery of a returned line is locked before the return is read, so that a credit note and the reversal of its return never both go through. Everything else is the body of 268."
           }
         ],
-        "api.ui_shop_day": {
-          "from": "B05-SHOP-DAY-ROADS",
-          "to": "UI-COUNTED-LINES-AND-UNITS",
-          "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
-        },
+        "api.ui_shop_day": [
+          {
+            "from": "B05-SHOP-DAY-ROADS",
+            "to": "UI-COUNTED-LINES-AND-UNITS",
+            "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-COUNTED-LINES-AND-UNITS",
+            "to": "B05-SHOP-DAY-SUPPLIER-BACK",
+            "reason": "#539 / C-329 and #537 / C-205; two names of rows (cash and goods that go back between the shop and a supplier); every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ],
         "api.ui_item_master": {
           "from": "H2112-OWNER-READS",
           "to": "UI-COUNTED-LINES-AND-UNITS",
           "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
+        "api.ui_business_home": {
+          "from": "UI-HOME-OF-A-DAY",
+          "to": "UI-HOME-SUPPLIER-CASH",
+          "reason": "C-328 on the home of a business, C10-REVIEW-2 8115346782; continues the newest body in number order; the prior body is checked by its hash first"
+        },
+        "api._plan_supplier_payment": {
+          "from": "B04-W3-ON-ACCOUNT",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: a bank reference that a payment written wrong used is free again (C-329, K-213)"
+        },
+        "api._manual_bank_tender_plan": {
+          "from": "B04-W3-ON-ACCOUNT",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: the same payment after it was taken back as written wrong is an effect of its own, with an approval of its own (C-329, K-213)"
+        },
+        "api._operating_expense_plan": {
+          "from": "B04-W4-OPTIONS",
+          "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
+          "reason": "C-329: a bank reference that a payment written wrong used is free again (C-329, K-213)"
+        },
+        "api.ui_supplier_cash": {
+          "from": "UI-HOME-SUPPLIER-CASH",
+          "to": "UI-SUPPLIER-PAYMENT-BACK",
+          "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
         "pur.guard_w2_invoiced_receipt": {
           "from": "B04-ENG-SUPPLIER-RETURN",
           "to": "B04-ENG-SUPPLIER-CREDIT",
-          "reason": "264 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 263."
+          "reason": "269 (Center K-221 (9)): a return with a credit note is not taken back. Everything else is the body of 268."
         }
       },
       "may_replace": {
@@ -6190,6 +6264,34 @@
           "api.ui_supplier_report"
         ],
         "B04-DEMO-CASH-PAYMENT-RIGHT": [
+          "api._switch_demo_members"
+        ],
+        "UI-HOME-SUPPLIER-CASH": [
+          "api._ui_business_steps",
+          "api._ui_supplier_in_cash_refusal",
+          "api.ui_business_home",
+          "api.ui_supplier_cash"
+        ],
+        "B04-K213-REVERSE-SUPPLIER-PAYMENT": [
+          "api._cash_shift_lowest",
+          "api._manual_bank_tender_plan",
+          "api._operating_expense_plan",
+          "api._plan_supplier_payment",
+          "api._supplier_in_cash_plan"
+        ],
+        "UI-SUPPLIER-PAYMENT-BACK": [
+          "api._ui_involved",
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_paid_bills",
+          "api.ui_supplier_cash",
+          "api.ui_supplier_report"
+        ],
+        "B05-SHOP-DAY-SUPPLIER-BACK": [
+          "api.ui_shop_day"
+        ],
+        "B04-DEMO-PAYMENT-BACK-RIGHT": [
           "api._switch_demo_members"
         ],
         "B04-ENG-SUPPLIER-RETURN": [

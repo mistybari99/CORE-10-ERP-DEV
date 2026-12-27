@@ -1882,8 +1882,13 @@
    "260_b05_com_next_sale_quick.sql",
    "261_ui_supplier_cash.sql",
    "262_b04_demo_cash_payment_right.sql",
-   "263_b04_eng_supplier_return.sql",
-   "264_b04_eng_supplier_credit.sql"
+   "263_ui_home_pays_in_cash.sql",
+   "264_b04_pay_reverse_supplier_payment.sql",
+   "265_ui_supplier_payment_back.sql",
+   "266_b05_shop_day_supplier_back.sql",
+   "267_b04_demo_payment_back_right.sql",
+   "268_b04_eng_supplier_return.sql",
+   "269_b04_eng_supplier_credit.sql"
   ],
   "violations": [],
   "changed": {
@@ -2692,7 +2697,35 @@
    "262_b04_demo_cash_payment_right.sql": [
     "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
    ],
-   "263_b04_eng_supplier_return.sql": [
+   "263_ui_home_pays_in_cash.sql": [
+    "api._ui_business_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_owner boolean, p_open jsonb)",
+    "api._ui_supplier_in_cash_refusal(p_tenant uuid, p_request uuid, p_document jsonb)",
+    "api.ui_business_home(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid)",
+    "api.ui_supplier_cash(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_supplier uuid)"
+   ],
+   "264_b04_pay_reverse_supplier_payment.sql": [
+    "api._cash_shift_lowest(p_tenant uuid, p_shift uuid, p_from timestamp with time zone)",
+    "api._manual_bank_tender_plan(p_tenant uuid, p_q jsonb)",
+    "api._operating_expense_plan(p_tenant uuid, p_q jsonb)",
+    "api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb)",
+    "api._supplier_in_cash_plan(p_tenant uuid, p_q jsonb)"
+   ],
+   "265_ui_supplier_payment_back.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_paid_bills(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_cash(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "266_b05_shop_day_supplier_back.sql": [
+    "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)"
+   ],
+   "267_b04_demo_payment_back_right.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "268_b04_eng_supplier_return.sql": [
     "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
     "api._post_supplier_invoice_match(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_posted_at timestamp with time zone, p_request jsonb, p_basis jsonb)",
     "api._reversible_stock_sources()",
@@ -2703,7 +2736,7 @@
     "ops.stock_sheet_violation(p_body bytea)",
     "pur.guard_w2_invoiced_receipt()"
    ],
-   "264_b04_eng_supplier_credit.sql": [
+   "269_b04_eng_supplier_credit.sql": [
     "api._advance_items(p_tenant uuid, p_tender uuid)",
     "api._advance_use_plan(p_tenant uuid, p_q jsonb)",
     "api._allocation_reversal_plan(p_tenant uuid, p_q jsonb)",
@@ -4949,8 +4982,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 234,
-   "screens": 50,
+   "ops": 237,
+   "screens": 51,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6677,7 +6710,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1743",
+   "fk_unvalidated_over_total": "0/1750",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10779,7 +10812,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1743",
+   "fk_unvalidated_over_total": "0/1750",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -12196,6 +12229,33 @@
    "PSC-12": "PASS",
    "PSC-13": "PASS",
    "PSC-14": "NOT_RUN"
+  },
+  "b04_prp_postgres": "pass",
+  "b04_prp_not_run": {
+   "PRP-15": [
+    "K-213 (7)",
+    "taking back the use of an advance (C-263)",
+    "C-233 and C-234 bank statements",
+    "lanes C10-CONNECT, C10-SALES and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_prp_cases": {
+   "PRP-01": "PASS",
+   "PRP-02": "PASS",
+   "PRP-03": "PASS",
+   "PRP-04": "PASS",
+   "PRP-05": "PASS",
+   "PRP-06": "PASS",
+   "PRP-07": "PASS",
+   "PRP-08": "PASS",
+   "PRP-09": "PASS",
+   "PRP-10": "PASS",
+   "PRP-11": "PASS",
+   "PRP-12": "PASS",
+   "PRP-13": "PASS",
+   "PRP-14": "PASS",
+   "PRP-15": "NOT_RUN"
   },
   "b04_sr_postgres": "pass",
   "b04_sr_not_run": {

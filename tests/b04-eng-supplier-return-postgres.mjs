@@ -1,4 +1,4 @@
-// B04 engine, card C-205 ReturnSupplierGoods (Center K-220, migration 263): goods go back to a supplier, receipt key b04_sr_postgres.
+// B04 engine, card C-205 ReturnSupplierGoods (Center K-220, migration 268): goods go back to a supplier, receipt key b04_sr_postgres.
 // Center K-220, H-20.3, H-21.5, H-21.34; BP_Command_Fields C-205. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole
 // chain (tests/postgres.py B04 loop, key sr).
 //   SR-01  structure: the replaced functions keep signature, owner and ACL; the two tables are written by the definer only; the registry.

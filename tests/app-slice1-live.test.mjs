@@ -686,6 +686,50 @@ def journey(browser,info,server):
         expect(rows(page).filter(has_text=w('ap.option.pay.cash_opening_difference_limit'))).to_contain_text(w('ap.opt.fromBusiness'))
         shot(page,'rules')
         page.close()
+
+    # Eggs are kept in pieces and ordered by the dozen (C10-REVIEW-2 on #542): the bill page says what is left in dozens, as it asks. Five are typed, not sixty.
+    dozen=tell('dozen')
+    page=person('buyer')
+    page.goto(origin+'/#/b/'+business+'/buying/B17/f/b04_authorize_purchase')
+    page.locator('#supplier').select_option(info['supplier'])
+    page.locator('#line-0-item').select_option(dozen['item'])
+    page.locator('#line-0-unit').select_option(dozen['unit'])
+    page.locator('#line-0-qty').fill('৫')
+    page.locator('#line-0-price').fill('150')
+    tap(page,'ap.desk.ask')
+    says(page,w('ap.desk.waitingWhy'))
+    assert tell('approve AuthorizePurchase')=='approved'
+    tap(page,'ap.desk.checkApproval')
+    tap(page,'ap.desk.giveOrder')
+    says(page,w('ap.desk.orderGiven'))
+    page.close()
+    page=person('shop')
+    page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07/f/b04_record_receipt_evidence')
+    page.wait_for_timeout(max(0,60000-page.evaluate('trueNow()%60000'))+500)      # the time of a delivery is a whole minute, and the item is bought here only since a moment ago
+    page.locator('.ap-order').first.click()      # the newest order stands first
+    order=page.locator('.ap-desk h3').first.inner_text().split(' · ')[0]
+    page.locator('#noteNo').fill('DN-12')
+    page.locator('#got-0-qty').fill('৫')
+    says(page,'Synthetic egg')
+    tap(page,'ap.desk.reviewReceipt')
+    tap(page,'ap.desk.saveReceipt')
+    says(page,w('ap.desk.receiptSaved'))
+    page.close()
+    page=person('clerk')
+    page.goto(origin+'/#/b/'+business+'/buying/B19/f/b04_match_supplier_invoice')
+    page.get_by_role('button',name=order).click()
+    says(page,w('ap.desk.notBilled')+' ৫ ডজন (৬০ পিস) · '+w('ap.desk.orderPrice')+' XTS ১৫০ '+w('ap.desk.per').replace('{unit}','ডজন'))
+    page.locator('#billNo').fill('EGG-1')
+    page.locator('#billDate').fill(today)
+    page.locator('#bill-0-qty').fill('৫')
+    page.locator('#bill-0-price').fill('১৫০')
+    says(page,'XTS ৭৫০')
+    shot(page,'bill-dozen')
+    tap(page,'ap.desk.reviewReceipt')
+    with page.expect_response(origin+'/api/v1/workspace/b04_match_supplier_invoice') as saved: tap(page,'ap.desk.saveBill')
+    assert saved.value.status==200,saved.value.text()
+    says(page,w('ap.desk.billPosted'))
+    page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-slice1-') as tmp:
@@ -830,6 +874,17 @@ async function serve(socketDir,database) {
       }
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       if (message==='grant cost') { await grantAt('head','RecordOperatingExpense',siteScope); console.log(JSON.stringify('granted')); continue; }
+      if (message==='dozen') {
+        const [[{id:pc}],[{id:unit}]]=[await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'pc','COUNT',0) AS id`,await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'dozen','COUNT',0) AS id`];
+        const {item_id:egg}=await done('owner','register_item',{item_name:'Synthetic egg',item_kind:'GOODS',base_uom_id:pc});
+        await A.grant('owner','PublishConversion');
+        await done('owner','publish_conversion',{from_uom_id:unit,to_uom_id:pc,numerator:'12',denominator:'1',rounding:'HALF_EVEN',effective_from:now()});
+        await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:egg,expected_revision:0,
+          effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
+          accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:pc,purchase_uom_id:unit,sales_uom_id:pc})},${key('p')})`);
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        console.log(JSON.stringify({item:egg,unit})); continue;
+      }
       const action=message.replace('approve ','');
       for (const who of ['rev1','rev2']) {
         const {body}=await call(who,'reviews',{}),r=body.rows.find(x=>x.action_key===action);

@@ -3644,7 +3644,7 @@
    "fn": "return_supplier_goods",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "263",
+   "migration": "268",
    "produces": [
     "pur.supplier_return",
     "pur.supplier_return_line"
@@ -3654,7 +3654,7 @@
    "fn": "recognize_supplier_credit_note",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "264",
+   "migration": "269",
    "produces": [
     "pur.supplier_credit_note",
     "pur.supplier_credit_line"
