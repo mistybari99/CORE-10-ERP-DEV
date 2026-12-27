@@ -2198,7 +2198,7 @@ export function deskPage(ctx) {
       const voucher=draft.voucher && state.book.vouchers.find(x=>x.voucher_id===draft.voucher);
       if (voucher) return wrap(draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.voucherSaved')}) : null,handpay.about(voucher.payment,voucher),
         // Money that comes into the drawer later does not help an old voucher: the drawer must have held it when it was given (_cash_shift_lowest).
-        ...(voucher.why_not ? [el('p',{className:'ap-note',role:'note',text:t(handpay.dead(voucher))}),el('p',{className:'ap-lead',text:t('ap.hand.stuckNew')})] : handpay.ask(voucher.payment)),handpay.home());
+        ...(voucher.why_not ? [el('p',{className:'ap-note',role:'note',text:t(handpay.dead(voucher))}),voucher.why_not==='ACCOUNT_ROLE_UNASSIGNED' ? null : el('p',{className:'ap-lead',text:t('ap.hand.stuckNew')})] : handpay.ask(voucher.payment)),handpay.home());
       if (draft.supplier) return handpay.write();
       const here=x=>r.site ? x===r.site : state.site ? x===state.site : ctx.sites.some(s=>s.id===x);
       const all=openRequests(state.book.requests,'payment').filter(x=>here(x.payment.site_id)), taken=new Set(all.filter(x=>!handpay.dead(x)).map(x=>x.payment.voucher_id));

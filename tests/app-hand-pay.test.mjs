@@ -143,6 +143,13 @@ def journey(browser,info,server):
     shot('stuck-list'); card('৬৫').click()
     says(w('ap.no.payAbove')); says(w('ap.hand.stuckNew')); expect(app).not_to_contain_text(w('ap.hand.askWhy')); expect(page.locator('.ap-buy-send')).to_have_count(0)
     shot('stuck'); tap('ap.back')
+    # Where only an account has not been chosen yet, the same voucher works once it is: nobody is told to write a new one.
+    def unset(route):
+        answer=route.fetch(); body=answer.json()
+        for x in body.get('vouchers',[]): x['why_not']='ACCOUNT_ROLE_UNASSIGNED'
+        route.fulfill(response=answer,json=body)
+    page.route('**/api/v1/workspace/supplier_cash',unset); page.reload(); card('৬৫').click()
+    says(w('ap.no.account')); expect(app).not_to_contain_text(w('ap.hand.stuckNew')); page.unroute('**/api/v1/workspace/supplier_cash'); page.reload()
     says(w('ap.no.payAbove')); card('৬০').click()
     says(w('ap.no.payAbove')); expect(page.get_by_role('button',name=w('ap.desk.payNow'),exact=True)).to_have_count(0); expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_have_count(0)
     shot('dead')
