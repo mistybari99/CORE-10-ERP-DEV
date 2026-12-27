@@ -2738,7 +2738,15 @@
     "occurrence_id",
     "journal_id",
     "basis_kind",
-    "noninvoice_basis_id"
+    "noninvoice_basis_id",
+    "actual_at",
+    "posted_at",
+    "amount",
+    "bill_open_item_id",
+    "bill_amount",
+    "advance_amount",
+    "advance_open_item_id",
+    "advance_journal_id"
    ],
    "fks": [
     {
@@ -2848,6 +2856,42 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "supplier_credit_note_bill_open_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "bill_open_item_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_advance_open_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "advance_open_item_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_advance_journal_id_fkey",
+     "columns": [
+      "tenant_id",
+      "advance_journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -2863,6 +2907,10 @@
      "entity_id",
      "supplier_id",
      "supplier_credit_number"
+    ],
+    [
+     "tenant_id",
+     "evidence_id"
     ]
    ],
    "not_null": [
@@ -2876,7 +2924,14 @@
     "evidence_id",
     "review_id",
     "occurrence_id",
-    "basis_kind"
+    "basis_kind",
+    "original_supplier_document_ref",
+    "actual_at",
+    "posted_at",
+    "amount",
+    "bill_open_item_id",
+    "bill_amount",
+    "advance_amount"
    ],
    "sample": {
     "id": "$id",
@@ -2892,8 +2947,17 @@
     "occurrence_id": "gen_random_uuid()",
     "journal_id": "gen_random_uuid()",
     "basis_kind": "'INVOICE'",
-    "noninvoice_basis_id": "gen_random_uuid()"
-   }
+    "noninvoice_basis_id": "NULL",
+    "actual_at": "now()",
+    "posted_at": "now()",
+    "amount": "1",
+    "bill_open_item_id": "gen_random_uuid()",
+    "bill_amount": "1",
+    "advance_amount": "0",
+    "advance_open_item_id": "NULL",
+    "advance_journal_id": "NULL"
+   },
+   "produced_by": "RecognizeSupplierCreditNote"
   },
   "pur.supplier_credit_line": {
    "columns": [
@@ -2906,7 +2970,8 @@
     "net_amount",
     "tax_amount",
     "original_invoice_line_id",
-    "noninvoice_basis_line_id"
+    "noninvoice_basis_line_id",
+    "base_qty"
    ],
    "fks": [
     {
@@ -2970,6 +3035,12 @@
      "tenant_id",
      "credit_id",
      "line_no"
+    ],
+    [
+     "tenant_id",
+     "credit_id",
+     "return_line_id",
+     "original_invoice_line_id"
     ]
    ],
    "not_null": [
@@ -2980,7 +3051,9 @@
     "line_no",
     "qty",
     "net_amount",
-    "tax_amount"
+    "tax_amount",
+    "original_invoice_line_id",
+    "base_qty"
    ],
    "sample": {
     "id": "$id",
@@ -2990,10 +3063,12 @@
     "line_no": "0",
     "qty": "1",
     "net_amount": "1",
-    "tax_amount": "1",
+    "tax_amount": "0",
     "original_invoice_line_id": "gen_random_uuid()",
-    "noninvoice_basis_line_id": "gen_random_uuid()"
-   }
+    "noninvoice_basis_line_id": "NULL",
+    "base_qty": "1"
+   },
+   "produced_by": "RecognizeSupplierCreditNote"
   },
   "pur.supplier_qualification": {
    "columns": [
@@ -3515,12 +3590,7 @@
    "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RegisterNonInvoiceSupplierCreditBasis requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
   }
  },
- "no_route": {
-  "RecognizeSupplierCreditNote": {
-   "fn": "recognize_supplier_credit_note",
-   "reason": "HELD: HELD_CONTRACT_NO_ROUTE: RecognizeSupplierCreditNote is a Master held contract (HELD in the Master) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
-  }
- },
+ "no_route": {},
  "built": {
   "RecordPurchaseRequestSynthetic": {
    "fn": "record_purchase_request_synthetic",
@@ -3579,12 +3649,22 @@
     "pur.supplier_return",
     "pur.supplier_return_line"
    ]
+  },
+  "RecognizeSupplierCreditNote": {
+   "fn": "recognize_supplier_credit_note",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "264",
+   "produces": [
+    "pur.supplier_credit_note",
+    "pur.supplier_credit_line"
+   ]
   }
  },
  "schemas_created": [
   "pur"
  ],
- "fk_count": 168,
+ "fk_count": 171,
  "engines": {
   "_post_supplier_invoice_match": {
    "migration": "143",
