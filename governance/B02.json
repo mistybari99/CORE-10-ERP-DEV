@@ -4105,7 +4105,8 @@
         "264": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
         "265": "UI-SUPPLIER-PAYMENT-BACK",
         "266": "B05-SHOP-DAY-SUPPLIER-BACK",
-        "267": "B04-DEMO-PAYMENT-BACK-RIGHT"
+        "267": "B04-DEMO-PAYMENT-BACK-RIGHT",
+        "268": "B04-ENG-SUPPLIER-RETURN"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4545,6 +4546,11 @@
             "from": "UI-SUPPLIER-CASH",
             "to": "UI-SUPPLIER-PAYMENT-BACK",
             "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-PAYMENT-BACK",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (5)): one more action, ReturnSupplierGoods; its amount is what the goods cost in their delivery. Everything else is the body of 265."
           }
         ],
         "api.record_receipt_evidence": [
@@ -4564,11 +4570,18 @@
             "reason": "231 (Center K-194 (5)(6)) asks for an approval of exactly this delivery when its goods were counted already, and takes the count difference back by the same quantity. Everything else is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
-        "api._reversible_stock_sources": {
-          "from": "B04-E4-RECEIPT",
-          "to": "B04-E5-ISSUE-WASTE",
-          "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged."
-        },
+        "api._reversible_stock_sources": [
+          {
+            "from": "B04-E4-RECEIPT",
+            "to": "B04-E5-ISSUE-WASTE",
+            "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged."
+          },
+          {
+            "from": "B04-E5-ISSUE-WASTE",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (7)): one more document whose movements C-210 takes back, pur.supplier_return. Nothing else changes."
+          }
+        ],
         "api._ui_names": [
           {
             "from": "UI-W2W3-SUPPLIER-MONEY",
@@ -4713,6 +4726,11 @@
             "from": "B04-ENG-COUNTED-DELIVERY",
             "to": "B04-ENG-COUNTED-REST",
             "reason": "255 (Center K-204 (6)(7)): the counted lines of 231 also for the lines of a yield (mfg.yield_output_line in, mfg.yield_counted out for exactly its line), and the reversal of a delivery line beside exactly its counted goods (inv.reversal_counted) in the same entry. Everything else is the body of 231."
+          },
+          {
+            "from": "B04-ENG-COUNTED-REST",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (2)(3)): goods that go back to their supplier (slot pur.supplier_return_line:n, and only there) leave at the price they came with, when what stays is still consistent; if not, at the average as before. An item set aside may still go back. Everything else is the body of 255."
           }
         ],
         "api.approve_count_adjustment": {
@@ -5188,6 +5206,11 @@
             "from": "B05-2-ORDER",
             "to": "B04-ENG-TRANSFER",
             "reason": "Center H-21.39 (1), K-202, card W-03: the papers of a dispatch, a receipt and a settlement are kinds of the stock sheet. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-TRANSFER",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
           }
         ],
         "ops.stock_sheet_violation": [
@@ -5200,6 +5223,11 @@
             "from": "B05-2-ORDER",
             "to": "B04-ENG-TRANSFER",
             "reason": "Center H-21.39 (1), K-202, card W-03: the same three papers are checked. Everything else is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "B04-ENG-TRANSFER",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (1)): one more kind of stock sheet, SUPPLIER_RETURN. Nothing else changes."
           }
         ],
         "api._work_order_state": {
@@ -5399,6 +5427,11 @@
             "from": "B04-ENG-REVERSAL-DEFAULT",
             "to": "B04-ENG-COUNTED-REST",
             "reason": "255 (Center K-204 (7)): an optional member counted_at in the approved request; a delivery line of before a settled count is taken back beside its counted goods. Without the member everything is as in 253."
+          },
+          {
+            "from": "B04-ENG-COUNTED-REST",
+            "to": "B04-ENG-SUPPLIER-RETURN",
+            "reason": "268 (Center K-220 (7)): the difference journal of a return goes back with its goods; the stock and the delivery are locked before the adoption, as every other stock command does, so that a reversal beside another entry of the same goods no longer ends in a deadlock. Everything else is the body of 255."
           }
         ],
         "api.ui_shop_day": [
@@ -6224,6 +6257,17 @@
         ],
         "B04-DEMO-PAYMENT-BACK-RIGHT": [
           "api._switch_demo_members"
+        ],
+        "B04-ENG-SUPPLIER-RETURN": [
+          "api._post_stock_movement",
+          "api._post_supplier_invoice_match",
+          "api._reversible_stock_sources",
+          "api.return_supplier_goods",
+          "api.reverse_stock_movement",
+          "api.ui_b04_effect_basis",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation",
+          "pur.guard_w2_invoiced_receipt"
         ]
       },
       "lane_number_map": {
