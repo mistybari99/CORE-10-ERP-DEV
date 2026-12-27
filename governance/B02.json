@@ -4100,7 +4100,8 @@
         "259": "B05-MARKER-ONCE",
         "260": "B05-NEXT-SALE-QUICK",
         "261": "UI-SUPPLIER-CASH",
-        "262": "B04-DEMO-CASH-PAYMENT-RIGHT"
+        "262": "B04-DEMO-CASH-PAYMENT-RIGHT",
+        "263": "UI-HOME-SUPPLIER-CASH"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5337,11 +5338,18 @@
           "to": "UI-ASK-AGAIN",
           "reason": "K-195 (5): an approval that no longer counts is shown as ask again; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
         },
-        "api._ui_business_steps": {
-          "from": "UI-ASK-AGAIN",
-          "to": "UI-HOME-OF-A-DAY",
-          "reason": "H-21.39: the home shows the way through a whole day, to somebody who can open and finish it; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
-        },
+        "api._ui_business_steps": [
+          {
+            "from": "UI-ASK-AGAIN",
+            "to": "UI-HOME-OF-A-DAY",
+            "reason": "H-21.39: the home shows the way through a whole day, to somebody who can open and finish it; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-HOME-OF-A-DAY",
+            "to": "UI-HOME-SUPPLIER-CASH",
+            "reason": "C-328 on the home of a business, C10-REVIEW-2 8115346782; continues the newest body in number order; the prior body is checked by its hash first"
+          }
+        ],
         "api.ui_direct_purchases": {
           "from": "UI-SLIP-WITHDRAWN",
           "to": "UI-MARKET-LOTS",
@@ -5368,6 +5376,11 @@
           "from": "H2112-OWNER-READS",
           "to": "UI-COUNTED-LINES-AND-UNITS",
           "reason": "K-215 (7), C-330; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+        },
+        "api.ui_business_home": {
+          "from": "UI-HOME-OF-A-DAY",
+          "to": "UI-HOME-SUPPLIER-CASH",
+          "reason": "C-328 on the home of a business, C10-REVIEW-2 8115346782; continues the newest body in number order; the prior body is checked by its hash first"
         }
       },
       "may_replace": {
@@ -6122,6 +6135,12 @@
         ],
         "B04-DEMO-CASH-PAYMENT-RIGHT": [
           "api._switch_demo_members"
+        ],
+        "UI-HOME-SUPPLIER-CASH": [
+          "api._ui_business_steps",
+          "api._ui_supplier_in_cash_refusal",
+          "api.ui_business_home",
+          "api.ui_supplier_cash"
         ]
       },
       "lane_number_map": {
