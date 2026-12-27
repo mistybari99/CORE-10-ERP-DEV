@@ -161,7 +161,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
             job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \\
               --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "gate" or .name == "rest")] | if (map(.name) | sort) == ["gate", "rest"] and all(.[]; .status == "completed" and .conclusion == "success") then (.[] | select(.name == "rest") | .id) else "" end end')"
             [[ "$job" =~ ^[0-9]+$ ]] || exit 1
-            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
+            base="$(gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
             [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
             listing="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '
@@ -1496,6 +1496,8 @@ FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 args = sys.argv[1:]
 if args[:1] != ['api']: sys.exit(2)
+raw = '--allow-escape-sequences' in args   # the runner's gh refuses to print a reply with terminal escape sequences without this option
+args = [x for x in args if x != '--allow-escape-sequences']
 calls = os.environ['FAKE_GH_DATA'] + '.calls'   # every request is logged, so a test can count how often an endpoint was read
 with open(calls, 'a') as log: log.write(json.dumps(args[1]) + '\n')
 data = json.load(open(os.environ['FAKE_GH_DATA']))
@@ -1505,7 +1507,9 @@ if isinstance(reply, dict) and '__responses__' in reply:   # successive requests
     n = sum(json.loads(l) == args[1] for l in open(calls)) - 1
     reply = reply['__responses__'][min(n, len(reply['__responses__']) - 1)]
 jq = args[args.index('--jq') + 1] if '--jq' in args else '.'
-sys.stdout.buffer.write(subprocess.run(['jq', '-r', jq], input=json.dumps(reply).encode(), capture_output=True, check=True).stdout)   # bytes as jq wrote them
+out = subprocess.run(['jq', '-r', jq], input=json.dumps(reply).encode(), capture_output=True, check=True).stdout   # bytes as jq wrote them
+if b'\x1b' in out and not raw: sys.exit('the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway')
+sys.stdout.buffer.write(out)
 '''
 
 

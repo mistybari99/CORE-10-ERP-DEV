@@ -1171,8 +1171,7 @@ export function mountApp(root, options = {}) {
   };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
-  const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
-    ? t('ap.unit.'+unit) : publicName(unit);
+  const unitName = unit => profile === 'BN' && lang.has('ap.unit.'+unit) ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
   const nameOf = name => typedName(name,profile === 'BN');
   const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
@@ -1842,7 +1841,7 @@ export function mountApp(root, options = {}) {
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.billed===true ? t('ap.desk.billedAlready') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
   }
   // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
   function receiptFigure(row) {
@@ -1873,7 +1872,7 @@ export function mountApp(root, options = {}) {
     }
     if (op==='stock_movements') return el('div',{className:'ap-balances'},
       el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
-      row.can_reverse || row.request && !row.reversed_at
+      row.can_reverse || typeof row.counted_at==='string' || row.request && !row.reversed_at
         ? link({...r,op:'b04_reverse_stock_movement',record:row.movement_id},'ap-button ap-undo',t(row.request?'ap.desk.undoState':'ap.desk.undo')) : null);
     return el('div',{className:'ap-balances'},el('strong',{text:amount(row.amount)}),
       row.open===undefined ? null : el('span',{},t(row.kind==='ADVANCE'?'ap.desk.unused':'ap.desk.open')+' ',el('strong',{text:amount(row.open)})),
@@ -2248,11 +2247,16 @@ export function mountApp(root, options = {}) {
         if (masterOps.has(primary)) {
           const button=masterButton(ws,catalog,primary,base,readOp);
           if (button) toolbar.append(button);
+          // Two things to add here, so a plain + would not say which.
+          if (primary==='publish_conversion' && opState(catalog,'publish_unit')==='LIVE') {
+            if (button?.matches('.ap-add:not(.ap-preview)')) { button.classList.remove('ap-add'); button.textContent=opLabel(primary); }
+            toolbar.prepend(link({...base,op:'publish_unit'},'ap-button',opLabel('publish_unit')));
+          }
         } else if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject','enroll_device'].includes(op));
+        const extras = shown.filter(op => op !== readOp && op !== primary && !(op==='publish_unit' && opState(catalog,op)==='LIVE') && !['opening_plan','review_subject','enroll_device'].includes(op));
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -3661,7 +3665,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
@@ -4071,7 +4075,7 @@ export function mountApp(root, options = {}) {
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
         attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
     }
-    if (b && deskOps[r.op] && deskReady(catalog,r.op) && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
+    if (b && deskOps[r.op] && deskReady(catalog,r.op) && !(r.op==='publish_unit' && opState(catalog,r.op)!=='LIVE') && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
       const ws=b.workspace, owner=data;
       const selling=salesPages.includes(deskOps[r.op]);
       const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;

@@ -80,7 +80,7 @@ jobs:
             job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
               --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "gate" or .name == "rest")] | if (map(.name) | sort) == ["gate", "rest"] and all(.[]; .status == "completed" and .conclusion == "success") then (.[] | select(.name == "rest") | .id) else "" end end')"
             [[ "$job" =~ ^[0-9]+$ ]] || exit 1
-            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \
+            base="$(gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\r?$/\2/p' | sort -u)"
             [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
             # One compare response, requested once and judged whole (MC06 review 6342026201): jq prints its status, counts and paths only

@@ -131,7 +131,7 @@ SCRIPT=r'''async(before)=>{
       :{requests:world.asked&&!world.given?[{...world.asked,state:world.approved?'APPROVED':'SUBMITTED'}]:[],rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
     receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-25',received_at:'2026-12-24T23:30:00Z',supplier_label:'Synthetic mill'}]
       .flatMap(x=>[{condition:'ACCEPTED',quantity:'10'},{condition:'REJECTED',quantity:'20'},{condition:'DAMAGED',quantity:'30'},{condition:'ACCEPTED',quantity:'40',reversed_at:at},{condition:'NEW_WORD',quantity:'50'}].map(y=>({...x,...y})))),
-    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement},
+    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone&&!world.counted,...(world.counted===undefined?{}:{counted_after:!!world.counted,counted_at:world.undone?null:world.counted}),reversed_at:world.undone?at:null,request:world.movement},
       {business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'3',direction:'OUT',source:'ISSUE',movement_id:BATCH,occurred_at:at,evidence_id:NOTE,can_reverse:false,counted_after:true,reversed_at:null,request:null}]),
     supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
     supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
@@ -140,8 +140,8 @@ SCRIPT=r'''async(before)=>{
     b04_authorize_purchase:()=>world.approved?(world.given=true,ok({result_id:PO})):no(409,'not_approved','APPROVAL_INVALID'),
     open_delivery_note:()=>ok({intent_id:REQ}),register_delivery_note:()=>ok({artifact_id:NOTE}),
     b04_record_receipt_evidence:()=>world.heldFor?no(world.heldFor==='RECEIPT_BEFORE_COUNT_HELD'?409:422,'held',world.heldFor):world.overOk?(world.above=null,ok)({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:({valid_until,...receipt})=>world.siteOnly?no(403,'forbidden'):(world.overOk=true,world.above={request_id:REQ,mine:true,asked_at:at,valid_until,state:'APPROVED',receipt},ok({approval_request_id:REQ})),
-    request_stock_reversal:input=>(world.movement={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,reason:input.reason,evidence_id:input.evidence_id,review_id:null},ok({request_id:REQ})),
-    b04_reverse_stock_movement:()=>(world.undone=true,ok({result_id:MOVE})),
+    request_stock_reversal:input=>world.counted&&input.counted_at!==world.counted?no(409,'held','STOCK_BEFORE_COUNT_HELD'):(world.movement={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,reason:input.reason,evidence_id:input.evidence_id,review_id:null,...(world.counted===undefined?{}:{counted_at:input.counted_at??null})},ok({request_id:REQ})),
+    b04_reverse_stock_movement:input=>world.counted&&input.counted_at!==world.counted?no(409,'held','STOCK_BEFORE_COUNT_HELD'):(world.undone=true,ok({result_id:MOVE})),
     set_account_role:()=>(world.role=true,world.change=null,ok()),
     request_account_role_change:({reason,valid_until,...input})=>(world.change={business_id:null,...input,account_code:'1310',request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null},ok({request_id:REQ})),
     request_opening_approval:()=>(world.opening={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null},ok({approval_request_id:REQ})),
@@ -425,6 +425,41 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.undone'))
     assert len(sent('request_stock_reversal'))==1
     assert [x['input'] for x in sent('b04_reverse_stock_movement')]==[dict(movement_id=ids['MOVE'],reason='As approved',evidence_id=ids['NOTE'],review_id=ids['REVIEW'])]
+    # K-215: a delivery that a settled count already saw. It goes back with the moment of that count, exactly as the server said it, and the page says what happens to the counted goods.
+    first,later='2026-12-25T09:15:00.123456Z','2026-12-25T11:40:00.654321Z'
+    page.evaluate("x=>Object.assign(world,{undone:false,movement:null,counted:x})",first)
+    page.goto(root+'/stock/B22'); page.goto(root+'/stock/B30')
+    expect(page.locator('.ap-undo')).to_have_count(1)
+    expect(page.locator('.ap-report-row').first).to_contain_text(w('ap.desk.countedSince'))
+    page.locator('.ap-undo').click()
+    for text in (w('ap.desk.countedTitle'),w('ap.desk.countedBack'),w('ap.desk.countedAt'),'২৫'): expect(app).to_contain_text(text)
+    expect(app).not_to_contain_text(w('ap.no.beforeCount'))
+    page.locator('#reason').fill('Wrong price')
+    look('counted-form')
+    # An earlier count was settled while the form stood open: nothing is asked for, and the page goes on with the new moment.
+    page.evaluate("x=>{world.counted=x}",later)
+    tap('ap.desk.ask')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.desk.countedAnew'))
+    assert page.evaluate('world.movement') is None and page.locator('#reason').input_value()=='Wrong price'
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    assert [x['input'].get('counted_at') for x in sent('request_stock_reversal')]==[None,first,later]
+    # Approved, and then the count that stands is another one: that approval is not used, it is asked for again.
+    page.evaluate("x=>{Object.assign(world.movement,{state:'APPROVED',review_id:ids.REVIEW}); world.counted=x}",first)
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.desk.countedAnew'))
+    expect(page.get_by_role('button',name=w('ap.desk.undoNow'),exact=True)).to_have_count(0)
+    expect(page.locator('#reason')).to_be_visible()
+    look('counted-anew')
+    tap('ap.desk.ask')
+    page.evaluate("Object.assign(world.movement,{state:'APPROVED',review_id:ids.REVIEW});0")
+    tap('ap.again')
+    look('counted-ready')
+    tap('ap.desk.undoNow')
+    expect(app).to_contain_text(w('ap.desk.undone'))
+    expect(app).not_to_contain_text(w('ap.desk.countedBack'))
+    assert sent('b04_reverse_stock_movement')[1]['input']==dict(movement_id=ids['MOVE'],reason='Wrong price',evidence_id=ids['NOTE'],review_id=ids['REVIEW'],counted_at=first)
+    page.evaluate("delete world.counted;0")
 
     # O23: an account for a use, at the company's own place, with the revision the server showed.
     page.goto('https://screen.invalid/#/o/money/O23')

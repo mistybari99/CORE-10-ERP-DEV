@@ -1874,7 +1874,14 @@
    "252_b04_eng_recipe_default.sql",
    "253_b04_eng_reversal_default.sql",
    "254_b04_eng_publish_unit.sql",
-   "255_b04_eng_counted_rest.sql"
+   "255_b04_eng_counted_rest.sql",
+   "256_b04_demo_unit_right.sql",
+   "257_b04_pay_supplier_in_cash.sql",
+   "258_ui_counted_lines_and_units.sql",
+   "259_b05_marker_once_policies.sql",
+   "260_b05_com_next_sale_quick.sql",
+   "261_ui_supplier_cash.sql",
+   "262_b04_demo_cash_payment_right.sql"
   ],
   "violations": [],
   "changed": {
@@ -2652,6 +2659,36 @@
     "api.record_yield(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "256_b04_demo_unit_right.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "257_b04_pay_supplier_in_cash.sql": [
+    "api._payment_approved_by(p_tenant uuid, p_tender uuid)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "258_ui_counted_lines_and_units.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_item_master(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "259_b05_marker_once_policies.sql": [],
+   "260_b05_com_next_sale_quick.sql": [
+    "api.commit_order(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "261_ui_supplier_cash.sql": [
+    "api._ui_involved(p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "262_b04_demo_cash_payment_right.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
    ]
   }
  },
@@ -4885,8 +4922,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 228,
-   "screens": 49,
+   "ops": 234,
+   "screens": 50,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6613,7 +6650,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1734",
+   "fk_unvalidated_over_total": "0/1735",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10715,7 +10752,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1734",
+   "fk_unvalidated_over_total": "0/1735",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -12105,6 +12142,33 @@
    "CR-12": "PASS",
    "CR-13": "PASS",
    "CR-14": "NOT_RUN"
+  },
+  "b04_psc_postgres": "pass",
+  "b04_psc_not_run": {
+   "PSC-14": [
+    "a ruling on cash advances",
+    "H-21.2 (a) transfers between shops",
+    "the exchange rate rule",
+    "C-027 refund (B06)",
+    "lanes C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_psc_cases": {
+   "PSC-01": "PASS",
+   "PSC-02": "PASS",
+   "PSC-03": "PASS",
+   "PSC-04": "PASS",
+   "PSC-05": "PASS",
+   "PSC-06": "PASS",
+   "PSC-07": "PASS",
+   "PSC-08": "PASS",
+   "PSC-09": "PASS",
+   "PSC-10": "PASS",
+   "PSC-11": "PASS",
+   "PSC-12": "PASS",
+   "PSC-13": "PASS",
+   "PSC-14": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
@@ -12493,7 +12557,9 @@
    "SD-08": "PASS",
    "SD-09": "PASS",
    "SD-10": "PASS",
-   "SD-13": "PASS"
+   "SD-13": "PASS",
+   "SD-11": "PASS",
+   "SD-12": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
