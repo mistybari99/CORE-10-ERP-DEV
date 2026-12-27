@@ -1,5 +1,5 @@
--- 252 (PROVISIONAL number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
--- Sources: Center K-145 (4), K-155 (8) and K-162 (3), ruled; K-212, put to control on 2026-12-26 (the command, its key and its paper; it goes into no train before that ruling); H-20.3;
+-- 252 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
+-- Sources: Center K-145 (4), K-155 (8) and K-162 (3); K-212, ruled 2026-12-27 (the number C-328, the command, its key and its paper; the second person is a control, never an option); H-20.3;
 --   H-21.2 (a); 151 (the writer), 144 (what a payment does to a bill), 150 and 152 (the drawer), 167 (a voucher of a shop), 168 (who may approve a payment).
 --
 -- Until now the writer of 151 had no public command, so a bill could be paid from a bank account only. This command is that writer's caller; the money, the bills and the ledger are
@@ -285,7 +285,7 @@ BEGIN
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
     opening := q->>'kind' = 'OPENING_SOURCE_DOCUMENT'; note := q->>'kind' = 'GOODS_RECEIPT_NOTE'; bank := q->>'kind' = 'BANK_PAYMENT_ADVICE'; cash := q->>'kind' = 'CASH_COUNT_SHEET';
     sheet := q->>'kind' = 'STOCK_SHEET';
-    spent := q->>'kind' = 'EXPENSE_VOUCHER'; slip := q->>'kind' = 'SALE_RETURN_SLIP'; ret := q->>'kind' = 'BANK_RETURN_ADVICE'; handed := q->>'kind' = 'SUPPLIER_CASH_VOUCHER';   -- 252
+    spent := q->>'kind' = 'EXPENSE_VOUCHER'; slip := q->>'kind' = 'SALE_RETURN_SLIP'; ret := q->>'kind' = 'BANK_RETURN_ADVICE'; handed := q->>'kind' = 'SUPPLIER_CASH_VOUCHER';   -- 231
     ps := CASE WHEN opening THEN ops.opening_source_schema() WHEN note THEN ops.goods_receipt_note_schema() WHEN bank THEN ops.bank_payment_advice_schema() WHEN cash THEN ops.cash_count_sheet_schema() WHEN sheet THEN ops.stock_sheet_schema() WHEN spent THEN ops.expense_voucher_schema() WHEN slip THEN ops.sale_return_slip_schema() WHEN ret THEN ops.bank_return_advice_schema() WHEN handed THEN ops.supplier_cash_voucher_schema() ELSE ops.rule_definition_pair_schema() END;
     pk := ps->>'kind'; psk := ps->>'subject_kind'; act := ps->>'authority_action';
     ik := CASE WHEN opening THEN 'OPENING_IMPORT' WHEN note THEN 'GOODS_RECEIPT' WHEN bank THEN 'BANK_PAYMENT' WHEN cash THEN 'CASH_COUNT' WHEN sheet THEN 'STOCK_SHEET' WHEN spent THEN 'EXPENSE' WHEN slip THEN 'SALE_RETURN' WHEN ret THEN 'BANK_RETURN' WHEN handed THEN 'SUPPLIER_CASH' ELSE 'RULE_DEFINITION' END;
@@ -678,4 +678,4 @@ INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_mig
     ('PaySupplierInCash','MONETARY','pay_supplier_in_cash','252','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
     ('PaySupplierInCash','MANDATORY','{pay_supplier_in_cash}','252',
-     'B04 PaySupplierInCash r1 (Center K-155 (8), K-212): synthetic-only, a supplier''s bills paid in cash out of a cashier''s drawer, with its voucher and always with a second person');
+     'B04 C-328 PaySupplierInCash r1 (Center K-155 (8), K-212): synthetic-only, a supplier''s bills paid in cash out of a cashier''s drawer, with its voucher and always with a second person');

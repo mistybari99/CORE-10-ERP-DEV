@@ -384,7 +384,7 @@ const ADOPT={
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
-  'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 252 K-212: a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
+  'api.pay_supplier_in_cash/4':{via:'api._enforce_native_effect'},       // 252 C-328 (K-212): a supplier's bills paid out of a drawer; whose vote does not count is asked by api._payment_approval (168)
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   'api.reverse_tender_allocation/4':{via:'api._enforce_native_effect'},   // 248 C-263
   // 167 C-318: always with an approval; a vote of an involved person does not count
@@ -425,7 +425,7 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,
-// 152 RecordCashHandover). [] = called by nothing: nothing now; 252 pays a supplier out of a drawer.
+// 152 RecordCashHandover). 252 (K-212) calls the payment in cash (151).
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
   'api._reverse_supplier_payment_allocation/6':['api.reverse_tender_allocation/4'],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],
