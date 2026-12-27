@@ -257,6 +257,6 @@ await test('BC-09',async(o,ok)=>{
   }finally{go();await s1.end();await s2.end();}
 });
 
-notRun('BC-10','Goods made before a settled count and written down after it have no way of their own: they are HELD in the engine (231). Asked in Center K-204.',['a ruling in K_Corrections on K-204']);
+notRun('BC-10','Not here: goods made before a settled count and written down after it have their own way since 255 (Center K-204 (6), K-215).',['the suite of 255, tests/b04-eng-counted-rest-postgres.mjs']);
 
 await finish('b04_bc_postgres');

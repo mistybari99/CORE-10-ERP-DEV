@@ -1,6 +1,6 @@
--- 255 PROVISIONAL NUMBER (card K-204 (6) and (7); lane L1, C10-ENGINE), stacked on 252 to 254. The final number is set on issue #113 by the Integrator.
+-- 255 (card K-204 (6) and (7), built as K-215 says; lane L1, C10-ENGINE), on 252 to 254.
 -- What a settled count already saw, the two ways that 231 left HELD: goods that were made and written down after the count, and a delivery that is taken back after it.
--- Sources: Center K-204 (6)(7), K-194 (5)(6), K-183 (9), K-174, K-160; H-20.3 (never relaxed), H-21.5 (reversal by link only), H-21.34 (an integrity control, so no option).
+-- Sources: Center K-204 (6)(7) and K-215 (ruled 2026-12-27), K-194 (5)(6), K-183 (9), K-174, K-160; H-20.3 (never relaxed), H-21.5 (reversal by link only), H-21.34 (an integrity control, so no option).
 --
 -- (6) MADE GOODS. A yield (C-037) dated before a settled count of its goods was HELD, and the materials stayed in the order for good. Now, as a delivery since 231:
 --     * every line comes in whole on its own day, at the value of the materials (Dr INVENTORY / Cr WORK_IN_PROGRESS). The same quantity goes out at the first settled count of the

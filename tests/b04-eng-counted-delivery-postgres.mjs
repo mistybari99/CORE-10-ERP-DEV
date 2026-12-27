@@ -317,6 +317,6 @@ await test('CD-12',async(o,ok)=>{
   const [p]=await admin`SELECT count(*)::int n FROM inv.movement m WHERE m.movement_slot LIKE 'pur.receipt_counted:%' AND NOT EXISTS (SELECT FROM inv.movement i WHERE i.occurrence_id=m.occurrence_id AND i.to_account_id=m.from_account_id AND i.qty=m.qty AND i.movement_slot='pur.receipt_line:'||split_part(m.movement_slot,':',2))`;ok(p.n===0,'every way out has its line in');
 });
 
-notRun('CD-13','Not here: goods that were made before a settled count and written down after it, and a delivery that is taken back after a count, are the card of migration 255 (tests/b04-eng-counted-rest-postgres.mjs); no console op or page (C10-CONNECT, C10-SCREENS).',['a ruling in K_Corrections on K-204 (6) and (7)']);
+notRun('CD-13','Not here: goods that were made before a settled count and written down after it, and a delivery that is taken back after a count, are the card of migration 255 (tests/b04-eng-counted-rest-postgres.mjs); no console op or page (C10-CONNECT, C10-SCREENS).',['the member counted_at in the console operation request_stock_reversal (C10-CONNECT)','the button for a delivery taken back after a count (C10-SCREENS)']);
 
 await finish('b04_cd_postgres');

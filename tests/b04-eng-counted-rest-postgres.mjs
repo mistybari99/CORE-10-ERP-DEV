@@ -1,5 +1,5 @@
-// B04 engine, card K-204 (6)(7): goods that were made and written down after a settled count, and a delivery that is taken back after one (migration 255
-// PROVISIONAL), receipt key b04_cr_postgres. Center K-204, K-194, H-20.3, H-21.5, H-21.34. Real PostgreSQL, SYNTHETIC data only, a throwaway database
+// B04 engine, card K-204 (6)(7): goods that were made and written down after a settled count, and a delivery that is taken back after one (migration 255),
+// receipt key b04_cr_postgres. Center K-204, K-215, K-194, H-20.3, H-21.5, H-21.34. Real PostgreSQL, SYNTHETIC data only, a throwaway database
 // migrated through the whole chain (tests/postgres.py B04 loop, key cr).
 //   CR-01  structure: the replaced functions keep signature, owner and ACL; the plan says whether somebody has to agree.
 //   CR-02  the example: 10 are made, counted, and written down after it: HELD without an approval; with one the order is finished and the books stay on the count.
@@ -416,6 +416,6 @@ await test('CR-13',async(o,ok)=>{
   const neg=await admin`SELECT a.id FROM inv.stock_account a JOIN inv.movement m ON a.id IN (m.to_account_id,m.from_account_id) GROUP BY a.id HAVING sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END)<0`;ok(neg.length===0,'no shelf is below nothing');
 });
 
-notRun('CR-14','Not built: a yield of before a settled count is not taken back (C-323), because a second yield may not be dated before that; an issue, waste, an opening, a transfer or a transformation of before a count is not taken back; no page of its own (the page that asks for a yield works as it is; a delivery needs the moment of the count in the request: C10-CONNECT, C10-SCREENS).',['a ruling in K_Corrections on K-204 (6) and (7)','the member counted_at in the console operation request_stock_reversal']);
+notRun('CR-14','Not built: a yield of before a settled count is not taken back (C-323), because a second yield may not be dated before that; an issue, waste, an opening, a transfer or a transformation of before a count is not taken back; no page of its own (the page that asks for a yield works as it is; a delivery needs the moment of the count in the request: C10-CONNECT, C10-SCREENS).',['the member counted_at in the console operation request_stock_reversal (C10-CONNECT)','the button for a delivery taken back after a count (C10-SCREENS)']);
 
 await finish('b04_cr_postgres');
