@@ -90,6 +90,12 @@ test('S9c approved terms come from the matching unused row, books require own ap
   assert.deepEqual(of('publish_budget',{ ...budget,period_id:null }),{ review_id:'r', approved_amount:'9' });
   assert.deepEqual(of('reserve_headroom',{ amount:'9', budget_envelope_id:'b' }),{ budget_envelope_id:'b', amount:'9' });
   assert.equal(of('publish_credit_policy',{ review_id:'r', amount:'9', currency:'BDT', party_id:'c' }).party_id,'c');
+  // The dates are part of what was approved: how long the money is kept aside, and from when to when a limit stands. No last day is an answer too.
+  assert.deepEqual(of('reserve_headroom',{ amount:'9', budget_envelope_id:'b', expires_at:'2027-01-05T12:30:00Z' }),{ budget_envelope_id:'b', commitment_until:'2027-01-05T12:30:00Z', amount:'9' });
+  const limit={ review_id:'r', amount:'9', currency:'BDT', party_id:'c', valid_from:'2027-01-01T04:00:00Z' }, told=of('publish_credit_policy',limit);
+  assert.ok(told.valid_from===limit.valid_from && 'valid_to' in told && told.valid_to===undefined);
+  assert.equal(of('publish_credit_policy',{ ...limit,valid_to:'2027-02-01T04:00:00Z' }).valid_to,'2027-02-01T04:00:00Z');
+  assert.ok(!('valid_to' in of('publish_credit_policy',{ ...limit,valid_from:null })),'without the dates the form asks');
 });
 
 test('S9a numeric inputs accept both scripts without rounding amounts or changing retry identity', async () => {
