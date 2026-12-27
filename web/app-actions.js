@@ -207,17 +207,21 @@ export function valuationFacts(target,staff,authority,at) {
   return {member:member.id,held,missing:methodRights.filter(key=>!held.has(key))};
 }
 
-export async function checkedValuation(target,member,body,{reload,active,send}) {
-  const {subject_id,action_key,effect,delegable,valid_from,valid_to}=body.input;
+export async function checkedValuation(target,member,body,{reload,active,send,attempts}) {
+  const {subject_id,action_key,effect,delegable,valid_to}=body.input;
   if (!active() || body.tenant_id!==target.tenant || body.scope_id!==target.scope || subject_id!==target.person ||
-      action_key!==target.missing[0] || effect!=='ALLOW' || delegable!==false || !(Date.parse(valid_to)>Date.parse(valid_from))) return null;
+      action_key!==target.missing[0] || effect!=='ALLOW' || delegable!==false || 'valid_from' in body.input) return null;
   const before=await reload();
   const matches=snapshot=>snapshot?.facts?.member===member && snapshot.home?.business_id===target.business &&
     snapshot.ws?.tenant_id===target.tenant && snapshot.ws.scope_id===target.scope && snapshot.ws.scope_kind==='TENANT';
   if (!matches(before) || JSON.stringify(valuationTarget(before.ws,target.business,before.home))!==JSON.stringify(target) ||
-      JSON.stringify(before.facts.missing)!==JSON.stringify(target.missing) || !active()) return null;
-  // No replay here. Even a lost reply is followed by reads, never a second post.
-  const reply=await send(body).catch(()=>null);
+      JSON.stringify(before.facts.missing)!==JSON.stringify(target.missing) || !active() ||
+      !(Date.parse(valid_to)>Date.parse(before.home.as_of))) return null;
+  // Only a verified send acquires an idempotency key and a start time. Keep
+  // both for an uncertain delivery, retire them on an explicit interval
+  // rejection, and never use the normal automatic clock retry here.
+  const reply=await sendAttempt({},(_,request)=>active() ? send(request) : null,
+    'grant_authority',before.ws,body.input,attempts,()=>new Date(before.home.as_of).toISOString(),true);
   if (!active()) return null;
   const after=await reload();
   const receipt=reply?.body?.receipt;
@@ -230,7 +234,11 @@ export async function checkedValuation(target,member,body,{reload,active,send}) 
   if (after.facts.missing.length) {
     const fresh=valuationTarget(after.ws,target.business,after.home);
     if (!fresh || fresh.person!==target.person || JSON.stringify(fresh.missing)!==JSON.stringify(after.facts.missing)) return null;
-  } else if (next[0].give || !['WAITING','DONE'].includes(next[0].state)) return null;
+  } else {
+    const step=next[0];
+    if (step.give || step.state!=='WAITING' || step.task!=='PROOF' || step.op!=='record_release_evidence' ||
+        !Array.isArray(step.waits_on) || !step.waits_on.includes('CLERK')) return null;
+  }
   return reply;
 }
 
@@ -702,7 +710,15 @@ export function actionSheet(ctx) {
     submit.disabled = true;
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
-    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined,!!state.guide);
+    let reply;
+    if (state.guide) {
+      state.busy=true;
+      try {
+        reply=await ctx.confirmValuation({tenant_id:ws.tenant_id,scope_id:ws.scope_id,input});
+        state.result=actionResult(op,reply);
+        state.done=!!state.result;
+      } finally { state.busy=false; }
+    } else reply=await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
     if (state.result==='ap.saved' && op==='b04_publish_chart_of_accounts' && reply.body.receipt.account_plan_id)
       state.bookReceipt = {op,id:reply.body.receipt.account_plan_id,receipt:reply.body.receipt.command_receipt_id,approval:route.record};
     if (state.result==='ap.saved' && op==='b04_request_period_approval' && reply.body.receipt.request_id)

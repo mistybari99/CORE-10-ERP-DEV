@@ -3703,7 +3703,7 @@ export function mountApp(root, options = {}) {
     // Nobody has to approve an amount alone: what was asked stands above the decision.
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
     const signal=routeReads.signal;
-    async function valuationPost(body) {
+    async function confirmValuation(body) {
       const here=()=>active() && !signal.aborted && cache.get(key)===entry;
       const reload=async()=>{
         let clock;
@@ -3716,8 +3716,10 @@ export function mountApp(root, options = {}) {
       };
       let answer;
       try {
-        answer=await checkedValuation(guide,attempt.member,body,{active:here,reload,send:request=>session.post(r.op,request)});
+        answer=await checkedValuation(guide,attempt.member,body,{active:here,reload,attempts,send:request=>post(r.op,request)});
         return answer;
+      } catch {
+        return null;
       } finally {
         if (!answer) attempt.stopped=true;
         if (here()) {
@@ -3726,7 +3728,7 @@ export function mountApp(root, options = {}) {
         } else if (cache.get(key)===entry) cache.delete(key);
       }
     }
-    const post=(op,body)=>guide ? valuationPost(body) : current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
     const jobs=!guide && ['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
@@ -3746,7 +3748,7 @@ export function mountApp(root, options = {}) {
     }}) : null;
     return wrap([asked,jobs,review].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:(v,year) => formatAsOf(new Date(v),prof(),year), active, post, state:entry.attempt, place, groups:registry.groups,
-      attempts, finished:attached => {
+      attempts, confirmValuation, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {
           if (active() && (!attached || guide)) draw();

@@ -11,7 +11,8 @@ import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/rest
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
-const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
+const words=name=>JSON.parse(readFileSync(new URL('../web/'+name+'-locales.json',import.meta.url),'utf8')).messages;
+const WORDS={...words('app'),'ws.value.COMMITTED':words('workspace')['ws.value.COMMITTED']};
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
 // One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
 const HANDS=String.raw`
@@ -121,7 +122,10 @@ with sync_playwright() as pw:
             if width in (390,1280): picture(page,language+'-'+str(width))
     page.set_viewport_size(dict(width=390,height=844))
     assert not writes
-    press(page,t('ap.check'))
+    with page.expect_response('**/workspace/register_item') as saved:
+        press(page,t('ap.check'))
+    item_id=saved.value.json()['receipt']['item_id']
+    assert item_id
     press(page,t('ap.itemFlow.viewItem'),'link')
     says(page,'M574 Blue Cloud','কেজি')
     assert writes==[(OWNER,'register_item')],writes
@@ -129,15 +133,20 @@ with sync_playwright() as pw:
     page=bakery(OWNER)
     # If a fresh verification is refused after the form opened, no command leaves.
     press(page,t('ap.home.giveOpen'))
+    until=page.locator('#ap-input-valid_to').input_value()
     page.route('**/workspace/my_authority',lambda route:route.fulfill(status=403,json={}),times=1)
     press(page,t('ap.check'))
     says(page,t('ap.mstate.VERIFICATION_FAILED'))
     assert writes==[(OWNER,'register_item')],writes
     press(page,t('ap.open.home'),'link')
+    # Keep the same expiry even across a minute boundary. A failed preflight
+    # must not freeze a start timestamp which the server rejects after 5 s.
+    page.wait_for_timeout(5500)
     for left in range(3,0,-1):
         press(page,t('ap.home.giveOpen'))
         expect(page.locator('.ap-sheet ol li')).to_have_count(left)
         says(page,t('ap.job.company'),t('ap.home.who.CLERK'))
+        if left==3: page.locator('#ap-input-valid_to').fill(until)
         if left==2:
             picture(page,'remaining')
             # Simulate loss only in the browser after a real isolated commit.
@@ -152,30 +161,44 @@ with sync_playwright() as pw:
             assert refused==[[502,'grant_authority']],refused
             refused.clear()
             assert page.locator('.ap-sheet [type=submit]').count()==0
+        else: says(page,t('ws.value.COMMITTED'))
         press(page,t('ap.open.home'),'link')
     assert writes[1:]==[(OWNER,'grant_authority')]*3,writes
-    expect(page.locator('.ap-path li').first).to_contain_text(t('ap.home.who.CLERK'))
+    def next_on_home(task,role):
+        # The Owner can see the business. Platform-only participants may not.
+        owner=pages[OWNER]
+        owner.reload(); calm(owner)
+        first=owner.locator('.ap-path li').first
+        expect(first).to_contain_text(t('ap.home.task.'+task))
+        expect(first).to_contain_text(t('ap.home.who.'+role))
+    next_on_home('PROOF','CLERK')
     def turn(who):
         p=bakery(who); press(p,t('ap.home.do'),'link'); return p
     page=turn(CLERK)
     press(page,t('ap.method.paperNow'))
     page.locator('#app input[type=checkbox]').check()
     press(page,t('ap.method.proofNow'))
+    next_on_home('PROOF_REVIEW','CHECKER')
     for who in (CHECKER,REGISTRAR):
         page=home(who)
         tap(page,'.ap-method-view')
         if who==CHECKER:
             page.locator('#reason').fill(WHY)
             press(page,t('ap.method.yes'))
-        else: press(page,t('ap.method.listNow'))
+            next_on_home('PROOF_REGISTER','REGISTRAR')
+        else:
+            press(page,t('ap.method.listNow'))
+            next_on_home('REQUEST','CLERK')
     page=turn(CLERK)
     press(page,t('ap.desk.ask'),exact=False)
+    next_on_home('REVIEW','APPROVER')
     page=home(APPROVER)
     press(page,t('ap.kpi.reviews'),'link',False)
     press(page,'অ্যাপ্রুভ করুন','link')
     page.locator('#ap-input-reason').fill(WHY)
     press(page,t('ap.check'))
     says(page,'অ্যাপ্রুভ হয়েছে')
+    next_on_home('REGISTER','CLERK')
     page=turn(CLERK)
     press(page,t('ap.method.startNow'))
     # After the four-person method a later task is still the clerk's own.
@@ -190,7 +213,8 @@ with sync_playwright() as pw:
     choose(page,'#open-0-place','শাখা ১')
     expect(page.locator('#open-0-item')).to_be_visible()
     # A dictionary entry alone is not a stock profile. Do not post an opening.
-    assert all('M574 Blue Cloud' not in line for line in page.locator('#open-0-item option').all_inner_texts())
+    choices=page.locator('#open-0-item option').evaluate_all("rows=>rows.map(row=>row.value).filter(Boolean)")
+    assert choices and item_id not in choices
     picture(page,'opening')
     for who,op in [(CLERK,'record_release_evidence'),(CHECKER,'review_capability_registration'),
                    (REGISTRAR,'register_capability'),(CLERK,'request_method_definition'),

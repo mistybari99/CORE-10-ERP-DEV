@@ -21,17 +21,17 @@ function setup(count=1) {
   const step={key:'price_rule',state:'YOURS',task:'GIVE_RIGHT',op:'grant_authority',then:'record_release_evidence',give};
   const home={business_id,as_of:now,steps:[step]};
   const target=valuationTarget(ws,business_id,home);
-  const body={tenant_id,scope_id,input:{action_key:missing[0],subject_id:principal_id,effect:'ALLOW',delegable:false,valid_from:now,valid_to:end}};
+  const body={tenant_id,scope_id,input:{action_key:missing[0],subject_id:principal_id,effect:'ALLOW',delegable:false,valid_to:end}};
   const calls=[];
   let reads=0;
   const io={
-    active:()=>true,
+    active:()=>true,attempts:new Map(),
     reload:async()=>{reads++; return {ws,home,facts:valuationFacts(target,staff,authority,now)};},
     send:async request=>{
       calls.push(request);
       const g=grant(request.input.action_key); staff.push(g);
       give.rights=missing.filter(k=>!staff.some(x=>x.kind==='GRANT' && x.action_key===k)).map(action_key=>({place_kind:'TENANT',place_id:scope_id,action_key}));
-      if (!give.rights.length) Object.assign(step,{state:'WAITING',task:'PROOF',op:step.then,give:undefined});
+      if (!give.rights.length) Object.assign(step,{state:'WAITING',task:'PROOF',op:step.then,give:undefined,waits_on:['CLERK']});
       return {status:200,body:{status:'COMMITTED',receipt:{state:'COMMITTED',grant_id:g.id,command_id:id()}}};
     }
   };
@@ -92,3 +92,43 @@ test('Concurrent taps share a single command and reread',async()=>{
   const submit=()=>sendAttempt(state,()=>f.confirm(),'grant_authority',f.ws,f.body.input);
   await Promise.all([submit(),submit()]); assert.equal(f.calls.length,1); assert.equal(f.reads(),2);
 });
+
+test('Preflight does not start a clock. Explicit stale-start refusal requires another confirmation',async()=>{
+  const f=setup(),send=f.io.send;
+  f.authority[0].allowed=false;
+  assert.equal(await f.confirm(),null);
+  assert.equal(f.io.attempts.size,0);
+  f.authority[0].allowed=true;
+  const failed=[];
+  f.io.send=async request=>{
+    failed.push(request);
+    return {status:422,body:{reason:'grant_interval_not_live'}};
+  };
+  assert.equal(await f.confirm(),null);
+  assert.equal(failed.length,1);
+  assert.equal(f.io.attempts.size,0);
+  f.home.as_of='2026-12-20T05:00:10.000Z';
+  f.io.send=send;
+  assert.equal((await f.confirm()).status,200);
+  assert.equal(f.calls[0].input.valid_from,f.home.as_of);
+  assert.notEqual(failed[0].idempotency_key,f.calls[0].idempotency_key);
+});
+test('No automatic replay after transport failure. Reconfirmation after fresh reads retains exact uncertain request',async()=>{
+  const f=setup(), requests=[];
+  f.io.send=async request=>{requests.push(request);throw Error('lost');};
+  assert.equal(await f.confirm(),null);
+  assert.equal(requests.length,1);
+  f.home.as_of='2026-12-20T05:00:10.000Z';
+  assert.equal(await f.confirm(),null);
+  assert.equal(f.reads(),4);
+  assert.deepEqual(requests[0],requests[1]);
+});
+
+for (const wrong of [{state:'DONE'},{task:'REQUEST'},{op:'register_capability'},{waits_on:['REGISTRAR']}]) {
+  test('The final readback cannot substitute '+Object.keys(wrong)[0]+' for the clerk proof step',async()=>{
+    const f=setup(2),send=f.io.send;
+    f.io.send=async body=>{const result=await send(body); Object.assign(f.step,wrong); return result;};
+    assert.equal(await f.confirm(),null);
+    assert.equal(f.calls.length,1);
+  });
+}
