@@ -143,7 +143,7 @@ test('UI-R09 B03-A: master-data commands forward only their typed fields; malfor
   }
   for(const [op,reason] of [['register_party_person','PARTY_KIND_HELD'],['register_party_alias','PARTY_ALIAS_HELD'],['register_party_contact','CONTACT_CONSENT_HELD'],
     ['publish_master_attribute','ATTRIBUTE_PUBLICATION_HELD'],['register_item_variant','VARIANT_BRANCH_HELD'],['register_item_alias','ITEM_ALIAS_HELD'],
-    ['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'],['publish_unit','UNIT_REGISTRY_NOT_ADMITTED'],['register_barcode_scheme','BARCODE_SCHEME_BRANCH_HELD'],
+    ['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'],['register_barcode_scheme','BARCODE_SCHEME_BRANCH_HELD'],
     ['register_barcode_pack','BARCODE_PACK_BRANCH_HELD'],['register_barcode_variant','BARCODE_VARIANT_BRANCH_HELD']]){
     assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-h'}),{status:403,body:{code:'held',reason,effect_refs:[]}},op);
   }

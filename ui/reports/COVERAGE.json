@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "cbdd36366f18c3af5c2129d813d9a53b4f6fadb9ba8771cd734ac31bd5a7dd8a",
- "inputs": 321,
+ "source_sha256": "3e4187cf558d5c49ad438626698dadae5bf9bef1f7d85ee8f6743069645d97af",
+ "inputs": 322,
  "app_places_sha256": "f349a7fe8fab08c6ec84c3ca2fb43882876e5faaecc804861c7a283493d49cf4",
  "viewports": [
   320,
@@ -22,9 +22,9 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 310,
-  "covered": 310,
-  "held": 82,
-  "gap_functions": 121
+  "covered": 309,
+  "held": 81,
+  "gap_functions": 120
  },
  "ops": [
   {
@@ -2859,9 +2859,9 @@
    "op": "publish_unit",
    "route": "POST /api/v1/workspace/publish_unit",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "PublishUnit",
-   "held_reason": "UNIT_REGISTRY_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -2870,24 +2870,18 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.publish_unit",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.publish_unit",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
     "ui/tests/lib-ui-money.mjs",
-    "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py",
-    "tests/ui-workspace-route.test.mjs"
+    "ui/tests/ui_b03a_browser.py"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -8159,7 +8153,7 @@
     "tests/app-slice1-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_reverse_stock_movement",
@@ -16161,10 +16155,6 @@
   {
    "function": "api.stock_transfers",
    "migration": "224_b04_eng_transfer.sql"
-  },
-  {
-   "function": "api.publish_unit",
-   "migration": "254_b04_eng_publish_unit.sql"
   }
  ]
 }

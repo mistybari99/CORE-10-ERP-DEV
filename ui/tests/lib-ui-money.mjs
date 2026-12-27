@@ -293,7 +293,7 @@ export async function newWorkspace(H,platform,route,spec,{registrar,checker}) {
   // the people
   for(const w of [partner,approver,...clerks,registrar,checker])await done(owner,'add_member',{principal_id:P[w]});
   await give(owner,partner,['GrantAuthority']);await give(owner,approver,['ReviewAction','TransitionRequest']);
-  await give(partner,owner,['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ConfigureLocation','RegisterParty','RegisterItem','PublishConversion',
+  await give(partner,owner,['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ConfigureLocation','RegisterParty','RegisterItem','PublishUnit','PublishConversion',
     'OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence','ApproveOpening','PublishChartOfAccounts','DefineFiscalPeriod','SetAccountRole',
     'AuthorizePurchase','RegisterBankAccount','RecordManualBankTender']);
   // the legal entity, its businesses, their sites and stores
@@ -308,11 +308,7 @@ export async function newWorkspace(H,platform,route,spec,{registrar,checker}) {
       sites[s.code]={id:site_id,scope:await scopeOf('SITE','site_id',site_id),place:location_id,code:s.code,store:s.store,name:s.name,business:b.key};
     }
   }
-  // units: no public writer yet
-  for(const [code,dimension,digits] of spec.units){
-    const r=await send(owner,'publish_unit',{});if(r.status===200)throw new Error('PublishUnit is open now: call it here');stops.units=r.body.reason;
-    units[code]=(await admin`SELECT api._publish_synthetic_unit(${T}::uuid,${code},${dimension},${digits}::integer) id`)[0].id;
-  }
+  for(const [code,dimension,precision] of spec.units)units[code]=(await done(owner,'publish_unit',{unit_code:code,dimension,precision})).unit_id;
   // the fiscal year, asked for by the Owner and approved by another person
   await give(partner,owner,['DefineFiscalPeriod','PublishChartOfAccounts','SetAccountRole'],leaf);
   const [starts_on,ends_on]=e.year,asked=await send(owner,'b04_request_period_approval',{entity_id:entity,starts_on,ends_on,reason:'কাল্পনিক অর্থবছর',valid_until:until()});
