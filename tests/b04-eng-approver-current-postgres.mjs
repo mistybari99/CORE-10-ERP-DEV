@@ -155,7 +155,7 @@ await test('AC-07',async(o,ok)=>{
   const q=await approved(B,['rev1']);await member(B,'rev3','SUSPENDED');await give(B,'rev1',{scope_id:(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${B.T} AND scope_kind='ENTITY'`)[0].id,effect:'DENY'});
   o.others=await counts(B,q.request_id);ok(o.others===true,'who only holds the right, and a refusal at another place, change nothing');await member(B,'rev3','ACTIVE');
   const at=one(await admin`SELECT max(reviewed_at) at FROM pol.review_decision WHERE request_id=${q.request_id}`).at,when=t=>admin`SELECT pol.approvers_current(${B.T}::uuid,${q.request_id}::uuid,${t}::timestamptz) v`.then(r=>r[0].v);
-  await sleep(20);await revoke(B,'rev1');o.time=[await when(at),await when(new Date())];ok(o.time[0]===true&&o.time[1]===false,'what counts is the moment of use');
+  await sleep(20);await revoke(B,'rev1');await sleep(20);o.time=[await when(at),await when(new Date())];ok(o.time[0]===true&&o.time[1]===false,'what counts is the moment of use');
   o.none=await admin`SELECT pol.approvers_current(${B.T}::uuid,${uuid()}::uuid,now()) a, pol.approvers_current(${A.T}::uuid,${q.request_id}::uuid,now()) b`.then(one);ok(o.none.a===false&&o.none.b===false,'no request and another company\'s request: no');
   const p=await ask('buyer',A);await vote('rev2',A,p.request_id);o.half=await counts(A,p.request_id);ok(o.half===false,'one vote of two is never enough');
   await vote('rev1',A,p.request_id,'REJECT');o.no=await counts(A,p.request_id);ok(o.no===false,'and a vote against is not a vote for');
