@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "1550437e1cda46494d8717db7ed58032fd75f82faee336694c0f072cfb754abc",
  "inputs": 333,
- "app_places_sha256": "24141d7ed1496cbdfa0e896c40f560ecca8d3ae0ed0aba4a8fe41a6da4a8b6fe",
+ "app_places_sha256": "085affb04eb6d0bea85332861727e56a9c622917ec5d68360d93e9b6074213f5",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 320,
-  "covered": 318,
+  "covered": 320,
   "held": 80,
   "gap_functions": 119
  },
@@ -11451,15 +11451,39 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_supplier_returns",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.supplier_returns",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-goods-sent-back.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_supplier_return_approval",
@@ -11469,19 +11493,59 @@
    "action": "ReturnSupplierGoods",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_supplier_return_approval"
+     "message": "ap.read.request_supplier_return_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.delivery",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.howMuch",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.conditionTitle",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-goods-sent-back.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_return_supplier_goods",

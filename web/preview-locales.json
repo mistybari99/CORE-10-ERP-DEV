@@ -276,6 +276,7 @@
  "ws.op.b04_record_trade_document": {"BN":"বাণিজ্য কাগজ রেকর্ড","ENG_BNG":"Trade Document Record","EN":"Record a trade document"},
  "ws.op.b04_register_trade_shipment": {"BN":"চালান রেকর্ড","ENG_BNG":"Trade Shipment Record","EN":"Record a shipment"},
  "ws.op.b04_resolve_advance": {"BN":"অগ্রিম টাকা মেটানো","ENG_BNG":"Advance Resolve করা","EN":"Settle an advance payment"},
+ "ws.op.request_supplier_return_approval": {"BN":"মাল ফেরতের অনুমোদন চান","ENG_BNG":"মাল ফেরতের approval চান","EN":"Ask to send goods back"},
  "ws.field.receipt_id": {"BN":"রসিদ নম্বর","ENG_BNG":"Receipt নম্বর","EN":"Receipt number"},
  "ws.op.b04_return_supplier_goods": {"BN":"সরবরাহকারীকে মাল ফেরত","ENG_BNG":"Supplier-কে মাল Return","EN":"Return goods to a supplier"},
  "ws.op.b04_record_purchase_request": {"BN":"কিছু কেনার অনুরোধ","ENG_BNG":"Purchase Request করা","EN":"Ask to buy something"},

@@ -25,6 +25,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   request_bank_account:'RegisterBankAccount',register_bank_account:'RegisterBankAccount',open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',
   request_supplier_payment_approval:'RecordManualBankTender',request_advance_use_approval:'AllocateOpenItem',
   request_payment_off_bill_approval:'ReverseTenderAllocation',request_payment_back_approval:'ReverseSupplierPayment',reverse_supplier_payment:'ReverseSupplierPayment',
+  request_supplier_return_approval:'ReturnSupplierGoods',b04_return_supplier_goods:'ReturnSupplierGoods',
   open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',
   b04_record_direct_purchase:'RecordDirectPurchase',
   open_stock_sheet:'OpenEvidenceIntent',register_stock_sheet:'RegisterStockSheetEvidence',b04_issue_stock:'IssueStock',request_waste_approval:'RecordDisposition',
