@@ -275,6 +275,12 @@ await test('CB-03',async(o,ok)=>{
   // used: it stays
   const t=await sent(I.flour,10,50,2);await pay([[t.item,500]]);const tv=await settle(await CQ(t,100,[[0,2]])),q=useQ(b.item,tv.result_id,30);await approve('payer',USE,await usePlan(q));await useIt('payer',q);
   await noBack(o,ok,'30 of its 100 paid a later bill',RQB(tv.result_id),'55000:HELD: SUPPLIER_CREDIT_USED_HELD');ok((await detail(()=>bplan(RQB(tv.result_id))))[0]==='30'&&await owes((await projection(tv)).advance_open_item_id)==='70','and the answer says how much');
+  // the month is closed: nothing is written, and it goes when the month is open again (no command of a user closes a month yet, so the month is closed by hand inside a transaction that is rolled back)
+  const m=await sent(I.flour,10,50,2),mv=await settle(await CQ(m,100,[[0,2]])),mq=RQB(mv.result_id),ROLL=new Error('rollback');await approve('payer2',REV,await bplan(mq));const left=await owes(m.item),c0=await H.census();let closed;
+  await as('payer2',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE tenant_id=${A.T} AND entity_id=${EA.E}`;await tx`SET LOCAL session_replication_role=origin`;
+    closed=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.reverse_supplier_credit_note(${S('payer2')},${A.T}::uuid,${z.json(mq)}::jsonb,${key('cb')})`.then(()=>'OK')));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  o.closed=closed;ok(/^[0-9A-Z]{5}:journal_period_not_open/.test(closed)&&Object.keys(H.delta(c0,await H.census())).length===0&&await owes(m.item)===left,'a closed month: refused, nothing written, the bill as it was | '+closed);
+  ok((await revert('payer2',A,mq)).replayed===false&&await owes(m.item)==='500','the month is open: it goes');
 });
 
 // ======================================================================== afterwards
