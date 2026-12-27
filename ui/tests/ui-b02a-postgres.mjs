@@ -14,7 +14,8 @@
 //         (entity, business, site, location) with plain labels to a GrantAuthority holder at the root, and to nobody else; grant_authority_below_root
 //         commits a grant at one site (receipt, replay), the grantee holds a SCOPED_ALLOW_FACT at that site and nothing at the root (R-08
 //         inheritance OFF); another tenant's place, a same-tenant member without GrantAuthority and a holder of a DELEGATED GrantAuthority
-//         (the writer's 040 _prove wants a root fact) are refused, and the refusals write nothing.
+//         (the writer's 040 _prove wants a root fact) are refused, and the refusals write nothing. #200: a second tenant with an owner and a shop
+//         of its own: neither side reads or uses a place, a root or a person of the other, and a HELD action is not given at a place.
 // Usage: node ui/tests/ui-b02a-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness,one,refusal} from './lib-ui.mjs';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
@@ -158,6 +159,41 @@ try{
     const dw=await call('staff','grant_authority_below_root',{...base,input:{...input,subject_id:H.P.other},idempotency_key:key('dw')});
     o.delegatedWrite=dw.body;ok(dw.body.code==='not_authorized','and the writer refuses it too');
     o.delegatedChanged=delta(c3,await census());ok(empty(o.delegatedChanged),'nothing written');
+    // #200: the other tenant is a full one, with an owner who may give authority and a company, business and shop of its own. Each side sees and uses only its own.
+    for(const a of ['GrantAuthority','ProvisionLegalEntity','ProvisionBusiness','CreateSite'])await B.grant('outsider',a);
+    const bb={tenant_id:B.T,scope_id:B.R};
+    const e2=(await call('outsider','provision_legal_entity',{...bb,input:{legal_name:'Synthetic Neighbours Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:now(-1000)},idempotency_key:key('e2')})).body.receipt;
+    await sleep(300);
+    const z2=(await call('outsider','provision_business',{...bb,input:{entity_id:e2.entity_id,business_name:'Synthetic Neighbour Shop',profile_version_id:PROFILE.basic,locale:'BN',
+      base_currency:'BDT',timezone:'Asia/Dhaka',effective_from:now(-100)},idempotency_key:key('b2')})).body.receipt;
+    await sleep(300);
+    const s2=(await call('outsider','create_site',{...bb,input:{business_id:z2.business_id,site_name:'Synthetic Neighbour Branch',site_kind:'SHOP',site_code:'MAIN',effective_from:now(-50)},idempotency_key:key('s2')})).body.receipt;
+    const [s2Scope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${B.T} AND scope_kind='SITE' AND site_id=${s2.site_id}`;
+    ok(!!s2Scope,'the other tenant has a shop of its own');
+    const c4=await census();
+    const mine=(await call('owner','grant_places',base)).body.rows??[],theirs=(await call('outsider','grant_places',bb)).body.rows??[];
+    o.sides={mine:mine.map(x=>x.label),theirs:theirs.map(x=>x.label)};
+    ok(mine.length===rows.length&&!mine.some(x=>x.scope_id===s2Scope.id)&&!JSON.stringify(mine).includes('Neighbour'),'the places of the first tenant are the same as before the other had any');
+    ok(theirs.length===3&&theirs.some(x=>x.scope_id===s2Scope.id)&&!theirs.some(x=>mine.some(y=>y.scope_id===x.scope_id)),'the other owner sees only the three places of the other tenant');
+    o.crossRead=[];
+    for(const [who,b] of [['outsider',base],['owner',bb],['owner',{tenant_id:A.T,scope_id:B.R}],['owner',{tenant_id:B.T,scope_id:A.R}],['owner',{tenant_id:A.T,scope_id:siteScope.id}]])
+      o.crossRead.push((await call(who,'grant_places',b)).body?.code);
+    ok(o.crossRead.every(x=>x==='not_authorized'),'no tenant, root or place of the other side opens the list, and a place is not a root');
+    const give=(who,b,x)=>call(who,'grant_authority_below_root',{...b,input:{...input,valid_from:now(1000),...x},idempotency_key:key('c')});
+    o.crossWrite=[];
+    for(const [who,b,x,want] of [
+      ['owner',base,{place_id:s2Scope.id},'refused_invalid'],                                       // a shop of the other tenant
+      ['outsider',bb,{subject_id:H.P.outsider,place_id:siteScope.id},'refused_invalid'],            // and the other way round
+      ['owner',base,{subject_id:H.P.outsider},null],                                                // a person of the other tenant, at an own shop
+      ['outsider',base,{},'not_authorized'],['owner',bb,{place_id:s2Scope.id},'not_authorized'],    // in the other tenant's name
+      ['owner',{tenant_id:B.T,scope_id:A.R},{place_id:s2Scope.id},'not_authorized'],
+    ]){const g2=await give(who,b,x);o.crossWrite.push([g2.status,g2.body?.code]);
+      ok(g2.status!==200&&g2.body?.status!=='COMMITTED'&&(want===null||g2.body?.code===want),'refused across tenants: '+JSON.stringify(o.crossWrite.at(-1)));}
+    // the held example: an action that is HELD cannot be given at a place either
+    const [heldKey]=await admin`SELECT action_key FROM iam.grantable_action WHERE state='HELD' ORDER BY action_key LIMIT 1`;
+    const hg=await give('owner',base,{action_key:heldKey.action_key});
+    o.heldAtPlace=[heldKey.action_key,hg.status,hg.body?.code];ok(hg.status!==200&&hg.body?.status!=='COMMITTED','a HELD action is not given at a place');
+    o.crossChanged=delta(c4,await census());ok(empty(o.crossChanged),'reads and refusals across tenants write nothing');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{ok=await finish('ui_b02a_postgres');}
