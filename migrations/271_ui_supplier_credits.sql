@@ -165,15 +165,19 @@ BEGIN
         -- the return and the bill that are named, with the quantities that are said: the amount the command takes. NULL when nothing of that return is left for that bill, or no quantity was said
         'credit', (SELECT a.facts || z.row FROM rows z JOIN about a ON a.id=z.return_id WHERE z.said),
         -- the supplier's papers that no credit note used, the newest 200. 'similar': earlier credit notes with a number like it, which the request has to name as other ones; the very same number is refused
-        'papers', (SELECT coalesce(jsonb_agg(jsonb_build_object('paper_id', d.artifact_id, 'registered_at', d.created_at, 'supplier_id', d.supplier_id, 'supplier_label', y.name, 'credit_number', d.doc->'supplier_credit_number', 'amount', d.doc->'amount',
-                           'currency', d.doc->'currency', 'actual_at', d.doc->'actual_at', 'similar', s.rows, 'why_not', CASE WHEN s.same THEN 'supplier_credit_duplicate' END) ORDER BY d.created_at DESC, d.artifact_id), '[]'::jsonb)
-                     FROM (SELECT v.artifact_id, f.created_at, x.doc, (x.doc->>'supplier_id')::uuid AS supplier_id FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
+        'papers', (WITH filed AS MATERIALIZED (SELECT v.artifact_id, f.created_at, x.doc, (x.doc->>'supplier_id')::uuid AS supplier_id, api._invoice_number_loose_key(x.doc->>'supplier_credit_number') AS loose, api._invoice_number_key(x.doc->>'supplier_credit_number') AS exact
+                              FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
                              CROSS JOIN LATERAL (SELECT convert_from(f.object_bytes, 'UTF8')::jsonb AS doc) x WHERE v.tenant_id=p_tenant AND v.kind='SUPPLIER_CREDIT_NOTE' AND v.scope_id=here AND (p_supplier IS NULL OR (x.doc->>'supplier_id')::uuid=p_supplier)
-                              AND NOT EXISTS (SELECT FROM pur.supplier_credit_note c WHERE c.tenant_id=p_tenant AND c.evidence_id=v.artifact_id) ORDER BY f.created_at DESC, v.artifact_id LIMIT 200) d
-                     LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=d.supplier_id
+                              AND NOT EXISTS (SELECT FROM pur.supplier_credit_note c WHERE c.tenant_id=p_tenant AND c.evidence_id=v.artifact_id) ORDER BY f.created_at DESC, v.artifact_id LIMIT 200),
+                        -- the keys of the numbers are made once for each credit note: an index on them does not serve under row security, and once for each paper would be once too often
+                        known AS MATERIALIZED (SELECT c.id, c.supplier_id, c.supplier_credit_number, c.actual_at, c.posted_at, c.amount, c.currency, api._invoice_number_loose_key(c.supplier_credit_number) AS loose, api._invoice_number_key(c.supplier_credit_number) AS exact
+                              FROM pur.supplier_credit_note c WHERE c.tenant_id=p_tenant AND c.entity_id=p_entity AND c.supplier_id IN (SELECT q.supplier_id FROM filed q))
+                   SELECT coalesce(jsonb_agg(jsonb_build_object('paper_id', d.artifact_id, 'registered_at', d.created_at, 'supplier_id', d.supplier_id, 'supplier_label', y.name, 'credit_number', d.doc->'supplier_credit_number', 'amount', d.doc->'amount',
+                           'currency', d.doc->'currency', 'actual_at', d.doc->'actual_at', 'similar', s.rows, 'why_not', CASE WHEN s.same THEN 'supplier_credit_duplicate' END) ORDER BY d.created_at DESC, d.artifact_id), '[]'::jsonb)
+                     FROM filed d LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=d.supplier_id
                      CROSS JOIN LATERAL (SELECT coalesce(jsonb_agg(jsonb_build_object('supplier_credit_id', c.id, 'credit_number', c.supplier_credit_number, 'credited_at', c.actual_at, 'amount', trim_scale(c.amount)::text, 'currency', c.currency) ORDER BY c.posted_at, c.id), '[]'::jsonb) AS rows,
-                                   coalesce(bool_or(api._invoice_number_key(c.supplier_credit_number)=api._invoice_number_key(d.doc->>'supplier_credit_number')), false) AS same FROM pur.supplier_credit_note c
-                            WHERE c.tenant_id=p_tenant AND c.entity_id=p_entity AND c.supplier_id=d.supplier_id AND api._invoice_number_loose_key(c.supplier_credit_number)=api._invoice_number_loose_key(d.doc->>'supplier_credit_number')) s),
+                                   coalesce(bool_or(c.exact=d.exact), false) AS same
+                             FROM known c WHERE c.supplier_id=d.supplier_id AND c.loose=d.loose) s),
         -- asked for and not carried out yet. 'why_not' is what the command would answer now; how it divides between the bill and what the supplier owes moves with every payment
         'requests', (SELECT coalesce(jsonb_agg(a.facts || b.facts || jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until, 'can_finish', k.can_finish AND NOT z.void AND z.now->>'why_not' IS NULL,
                        'vote_not_counted', z.void, 'credit_number', k.document->'supplier_credit_number', 'amount', k.document->'amount', 'request', k.document) || z.now ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
