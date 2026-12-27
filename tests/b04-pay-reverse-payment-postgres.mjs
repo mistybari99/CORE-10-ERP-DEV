@@ -70,7 +70,7 @@ await test('PRP-01',async(o,ok)=>{
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   const c=await fn('api.reverse_supplier_payment(text,uuid,jsonb,text)');ok(c.def&&c.owner==='c10_definer'&&c.cfg==='{"search_path=pg_catalog, pg_temp"}'&&c.app&&!c.reader&&!c.pub,'the command: definer-owned, pinned search_path, EXECUTE for the application writer only');
-  for(const s of ['api._supplier_payment_reversal_request(jsonb)','api._supplier_payment_reversal_plan(uuid,jsonb)','api._plan_supplier_payment(uuid,jsonb,jsonb)','api._operating_expense_plan(uuid,jsonb)','pay.bank_reference_in_use(uuid,uuid,text)','pay.number_bank_reference()','pay.check_supplier_payment_reversal()']){const p=await fn(s);ok(p.cfg.includes('pg_catalog')&&!p.app&&!p.reader&&!p.pub,s+': private');}
+  for(const s of ['api._supplier_payment_reversal_request(jsonb)','api._supplier_payment_reversal_plan(uuid,jsonb)','api._plan_supplier_payment(uuid,jsonb,jsonb)','api._operating_expense_plan(uuid,jsonb)','api._manual_bank_tender_plan(uuid,jsonb)','api._cash_shift_lowest(uuid,uuid,timestamptz)','api._supplier_in_cash_plan(uuid,jsonb)','pay.bank_reference_in_use(uuid,uuid,text)','pay.number_bank_reference()','pay.check_supplier_payment_reversal()']){const p=await fn(s);ok(p.cfg.includes('pg_catalog')&&!p.app&&!p.reader&&!p.pub,s+': private');}
   o.k=(await admin`SELECT g.action_key a, g.subject_kind sk, g.state s, g.first_owner_default f, (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key=${BACK}`).map(r=>[r.a,r.sk,r.s,r.f,r.k5]);
   ok(JSON.stringify(o.k)===JSON.stringify([[BACK,'MONETARY','SUPPORTED',false,'MANDATORY:{reverse_supplier_payment}']]),'one new key, no default grant');
   const [t]=await admin`SELECT c.relrowsecurity r, c.relforcerowsecurity f, (SELECT string_agg(DISTINCT g.grantee||':'||g.privilege_type,',' ORDER BY g.grantee||':'||g.privilege_type) FROM information_schema.role_table_grants g WHERE g.table_schema='pay' AND g.table_name='supplier_payment_reversal' AND g.grantee<>'postgres') g,
@@ -119,6 +119,9 @@ await test('PRP-04',async(o,ok)=>{
   ok((await F.position(A,bill)).state==='CLEARED','and the bill is paid');W1.right=right;
   const third=await F.payment(BANK,[],{amount:'5',site_id:MAIN.id,external_ref:'TRX-77'});await refused(o,ok,'a third time with that reference',()=>F.pay('payer',A,third),'23505:supplier_payment_duplicate_reference');
   await off(right);const again=await done('boss',wrong(right));ok(again.state==='TAKEN_BACK','(the second is taken back too)');const p3=await onAccount('7',{external_ref:'TRX-77'});ok((await tender(p3.tender_id)).rn===3,'and the reference is free once more');W1.live=p3;
+  // taken back by mistake: the very same request, with the same paper, once more; the approval of the first time does not carry it
+  const s=await onAccount('8',{external_ref:'TRX-88'});await done('boss',wrong(s));await refused(o,ok,'the same payment again without a new approval',()=>F.pay('payer',A,s.q,key('again')),NO);
+  await F.payApproved(s.q,{reviewers:['rev2','third']});const s2=await F.projection(await F.pay('payer',A,s.q,key('again')));ok((await tender(s2.tender_id)).rn===2&&s2.tender_id!==s.tender_id,'the same payment again, approved again: written');
 });
 
 // ======================================================================== the bank sent the transfer back
@@ -150,11 +153,17 @@ await test('PRP-06',async(o,ok)=>{
 await test('PRP-07',async(o,ok)=>{
   const bill=await F.payable();await sleep(60);const e0=Number((await pos(DAY)).expected),z0=await bal(),p=await cash([[bill,600]],{amount:'2000'});await off(p);ok(Number((await pos(DAY)).expected)===e0-2000,'2000 is written');
   const r=o.projection=await done('boss',wrong(p));ok(moved(z0,await bal())==='0,0,0,0'&&Number((await pos(DAY)).expected)===e0&&r.cash_shift_id===DAY,'the drawer must hold what it held: no cash had left it');
-  const right=await cash([[bill,200]]);ok(right.totals.tender==='200'&&Number((await pos(DAY)).expected)===e0-200,'the right payment is written as a new one, with its own voucher');OUT+=200;
+  const right=await cash([[bill,200]]);const e1=Number((await pos(DAY)).expected);ok(right.totals.tender==='200'&&e1===e0-200,'the right payment is written as a new one, with its own voucher');OUT+=200;
+  // the right payment at its true moment, though the drawer could not have paid both; and the very same payment, written once more
+  const b3=await F.payable();await sleep(60);const T=at(),most=Number((await pos(DAY)).expected);
+  const w=await cash([[b3,100]],{amount:String(most-10),actual_at:T});await off(w);o.short=await why(()=>cash([[b3,100]],{amount:'100',actual_at:T}));ok(o.short==='23514:cash_payment_not_enough_cash','while it stands the drawer has no more | '+o.short);
+  await done('boss',wrong(w));const t1=await cash([[b3,100]],{amount:'100',actual_at:T});ok(Number((await pos(DAY)).expected)===most-100,'the right payment bears its true moment');
+  await off(t1);await done('boss',wrong(t1));const t2=await cash([[b3,100]],{amount:'100',actual_at:T});ok(t2.tender_id!==t1.tender_id,'the same payment once more, with a new voucher');OUT+=100;
+  o.third=await why(()=>cash([[b3,100]],{amount:'100',actual_at:T}));ok(o.third==='23505:cash_payment_already_recorded','and a third while the second stands | '+o.third);
   // a drawer that was closed has shown the difference already
   const b2=await F.payable();await sleep(60);const c=await cash([[b2,40]],{cashier:'rahim'});await off(c);await drawer('rahim','CLOSE',(await pos(DAY2)).expected);
   await refused(o,ok,'written wrong, and the drawer is closed',()=>back('boss',wrong(c)),'55000:HELD: SUPPLIER_PAYMENT_DRAWER_CLOSED');
-  const m=await done('boss',came(c,{custodian_id:P.karim}));ok(m.cash_shift_id===DAY&&Number((await pos(DAY)).expected)===e0-160,'but cash that does come back goes into a drawer that runs');OUT-=40;
+  const m=await done('boss',came(c,{custodian_id:P.karim}));ok(m.cash_shift_id===DAY&&Number((await pos(DAY)).expected)===e0-260,'but cash that does come back goes into a drawer that runs');OUT-=40;
 });
 
 // ======================================================================== one key, one time
@@ -170,6 +179,10 @@ await test('PRP-09',async(o,ok)=>{
   await refused(o,ok,'an unknown person',()=>as('boss',tx=>tx`SELECT * FROM api.reverse_supplier_payment('nobody',${A.T}::uuid,${tx.json(q)},${key('x')})`),UNBOUND);await refused(o,ok,'a member without the right',()=>back('clerk',q),AUTH);
   await refused(o,ok,'a right at another legal entity only',()=>back('nob',q),AUTH);await refused(o,ok,'an unknown payment',()=>back('boss',{...q,tender_id:uuid()}),AUTH);await refused(o,ok,'another workspace',()=>back('other',q,key('x'),B),AUTH);
   await refused(o,ok,'the money of a reversal is no payment',async()=>{const [t]=await admin`SELECT id FROM pay.tender WHERE supplier_reversal_id IS NOT NULL LIMIT 1`;await back('boss',{...q,tender_id:t.id});},AUTH);
+  // money given back to a customer has a party too: put beside this payment by hand
+  const refund=uuid(),raw=f=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);});
+  o.refund=await why(()=>raw(tx=>tx`INSERT INTO pay.tender ${tx({id:refund,tenant_id:A.T,version:1,created_at:new Date(1),updated_at:new Date(1),occurrence_id:tx`(SELECT occurrence_id FROM pay.tender WHERE id=${p.tender_id})`,tender_slot:'refund',amount:'90',currency:'XTS',kind:'MANUAL_CASH',direction:'OUTFLOW',party_id:F.MILL,cash_shift_id:DAY,actor_id:P.boss,approver_id:P.rev2,actual_at:new Date(1),basis_digest:'0'.repeat(64),refund_of_advance_id:uuid()})}`));
+  ok(o.refund==='OK','(the money given back is there) | '+o.refund);await refused(o,ok,'money given back to a customer',()=>back('boss',{...q,tender_id:refund}),AUTH);await raw(tx=>tx`DELETE FROM pay.tender WHERE id=${refund}`);
   await F.whileSuspended(A,async()=>refused(o,ok,'a workspace that is suspended',()=>back('boss',q),'55000:HELD: tenant not ACTIVE'));
   await asked('boss',BACK,await plan(q),['rev2','third']);await refused(o,ok,'the right at the legal entity, not at the workspace\'s root',()=>back('noroot',q),AUTH);
   ok((await back('boss',q)).replayed===false,'and the one who has it: taken back');
@@ -192,6 +205,8 @@ await test('PRP-10',async(o,ok)=>{
   const flip=async(sql,back2,f)=>{const run=q=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(q);});await run(sql);try{await f();}finally{await run(back2);}};
   await flip(`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id='${EA.E}'`,`UPDATE fin.fiscal_period SET state='OPEN' WHERE entity_id='${EA.E}'`,()=>r('a month that is closed',wrong(p),'23514:'+X0+'period_closed'));
   const [{s:was}]=await admin`SELECT state s FROM fin.account WHERE id=${ACC.a.ADV}`;await flip(`UPDATE fin.account SET state='RETIRED' WHERE id='${ACC.a.ADV}'`,`UPDATE fin.account SET state='${was}' WHERE id='${ACC.a.ADV}'`,()=>r('an account that is not in use any more',wrong(p),'23514:'+X0+'account_invalid')).catch(e=>{o.account_state=fmt(e);ok(false,'the account could not be set aside: '+fmt(e));});
+  const jr=`(SELECT l.journal_id FROM fin.open_item i JOIN fin.journal_line l ON l.id=i.journal_line_id WHERE i.id='${(await plan(wrong(p))).advances[0].open_item_id}')`,late=await doc(p),mv=d=>`UPDATE fin.journal SET posted_at=posted_at ${d} interval '40 days' WHERE id=${jr}`;
+  await flip(mv('+'),mv('-'),()=>r('a bill was taken off in a later month than the bank\'s date',came(p,{bank_evidence_id:late}),'55000:HELD: SUPPLIER_PAYMENT_BACK_BEFORE_ADVANCE'));
   await drawer('karim','HOLD');await r('a drawer on hold',wrong(c),'23514:'+X0+'shift_state [HELD]');await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM pay.cash_shift_event WHERE shift_id=${DAY} AND kind='HOLD'`;});
   await r('no approval',wrong(p),NO);await approve('boss',wrong(p));await r('approved, then another reason',wrong(p,{reason:'Synthetic: other words'}),NO);await r('approved as written wrong, asked as money back',came(p,{bank_evidence_id:await doc(p)}),NO);
   ok((await done('boss',wrong(p))).state==='TAKEN_BACK','(and what was approved is taken back)');
@@ -244,6 +259,7 @@ await test('PRP-13',async(o,ok)=>{
     await tx`INSERT INTO pay.tender ${tx({id:uuid(),tenant_id:A.T,version:1,created_at:new Date(1),updated_at:new Date(1),occurrence_id:occ,tender_slot:'x',amount:'60',currency:'XTS',kind:'MANUAL_BANK',direction:'INFLOW',actual_at:new Date(),basis_digest:'0'.repeat(64),bank_account_id:BANK,bank_ledger_account_id:LED,external_ref:'BY-HAND-2',evidence_id:p.q.evidence_id,supplier_reversal_id:uuid()})}`;},'23503:');
   // a second bank account, a shop's other drawer, another shop's drawer: the money must have gone where it was paid from
   await deny('money back into another bank account',tx=>whole(tx,{reversal_case:'MONEY_BACK'},{bank_account_id:BANK2,bank_ledger_account_id:LED2}),'23514:'+X0+'tender_mismatch');
+  await deny('and with the ledger account of the first',tx=>whole(tx,{reversal_case:'MONEY_BACK'},{bank_account_id:BANK2}),'23503:');
   const bill=await F.payable();await sleep(60);const c=await off(await cash([[bill,20]])),d1=(await drawer('rahim','OPEN',425)).result_id,d2=(await drawer('rev1','OPEN',0,BRANCH)).result_id;OUT+=20;
   await deny('cash written wrong, back into its own drawer (the row is sound)',tx=>whole(tx,{},{cash_shift_id:DAY},c,'20'),'OK');await deny('cash written wrong, into another drawer',tx=>whole(tx,{},{cash_shift_id:d1},c,'20'),'23514:'+X0+'tender_mismatch');await deny('cash written wrong, and no cash put back',tx=>whole(tx,{},null,c,'20'),'23514:'+X0+'tender_mismatch');
   await deny('cash back into another drawer of the shop (the row is sound)',tx=>whole(tx,{reversal_case:'MONEY_BACK'},{cash_shift_id:d1},c,'20'),'OK');await deny('cash back into a drawer of another shop',tx=>whole(tx,{reversal_case:'MONEY_BACK'},{cash_shift_id:d2},c,'20'),'23514:'+X0+'tender_mismatch');

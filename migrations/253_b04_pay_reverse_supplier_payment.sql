@@ -7,20 +7,25 @@
 --    of a payment stays out (K-213 (7)). An advance used for a later bill (C-202) cannot be set free yet (248), so such a payment is refused here.
 -- 2. TWO CASES, named in the request (`case`):
 --    MONEY_BACK: the money came back to where it was paid from. A bank: bank_evidence_id, the bank's own document of money that came in (BANK_RETURN_ADVICE, 211), for the same account, amount
---      and currency; the books take the bank's date. A drawer: custodian_id, whose running drawer of the same shop gets the money, now.
+--      and currency; the books take the bank's date, held when a bill was taken off (C-263, dated that day) in a later
+--      period than the bank's date: the earlier month would keep the opposite of an advance that it does not have. A drawer: custodian_id, whose running drawer of the same shop gets the money, now.
 --    WRITTEN_WRONG: the money never moved like that. evidence_id names the payment's own paper, any other is refused; dated now. At a bank no money is written, because none moved. In a drawer
 --      the cash is put back on record, only while the drawer that "paid" is still running: once it is closed, its count has already shown the difference and somebody has approved it (150).
 --      At a bank nothing outside these books proves this case until a bank statement does (C-233, C-234): that is why it is for synthetic data only, and it is no option (K-213 (5)).
 -- 3. AFTER WRITTEN_WRONG THE RIGHT PAYMENT IS WRITTEN AS A NEW ONE, and at a bank it bears the same reference, because there was one transfer. So the reference of a payment that was written wrong
 --    is free again: pay.tender gets reference_no, set by a trigger, which counts how often the reference was written; it is 1 unless every earlier one was written wrong. After MONEY_BACK the
---    reference stays used: that transfer did happen.
+--    reference stays used: that transfer did happen. In cash the right payment keeps its true moment too: the cash of a payment written wrong never left the drawer, so it is left out where a drawer is
+--    asked what it held (150), and the same drawer, supplier, amount and moment may be written once more, with a new voucher.
 -- 4. WHERE AND WHO. The right ReverseSupplierPayment at the legal entity of the payment. A payment that does not exist, one to a customer and a running cost are refused in the words of a missing
 --    right. A second person, always; a vote does not count when it is of the one who recorded the payment, who registered its paper or the bank's document, whose drawer paid or whose gets the money.
 -- The money that came in is a tender of its own without a party: it is no customer's money. The row pay.supplier_payment_reversal says whose payment came back and why.
 -- Not here: a part of a payment, another currency, money of a bank payment that comes back as cash or the other way round, a drawer of another shop for a shop that closed (212 for a cost).
--- The page's side is not here: api.ui_b04_effect_basis and api._ui_involved (C10-CONNECT) and the day page, which calls every money in without an expense reversal a customer's (C10-SALES).
--- Lock order: the key, the payment, the bank account or the cashiers in id order, the open items in id order. 144, 149, 151 and 248 take their own of these in the same order.
--- K-3: replaces api._plan_supplier_payment (168) and api._operating_expense_plan (199), one line each (3), and two constraints of pay.tender, each checked by hash first; signature, owner, ACL kept.
+-- The bank's return of a running cost still counts a reference written wrong as used (212): it refuses, nothing is written twice.
+-- The page's side is not here. C10-CONNECT: api.ui_b04_effect_basis, api._ui_involved, api.ui_paid_bills (still says that the advance waits for a bill), api.ui_supplier_report (shows the payment without a word
+--   that it was taken back), api._ui_bank_returns. C10-SALES: api.ui_shop_day calls the cash that came back a customer's, so its drawers and its sales seem to disagree. They go with this file or before it.
+-- Lock order: the key, the payment, the bank account or the one cashier, the open items in id order. 144, 149, 151 and 248 take their own of these in the same order.
+-- K-3: replaces api._plan_supplier_payment and api._manual_bank_tender_plan (168), api._operating_expense_plan (199), api._cash_shift_lowest (150) and api._supplier_in_cash_plan (C-328), one place each (3),
+--   and two constraints of pay.tender, each checked by hash first; signature, owner, ACL kept.
 -- Renumbering: the file name, the marks and the '253' of the registry rows. Tests: tests/b04-pay-reverse-payment-postgres.mjs (receipt key b04_prp_postgres).
 
 DO $check$ BEGIN
@@ -29,9 +34,12 @@ DO $check$ BEGIN
         RAISE EXCEPTION '253 requires 149, 168, 211 and C-328' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api._plan_supplier_payment(uuid,jsonb,jsonb)','650549c48f3b95a3faf7bb05ec6adabc53267767799fa2ec5df27e1031fc94ea'),
-            ('api._operating_expense_plan(uuid,jsonb)','514ffaf1c97e242d1566545d1f9e0f5e96bb5aa80af6ecf364914c28a3d4f41e')) v(f, h)
+            ('api._operating_expense_plan(uuid,jsonb)','514ffaf1c97e242d1566545d1f9e0f5e96bb5aa80af6ecf364914c28a3d4f41e'),
+            ('api._manual_bank_tender_plan(uuid,jsonb)','83151e70afc43c88591f93c09c01c6442898c292794cec5048031c20bacfbe2b'),
+            ('api._cash_shift_lowest(uuid,uuid,timestamptz)','61cda045412f0a0e3ea5444e468f498c37f164e9f0c01f0064ba67602e70ebd5'),
+            ('api._supplier_in_cash_plan(uuid,jsonb)','fb53fb3f555ec4941e221d2104bb694fea4a7b9e200732bdeb1b5cc58fa222c1')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '253 requires 168 and 199: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '253 requires 150, 168, 199 and C-328: an installed body differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid = 'pay.tender'::regclass AND c.conname IN ('tender_facts_of_one_source','tender_bank_reference_once')) IS DISTINCT FROM '4845869c1f4296bdfdadca56890318e22774241bb6727f17f82a3a90886e52fe' THEN
         RAISE EXCEPTION '253: a rule of the tender differs from the one it extends' USING ERRCODE='55000'; END IF;
@@ -152,7 +160,8 @@ GRANT SELECT, INSERT ON pay.supplier_payment_reversal TO c10_definer;
 CREATE POLICY c10_definer_select ON pay.supplier_payment_reversal FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
 CREATE POLICY c10_definer_insert ON pay.supplier_payment_reversal FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
 
--- ---------------------------------------------------------------- 2. the two plans that ask whether a bank reference was used: the 168 and the 199 body, one line each
+-- ---------------------------------------------------------------- 2. the bodies that must know that a payment was written wrong; only the lines marked 253 are new
+-- the two plans that ask whether a bank reference was used (168, 199)
 CREATE OR REPLACE FUNCTION api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
@@ -291,6 +300,148 @@ BEGIN
     RETURN plan || jsonb_build_object('voucher_by', ev.registrar, 'bank_document_by', bank_by, 'amount', q->>'amount', 'currency', q->>'currency',
              'request_digest', words, 'effect_digest', api._payload_hash(jsonb_build_object('action', 'RecordOperatingExpense', 'contract', 'c318.record-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan)));
 END $$;
+-- the approval of a bank payment (168): the same request a second time is a second effect, and an approval of the first does not carry it
+CREATE OR REPLACE FUNCTION api._manual_bank_tender_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); t jsonb := p_q->'tender'; al jsonb := p_q->'allocations'; ba record; doc jsonb; k text; rest numeric; n int; biz uuid; si uuid := (p_q->>'site_id')::uuid; doc_by uuid; clerks uuid[];
+        b jsonb; plan jsonb; paid_at timestamptz := (p_q->'tender'->>'actual_at')::timestamptz;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+    SELECT x.id, x.entity_id, x.ledger_account_id INTO ba FROM pay.bank_account x WHERE x.tenant_id = p_tenant AND x.id = (t->>'bank_account_id')::uuid;
+    IF NOT FOUND THEN RAISE EXCEPTION 'supplier_payment_bank_account_unknown' USING ERRCODE='23503'; END IF;
+    -- the bank's document, registered at this legal entity, says the same payment
+    SELECT convert_from(a.object_bytes, 'UTF8')::jsonb, p.origin_actor_id INTO doc, doc_by FROM ops.artifact_provenance p JOIN ops.evidence_artifact a ON a.tenant_id = p.tenant_id AND a.id = p.artifact_id
+     WHERE p.tenant_id = p_tenant AND p.artifact_id = (t->>'evidence_id')::uuid AND p.kind = 'BANK_PAYMENT_ADVICE'
+       AND EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id = p_tenant AND r.id = p.scope_id AND r.scope_kind = 'ENTITY' AND r.entity_id = ba.entity_id);
+    IF NOT FOUND THEN RAISE EXCEPTION 'supplier_payment_evidence_unknown' USING ERRCODE='23503'; END IF;
+    doc := api._bank_tender_request((doc - 'schema' - 'label') || jsonb_build_object('party_id', t->'party_id', 'evidence_id', t->'evidence_id', 'direction', t->'direction'));
+    SELECT string_agg(e.key, ',' ORDER BY e.key) INTO k FROM jsonb_each(t) e WHERE doc->e.key IS DISTINCT FROM e.value;
+    IF k IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
+    IF (t->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'supplier_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
+
+    -- a bill of another legal entity and one that does not exist get one and the same answer: the grant of this command says nothing about that entity
+    -- (an INFLOW is refused by 144 whatever its bills are)
+    IF t->>'direction' = 'OUTFLOW' AND EXISTS (SELECT FROM jsonb_array_elements(al) e LEFT JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
+                WHERE i.id IS NULL OR i.entity_id <> ba.entity_id) THEN
+        RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503'; END IF;
+    IF t->>'direction' = 'OUTFLOW' AND EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
+                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
+                WHERE i.party_id = (t->>'party_id')::uuid AND l.credit_base > 0 AND j.posted_at > paid_at) THEN
+        RAISE EXCEPTION 'HELD: PAYMENT_BEFORE_BILL_HELD: the bank paid before this bill was in the books; re-entry a payment on account for a named shop, used for the bill afterwards (C-202)'
+            USING ERRCODE='55000'; END IF;
+    b := jsonb_build_object('bank_ledger_account_id', ba.ledger_account_id);
+    IF al = '[]'::jsonb AND t->>'direction' = 'OUTFLOW' THEN                         -- on account: the whole payment is the supplier's advance at the shop it names
+        IF si IS NULL THEN
+            RAISE EXCEPTION 'HELD: PAYMENT_WITHOUT_BILL_HELD: a payment that names neither a bill nor a shop belongs nowhere; re-entry the bills it pays, or the shop it is on account for (site_id)'
+                USING ERRCODE='55000'; END IF;
+        -- a shop of another legal entity and one that does not exist get one and the same answer
+        SELECT s.business_id INTO biz FROM org.site s JOIN org.business_entity be ON be.tenant_id = s.tenant_id AND be.business_id = s.business_id AND be.entity_id = ba.entity_id AND be.association_period @> paid_at
+         WHERE s.tenant_id = p_tenant AND s.id = si AND s.effective_from <= paid_at;
+        IF NOT FOUND THEN RAISE EXCEPTION 'supplier_payment_site_unknown' USING ERRCODE='23503'; END IF;
+        IF org.site_state(p_tenant, si, paid_at) = 'CLOSED' THEN RAISE EXCEPTION 'supplier_payment_site_closed' USING ERRCODE='23514'; END IF;
+        -- no bill vouches for the receiver, so the register does (as for an order, 134): a supplier on the day of the payment, or registered as one since
+        IF NOT EXISTS (SELECT FROM mdm.party p WHERE p.tenant_id = p_tenant AND p.id = (t->>'party_id')::uuid) THEN RAISE EXCEPTION 'supplier_payment_party_unknown' USING ERRCODE='23503'; END IF;
+        IF NOT EXISTS (SELECT FROM mdm.party p JOIN mdm.party_role r ON r.tenant_id = p.tenant_id AND r.party_id = p.id
+                        WHERE p.tenant_id = p_tenant AND p.id = (t->>'party_id')::uuid AND p.state = 'ACTIVE' AND r.role_key = 'supplier'
+                          AND r.scope_id IN (mdm._tenant_root(p_tenant), api._entity_scope(p_tenant, ba.entity_id))
+                          AND r.valid_from <= clock_timestamp() AND (r.valid_to IS NULL OR paid_at < r.valid_to)) THEN
+            RAISE EXCEPTION 'supplier_payment_party_not_a_supplier' USING ERRCODE='23514'; END IF;
+        b := b || jsonb_build_object('advance_account_id', api._account_role_at(p_tenant, ba.entity_id, biz, 'SUPPLIER_ADVANCE', paid_at), 'business_id', biz, 'site_id', si);
+    END IF;
+    SELECT (t->>'amount')::numeric - coalesce(sum((e->>'amount')::numeric), 0) INTO rest FROM jsonb_array_elements(al) e;
+    IF rest > 0 AND al <> '[]'::jsonb AND t->>'direction' = 'OUTFLOW' THEN
+        SELECT count(DISTINCT l.site_id), min(l.business_id::text)::uuid, min(l.site_id::text)::uuid INTO n, biz, si FROM jsonb_array_elements(al) e
+          JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id;
+        IF n > 1 THEN
+            RAISE EXCEPTION 'HELD: PAYMENT_ADVANCE_SITE_HELD: more was paid than the bills take, and the bills are of several shops; re-entry a payment that names bills of one shop, or whose bills take it whole'
+                USING ERRCODE='55000'; END IF;
+        IF n = 1 THEN b := b || jsonb_build_object('advance_account_id', api._account_role_at(p_tenant, ba.entity_id, biz, 'SUPPLIER_ADVANCE', paid_at), 'business_id', biz, 'site_id', si); END IF;
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.bank_account:'||p_tenant::text||':'||ba.id::text, 0));
+    FOR k IN SELECT x.value FROM jsonb_each_text(b) x WHERE x.key IN ('bank_ledger_account_id','advance_account_id') ORDER BY 1 LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||k, 0));
+    END LOOP;
+    plan := api._plan_supplier_payment(p_tenant, t, al);
+    PERFORM set_config('c10.aud_tenant', p_tenant::text, true);                      -- the plan hands the caller's context back
+    SELECT count(*) INTO n FROM pay.supplier_payment_reversal r JOIN pay.tender x ON x.tenant_id = r.tenant_id AND x.id = r.payment_tender_id            -- 253: the same request again, after the payment was taken back as written wrong, is another effect
+     WHERE r.tenant_id = p_tenant AND r.reversal_case = 'WRITTEN_WRONG' AND x.bank_account_id = ba.id AND x.external_ref = t->>'external_ref';
+    clerks := api._bills_entered_by(p_tenant, ARRAY(SELECT (e->>'open_item_id')::uuid FROM jsonb_array_elements(al) e));
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN jsonb_build_object('entity_id', ba.entity_id, 'amount', t->>'amount', 'currency', t->>'currency', 'totals', plan->'totals', 'allocations', plan->'allocations', 'basis', b, 'document_by', doc_by, 'bills_entered_by', to_jsonb(clerks),
+        'effect_digest', api._payload_hash(jsonb_build_object('action', 'RecordManualBankTender', 'contract', 'c261.record-manual-bank-tender.synthetic.r1', 'tenant_id', p_tenant,
+                           'entity_id', ba.entity_id, 'tender', t, 'allocations', al) || CASE WHEN si IS NULL OR al <> '[]'::jsonb THEN '{}'::jsonb ELSE jsonb_build_object('site_id', si) END
+                           || CASE WHEN n = 0 THEN '{}'::jsonb ELSE jsonb_build_object('written_wrong_before', n) END));
+END $$;
+-- the least a drawer held since a moment (150), and the cash payment that was recorded already (C-328)
+CREATE OR REPLACE FUNCTION api._cash_shift_lowest(p_tenant uuid, p_shift uuid, p_from timestamptz) RETURNS numeric
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    WITH m AS (SELECT v.at, sum(v.moved) AS moved FROM (
+                   SELECT t.actual_at AS at, CASE t.direction WHEN 'INFLOW' THEN t.amount ELSE -t.amount END AS moved FROM pay.tender t WHERE t.tenant_id = p_tenant AND t.cash_shift_id = p_shift
+                      AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.reversal_case = 'WRITTEN_WRONG' AND t.id IN (r.payment_tender_id, r.tender_id))   -- 253: that cash never left the drawer
+                   UNION ALL SELECT g.actual_at, -g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.cash_shift_id = p_shift
+                   UNION ALL SELECT g.actual_at, g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.to_cash_shift_id = p_shift) v GROUP BY v.at)
+    SELECT s.opening_amount + (SELECT min(b.balance) FROM (
+               SELECT coalesce(sum(m.moved), 0) AS balance FROM m WHERE m.at <= p_from
+               UNION ALL SELECT (SELECT sum(n.moved) FROM m n WHERE n.at <= m.at) FROM m WHERE m.at > p_from) b)
+      FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = p_shift
+$$;
+CREATE OR REPLACE FUNCTION api._supplier_in_cash_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; al jsonb := p_q->'allocations'; paid_at timestamptz := (p_q->>'actual_at')::timestamptz; ev record; doc jsonb; k text;
+        sid uuid; pos jsonb; ent uuid; paid numeric; rest numeric; b jsonb := '{}'::jsonb; bills jsonb; clerks uuid[]; plan jsonb;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+    -- the voucher, registered at this shop, says the same payment
+    SELECT convert_from(a.object_bytes, 'UTF8')::jsonb AS doc, p.origin_actor_id AS registrar INTO ev FROM ops.artifact_provenance p JOIN ops.evidence_artifact a ON a.tenant_id = p.tenant_id AND a.id = p.artifact_id
+      JOIN iam.scope_registry r ON r.tenant_id = p.tenant_id AND r.id = p.scope_id AND r.scope_kind = 'SITE' AND r.site_id = (q->>'site_id')::uuid
+     WHERE p.tenant_id = p_tenant AND p.artifact_id = (q->>'evidence_id')::uuid AND p.kind = 'SUPPLIER_CASH_VOUCHER';
+    IF NOT FOUND THEN RAISE EXCEPTION 'cash_payment_evidence_unknown' USING ERRCODE='23503'; END IF;
+    doc := api._supplier_in_cash_request(ev.doc->'request' || jsonb_build_object('evidence_id', q->'evidence_id'));
+    SELECT x INTO k FROM jsonb_object_keys(q) x WHERE doc->x IS DISTINCT FROM q->x ORDER BY x COLLATE "C" LIMIT 1;
+    IF FOUND THEN RAISE EXCEPTION 'cash_payment_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
+    IF (q->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'cash_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
+    IF paid_at > clock_timestamp() THEN RAISE EXCEPTION 'cash_payment_in_future' USING ERRCODE='23514'; END IF;
+
+    -- the drawer, under its custodian's lock (150)
+    IF NOT api._w4_current_member(p_tenant, (q->>'custodian_id')::uuid) THEN RAISE EXCEPTION 'cash_payment_custodian_unknown' USING ERRCODE='23503'; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||(q->>'custodian_id'), 0));
+    SELECT s.id INTO sid FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = (q->>'site_id')::uuid AND s.custodian_id = (q->>'custodian_id')::uuid
+       AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE');
+    IF NOT FOUND THEN RAISE EXCEPTION 'cash_payment_no_shift' USING ERRCODE='23503'; END IF;
+    pos := api._cash_shift_position(p_tenant, sid); ent := (pos->>'entity_id')::uuid;
+    IF pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_payment_shift_state' USING ERRCODE='23514', DETAIL=pos->>'state'; END IF;
+    IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'cash_payment_currency_mismatch' USING ERRCODE='23514'; END IF;
+    IF paid_at < (pos->>'frozen_until')::timestamptz THEN RAISE EXCEPTION 'cash_payment_before_last_event' USING ERRCODE='23514'; END IF;
+    IF (q->>'amount')::numeric > api._cash_shift_lowest(p_tenant, sid, paid_at) THEN RAISE EXCEPTION 'cash_payment_not_enough_cash' USING ERRCODE='23514'; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_voucher:'||p_tenant::text||':'||(q->>'evidence_id'), 0));
+    IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.evidence_id = (q->>'evidence_id')::uuid AND x.cash_shift_id IS NOT NULL) THEN RAISE EXCEPTION 'cash_payment_voucher_used' USING ERRCODE='23505'; END IF;
+    -- the same handing over under another voucher: this drawer, this supplier, this amount, this moment
+    IF EXISTS (SELECT FROM pay.tender x JOIN fin.open_item_allocation o ON o.tenant_id = x.tenant_id AND o.tender_id = x.id WHERE x.tenant_id = p_tenant AND x.cash_shift_id = sid AND x.direction = 'OUTFLOW'
+                  AND x.party_id = (q->>'party_id')::uuid AND x.amount = (q->>'amount')::numeric AND x.actual_at = paid_at
+                  AND NOT EXISTS (SELECT FROM pay.supplier_payment_reversal r WHERE r.tenant_id = p_tenant AND r.payment_tender_id = x.id AND r.reversal_case = 'WRITTEN_WRONG')) THEN   -- 253: unless it was taken back as written wrong
+        RAISE EXCEPTION 'cash_payment_already_recorded' USING ERRCODE='23505'; END IF;
+    IF NOT EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND f.state <> 'CLOSED' AND (paid_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN
+        RAISE EXCEPTION 'cash_payment_period_closed' USING ERRCODE='23514'; END IF;
+
+    -- the bills. One that is owed at another shop and one that does not exist get one and the same answer
+    SELECT format('allocations[%s]', e.n) INTO k FROM jsonb_array_elements(al) WITH ORDINALITY e(v, n) LEFT JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e.v->>'open_item_id')::uuid
+      LEFT JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id
+     WHERE i.id IS NULL OR i.entity_id <> ent OR l.site_id IS DISTINCT FROM (q->>'site_id')::uuid OR l.business_id IS DISTINCT FROM (pos->>'business_id')::uuid ORDER BY e.n LIMIT 1;
+    IF FOUND THEN RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503', DETAIL=k; END IF;
+    SELECT coalesce(sum((e->>'amount')::numeric), 0) INTO paid FROM jsonb_array_elements(al) e;
+    rest := (q->>'amount')::numeric - paid;
+    IF rest < 0 THEN RAISE EXCEPTION 'supplier_payment_exceeds_tender' USING ERRCODE='23514'; END IF;
+    IF rest > 0 THEN                                                                 -- the supplier's advance at the drawer's shop (K-145 (5))
+        b := jsonb_build_object('advance_account_id', api._account_role_at(p_tenant, ent, (pos->>'business_id')::uuid, 'SUPPLIER_ADVANCE', paid_at));
+        PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||(b->>'advance_account_id'), 0)); END IF;
+    bills := api._plan_payment_allocations(p_tenant, ent, (q->>'party_id')::uuid, q->>'currency', paid_at, api._payment_allocation_list(al));
+    clerks := api._bills_entered_by(p_tenant, ARRAY(SELECT (e->>'open_item_id')::uuid FROM jsonb_array_elements(al) e));
+    plan := jsonb_build_object('entity_id', ent, 'business_id', pos->>'business_id', 'cash_shift_id', sid, 'basis', b);
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN plan || jsonb_build_object('amount', q->>'amount', 'currency', q->>'currency', 'bills', bills, 'totals', jsonb_build_object('tender', q->>'amount', 'allocated', trim_scale(paid)::text, 'unallocated', trim_scale(rest)::text),
+             'voucher_by', ev.registrar, 'bills_entered_by', to_jsonb(clerks),
+             'effect_digest', api._payload_hash(jsonb_build_object('action', 'PaySupplierInCash', 'contract', 'k212.pay-supplier-in-cash.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan)));
+END $$;
 
 -- ---------------------------------------------------------------- 3. the request
 -- {tender_id, case, reason} and, by the case and by what paid, one of bank_evidence_id, custodian_id, evidence_id. Which one is needed, the plan says.
@@ -384,6 +535,9 @@ BEGIN
     IF free <> t.amount THEN RAISE EXCEPTION 'supplier_payment_reversal_not_free' USING ERRCODE='23514', DETAIL=trim_scale(t.amount - free)::text; END IF;
     IF EXISTS (SELECT FROM jsonb_array_elements(adv) e JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.journal_id = (e->>'journal_id')::uuid JOIN fin.account c ON c.tenant_id = p_tenant AND c.id = l.account_id WHERE c.state <> 'ACTIVE') THEN
         RAISE EXCEPTION 'supplier_payment_reversal_account_invalid' USING ERRCODE='23514'; END IF;
+    IF doc IS NOT NULL AND EXISTS (SELECT FROM jsonb_array_elements(adv) e JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = (e->>'journal_id')::uuid
+         WHERE (j.posted_at AT TIME ZONE 'UTC')::date > (SELECT max(f.ends_on) FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent AND (back_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on)) THEN
+        RAISE EXCEPTION 'HELD: SUPPLIER_PAYMENT_BACK_BEFORE_ADVANCE: the bank''s date lies in an earlier period than the day on which a bill was taken off this payment; not built' USING ERRCODE='55000'; END IF;
     plan := jsonb_strip_nulls(jsonb_build_object('entity_id', ent, 'party_id', t.party_id, 'paid_from', CASE WHEN t.bank_account_id IS NULL THEN 'CASH' ELSE 'BANK' END, 'paid_at', api._w4_instant(t.actual_at), 'advances', adv,
               'bank_account_id', t.bank_account_id, 'cash_shift_id', sid, 'external_ref', doc->'external_ref', 'came_back_at', CASE WHEN doc IS NOT NULL THEN api._w4_instant(back_at) END));
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
