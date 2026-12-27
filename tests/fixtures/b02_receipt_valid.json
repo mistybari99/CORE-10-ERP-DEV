@@ -11949,7 +11949,7 @@
   "b04_bc_postgres": "pass",
   "b04_bc_not_run": {
    "BC-10": [
-    "a ruling in K_Corrections"
+    "the suite of 255, tests/b04-eng-counted-rest-postgres.mjs"
    ]
   },
   "b04_bc_cases": {
@@ -12010,8 +12010,8 @@
   "b04_cd_postgres": "pass",
   "b04_cd_not_run": {
    "CD-13": [
-    "a ruling in K_Corrections on K-204",
-    "the card that takes such a delivery back whole"
+    "the member counted_at in the console operation request_stock_reversal (C10-CONNECT)",
+    "the button for a delivery taken back after a count (C10-SCREENS)"
    ]
   },
   "b04_cd_cases": {
@@ -12086,8 +12086,8 @@
   "b04_cr_postgres": "pass",
   "b04_cr_not_run": {
    "CR-14": [
-    "a ruling in K_Corrections on K-204 (6) and (7)",
-    "the member counted_at in the console operation request_stock_reversal"
+    "the member counted_at in the console operation request_stock_reversal (C10-CONNECT)",
+    "the button for a delivery taken back after a count (C10-SCREENS)"
    ]
   },
   "b04_cr_cases": {
