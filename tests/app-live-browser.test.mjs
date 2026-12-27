@@ -40,9 +40,11 @@ def deadline(browser, walk):
     pid = next(x['id'] for x in browser.new_browser_cdp_session().send('SystemInfo.getProcessInfo')['processInfo'] if x['type']=='browser')
     late = []
     def stop():
-        late.extend((page.url,page.viewport_size) for context in browser.contexts for page in context.pages)
-        late.append('stopped')
-        os.kill(pid,signal.SIGKILL)
+        try:
+            late.extend((page.url,page.viewport_size) for context in browser.contexts for page in context.pages)
+        finally:                                              # whatever the reading of the pages does, the browser is stopped
+            late.append('stopped')
+            os.kill(pid,signal.SIGKILL)
     timer, began = threading.Timer(LIMIT,stop), time.monotonic()
     timer.start()
     try:
