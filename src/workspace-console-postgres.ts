@@ -47,7 +47,7 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   correct_lot_expiry:'api.correct_lot_expiry(text,uuid,jsonb,text)',
   dispatch_stock:'api.dispatch_stock(text,uuid,jsonb,text)',confirm_receipt:'api.confirm_receipt(text,uuid,jsonb,text)',settle_transfer:'api.settle_transfer(text,uuid,jsonb,text)',
   release_work_order:'api.release_work_order(text,uuid,jsonb,text)',consume_inputs:'api.consume_inputs(text,uuid,jsonb,text)',return_inputs:'api.return_inputs(text,uuid,jsonb,text)',
-  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',transform_lot:'api.transform_lot(text,uuid,jsonb,text)',pay_supplier_in_cash:'api.pay_supplier_in_cash(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
+  record_yield:'api.record_yield(text,uuid,jsonb,text)',reverse_yield:'api.reverse_yield(text,uuid,jsonb,text)',transform_lot:'api.transform_lot(text,uuid,jsonb,text)',pay_supplier_in_cash:'api.pay_supplier_in_cash(text,uuid,jsonb,text)',reverse_supplier_payment:'api.reverse_supplier_payment(text,uuid,jsonb,text)',cancel_work_order:'api.cancel_work_order(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
   commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
@@ -110,6 +110,8 @@ const cashPaidOf=said('site_id','custodian_id','party_id','amount','currency','a
 const supplierVoucherOf=(i:In)=>{const body=JSON.stringify({schema:'k212.supplier-cash-voucher.synthetic.r1',label:'SYNTHETIC voucher of a supplier paid in cash (NOT OPERATIONAL)',request:cashPaidOf(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const cashPaymentOf=(i:In)=>({...cashPaidOf(i),evidence_id:i.voucher_id});
+// C-329 (K-213): a whole payment taken back. What does not belong to the case is passed on and refused by its name.
+const paymentBackOf=said('tender_id','case','reason','bank_evidence_id','custodian_id','evidence_id');
 // The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
 const slipOf=(i:In)=>{const body=JSON.stringify({schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC purchase slip (NOT OPERATIONAL)',
   note_no:i.slip_no,supplier_id:String(i.supplier_id).toLowerCase(),total:i.total});return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -270,6 +272,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
   paid_bills:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_paid_bills(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.supplier_id as string|undefined)??null}::uuid) AS r`).r,
+  payments_back:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_payments_back(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
+    ${(i.supplier_id as string|undefined)??null}::uuid,${(i.tender_id as string|undefined)??null}::uuid) AS r`).r,
   supplier_bills:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_bills',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   supplier_payables:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_payables',
@@ -597,6 +601,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
         expected_content_hash:hash,captured_at:i.captured_at,source_description:'Supplier paid in cash',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
   request_supplier_cash_approval:askApproval('PaySupplierInCash',cashPaymentOf),
   pay_supplier_in_cash:native('pay_supplier_in_cash',cashPaymentOf),
+  request_payment_back_approval:askApproval('ReverseSupplierPayment',paymentBackOf),reverse_supplier_payment:native('reverse_supplier_payment',paymentBackOf),
   // C-318 (167): a shop's running cost
   open_expense_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'EXPENSE',intent_key:k,target_key:'operating_expense',version_key:'c318-r1',target_digest:voucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
@@ -704,6 +709,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],
   request_supplier_payment_approval:['api.request_effect_review','api.record_manual_bank_tender'],b04_record_manual_bank_tender:['api.record_manual_bank_tender'],
   request_advance_use_approval:['api.request_effect_review','api.allocate_open_item'],b04_allocate_open_item:['api.allocate_open_item'],
+  payments_back:['api.ui_payments_back'],request_payment_back_approval:['api.request_effect_review','api.reverse_supplier_payment'],reverse_supplier_payment:['api.reverse_supplier_payment'],
   paid_bills:['api.ui_paid_bills'],request_payment_off_bill_approval:['api.request_effect_review','api.reverse_tender_allocation'],b04_reverse_tender_allocation:['api.reverse_tender_allocation'],
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
