@@ -1888,7 +1888,8 @@
    "266_b05_shop_day_supplier_back.sql",
    "267_b04_demo_payment_back_right.sql",
    "268_b04_eng_supplier_return.sql",
-   "269_b04_eng_supplier_credit.sql"
+   "269_b04_eng_supplier_credit.sql",
+   "270_b04_eng_supplier_credit_back.sql"
   ],
   "violations": [],
   "changed": {
@@ -2748,6 +2749,13 @@
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
     "pay.check_w3_allocation_tender()",
+    "pur.guard_w2_invoiced_receipt()"
+   ],
+   "270_b04_eng_supplier_credit_back.sql": [
+    "api._supplier_credit_plan(p_tenant uuid, p_q jsonb)",
+    "api.recognize_supplier_credit_note(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "pur.check_supplier_credit_allocation()",
     "pur.guard_w2_invoiced_receipt()"
    ]
   }
@@ -6710,7 +6718,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1750",
+   "fk_unvalidated_over_total": "0/1758",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10812,7 +10820,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1750",
+   "fk_unvalidated_over_total": "0/1758",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -12300,6 +12308,24 @@
    "CN-11": "PASS",
    "CN-12": "PASS",
    "CN-13": "NOT_RUN"
+  },
+  "b04_cb_postgres": "pass",
+  "b04_cb_not_run": {
+   "CB-10": [
+    "the use of an advance: its own card (C-202, K-222); money handed back: C-027; the page: C10-CONNECT"
+   ]
+  },
+  "b04_cb_cases": {
+   "CB-01": "PASS",
+   "CB-02": "PASS",
+   "CB-03": "PASS",
+   "CB-04": "PASS",
+   "CB-05": "PASS",
+   "CB-06": "PASS",
+   "CB-07": "PASS",
+   "CB-08": "PASS",
+   "CB-09": "PASS",
+   "CB-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {
