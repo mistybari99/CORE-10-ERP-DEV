@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "8fb82862b474468816fbd2e4ab73a0534e6de35e877ac43e4aeceac98a5ea9b4",
- "inputs": 332,
+ "source_sha256": "1550437e1cda46494d8717db7ed58032fd75f82faee336694c0f072cfb754abc",
+ "inputs": 333,
  "app_places_sha256": "f5bbd581351d8f07224f7fd6cd6adb17f944ce38edaba21b4067dbd389184cfd",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 318,
+  "ops": 320,
   "covered": 315,
-  "held": 81,
-  "gap_functions": 120
+  "held": 80,
+  "gap_functions": 119
  },
  "ops": [
   {
@@ -11444,12 +11444,52 @@
    "covered": true
   },
   {
+   "op": "supplier_returns",
+   "route": "POST /api/v1/workspace/supplier_returns",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_supplier_returns",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_supplier_return_approval",
+   "route": "POST /api/v1/workspace/request_supplier_return_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReturnSupplierGoods",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_supplier_return_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "b04_return_supplier_goods",
    "route": "POST /api/v1/workspace/b04_return_supplier_goods",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "ReturnSupplierGoods",
-   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -11458,21 +11498,17 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.return_supplier_goods",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_return_supplier_goods",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -16375,10 +16411,6 @@
   },
   {
    "function": "api.resolve_advance",
-   "migration": "091_b04_pur_procure_to_pay.sql"
-  },
-  {
-   "function": "api.return_supplier_goods",
    "migration": "091_b04_pur_procure_to_pay.sql"
   },
   {
