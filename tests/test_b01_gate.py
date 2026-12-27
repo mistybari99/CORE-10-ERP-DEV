@@ -155,10 +155,13 @@ class B01GateTest(unittest.TestCase):
         for name, job in self.jobs.items():
             limit = job.get('timeout-minutes')
             self.assertIsInstance(limit, int, name)
-            self.assertLessEqual(limit, 45, name)
+            self.assertLessEqual(limit, 75 if name == 'rest' else 45, name)
         # Each part has headroom: the largest part took 925 s in the pilot (PR #93) and 992 s with every suite through migration 112
         # (part core, run 50755148137); 45 minutes is the safety limit.
         self.assertEqual(self.jobs['part']['timeout-minutes'], 45)
+        # 'rest' alone has 75 (Owner's yes E-142, K-216): of 22 jobs from 2026-12-26 19:51Z to 2026-12-27 03:20Z six were cut off at 45
+        # minutes by the time alone, on slower runners. Only the time changed: the steps of 'rest' are pinned below as before.
+        self.assertEqual(self.jobs['rest']['timeout-minutes'], 75)
 
     def test_every_verify_check_is_on_the_required_path(self):
         joined = '\n'.join(runs(self.jobs['part']) + runs(self.jobs['rest']) + runs(self.jobs['gate']))

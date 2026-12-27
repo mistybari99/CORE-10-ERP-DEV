@@ -225,20 +225,24 @@ async function exercise(host) {
       return {...q,voucher_id:(await done('demo_clerk','register_supplier_voucher',{...q,intent_id,captured_at:now(-10)},one.scope)).artifact_id};};
     // more than the drawer holds: nobody is sent on with that paper, and the page says why, without the amount of the drawer (K-168 (4))
     const tooMuch=await cash('6000','3300');await turn('payment','BANK_REQUEST','request_bank_account','owner');
+    const inHand=async(task,op,who)=>{await turn('payment',task,op,who);assert.equal((await step('owner','payment')).site_id,one.id);};
     const papers=async()=>Object.fromEntries((await read('owner','supplier_cash',{site_id:one.id})).vouchers.map(v=>[v.voucher_id,v.why_not]));
     assert.deepEqual(await papers(),{[tooMuch.voucher_id]:'cash_payment_not_enough_cash'});
     const good=await cash('3300','3300');assert.deepEqual(await papers(),{[tooMuch.voucher_id]:'cash_payment_not_enough_cash',[good.voucher_id]:null});
+    // the demo gives the Owner this right (262); an Owner without it is told whom to give it to. FIXTURE: taken away by hand, and given back below
+    const held=on=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const g=await tx`UPDATE iam.authority_grant g SET revoked_at=${on?null:now()} FROM iam.membership m WHERE m.id=g.membership_id AND m.principal_id=${owner} AND g.tenant_id=${T} AND g.action_key='PaySupplierInCash'
+        RETURNING g.scope_id`;return g.map(x=>x.scope_id).sort();});
+    await inHand('REQUEST','request_supplier_cash_approval','owner');const taken=await held(false);assert.ok(taken.includes(R)&&taken.includes(one.scope));
     const unheld=await step('owner','payment');
     assert.deepEqual([unheld.state,unheld.task,unheld.then,unheld.site_id,unheld.give.rights.map(r=>[r.action_key,r.place_id])],['YOURS','GIVE_RIGHT','request_supplier_cash_approval',one.id,[['PaySupplierInCash',one.scope],['PaySupplierInCash',R],['SwitchContext',one.scope]]]);
-    // whoever holds only this right opens the page too. FIXTURE: rights by hand, as the option of the demo gives them to the Owner
+    // whoever holds only this right opens the page too. FIXTURE: rights by hand
     const byHand=(who,action,scope,like='ReviewAction')=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const id=uuid();
       await tx`INSERT INTO iam.authority_grant SELECT (jsonb_populate_record(g,jsonb_build_object('id',${id}::text,'action_key',${action}::text,'scope_id',${scope}::text,'membership_id',(SELECT m.id FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id=${P[who]??owner} AND m.scope_id=${R})))).*
         FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id WHERE g.tenant_id=${T} AND g.action_key=${like} AND g.scope_id=${R} AND m.principal_id=${P.demo_approver} LIMIT 1`;return id;});
     const drop=ids=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${ids}::uuid[])`;});
     await refused(call('registrar','business_home',here),403);
     const only=await byHand('registrar','PaySupplierInCash',one.scope);assert.equal((await home('registrar')).figures,null);await drop([only]);await refused(call('registrar','business_home',here),403);
-    const pays=[await byHand('owner','PaySupplierInCash',R),await byHand('owner','PaySupplierInCash',one.scope)];
-    const inHand=async(task,op,who)=>{await turn('payment',task,op,who);assert.equal((await step('owner','payment')).site_id,one.id);};
+    await held(true);
     await inHand('REQUEST','request_supplier_cash_approval','owner');
     const ask=async q=>(await done('owner','request_supplier_cash_approval',{...q,valid_until:until()})).approval_request_id;
     // the cashier's own yes does not count: the paper is asked about anew
@@ -281,7 +285,7 @@ async function exercise(host) {
     // agreed to at the drawer and only asked for at the bank: the drawer is further along. As far along: the bank
     await aside(one.scope);await inHand('FINISH','pay_supplier_in_cash','owner');await review(pay);await turn('payment','FINISH','b04_record_manual_bank_tender','owner');assert.equal((await step('owner','payment')).site_id,undefined);
     // the drawer is closed: nobody can pay out of it any more
-    await drawer('CLOSE',now(-20),'5000');assert.deepEqual([...new Set(Object.values(await papers()))],['cash_payment_no_shift']);await drop(pays);
+    await drawer('CLOSE',now(-20),'5000');assert.deepEqual([...new Set(Object.values(await papers()))],['cash_payment_no_shift']);
     // who approved it does not finish it, also when he holds the right
     await give('demo_approver','RecordManualBankTender',leaf);assert.equal((await step('demo_approver','payment')).state,'WAITING');
     await turn('payment','FINISH','b04_record_manual_bank_tender','owner');

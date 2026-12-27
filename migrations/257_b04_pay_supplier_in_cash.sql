@@ -1,4 +1,4 @@
--- 257 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
+-- 257 (lane L2, C10-PURCHASE): C-328 PaySupplierInCash, a supplier's bills paid in cash out of a cashier's drawer.
 -- Sources: Center K-145 (4), K-155 (8) and K-162 (3); K-212, ruled 2026-12-27 (the number C-328, the command, its key and its paper; the second person is a control, never an option); H-20.3;
 --   H-21.2 (a); 151 (the writer), 144 (what a payment does to a bill), 150 and 152 (the drawer), 167 (a voucher of a shop), 168 (who may approve a payment).
 --

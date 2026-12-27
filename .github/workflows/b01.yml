@@ -283,7 +283,7 @@ jobs:
     # The Protected DEV release gates read this job's log for the tested base ('Merge commit and parents ...; payload base ...').
     needs: preflight
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75   # K-216, E-142: the same checks took 31 to 38 minutes on most runners and more than 45 on the slower ones
     env:
       PRODUCT_SHA: 8ab15779081a588b05016a25bb5cc4ee775e15d6
     steps:

@@ -1,4 +1,4 @@
--- 256 (PROVISIONAL number; lane L4, C10-CONNECT). What 255 and 254 need on the console (K-215 (7), C-330).
+-- 258 (lane L4, C10-CONNECT). What 255 and 254 need on the console (K-215 (7), C-330).
 -- Read only: no table, grant, hold or registry row changes here, and no rule of the books.
 --   * api.ui_stock_documents (247), stock_movements: the lines of 255 that keep the quantity as counted (a yield written down late, a counted delivery that goes back) say source COUNT,
 --     as those of a delivery written down late already do; they said MADE and REVERSAL. New counted_at: for a delivery that a settled count saw and that can still go back, the moment to name in the request,
@@ -8,16 +8,16 @@
 --   * api.ui_shop_day (251): the same lines, and those of a delivery written down late, are COUNTED in the movements of a day. A sum of all kinds is what it was.
 --   * api.ui_item_master (114): who may make a unit (PublishUnit) reads the units there are.
 --   * api._ui_names (249): a movement by its goods, quantity, place and time, for the person who is asked to approve that it goes back.
--- K-3: each replaced body is checked by its hash first. Renumbering: the file name and the '256' in the messages. Tests: tests/app-units.test.mjs, tests/app-goods-receipt.test.mjs, tests/app-supplier-payment.test.mjs, tests/app-work-orders.test.mjs, tests/b05-shop-day-postgres.mjs.
+-- K-3: each replaced body is checked by its hash first. Renumbering: the file name and the '258' in the messages. Tests: tests/app-units.test.mjs, tests/app-goods-receipt.test.mjs, tests/app-supplier-payment.test.mjs, tests/app-work-orders.test.mjs, tests/b05-shop-day-postgres.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)')) IS DISTINCT FROM 'e0712bad240ab826508564ea726afbe285ea9857469778dc6a6f153a65af2e9a' THEN
-        RAISE EXCEPTION '256 base differs from the reviewed body of api.ui_stock_documents (247)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_stock_documents (247)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_shop_day(text,uuid,uuid,uuid,uuid,date)')) IS DISTINCT FROM '2963465180c1238a8250be40dae577c848ca2a19051a413cd5a020146417cab1' THEN
-        RAISE EXCEPTION '256 base differs from the reviewed body of api.ui_shop_day (251)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_shop_day (251)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_item_master(text,uuid,uuid)')) IS DISTINCT FROM '140ead96d64e798986822da2d35c7bb4e56c2f803a93a4b28e72584b6ae4cf4d' THEN
-        RAISE EXCEPTION '256 base differs from the reviewed body of api.ui_item_master (114)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api.ui_item_master (114)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_names(uuid,uuid[],boolean)')) IS DISTINCT FROM '103e47a5f7c97c420c1167c11fd9b6840e4d920c011b909da3261483c98e0f39' THEN
-        RAISE EXCEPTION '256 base differs from the reviewed body of api._ui_names (249)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '258 base differs from the reviewed body of api._ui_names (249)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- the same question the engine asks when such a line is to go back (143, guard_w2_invoiced_receipt)
