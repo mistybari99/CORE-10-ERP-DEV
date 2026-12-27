@@ -518,7 +518,9 @@
     "expense_reversal_id",
     "refund_of_allocation_id",
     "return_id",
-    "refund_of_advance_id"
+    "refund_of_advance_id",
+    "supplier_reversal_id",
+    "reference_no"
    ],
    "fks": [
     {
@@ -716,6 +718,21 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_has_its_supplier_reversal",
+     "columns": [
+      "tenant_id",
+      "id",
+      "supplier_reversal_id"
+     ],
+     "target": "pay.supplier_payment_reversal",
+     "target_columns": [
+      "tenant_id",
+      "tender_id",
+      "id"
+     ],
+     "deferred": true
     }
    ],
    "closed_links": [],
@@ -734,7 +751,8 @@
     [
      "tenant_id",
      "bank_account_id",
-     "external_ref"
+     "external_ref",
+     "reference_no"
     ]
    ],
    "not_null": [
@@ -747,7 +765,8 @@
     "tender_slot",
     "amount",
     "currency",
-    "kind"
+    "kind",
+    "reference_no"
    ],
    "sample": {
     "id": "$id",
@@ -768,7 +787,8 @@
     "api.record_operating_expense (C-318 RecordOperatingExpense, migration 167)",
     "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 172)",
     "api.record_cash_tender (RecordCashTender, migration 178)",
-    "api.record_verified_refund (RecordVerifiedRefund, migration 181)"
+    "api.record_verified_refund (RecordVerifiedRefund, migration 181)",
+    "api.reverse_supplier_payment (C-329 ReverseSupplierPayment, migration 260)"
    ],
    "extra": {
     "checks": {
@@ -933,6 +953,15 @@
    "kind": "MONETARY",
    "work_class": "MANDATORY",
    "migration": "172",
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "ReverseSupplierPayment": {
+   "fn": "reverse_supplier_payment",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "260",
    "produces": [
     "pay.tender"
    ]
