@@ -55,6 +55,8 @@ const sentBack={receipt_id:'uuid',lines:'supplier_return_lines',reason:'text',sh
 // the supplier's credit note, as its own paper says it
 const creditPaper={supplier_id:'uuid',supplier_credit_number:'text',amount:'decimal',currency:'key',actual_at:'expiry'} as const;
 const credit={supplier_return_id:'uuid',original_supplier_document_id:'uuid',supplier_credit_number:'text',amount:'decimal',currency:'key',credit_lines:'credit_lines',actual_at:'expiry',evidence_id:'uuid',other_credit_notes:'uuid[]?'} as const;
+// K-223: a credit note that was written wrong, by the note and the reason a person writes
+const creditBack={supplier_credit_note_id:'uuid',reason:'text'} as const;
 const bought={supplier_id:'uuid',slip_id:'uuid',bought_at:'instant',lines:'bought_lines'} as const;
 
 export const PURCHASING_OPS = {
@@ -104,6 +106,10 @@ export const PURCHASING_OPS = {
   register_supplier_credit_paper:{...C('RegisterBankPaymentEvidence',{...creditPaper,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_credits']},
   request_supplier_credit_approval:{...C('RecognizeSupplierCreditNote',{...credit,valid_until:'instant'}),requiresReads:['supplier_credits']},
   recognize_supplier_credit_note:{...C('RecognizeSupplierCreditNote',credit),requiresReads:['supplier_credits']},
+  // K-223: a credit note written wrong is taken back whole, with the reason and another person's approval. The bill asks for the amount again, and the goods wait for the right credit note in supplier_credits.
+  supplier_credits_back:R({entity_id:'uuid?',supplier_id:'uuid?',supplier_credit_note_id:'uuid?'}),
+  request_supplier_credit_back_approval:{...C('ReverseSupplierCreditNote',{...creditBack,valid_until:'instant'}),requiresReads:['supplier_credits_back']},
+  reverse_supplier_credit_note:{...C('ReverseSupplierCreditNote',creditBack),requiresReads:['supplier_credits_back']},
   b04_record_purchase_request:H('RecordPurchaseRequest','DEMAND_SOURCE_HELD'),
   b04_register_non_invoice_supplier_credit_basis:H('RegisterNonInvoiceSupplierCreditBasis','EVIDENCE_PRODUCER_HELD'),
 };
