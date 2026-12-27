@@ -754,8 +754,9 @@ export const ROW_CAP = 200;
 // A full response may be complete, so never claim more rows definitely exist.
 const listLimits = new Map(Object.entries({
   duplicates: 200, openings: 200, lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
-  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP
+  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP, grant_places: 500
 }));
+// 114 bounds the places.
 // 067, 071, 074, 101 and 102 bound individual kinds within a mixed response.
 const kindLimits = new Map([
   ['staff', { MEMBER: 500, GRANT: 500 }], ['forms', { CAPTURE: 200 }],
@@ -3659,7 +3660,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
