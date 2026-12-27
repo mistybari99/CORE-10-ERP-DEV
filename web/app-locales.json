@@ -13080,7 +13080,6 @@
   "ap.sale.onCredit": {"type": "label", "terms": [], "EN": "On credit", "BN": "বাকিতে", "ENG_BNG": "Credit"},
   "ap.sale.received": {"type": "label", "terms": [], "EN": "Money in", "BN": "টাকা এসেছে", "ENG_BNG": "টাকা এসেছে"},
   "ap.sale.cost": {"type": "label", "terms": [], "EN": "Cost of goods", "BN": "মালের খরচ", "ENG_BNG": "Cost of goods"},
-  "ap.sale.costBack": {"type": "label", "terms": [], "EN": "Less cost of returned goods", "BN": "ফেরত আসা মালের খরচ, বাদ যাবে", "ENG_BNG": "ফেরত মালের cost, বাদ যাবে"},
   "ap.sale.belowCost": {"type": "label", "terms": [], "EN": "Below cost", "BN": "খরচের কম", "ENG_BNG": "Below cost"},
   "ap.sale.loss": {"type": "label", "terms": [], "EN": "Loss", "BN": "লোকসান", "ENG_BNG": "Loss"},
   "ap.sale.soldFor": {"type": "label", "terms": [], "EN": "Sold for", "BN": "বিক্রি", "ENG_BNG": "Sold for"},

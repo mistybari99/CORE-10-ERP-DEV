@@ -46,10 +46,11 @@ def exercise(info,browser,count):
                     assert isinstance(actions,list) and 1<=len(actions)<=64 and len(set(actions))==len(actions)
                     assert all(isinstance(k,str) and re.fullmatch('[A-Za-z0-9_.:/-]{1,160}',k) for k in actions)
                     return route.continue_()
-                if unverified and op=='status':
+                if unverified and op in ('catalog','status'):   # the state of a company comes with its catalog, or alone: neither says here that it is synthetic
                     response=route.fetch()
                     body=response.json()
-                    del body['rows'][0]['synthetic_scope']
+                    state=body['reads']['status']['body'] if op=='catalog' else body
+                    del state['rows'][0]['synthetic_scope']
                     return route.fulfill(response=response,json=body)
                 if op in ['catalog','status','hierarchy','reviews','my_requests','review_subject'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()

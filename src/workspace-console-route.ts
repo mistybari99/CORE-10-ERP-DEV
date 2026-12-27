@@ -341,6 +341,10 @@ export function classifyRefusal(e:unknown):RouteResponse{
   return refuse(503,'unavailable');
 }
 
+// What a page needs of every company before it can draw anything. The catalog carries the answers of these reads when it is asked to (body.reads):
+// one request in place of three, and one look at what is deployed. Each read answers or refuses for itself, exactly as when it is called alone.
+const OPENING_READS:ReadonlySet<string>=new Set(['hierarchy','status']);
+
 export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
   return async function handle(req:RouteRequest):Promise<RouteResponse|null>{
     if(!req.path.startsWith(PREFIX))return null;
@@ -350,11 +354,17 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(typeof req.authorization!=='string'||!req.authorization.length)return refuse(401,'unauthenticated');
     const b=req.body;
     if(!plain(b)||!isUuid(b.tenant_id)||!isUuid(b.scope_id))return invalid;
-    if(op==='catalog'&&Object.keys(b).length!==2)return invalid;
+    const asked=op==='catalog'&&Object.hasOwn(b,'reads')?b.reads:undefined;
+    if(op==='catalog'&&(Object.keys(b).length!==(asked===undefined?2:3)||
+      asked!==undefined&&!(Array.isArray(asked)&&asked.length>0&&asked.every(x=>typeof x==='string'&&OPENING_READS.has(x))&&new Set(asked).size===asked.length)))return invalid;
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined,op==='catalog'?undefined:op);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
+      const alone=async(x:string):Promise<RouteResponse>=>{
+        if(!ops.has(x))return refuse(403,'held',{reason:'NOT_RELEASED'});
+        try{return {status:200,body:await deps.read(x,req.authorization as string,b.tenant_id as string,b.scope_id as string,{})};}catch(e){return classifyRefusal(e);}
+      };
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
       // Owner 2026-12-19 (E-113, Center H-18.1): in the preview every screen and every action opens, live or not. explore lists, for showing
@@ -365,7 +375,8 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
         screens:screensOf(new Set(Object.keys(CONSOLE_OPS)))}}:{};
       return {status:200,body:{visibility:all?'ALL':deps.visibility==='BUILT'?'BUILT':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
         ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,meta(s)])),
-        screens:screensOf(ops),...explore}};
+        screens:screensOf(ops),...explore,
+        ...(asked===undefined?{}:{reads:Object.fromEntries(await Promise.all((asked as string[]).map(async x=>[x,await alone(x)])))})}};
     }
     if(!ops.has(op))return refuse(403,'held',{reason:'NOT_RELEASED'});
     const spec=CONSOLE_OPS[op];

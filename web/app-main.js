@@ -754,18 +754,20 @@ export const ROW_CAP = 200;
 // A full response may be complete, so never claim more rows definitely exist.
 const listLimits = new Map(Object.entries({
   duplicates: 200, openings: 200, lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
-  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP
+  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP, grant_places: 500
 }));
+// 114 bounds the places.
 // 067, 071, 074, 101 and 102 bound individual kinds within a mixed response.
 const kindLimits = new Map([
   ['staff', { MEMBER: 500, GRANT: 500 }], ['forms', { CAPTURE: 200 }],
   ['treasury', { APPROVAL: 200 }], ['b04_books', { APPROVAL: 200 }], ['hierarchy', { EVIDENCE: 200 }]
 ]);
-export function possiblyLimited(op, rows, route = {}) {
+// 'only': the one kind a choice is made from. Another kind of the same answer being full says nothing about it.
+export function possiblyLimited(op, rows, route = {}, only = null) {
   if (op === 'hierarchy' && (route.business || route.site)) return false;
   if (listLimits.has(op)) return rows.length >= listLimits.get(op);
   return Object.entries(kindLimits.get(op) ?? {}).some(([kind, cap]) =>
-    rows.filter(row => row?.kind === kind).length >= cap);
+    (!only || kind === only) && rows.filter(row => row?.kind === kind).length >= cap);
 }
 export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
@@ -893,7 +895,7 @@ export function mountApp(root, options = {}) {
   }
   async function read(ws, op, input = {}, onDate, routeSignal) {
     const client=session, epoch=lifetime;
-    const body={tenant_id:ws.tenant_id,scope_id:ws.scope_id,...(op==='catalog'?{}:{input})};
+    const body={tenant_id:ws.tenant_id,scope_id:ws.scope_id,...(op!=='catalog' ? {input} : input.reads ? {reads:input.reads} : {})};
     // Only overlapping display reads can share work. Never coalesce authority,
     // session checks, commands or confirmation reads after a write.
     const key=routeSignal && LIST_READS.has(op) ? JSON.stringify([op,body,location.hash]) : null;
@@ -927,6 +929,14 @@ export function mountApp(root, options = {}) {
     try { const body = await read(ws, op, {}, onDate, routeSignal); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
   }
+  // What a company needs before anything of it can be drawn comes with its catalog. A server that does not know the question refuses it: then the catalog alone.
+  const FIRST_READS=['hierarchy','status'];
+  async function readCatalog(ws) {
+    try { return await read(ws,'catalog',{reads:FIRST_READS}); }
+    catch (e) { if (e?.failure?.failed===400) return read(ws,'catalog'); throw e; }
+  }
+  const answeredPart=answer=>answer.status!==200 ? {failed:Number(answer.status) || 0,...(str(answer.body?.code) ? {code:answer.body.code} : {}),...(str(answer.body?.reason) ? {reason:answer.body.reason} : {})}
+    : Array.isArray(answer.body?.rows) ? {rows:answer.body.rows} : {failed:200,code:'shape'};
   async function authorityRows(ws,catalog) {
     const client = session;
     const actions = [...new Set(Object.values(catalog.screens ?? {}).flatMap(s => s.authority ?? []))];
@@ -1047,10 +1057,10 @@ export function mountApp(root, options = {}) {
         }
         await Promise.all([worker(),worker(),worker()]);
       }
-      async function readOne(p,op) {
+      async function readOne(p,op,came) {
         const meta=p.catalog?.ops?.[op];
         p.parts[op]=p.catFail ?? (meta?.kind==='read' && opState(p.catalog,op)==='LIVE'
-          ? await readPart(p.ws,op) : 'off');
+          ? came?.[op] ? answeredPart(came[op]) : await readPart(p.ws,op) : 'off');
       }
       // The page of one business does not wait for the other companies. A company that could not be read counts only at the end.
       const come=async p=>{
@@ -1068,8 +1078,9 @@ export function mountApp(root, options = {}) {
       };
       const blank=()=>({scopedReads:new Map(),authorities:new Map(),reports:new Map(),actions:new Map(),lists:new Map()});
       await eachRoot(async p=>{
-        try { p.catalog=await read(p.ws,'catalog'); } catch(e) { p.catFail=failureOf(e); }
-        if (mine===version) await Promise.all([readOne(p,'hierarchy'),readOne(p,'status')]);
+        let came;
+        try { ({reads:came,...p.catalog}=await readCatalog(p.ws)); } catch(e) { p.catFail=failureOf(e); }
+        if (mine===version) await Promise.all(FIRST_READS.map(op=>readOne(p,op,came)));
         if (mine===version) await come(p);
       });
       if (mine!==version) return;
@@ -3650,7 +3661,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
