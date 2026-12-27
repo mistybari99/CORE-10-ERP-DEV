@@ -308,10 +308,16 @@ export async function newWorkspace(H,platform,route,spec,{registrar,checker}) {
       sites[s.code]={id:site_id,scope:await scopeOf('SITE','site_id',site_id),place:location_id,code:s.code,store:s.store,name:s.name,business:b.key};
     }
   }
-  // units: no public writer yet
-  for(const [code,dimension,digits] of spec.units){
-    const r=await send(owner,'publish_unit',{});if(r.status===200)throw new Error('PublishUnit is open now: call it here');stops.units=r.body.reason;
-    units[code]=(await admin`SELECT api._publish_synthetic_unit(${T}::uuid,${code},${dimension},${digits}::integer) id`)[0].id;
+  // units: the Owner makes them (C-330, K-201). Until the console has the operation the Owner calls the public command itself; without the command a synthetic publisher stands in
+  const [{open:unitCommand}]=await admin`SELECT to_regprocedure('api.publish_unit(text,uuid,jsonb,text)') IS NOT NULL AS open`;
+  if(unitCommand)await give(partner,owner,['PublishUnit']);
+  for(const [unit_code,dimension,precision] of spec.units){
+    const input={unit_code,dimension,precision},r=await send(owner,'publish_unit',input);
+    if(r.status===200){units[unit_code]=r.body.receipt.unit_id;continue;}
+    if(r.body.reason!=='UNIT_REGISTRY_NOT_ADMITTED')throw fail(owner,'publish_unit',r);
+    stops[unitCommand?'units_console':'units']=r.body.reason;
+    units[unit_code]=unitCommand?(await as(owner,tx=>tx`SELECT * FROM api.publish_unit(${S(owner)},${T}::uuid,${tx.json(input)},${key('unit')})`))[0].unit_id
+      :(await admin`SELECT api._publish_synthetic_unit(${T}::uuid,${unit_code},${dimension},${precision}::integer) id`)[0].id;
   }
   // the fiscal year, asked for by the Owner and approved by another person
   await give(partner,owner,['DefineFiscalPeriod','PublishChartOfAccounts','SetAccountRole'],leaf);

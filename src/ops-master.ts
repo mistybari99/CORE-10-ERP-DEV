@@ -24,8 +24,8 @@ export const MASTER_OPS = {
   retire_master_identity:H('RetireMasterIdentity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'),
   units:R(),
   publish_conversion:C('PublishConversion',{from_uom_id:'uuid',to_uom_id:'uuid',numerator:'decimal',denominator:'decimal',rounding:'key',effective_from:'instant',item_id:'uuid?'}),
-  // Units have no workspace writer: 061 publishes them only in a synthetic database (private genesis); the screen says so.
-  publish_unit:H('PublishUnit','UNIT_REGISTRY_NOT_ADMITTED'),
+  // C-330: a unit has a code, what it measures and how many decimals. It is made once and stays: no command changes or retires a unit.
+  publish_unit:C('PublishUnit',{unit_code:'key',dimension:['COUNT','MASS','VOLUME','LENGTH','AREA','TIME'],precision:'int'}),
   barcodes:R(),
   register_barcode:C('RegisterBarcode',{item_id:'uuid',code:'key',scheme:'key'}),
   register_barcode_variant:H('RegisterBarcode','BARCODE_VARIANT_BRANCH_HELD'),

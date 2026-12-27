@@ -317,6 +317,18 @@ async function exercise(socketDir,database) {
     assert.deepEqual([p1.orders.length,p1.next_after,p2.orders.length,p2.next_after,new Set([...p1.orders,...p2.orders].map(o=>o.work_order_id)).size],[100,p1.orders[99].work_order_id,1,null,101]);
     assert.deepEqual([p1.places.length,p1.recipes.map(r=>r.can_make)],[3,[true,false]]);
 
+    // ======================================================================== made before a count and written down after it (255): the goods are in the books, the shelf stays as counted, and the list calls that line a count
+    await done('owner','set_account_role',{entity_id:entity,role_key:'STOCK_COUNT_DIFFERENCE',account_id:account['5200'],expected_revision:0,effective_from:now(-2000)},leaf);await grantAt('head','RecordCount',one.scope);
+    const ol=(await done('head','release_work_order',plan(bread,{planned_qty:'10'}),one.scope)).result_id;
+    await done('cook','consume_inputs',{work_order_id:ol,lines:[line('flour','5'),line('salt','0.1')],actual_at:now(),sheet_id:await sheet('INPUT_USE','USE-9')},one.scope);
+    const made=now(),seen=await sheet('COUNT','CT-9'),[{shelf}]=await admin`SELECT k.id shelf FROM inv.stock_account k WHERE k.tenant_id=${A.T} AND k.location_id=${one.place} AND k.item_id=${items.bread}`;
+    await done('head','b04_record_count',{location_id:one.place,snapshot_at:now(),observations:[{account_id:shelf,observed_qty:'17',uom_id:pc}],sheet_id:seen},one.scope);
+    const late9={work_order_id:ol,output_lines:[line('bread','10')],waste_lines:[],actual_at:made,sheet_id:await sheet('YIELD','OUT-9')};
+    await quiet(async()=>refused(finish(late9),409,'YIELD_APPROVAL_HELD'));const r9=await requested(ask(late9));await agree('rev1',r9);assert.equal((await finish(late9)).status,200);
+    const breads=(await read('rev1','stock_movements',{business_id:bakery.id,site_id:one.id},A.R)).rows.filter(r=>r.item_label==='Synthetic bread');
+    assert.deepEqual(breads.slice(0,2).map(r=>[r.direction,r.quantity,r.source,r.can_reverse,r.counted_at,r.reverses_id]).sort(),[['IN','10','MADE',false,null,null],['OUT','10','COUNT',false,null,null]]);
+    assert.equal((await read('maker','stock_on_hand',{business_id:bakery.id,site_id:one.id},A.R)).rows.find(r=>r.item_label==='Synthetic bread').quantity,'17');
+
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{await refused(call('maker','work_orders',{},A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');await closed(['nobody'],'work_orders',{},A.R);
