@@ -270,7 +270,8 @@ async function serve(socketDir,database) {
     for(const who of ['baker','lead'])for(const action of ['TransformLot','OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext'])await grantAt(who,action,one.scope);
     await A.grant('lead','TransformLot');
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
-    await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
+    // The page dates a change two seconds back and drops the part of a second: up to three seconds before now. The item profiles must be in force by then.
+    await new Promise(resolve=>setTimeout(resolve,3500));
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
     const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();
       await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)

@@ -268,7 +268,8 @@ async function serve(socketDir,database) {
     await A.grant('head','CorrectLotExpiry');await A.grant('head','RecordDisposition');await A.grant('checker','ApproveCountAdjustment');
     await grantAt('nobody','RegisterItem',one.scope);await B.grant('outsider','CorrectLotExpiry');
     for(const [role_key,code] of [['INVENTORY','1300'],['GOODS_RECEIVED_NOT_INVOICED','2100'],['STOCK_WASTE','5100']])await done('accountant','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
-    await new Promise(resolve=>setTimeout(resolve,1200));     // the item settings are in force
+    // The page dates a receipt two seconds back and drops the part of a second: up to three seconds before now. What it needs must be in force by then.
+    await new Promise(resolve=>setTimeout(resolve,3500));
 
     const reviewBy=async(who,request_id,seenBy=who)=>{const r=(await read(seenBy,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
       return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
