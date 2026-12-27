@@ -773,6 +773,7 @@ export function jobSheet(ctx) {
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
         // Drawn again only when another day changes what there is to give, so a press on the button is not lost.
         onchange:()=>{ if (toGive().length!==left.length) redraw(); }})),
+    [data.staff,data.grant_places].some(x=>x?.length>=500) ? el('p',{className:'ap-card-note',text:t('ap.pickerLimited')}) : null,
     job.loading ? el('p',{role:'status',text:t('ap.loading')}) : null,
     rights.length && !job.loading && (job.busy || given && left.length) ? el('p',{role:'status',text:t('ap.job.progress',{n:num(given),all:num(rights.length)})}) : null,
     job.error ? el('div',{className:'ap-note',role:'alert'},el('p',{text:job.error.word ? t(job.error.word) : t('ap.job.stopped',{right:rightName(job.error.right.action_key)})}),
@@ -920,7 +921,7 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
   stock_places:'use',open_stock_sheet:'use',register_stock_sheet:'use',b04_issue_stock:'use',request_waste_approval:'waste',b04_record_disposition:'waste',
   account_names:'names',set_account_name:'names',
   charts:'chart',request_chart_definition:'chart',register_chart_definition:'chart',
-  item_settings:'goods',set_item_settings:'goods',set_item_aside:'goods',publish_unit:'unit',
+  item_settings:'goods',set_item_settings:'goods',set_item_aside:'goods',publish_unit:'unit',publish_conversion:'pack',
   stock_transfers:'transfer',b04_dispatch_stock:'transfer',b04_confirm_receipt:'transfer',request_transfer_settlement_approval:'transfer',b04_settle_transfer:'transfer',
   work_orders:'making',release_work_order:'making',consume_inputs:'making',return_inputs:'making',request_yield_approval:'making',record_yield:'making',
   request_work_order_cancellation:'making',cancel_work_order:'making',request_yield_reversal_approval:'making',reverse_yield:'making',
@@ -943,13 +944,13 @@ export const deskOps=Object.freeze({opening_sheet:'sheet',opening_plan:'opening'
 export const salesPages=Object.freeze(['counter','money','prices','choices','drawer','day','voucher']);
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],handpay:['supplier_cash'],advance:['supplier_payment_desk'],offbill:['paid_bills'],
-  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],changing:['transformations'],names:['account_names'],chart:['charts'],goods:['item_settings'],unit:['units'],counts:['stock_counts'],lots:['lots'],
+  market:['direct_purchases'],use:['stock_places'],waste:['stock_places'],count:['stock_places'],transfer:['stock_transfers','stock_places'],making:['work_orders'],changing:['transformations'],names:['account_names'],chart:['charts'],goods:['item_settings'],unit:['units'],pack:['units'],counts:['stock_counts'],lots:['lots'],
   method:['method_definitions'],cost:['operating_expenses'],options:['business_options'],recipes:['recipes'],
   counter:['sales_counter'],money:['sales_counter'],prices:['sales_setup'],choices:['sales_setup'],drawer:['cash_drawers'],day:['shop_day'],voucher:['sale']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({sheet:['B12'],opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],handpay:['B41','S13'],
-  advance:['B21'],offbill:['B41','B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],changing:['PB3'],names:['O23'],chart:['O23'],goods:['B07','B06'],unit:['B08'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],lots:['B29','S10'],
+  advance:['B21'],offbill:['B41','B21'],market:['B17','S07'],use:['S10'],transfer:['B23','S08'],making:['PB2'],changing:['PB3'],names:['O23'],chart:['O23'],goods:['B07','B06'],unit:['B08'],pack:['B08'],waste:['B27','S10'],count:['S11','B24'],counts:['S11','B24'],lots:['B29','S10'],
   method:['B12','O23'],cost:['B41','S13'],options:['B58'],recipes:['PB1'],
   counter:['S12','B31'],money:['S12','B40'],prices:['B32'],choices:['B32'],drawer:['S13'],day:['S13','B43'],voucher:['B31']});
 // Steps inside a page. They are never a task of their own in a list.
