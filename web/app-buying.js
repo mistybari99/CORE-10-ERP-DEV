@@ -2897,6 +2897,8 @@ export function deskPage(ctx) {
     said:q=>({receipt_id:q.receipt_id,lines:q.return_lines.map(l=>({receipt_line_id:l.original_line_id,qty:l.qty,uom_id:l.uom_id,condition:l.condition,...(l.lot_id ? {lot_id:l.lot_id} : {})})),reason:q.reason,sheet_id:q.evidence_id}),
     about:(x,more=[])=>el('section',{className:'ap-card'},facts([['ap.desk.supplier',displayName(x.supplier_label,'ap.desk.supplier')],[x.from_market ? 'ap.desk.slipNo' : 'ap.desk.note',code(x.note_no)],
       ['ap.home.step.order',x.from_market ? '' : code(x.order_code)],['ap.site',publicName(x.site_label)],['ap.desk.arrived',stamp(x.received_at)+' · '+t('ap.dhaka')],...more])),
+    // The most that can go back, in the unit that is written, and all of it in the unit of the shelf: a person sees kilos and writes bags.
+    most:(l,id)=>{ const u=l.units.find(u=>u.uom_id===id) ?? l.units[0]; return t('ap.sentback.most',{n:amountOf(u.most,u.unit)})+(u.unit===l.unit ? '' : ' '+t('ap.sentback.mostAll',{n:amountOf(l.can_return,l.unit)})); },
     line(l,x,only) {
       const d=(draft.lines ??= {})[l.receipt_line_id] ??= {}, id='l'+l.line_no, parts=[['came',l.received],['back',l.returned],['billed',l.billed],['here',l.here]];
       const asked=state.book.requests.filter(q=>openRequest(q) && !sentback.dead(q) && q.request?.receipt_id===x.receipt_id)
@@ -2908,9 +2910,9 @@ export function deskPage(ctx) {
       d.unit=unit.uom_id;
       const named=(k,text)=>only ? text : lotOf(l)+' · '+text;       // several goods stand on one page: each field says whose it is
       const box=(k,text,control,hint)=>{ control.setAttribute('aria-label',named(k,text)); return field(id+k,text,control,hint); };
-      return el('section',{className:'ap-card'},head,
-        box('qty',t('ap.sentback.howMuch')+(l.units.length===1 ? ' · '+unitName(unit.unit) : ''),numeric(id+'qty',d.qty,v=>{ d.qty=v; })),
-        l.units.length>1 ? box('unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(l),d.unit,v=>{ d.unit=v; })) : null,
+      const much=box('qty',t('ap.sentback.howMuch')+(l.units.length===1 ? ' · '+unitName(unit.unit) : ''),numeric(id+'qty',d.qty,v=>{ d.qty=v; }),sentback.most(l,d.unit));
+      return el('section',{className:'ap-card'},head,much,
+        l.units.length>1 ? box('unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(l),d.unit,v=>{ d.unit=v; much.querySelector('small').textContent=sentback.most(l,v); })) : null,
         box('condition',t('ap.desk.conditionTitle'),select(id+'condition',BACK_CONDITIONS.map(c=>[c,conditionWord(c)]),d.condition,v=>{ d.condition=v; })));
     },
     ask(x) {
@@ -2925,10 +2927,10 @@ export function deskPage(ctx) {
           const chosen=free.map(l=>[l,draft.lines[l.receipt_line_id]]).filter(([,d])=>d.qty), reason=(draft.reason ?? '').trim();
           if (!chosen.length) return say('ap.sentback.nothing');
           for (const [l,d] of chosen) {
-            const most=l.units.find(u=>u.uom_id===d.unit).most;
-            if (!validRequestQuantity(d.qty)) return say('ap.qtyRule');
-            if (decimalLess(most,d.qty)===null) return say(decimalLess(l.here,decimalLess(l.received,l.returned))===null ? 'ap.no.short' : 'ap.no.sentMuch');
-            if (!d.condition) return say('ap.sentback.conditionRule');
+            const most=l.units.find(u=>u.uom_id===d.unit).most, of=(...what)=>say('ap.sentback.of',{goods:lotOf(l),what:what.join(' ')});       // many goods stand on one page: what is wrong is said of the one it is about
+            if (!validRequestQuantity(d.qty)) return of(t('ap.qtyRule'));
+            if (decimalLess(most,d.qty)===null) return of(sentback.most(l,d.unit),t(decimalLess(l.here,decimalLess(l.received,l.returned))===null ? 'ap.no.short' : 'ap.no.sentMuch'));
+            if (!d.condition) return of(t('ap.sentback.conditionRule'));
           }
           if (!reason) return say('ap.sentback.reasonHint');
           if (!paper.ready('SUPPLIER_RETURN',x.site_id)) return;
