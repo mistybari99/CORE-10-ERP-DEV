@@ -933,6 +933,8 @@ M217 = 'migrations/217_b04_eng_account_names.sql'
 M224 = 'migrations/224_b04_eng_transfer.sql'
 # Center K-213: a payment to a supplier taken back (K-3 slice B04-K213-REVERSE-SUPPLIER-PAYMENT)
 M264 = 'migrations/264_b04_pay_reverse_supplier_payment.sql'
+# Center K-223: a supplier's credit note taken back (K-3 slice B04-ENG-SUPPLIER-CREDIT-BACK)
+M270 = 'migrations/270_b04_eng_supplier_credit_back.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
@@ -957,7 +959,8 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M216: ('B05', ('mfg.work_order_cancellation', 'mfg.yield_reversal')),
                       M217: ('B04', ('fin.account_name',)),
                       M224: ('B04', ('inv.transfer_event', 'inv.transfer_event_line')),
-                      M264: ('B04', ('pay.supplier_payment_reversal',))}
+                      M264: ('B04', ('pay.supplier_payment_reversal',)),
+                      M270: ('B04', ('pur.supplier_credit_reversal',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1384,7 +1387,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
         self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['com.order_cancellation', 'com.price_draft', 'com.price_line', 'com.sales_setting', 'com.sales_setting_site', 'fin.account_name', 'fin.account_role_assignment', 'fin.expense_reclassification', 'fin.expense_reversal', 'fin.expense_voucher', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'iam.workspace_owner', 'inv.disposition', 'inv.lot_expiry_correction', 'inv.transfer_event', 'inv.transfer_event_line', 'mdm.business_item_profile', 'mfg.bom_line', 'mfg.work_order_cancellation', 'mfg.yield_reversal', 'pay.cash_shift_event', 'pay.supplier_payment_reversal', 'pol.default_approval_route', 'pol.effect_subject', 'pol.option_definition', 'pol.option_value', 'pur.direct_note_withdrawal', 'pur.invoice_match_resolution', 'pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['com.order_cancellation', 'com.price_draft', 'com.price_line', 'com.sales_setting', 'com.sales_setting_site', 'fin.account_name', 'fin.account_role_assignment', 'fin.expense_reclassification', 'fin.expense_reversal', 'fin.expense_voucher', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'iam.workspace_owner', 'inv.disposition', 'inv.lot_expiry_correction', 'inv.transfer_event', 'inv.transfer_event_line', 'mdm.business_item_profile', 'mfg.bom_line', 'mfg.work_order_cancellation', 'mfg.yield_reversal', 'pay.cash_shift_event', 'pay.supplier_payment_reversal', 'pol.default_approval_route', 'pol.effect_subject', 'pol.option_definition', 'pol.option_value', 'pur.direct_note_withdrawal', 'pur.invoice_match_resolution', 'pur.manual_demand', 'pur.purchase_request_line', 'pur.supplier_credit_reversal'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
@@ -1458,7 +1461,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         # one of the two not listed at all, or the count not moved with the register
         dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
         self.current_rejects(dropped, 'support tables added after the accepted exit')
-        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 31')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 32')
         # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
         self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
                              successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})
