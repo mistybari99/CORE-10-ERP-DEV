@@ -1886,7 +1886,10 @@
    "264_b04_pay_reverse_supplier_payment.sql",
    "265_ui_supplier_payment_back.sql",
    "266_b05_shop_day_supplier_back.sql",
-   "267_b04_demo_payment_back_right.sql"
+   "267_b04_demo_payment_back_right.sql",
+   "268_b04_eng_supplier_return.sql",
+   "269_b04_eng_supplier_credit.sql",
+   "270_b04_eng_supplier_credit_back.sql"
   ],
   "violations": [],
   "changed": {
@@ -2722,6 +2725,38 @@
    ],
    "267_b04_demo_payment_back_right.sql": [
     "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "268_b04_eng_supplier_return.sql": [
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api._post_supplier_invoice_match(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_posted_at timestamp with time zone, p_request jsonb, p_basis jsonb)",
+    "api._reversible_stock_sources()",
+    "api.return_supplier_goods(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)",
+    "pur.guard_w2_invoiced_receipt()"
+   ],
+   "269_b04_eng_supplier_credit.sql": [
+    "api._advance_items(p_tenant uuid, p_tender uuid)",
+    "api._advance_use_plan(p_tenant uuid, p_q jsonb)",
+    "api._allocation_reversal_plan(p_tenant uuid, p_q jsonb)",
+    "api._open_item_allocation_request(p_request jsonb)",
+    "api._post_advance_use(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_at timestamp with time zone, p_q jsonb, p_plan jsonb)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "pay.check_w3_allocation_tender()",
+    "pur.guard_w2_invoiced_receipt()"
+   ],
+   "270_b04_eng_supplier_credit_back.sql": [
+    "api._supplier_credit_plan(p_tenant uuid, p_q jsonb)",
+    "api.recognize_supplier_credit_note(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "pur.check_supplier_credit_allocation()",
+    "pur.guard_w2_invoiced_receipt()"
    ]
   }
  },
@@ -6683,7 +6718,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1742",
+   "fk_unvalidated_over_total": "0/1758",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10785,7 +10820,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1742",
+   "fk_unvalidated_over_total": "0/1758",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -12229,6 +12264,68 @@
    "PRP-13": "PASS",
    "PRP-14": "PASS",
    "PRP-15": "NOT_RUN"
+  },
+  "b04_sr_postgres": "pass",
+  "b04_sr_not_run": {
+   "SR-13": [
+    "the card of C-298 RecognizeSupplierCreditNote with its own ruling",
+    "the console operation, the list of what can go back and the billable quantity (C10-CONNECT)",
+    "the page (C10-SCREENS)"
+   ]
+  },
+  "b04_sr_cases": {
+   "SR-01": "PASS",
+   "SR-02": "PASS",
+   "SR-03": "PASS",
+   "SR-04": "PASS",
+   "SR-05": "PASS",
+   "SR-06": "PASS",
+   "SR-07": "PASS",
+   "SR-08": "PASS",
+   "SR-09": "PASS",
+   "SR-10": "PASS",
+   "SR-11": "PASS",
+   "SR-12": "PASS",
+   "SR-13": "NOT_RUN"
+  },
+  "b04_cn_postgres": "pass",
+  "b04_cn_not_run": {
+   "CN-13": [
+    "the way back of a credit note: K-221 (11); tax: B07; currency: the rate source; money handed back: C-027; without a bill: RegisterNonInvoiceSupplierCreditBasis; the page: C10-CONNECT"
+   ]
+  },
+  "b04_cn_cases": {
+   "CN-01": "PASS",
+   "CN-02": "PASS",
+   "CN-03": "PASS",
+   "CN-04": "PASS",
+   "CN-05": "PASS",
+   "CN-06": "PASS",
+   "CN-07": "PASS",
+   "CN-08": "PASS",
+   "CN-09": "PASS",
+   "CN-10": "PASS",
+   "CN-11": "PASS",
+   "CN-12": "PASS",
+   "CN-13": "NOT_RUN"
+  },
+  "b04_cb_postgres": "pass",
+  "b04_cb_not_run": {
+   "CB-10": [
+    "the use of an advance: its own card (C-202, K-222); money handed back: C-027; the page: C10-CONNECT"
+   ]
+  },
+  "b04_cb_cases": {
+   "CB-01": "PASS",
+   "CB-02": "PASS",
+   "CB-03": "PASS",
+   "CB-04": "PASS",
+   "CB-05": "PASS",
+   "CB-06": "PASS",
+   "CB-07": "PASS",
+   "CB-08": "PASS",
+   "CB-09": "PASS",
+   "CB-10": "NOT_RUN"
   }
  },
  "b05_slices_postgres": {

@@ -134,8 +134,8 @@ async function exercise(socketDir,database) {
       await reviewBy('rev1',(await done('payer','request_supplier_payment_approval',{...payment,valid_until:until()},A.R)).approval_request_id);
       return {tender:(await done('payer','b04_record_manual_bank_tender',payment,leaf)).result_id,evidence_id,at:facts.actual_at};};
     // ---- drawers of shop ONE, and a bill paid out of one
-    const step=async(who,over)=>{const count={site_id:one.id,custodian_id:P[who],currency:'XTS',...over},{intent_id}=await done(who,'open_cash_sheet',{...count,expires_at:until()},one.scope);
-      return done(who,'b04_manage_cash_shift',{...count,sheet_id:(await done(who,'register_cash_sheet',{...count,intent_id,captured_at:now()},one.scope)).artifact_id},one.scope);};
+    const step=async(who,over,s=one)=>{const count={site_id:s.id,custodian_id:P[who],currency:'XTS',...over},{intent_id}=await done(who,'open_cash_sheet',{...count,expires_at:until()},s.scope);
+      return done(who,'b04_manage_cash_shift',{...count,sheet_id:(await done(who,'register_cash_sheet',{...count,intent_id,captured_at:now()},s.scope)).artifact_id},s.scope);};
     const paidInCash=async(open_item_id,amount)=>{const facts={site_id:one.id,custodian_id:P.till,party_id:landlord,amount,currency:'XTS',actual_at:now(-5),allocations:[{open_item_id,amount}]};
       const {intent_id}=await done('buyer','open_supplier_voucher',{...facts,expires_at:until()},one.scope),voucher_id=(await done('buyer','register_supplier_voucher',{...facts,intent_id,captured_at:now(-1)},one.scope)).artifact_id;
       await reviewBy('rev1',(await done('buyer','request_supplier_cash_approval',{...facts,voucher_id,valid_until:until()},A.R)).approval_request_id);
@@ -226,6 +226,8 @@ async function exercise(socketDir,database) {
 
     // ======================================================================== out of a drawer: the money goes into a drawer that runs now, of the same shop
     await step('till',{action:'OPEN',actual_at:now(-300),counted_amount:'500'});await wait(60);
+    // a drawer runs at shop TWO all the time: money of shop ONE never comes back into it
+    for(const action of ['OpenEvidenceIntent','ManageCashShift','RegisterCashCountEvidence'])await grantAt('filer',action,two.scope);await step('filer',{action:'OPEN',actual_at:now(-300),counted_amount:'500'},two);
     const C1=await paidInCash(rent,'40'),c0=await rowOf(C1.tender);
     assert.deepEqual([c0.paid_from,c0.bank_reference,c0.bank_paper,c0.why_not,c0.drawer.custodian_id,c0.drawer.site_label],['CASH',null,null,'NOT_FREE',P.till,'Synthetic ONE']);
     await off(C1.tender);await step('till2',{action:'OPEN',actual_at:now(-1),counted_amount:'10'});
