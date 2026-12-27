@@ -1171,8 +1171,7 @@ export function mountApp(root, options = {}) {
   };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
-  const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
-    ? t('ap.unit.'+unit) : publicName(unit);
+  const unitName = unit => profile === 'BN' && lang.has('ap.unit.'+unit) ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
   const nameOf = name => typedName(name,profile === 'BN');
   const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
@@ -2248,11 +2247,16 @@ export function mountApp(root, options = {}) {
         if (masterOps.has(primary)) {
           const button=masterButton(ws,catalog,primary,base,readOp);
           if (button) toolbar.append(button);
+          // Two things to add here, so a plain + would not say which.
+          if (primary==='publish_conversion' && opState(catalog,'publish_unit')==='LIVE') {
+            if (button?.matches('.ap-add:not(.ap-preview)')) { button.classList.remove('ap-add'); button.textContent=opLabel(primary); }
+            toolbar.prepend(link({...base,op:'publish_unit'},'ap-button',opLabel('publish_unit')));
+          }
         } else if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject','enroll_device'].includes(op));
+        const extras = shown.filter(op => op !== readOp && op !== primary && !(op==='publish_unit' && opState(catalog,op)==='LIVE') && !['opening_plan','review_subject','enroll_device'].includes(op));
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -3661,7 +3665,7 @@ export function mountApp(root, options = {}) {
         for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
-    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap([asked,jobs].filter(Boolean), actionSheet({ serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
@@ -4071,7 +4075,7 @@ export function mountApp(root, options = {}) {
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
         attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
     }
-    if (b && deskOps[r.op] && deskReady(catalog,r.op) && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
+    if (b && deskOps[r.op] && deskReady(catalog,r.op) && !(r.op==='publish_unit' && opState(catalog,r.op)!=='LIVE') && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
       const ws=b.workspace, owner=data;
       const selling=salesPages.includes(deskOps[r.op]);
       const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;

@@ -452,6 +452,8 @@ const REFUSALS={
   recipeOff:'PRODUCTION_CAPABILITY_HELD MANUFACTURE_CAPABILITY_HELD',
   goodsFixed:'CLASS_CHANGE_HELD COST_SCOPE_CHANGE_HELD TRACKING_CHANGE_HELD',
   goodsUnit:'item_profile_unit_without_conversion',
+  unitTwice:'unit_code_exists',
+  unitRule:'publish_unit_request_invalid unit_dimension_unknown',
   makeEnded:'work_order_completed work_order_cancelled yield_already_reversed',
   makeRecipe:'work_order_recipe_not_in_force work_order_recipe_unknown work_order_recipe_of_another_item',
   makeGoods:'work_order_output_not_made_here INPUT_NOT_IN_RECIPE_HELD YIELD_OTHER_GOODS_HELD',
@@ -857,6 +859,11 @@ const SHEET_COLUMNS=[['site','KEY','stock.site_code'],['place','KEY','stock.loca
   ['quantity','DECIMAL','stock.qty'],['value','DECIMAL','stock.value'],['stock_account','KEY','stock.inventory_account_code'],['offset_account','KEY','stock.offset_account_code']];
 const SHEET_STEPS=['open_evidence_intent','register_opening_source_evidence','stage_opening_r1'];
 
+// The usual units: what each measures, and how many decimals it is written with. Their names in Bangla stand in ap.unit.
+const KINDS=['COUNT','MASS','VOLUME','LENGTH','AREA','TIME'];
+export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUNT',0],box:['COUNT',0],bag:['COUNT',0],bottle:['COUNT',0],kg:['MASS',3],g:['MASS',0],litre:['VOLUME',3],ml:['VOLUME',0],
+  m:['LENGTH',2],ft:['LENGTH',2],sqft:['AREA',2],hour:['TIME',2]});
+
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -876,7 +883,7 @@ export function deskPage(ctx) {
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
     use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,lots:catalog.screens?.lots,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,cost:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items,offbill:catalog.screens?.b04_open_items,
-    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
+    transfer:catalog.screens?.b04_transfer,making:catalog.screens?.production,changing:catalog.screens?.transformations,names:catalog.screens?.account_names,chart:catalog.screens?.charts,goods:catalog.screens?.item_settings,unit:catalog.screens?.units,method:catalog.screens?.method_definitions,options:catalog.screens?.business_options,recipes:catalog.screens?.recipes,sheet:catalog.screens?.opening_staging}[page];
   // A work of another page is looked for in the group of that page.
   const on=(op,of=group)=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!of?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
@@ -1255,6 +1262,50 @@ export function deskPage(ctx) {
             tracking_mode:!stocked ? 'BULK' : draft.kept==='EXPIRY' ? 'LOT' : draft.kept,expiry_required:stocked && draft.kept==='EXPIRY',stock_cost_per_site:stocked && draft.cost==='costSite',
             stock_uom_id:item.base_uom_id,purchase_uom_id:draft.bought,sales_uom_id:draft.sold});
         }),was && !off && on('set_item_aside') ? button('ap.goods.stop',()=>{ draft.stop=true; state.error=null; draw(); }) : null,before,back);
+    }};
+
+  // ------------------------------------------------------------------ B08: the units a company counts and weighs in (C-330, K-201)
+  // The usual ones are one choice. What is asked for another one is asked in the words of a shop; a unit is never changed, so the page says that before it is made.
+  const unit={
+    async load() {
+      const body=await ask('units');
+      if (!Array.isArray(body.rows)) throw Error();
+      state.units=body.rows.filter(x=>x?.kind==='UNIT' && uuid.test(x.id) && typeof x.code==='string');
+      state.may=on('publish_unit') && await mayDo([catalog.ops.publish_unit.action]);
+      state.ready=true;
+    },
+    // How small a part of one may be written: 1, 1.5, 1.25 or 1.125.
+    part:n=>({n:code('1.'+(['','5','25','125'][n] ?? '1'.padStart(n,'0')))}),
+    fine:n=>Number(n) ? t('ap.newUnit.yes',unit.part(n)) : t('ap.newUnit.no'),
+    tell:(kind,n)=>[KINDS.includes(kind) ? t('ap.newUnit.'+kind) : '',n ? t('ap.newUnit.partly',unit.part(n)) : t('ap.newUnit.whole')].filter(Boolean).join(' · '),
+    view() {
+      const {units,may}=state, same=x=>units.some(u=>u.code.toLowerCase()===x.toLowerCase()), saved=units.find(u=>u.id===draft.saved);
+      const at=op=>({...r,op,record:undefined}), open=Object.entries(UNITS).filter(([x])=>!same(x)), own=draft.unit==='*';
+      const [kind,parts]=own ? [draft.kind,draft.parts] : UNITS[draft.unit] ?? [];
+      const list=units.length ? [el('h3',{className:'ap-h',text:t('ap.newUnit.have')}),el('ul',{className:'ap-rows'},units.map(u=>el('li',{className:'ap-report-row'},el('strong',{text:unitName(u.code)}),
+        el('small',{className:'ap-card-note',text:unit.tell(u.dimension,u.unit_precision)}))))] : el('p',{className:'ap-note',text:t('ap.newUnit.none')});
+      // Two units of one kind: only a person knows how many of the one are in the other.
+      const next=saved ? [on('publish_conversion') && units.some(u=>u.id!==saved.id && u.dimension===saved.dimension) ? ctx.open(at('publish_conversion'),t('ap.newUnit.convert')) : null,
+        on('register_item',catalog.screens?.items) ? ctx.open({...at('register_item'),screen:'B06'},t('ap.newUnit.item')) : null] : null;
+      const told=saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.newUnit.saved',{name:unitName(saved.code)})}) : null;
+      if (!may) return wrap(el('p',{className:'ap-note',text:t('ap.newUnit.readOnly')}),list,again());
+      return wrap(told,next,el('p',{className:'ap-lead',text:t('ap.newUnit.lead')}),
+        field('unit',t('ap.newUnit.which'),select('unit',[...open.map(([x])=>[x,unitName(x)]),['*',t('ap.newUnit.other')]],draft.unit,x=>{ state.draft={unit:x}; state.error=null; draw(); })),
+        own ? [field('name',t('ap.newUnit.name'),el('input',{id:'name',type:'text',maxlength:24,autocomplete:'off',autocapitalize:'none',value:draft.name ?? '',oninput:e=>{ draft.name=e.target.value; }}),t('ap.newUnit.nameHint')),
+          field('kind',t('ap.newUnit.kind'),select('kind',KINDS.map(x=>[x,t('ap.newUnit.'+x)]),draft.kind,x=>{ draft.kind=x; })),
+          field('parts',t('ap.newUnit.parts'),select('parts',['0','1','2','3'].map(x=>[x,unit.fine(x)]),draft.parts,x=>{ draft.parts=x; }))]
+          : kind ? facts([['ap.newUnit.kind',t('ap.newUnit.'+kind)],['ap.newUnit.parts',unit.fine(parts)]]) : null,
+        draft.unit ? [el('p',{className:'ap-note',text:t('ap.newUnit.forGood')}),submit('ap.newUnit.add',()=>{
+          const name=own ? latinDigits(draft.name ?? '').trim().replace(/\s+/g,'-') : draft.unit;
+          if (!/^[A-Za-z][A-Za-z0-9_./-]{0,23}$/.test(name)) return say('ap.newUnit.nameRule');
+          if (own && (!draft.kind || !draft.parts)) return say('ap.goods.pickAll');
+          if (same(name)) return say('ap.no.unitTwice');
+          void work(async()=>{
+            const {unit_id}=await send('publish_unit',{unit_code:name,dimension:own ? draft.kind : kind,precision:Number(own ? draft.parts : parts)});
+            state.draft={saved:unit_id};
+            await unit.load();
+          });
+        })] : null,list,again());
     }};
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
@@ -4129,7 +4180,7 @@ export function deskPage(ctx) {
         }),back);
     }};
 
-  const PAGES={offbill,names,chart,goods,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
+  const PAGES={offbill,names,chart,goods,unit,sheet,transfer,making,changing,opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts,lots,method,cost,options:optionsPage,recipes:recipesPage};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));
