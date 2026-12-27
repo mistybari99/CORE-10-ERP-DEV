@@ -59,32 +59,47 @@ def journey(browser,info,sql):
     for key in ('ap.home.stockNone','ap.home.owedNone','ap.home.ordersNone'): expect(page.locator('.ap-home')).to_contain_text(w(key))
     expect(line(page,'opening')).to_contain_text(w('ap.home.LATER',step=w('ap.home.step.price_rule')))
     shot(page,'home-start')
-    # Three rights are missing. Each is given on a form that is already filled in.
-    rule=line(page,'price_rule')
-    for left in ('৩','২','১'):
-        expect(rule).to_contain_text(w('ap.home.task.GIVE_RIGHT'))
-        expect(rule).to_contain_text(w('ap.home.give',who=w('ap.home.who.CLERK')))
-        if left!='১': expect(rule).to_contain_text(w('ap.home.giveMany',n=left))
-        rule.get_by_role('button',name=w('ap.home.giveOpen'),exact=True).click()
-        form=page.locator('.ap-sheet form')
-        expect(form.locator('#ap-input-subject_id')).to_have_value(info['clerk'])
-        expect(form.locator('#ap-input-subject_id option:checked')).to_contain_text(w('ap.home.who.CLERK'))
-        assert form.locator('#ap-input-action_key').input_value() in ('RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition')
-        empty=form.evaluate("f=>[...f.querySelectorAll('[required]')].filter(x=>x.offsetParent && x.type!=='checkbox' && !x.disabled && !x.value).map(x=>x.id)")
-        assert not empty,empty
-        if left=='৩':
-            # Every right in the list says what it lets a person do: no bare number, no "task", no code, and no two alike.
-            names=form.locator('#ap-input-action_key').evaluate("s=>[...s.options].filter(o=>o.value).map(o=>[o.value,o.textContent])")
-            assert len(names)>100,len(names)
-            bad=[x for x in names if x[0] in x[1] or x[1] in (w('ap.right.unnamed'),w('ap.task')) or re.search('^[0-9০-৯]|_',x[1])]
-            assert not bad,bad
-            assert len({x[1] for x in names})==len(names),[x for x in names if [y[1] for y in names].count(x[1])>1]
-            shot(page,'home-grant')
-        with page.expect_response(re.compile('/api/v1/workspace/grant_authority')) as saved:
-            page.locator('.ap-sheet [type=submit]').click()
-            if page.locator('#ap-input-confirm').is_visible(): page.check('#ap-input-confirm'); page.locator('.ap-sheet [type=submit]').click()
-        assert saved.value.status==200,saved.value.text()
-        home(page)
+    # Three rights are missing: one press opens them together, with the person and each right already named. Nothing is chosen from a list.
+    rule,button=line(page,'price_rule'),lambda name:page.get_by_role('button',name=name,exact=True)
+    asked=[]
+    page.on('request',lambda r:asked.append(r.post_data_json['input']) if '/grant_authority' in r.url else None)
+    expect(rule).to_contain_text(w('ap.home.task.GIVE_RIGHT')); expect(rule).to_contain_text(w('ap.home.give',who=w('ap.home.who.CLERK')))
+    expect(rule.get_by_role('button')).to_have_count(2); expect(button(w('ap.home.giveAll',n='৩'))).to_have_class(re.compile('ap-buy-send')); expect(rule).not_to_contain_text(w('ap.home.giveMany').split('}')[1])
+    button(w('ap.home.giveAll',n='৩')).click()
+    sheet=page.locator('.ap-job'); rights=sheet.locator('[data-right]')
+    expect(sheet).to_contain_text(w('ap.home.step.price_rule')); expect(sheet).to_contain_text(w('ap.home.who.CLERK')); expect(rights).to_have_count(3); expect(sheet.locator('select')).to_have_count(0)
+    assert [x.split()[0] for x in rights.evaluate_all('x=>x.map(y=>y.dataset.right)')]==['RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition']
+    assert not re.search('[A-Za-z]{5,}',rights.first.locator('xpath=..').inner_text()),rights.first.locator('xpath=..').inner_text()
+    expect(sheet.locator('.ap-buy-send')).to_have_text(w('ap.job.giveAll',n='৩')); shot(page,'home-give-all')
+    # Back is the home it came from, by the arrow above and by the button below; nothing was given.
+    page.locator('.ap-back').first.click(); page.locator('.ap-path li').first.wait_for(); assert page.url.endswith('#/b/'+business) and not asked,(page.url,asked)
+    # One of them given by hand, as the Owner of the demo did: the form is filled in, and afterwards the page says how many are left and gives them.
+    button(w('ap.home.giveOpen')).click()
+    form=page.locator('.ap-sheet form')
+    expect(form.locator('#ap-input-subject_id')).to_have_value(info['clerk'])
+    expect(form.locator('#ap-input-subject_id option:checked')).to_contain_text(w('ap.home.who.CLERK'))
+    expect(form.locator('#ap-input-action_key')).to_have_value('RegisterRuleDefinitionEvidence')
+    empty=form.evaluate("f=>[...f.querySelectorAll('[required]')].filter(x=>x.offsetParent && x.type!=='checkbox' && !x.disabled && !x.value).map(x=>x.id)")
+    assert not empty,empty
+    # Every right in the list says what it lets a person do: no bare number, no "task", no code, and no two alike.
+    names=form.locator('#ap-input-action_key').evaluate("s=>[...s.options].filter(o=>o.value).map(o=>[o.value,o.textContent])")
+    assert len(names)>100,len(names)
+    bad=[x for x in names if x[0] in x[1] or x[1] in (w('ap.right.unnamed'),w('ap.task')) or re.search('^[0-9০-৯]|_',x[1])]
+    assert not bad,bad
+    assert len({x[1] for x in names})==len(names),[x for x in names if [y[1] for y in names].count(x[1])>1]
+    shot(page,'home-grant')
+    with page.expect_response(re.compile('/api/v1/workspace/grant_authority')) as saved:
+        page.locator('.ap-sheet [type=submit]').click()
+        if page.locator('#ap-input-confirm').is_visible(): page.check('#ap-input-confirm'); page.locator('.ap-sheet [type=submit]').click()
+    assert saved.value.status==200,saved.value.text()
+    app=page.locator('#app'); expect(app).to_contain_text(w('ap.home.giveLeft',n='২')); expect(button(w('ap.home.giveAll',n='২'))).to_have_class(re.compile('ap-buy-send')); shot(page,'home-give-left')
+    # The home, read again, asks for the other two alone: what the clerk has is not given twice.
+    button(w('ap.open.home')).click(); assert page.url.endswith('#/b/'+business),page.url
+    expect(button(w('ap.home.giveAll',n='২'))).to_be_visible(); shot(page,'home-two-left'); button(w('ap.home.giveAll',n='২')).click()
+    expect(rights).to_have_count(2); sheet.locator('.ap-buy-send').click(); expect(sheet).to_contain_text(w('ap.job.finished'))
+    expect(sheet.locator('.ap-buy-send')).to_have_text(w('ap.open.home')); shot(page,'home-give-done')
+    assert [(x['subject_id'],x['action_key'],x['effect'],x['delegable']) for x in asked]==[(info['clerk'],a,'ALLOW',False) for a in ('RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition')],asked
+    sheet.locator('.ap-buy-send').click(); page.locator('.ap-path li').first.wait_for(); assert page.url.endswith('#/b/'+business),page.url
     expect(rule).to_contain_text(w('ap.home.WAITING',who=w('ap.home.who.CLERK')))
     expect(rule).to_contain_text(w('ap.home.task.PROOF'))
     # The order needs no rule first: it is the Owner's now, and its button opens the page of orders.

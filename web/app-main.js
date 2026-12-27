@@ -2468,14 +2468,18 @@ export function mountApp(root, options = {}) {
         const grant=give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
         const whole=grant && ['grant_authority_below_root','grant_authority'].every(op=>opState(catalog,op)==='LIVE') ? jobFor(rights,give.to) : null;
+        // No one job holds them all: the rights the server named are given together, just those.
+        const together=grant && !whole && rights.length>1 && ['grant_authority_below_root','grant_authority'].every(op=>opState(catalog,op)==='LIVE');
+        const all=list=>openJob(ws,b,{id:give.to_id,name:toWhom,title:name(step.key),rights:list.map(x=>({action_key:x.action_key,kind:x.place_kind,place_id:x.place_id,place_label:x.place_label}))});
         return el('li',{'data-state':step.state,'aria-current':step===next?'step':null},
           link(stepRoute(b,catalog,step),'ap-row',el('span',{className:'ap-path-n','aria-hidden':'true',text:step.state==='DONE'?'✓':num(i+1)}),
             el('span',{className:'ap-row-name'},name(step.key),el('small',{text:[free,free && step.state==='YOURS' ? '' : text,job,why,starts].filter(Boolean).join(' · ')}))),
           step.state==='YOURS' && !give ? link(stepRoute(b,catalog,step),main,t('ap.home.do')) : null,
           give ? el('p',{className:'ap-note',text:give.to_id ? [t('ap.home.give',{who:toWhom}),
-            rights.length>1 && !whole && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
+            rights.length>1 && !whole && !together && t('ap.home.giveMany',{n:rights.length})].filter(Boolean).join(' · ') : t('ap.home.needPerson')}) : null,
           whole ? el('button',{type:'button',className:main,text:t('ap.home.giveJob',{job:t('ap.job.'+whole)}),onclick:()=>openJob(ws,b,{id:give.to_id,kind:whole,site:rights.find(x=>x.place_kind==='SITE')?.place_id})}) : null,
-          grant ? el('button',{type:'button',className:whole ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,grant,{id:give.to_id,name:toWhom},first,home.as_of)}) : null);
+          together ? el('button',{type:'button',className:main,text:t('ap.home.giveAll',{n:rights.length}),onclick:()=>all(rights)}) : null,
+          grant ? el('button',{type:'button',className:whole || together ? 'ap-button' : main,text:t('ap.home.giveOpen'),onclick:()=>openGrant(ws,b,grant,{id:give.to_id,name:toWhom},first,home.as_of,together && {n:rights.length-1,go:()=>all(rights.slice(1))})}) : null);
       }));
       const all=home.steps.every(stepOver);
       return el('details',{className:'ap-path-box',open:!all},el('summary',{className:'ap-h',text:t(all?'ap.home.allDone':'ap.home.path')}),list);
@@ -2519,20 +2523,20 @@ export function mountApp(root, options = {}) {
     return box;
   }
   // All the rights of one job at once: person, job and shop are filled in, and every right is read out before anything is given.
-  function openJob(ws,b,{id,kind,site}) {
+  function openJob(ws,b,{id,...job}) {
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op:'grant_authority_below_root'};
-    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{job:{who:id,kind,site,business:b.id,fresh:true}}});
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{job:{who:id,...job,business:b.id,fresh:true}}});
     go(to);
   }
   // The right named by the server is filled in; the person looks it over and sends it.
-  function openGrant(ws,op,person,right,asOf) {
+  function openGrant(ws,b,op,person,right,asOf,rest) {
     // One year from the server's day; the form reads this field by the clock of Dhaka.
     const end=new Date(Date.parse(asOf)+365*864e5);
     const until=new Date(+end+6*36e5).toISOString().slice(0,16);
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
-    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
+    data.actions.set([ws.tenant_id,ws.scope_id,routeHash(to)].join('/'),{prefill:{home:{business:b.id,rest},now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
       place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
     go(to);
   }
@@ -3478,7 +3482,7 @@ export function mountApp(root, options = {}) {
     const entry = stale || cached?.prefill ? null : cached;
     if (!entry) {
       const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
-      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? cached.prefill.job ? cached.prefill : { draft:cached.prefill } : {}) };
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? (cached?.prefill ? cached.prefill.job ? cached.prefill : { draft:cached.prefill,home:cached.prefill.home } : {}) };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
@@ -3629,13 +3633,18 @@ export function mountApp(root, options = {}) {
           el('div',{className:'ap-review-actions'},link({level:'o',hub:'APPROVALS',screen:inbox},'ap-button',t('ap.screen.'+inbox)),
             own.length===1 && homeReady(catalog) ? link({level:'b',business:own[0].id},'ap-button',t('ap.open.home')) : null)].filter(Boolean));
       }
+      // Opened from a step of the home: what the step still needs is said and is one press away, and so is the home.
+      const from=entry.attempt.home, onward=from ? el('div',{className:'ap-desk ap-review-actions'},
+        from.rest ? [el('p',{className:'ap-note',role:'status',text:t('ap.home.giveLeft',{n:from.rest.n})}),
+          el('button',{type:'button',className:'ap-button ap-buy-send',text:t(from.rest.n>1 ? 'ap.home.giveAll' : 'ap.home.giveLast',{n:from.rest.n}),onclick:from.rest.go})] : null,
+        el('button',{type:'button',className:'ap-button'+(from.rest ? '' : ' ap-buy-send'),text:t('ap.open.home'),onclick:()=>{ cache.delete(key); go({level:'b',business:from.business}); }})) : null;
       const grant = entry.attempt.grant;
-      if (!grant) return wrap(saved);
+      if (!grant) return wrap(saved,onward);
       return wrap(el('section',{className:'ap-card'},saved,
         el('strong',{text:rightName(grant.action,catalog)}),
         el('p',{text:label('ws.value.'+grant.effect,t('ap.saved'))}),
         el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
-        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
+        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))),onward);
     }
     const partOf = person => entry.rows.staff?.find(x => x.kind==='MEMBER' && x.principal_id===person)?.part;
     // What has a name of its own is known by it. The day it was made stands with it only where two have the same name.
@@ -4040,9 +4049,10 @@ export function mountApp(root, options = {}) {
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     // A step of a page has no name of its own: the page's name stands there. Several rights given at once are a job, not an authority for a branch.
     const stepTitle=op=>opLabel([op,...Object.keys(deskOps).filter(x=>deskOps[x]===deskOps[op])].find(x=>opLabel(x)!==t('ap.task')) ?? op);
-    const opened=b && data.actions.get([b.workspace.tenant_id,b.workspace.scope_id,routeHash(r)].join('/')), job=opened?.prefill?.job ?? opened?.attempt?.job;
+    const opened=b && data.actions.get([b.workspace.tenant_id,b.workspace.scope_id,routeHash(r)].join('/')), job=opened?.prefill?.job ?? opened?.attempt?.job, from=job?.business ?? (opened?.prefill?.home ?? opened?.attempt?.home)?.business;
     const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : deskOps[r.op] ? stepTitle(r.op) : job ? t('ap.job.title') : label('ap.design.' + entry?.action, opLabel(r.op));
-    const bar = appBar(r, title, back);
+    // What was opened from the home of a business goes back there.
+    const bar = appBar(r, title, from ? {level:'b',business:from} : back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form ap-desk'},el('strong',{text:place}),r.record ? subjectPanel(b.workspace,r.record,body=>

@@ -750,40 +750,47 @@ export function jobSheet(ctx) {
   const {data,route,ws,catalog,el,t,info,num,label,rowTitle,rightName,active,post,readAt,serverNow,attempts,state,redraw,changed}=ctx, job=state.job;
   const can=op=>catalog.ops?.[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED';
   const sites=(data.grant_places ?? []).filter(x=>x.scope_kind==='SITE' && (!route.site || x.site_id===route.site) && (!route.business || x.business_id===route.business) && (!job?.business || x.business_id===job.business));
-  if (!serverNow || !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
+  // Opened from a step of the home that needs several rights of no one job: the server named the person, each right and its place, and just those are given.
+  const named=job?.rights;
+  if (!serverNow || !named && !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
   // Another person is chosen after the job: a job that is not for this one is taken off again.
-  if (person && job.kind && !mayHaveJob(person.part,job.kind)) job.kind='';
+  if (!named && person && job.kind && !mayHaveJob(person.part,job.kind)) job.kind='';
   const shown=jobsOf(data), closed=person ? shown.filter(k=>!mayHaveJob(person.part,k)) : [];
-  const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
+  const rights=named ?? (person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : []);
   job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
   // What this person holds there already is not given twice, unless it ends before the day that is chosen: then it is given for longer. The last day may differ by hours.
   // A right that is barred stays barred whatever is given (051), so it is said and not given. A list that does not open leaves the question to the server.
-  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(x.kind+' '+x.action_key);
+  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(key(x));
   const has=x=>!barred(x) && ends(x)>=(+(ctx.dhakaInstant(job.until) ?? 0))-864e5, toGive=()=>rights.filter(x=>!has(x) && !barred(x)), left=toGive(), stopped=rights.filter(barred);
   async function look() {
     const mine=job.serial=(job.serial ?? 0)+1;
     Object.assign(job,{held:null,barred:null,error:null});
     if (!rightsNow().length) return redraw();
     job.loading=true; redraw();
-    const held=new Map(), bars=new Set(), here=sites.find(x=>x.scope_id===job.site), place=(kind,id)=>data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+    const held=new Map(), bars=new Set(), lists=new Map();
     // A bar higher up counts below it too: the shop stands under its business, its company and the whole workspace.
-    const chain=[['SITE',here.scope_id],['BUSINESS',place('BUSINESS','business_id')],['ENTITY',place('ENTITY','entity_id')],['TENANT',ws.scope_id]].filter(x=>x[1]);
-    await Promise.all(chain.map(async([kind,id],depth)=>{
-      const rows=kind==='TENANT' ? data.staff : await readAt(id).catch(()=>[]);
+    const chainOf=start=>{
+      const here=(data.grant_places ?? []).find(x=>x.scope_id===start), above=(kind,id)=>here?.[id] && data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+      return [...new Set([start,above('BUSINESS','business_id'),above('ENTITY','entity_id'),ws.scope_id].filter(Boolean))];
+    };
+    const starts=named ? [...new Set(named.map(x=>x.place_id))] : [job.site];
+    await Promise.all(starts.map(chainOf).flatMap(chain=>chain.map(async(id,depth)=>{
+      if (!lists.has(id)) lists.set(id,id===ws.scope_id ? data.staff : readAt(id).catch(()=>[]));
+      const rows=await lists.get(id);
       for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.state==='CURRENT') {
         if (x.effect==='ALLOW') held.set(id+' '+x.action_key,Math.max(held.get(id+' '+x.action_key) ?? 0,x.valid_to ? Date.parse(x.valid_to) : Infinity));
-        else for (const [below] of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
+        else for (const below of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
       }
-    }));
+    })));
     if (job.serial!==mine || state.job!==job) return;
     Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
   // Opened from a step of the home: person, job and shop are filled in, and what is held already is looked up at once.
-  if (job.fresh) { delete job.fresh; job.site ??= sites[0].scope_id; job.loading=true; queueMicrotask(()=>void look()); }
-  const rightsNow=()=>job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
+  if (job.fresh) { delete job.fresh; if (!named) job.site ??= sites[0].scope_id; job.loading=true; queueMicrotask(()=>void look()); }
+  const rightsNow=()=>named ?? (job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : []);
   async function give() {
     const until=ctx.dhakaInstant(job.until);
     if (!until || +until<=Date.parse(serverNow())) { job.error={word:'ap.job.untilRule'}; return redraw(); }
@@ -801,12 +808,12 @@ export function jobSheet(ctx) {
   }
   const pick=(id,word,list,value,change)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:t(word)})),
     el('select',{id,required:true,disabled:!!job.busy,onchange:e=>{ change(e.target.value); void look(); }},el('option',{value:'',text:t('ap.choose')}),list.map(([v,text,disabled])=>el('option',{value:v,text,disabled:!!disabled,selected:v===value}))));
-  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
-  return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
+  const whole=rights.length>0 && rights.every(has) && !job.busy, where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
+  return el('section',{className:'ap-card ap-desk ap-job'},named ? [el('strong',{text:job.title}),el('p',{text:t('ap.job.who')+' · '+job.name})] : [el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
     pick('job-kind','ap.job.kind',shown.map(k=>[k,t('ap.job.'+k)+(closed.includes(k) ? ' · '+t('ap.job.notDemo') : ''),closed.includes(k)]),job.kind,v=>{ job.kind=v; }),
     closed.length ? el('p',{className:'ap-card-note ap-job-closed',text:t('ap.job.notDemoWhy',{jobs:closed.map(k=>t('ap.job.'+k)).join(', ')})}) : null,
-    sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
+    sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])})],
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
         // Drawn again only when another day changes what there is to give, so a press on the button is not lost.
@@ -818,12 +825,12 @@ export function jobSheet(ctx) {
       job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
       job.error.reason ? info(String(job.error.reason)) : null) : null,
     !job.loading && stopped.length ? el('p',{className:'ap-note',role:'status',text:t('ap.job.barredWhy',{n:num(stopped.length)})}) : null,
-    rights.length && given===rights.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
+    whole ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
     left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
     rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
-      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:ctx.publicName(x.place_label) || t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
         : ends(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.untilDay',{time:ctx.localTime(ends(x))})}) : null)))] : null,
-    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{
+    el('button',{type:'button',className:'ap-button'+(whole && job.business ? ' ap-buy-send' : ''),disabled:!!job.busy,text:t(whole && job.business ? 'ap.open.home' : 'ap.back'),onclick:()=>{
       // Opened from the home of a business: back there, not to the form for one right.
       if (job.business) return ctx.home(job.business);
       delete state.job; (job.gave ? ctx.reload : redraw)(); }}));

@@ -297,9 +297,11 @@ with sync_playwright() as p:
     assert hrefs==['opening/B12/f/method_definitions','opening/B12','buying/B17/f/request_purchase_approval','buying/B18','buying/B19','money/B41/f/supplier_payment_desk','money/B42'],hrefs
     # The right nobody holds yet: the form opens filled in.
     expect(path.nth(2)).to_contain_text(said('ap.home.task.REQUEST'))
-    expect(path.nth(5)).to_contain_text(said('ap.home.give',who=said('ap.home.who.CLERK'))+' · '+said('ap.home.giveMany',n='২'))
+    expect(path.nth(5)).to_contain_text(said('ap.home.give',who=said('ap.home.who.CLERK')))
+    expect(path.nth(5)).not_to_contain_text(said('ap.home.giveMany',n='২').split('২')[1])
+    expect(path.nth(5).get_by_role('button')).to_have_text([said('ap.home.giveAll',n='২'),said('ap.home.giveOpen')])
     expect(path.nth(5).locator('a')).to_have_count(1)
-    path.nth(5).get_by_role('button').click()
+    path.nth(5).get_by_role('button',name=said('ap.home.giveOpen'),exact=True).click()
     expect(page.locator('#ap-input-subject_id')).to_have_value(ids['Q'])
     expect(page.locator('#ap-input-subject_id option:checked')).to_contain_text(said('ap.home.who.CLERK'))
     assert page.locator('#ap-input-valid_to').input_value()=='2027-12-26T10:00'
