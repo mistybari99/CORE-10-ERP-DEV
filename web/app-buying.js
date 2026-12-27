@@ -2196,7 +2196,9 @@ export function deskPage(ctx) {
       if (request?.payment) return handpay.asked(request);
       if (request) return wrap(waiting(request),handpay.home());
       const voucher=draft.voucher && state.book.vouchers.find(x=>x.voucher_id===draft.voucher);
-      if (voucher) return wrap(draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.voucherSaved')}) : null,handpay.about(voucher.payment,voucher),...handpay.ask(voucher.payment),handpay.home());
+      if (voucher) return wrap(draft.kept ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.cost.voucherSaved')}) : null,handpay.about(voucher.payment,voucher),
+        // Money that comes into the drawer later does not help an old voucher: the drawer must have held it when it was given (_cash_shift_lowest).
+        ...(voucher.why_not ? [el('p',{className:'ap-note',role:'note',text:t(handpay.dead(voucher))}),el('p',{className:'ap-lead',text:t('ap.hand.stuckNew')})] : handpay.ask(voucher.payment)),handpay.home());
       if (draft.supplier) return handpay.write();
       const here=x=>r.site ? x===r.site : state.site ? x===state.site : ctx.sites.some(s=>s.id===x);
       const all=openRequests(state.book.requests,'payment').filter(x=>here(x.payment.site_id)), taken=new Set(all.filter(x=>!handpay.dead(x)).map(x=>x.payment.voucher_id));
@@ -2205,8 +2207,10 @@ export function deskPage(ctx) {
       const paid=state.book.payments.filter(x=>state.book.site_id || ctx.sites.some(s=>s.name===x.site_label));
       return wrap(siteField(),el('p',{className:'ap-lead',text:t('ap.hand.lead')}),
         askedCards('ap.desk.askedPayments',asked,handpay.line,x=>handpay.open(x,{request:x.request_id}),handpay.dead),
-        papers.length ? [el('h3',{className:'ap-h',text:t('ap.cost.vouchers')}),el('ul',{className:'ap-cards'},papers.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.open(x,{voucher:x.voucher_id})},
-          el('span',{className:'ap-row-name'},handpay.line(x))))))] : null,
+        // A paper nobody can pay with stands apart from those that wait for somebody to ask.
+        [['ap.cost.vouchers',papers.filter(x=>!x.why_not)],['ap.hand.stuck',papers.filter(x=>x.why_not)]].flatMap(([word,list])=>list.length ? [el('h3',{className:'ap-h',text:t(word)}),
+          el('ul',{className:'ap-cards'},list.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.open(x,{voucher:x.voucher_id})},
+            el('span',{className:'ap-row-name'},handpay.line(x),x.why_not ? el('small',{className:'ap-card-note',text:t(handpay.dead(x))}) : null)))))] : []),
         state.book.more_vouchers===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         !state.book.site_id ? el('p',{className:'ap-note',text:t('ap.hand.chooseShop')})
           : [el('h3',{className:'ap-h',text:t('ap.hand.owed')}),state.book.rows.length ? el('ul',{className:'ap-cards'},state.book.rows.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>handpay.leave({supplier:x.supplier_id})},

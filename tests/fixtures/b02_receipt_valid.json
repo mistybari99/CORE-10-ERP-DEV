@@ -1881,7 +1881,8 @@
    "259_b05_marker_once_policies.sql",
    "260_b05_com_next_sale_quick.sql",
    "261_ui_supplier_cash.sql",
-   "262_b04_demo_cash_payment_right.sql"
+   "262_b04_demo_cash_payment_right.sql",
+   "263_ui_home_pays_in_cash.sql"
   ],
   "violations": [],
   "changed": {
@@ -2689,6 +2690,12 @@
    ],
    "262_b04_demo_cash_payment_right.sql": [
     "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "263_ui_home_pays_in_cash.sql": [
+    "api._ui_business_steps(p_tenant uuid, p_business uuid, p_entity uuid, p_me uuid, p_owner boolean, p_open jsonb)",
+    "api._ui_supplier_in_cash_refusal(p_tenant uuid, p_request uuid, p_document jsonb)",
+    "api.ui_business_home(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid)",
+    "api.ui_supplier_cash(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_supplier uuid)"
    ]
   }
  },

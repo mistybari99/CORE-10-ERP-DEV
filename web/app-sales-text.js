@@ -1192,6 +1192,8 @@ export default {
 "ap.hand.beforeOpen":["ওই সময়ে ড্রয়ারটা খোলা ছিল না।","ওই সময়ে drawer-টা খোলা ছিল না।","The drawer was not open yet at that time."],
 "ap.hand.voucherWhy":["ভাউচারে এটাই লেখা থাকবে। পরে বদলানো যাবে না।","Voucher-এ এটাই লেখা থাকবে। পরে বদলানো যাবে না।","This is written on the voucher and cannot be changed afterwards."],
 "ap.hand.askWhy":["অন্য একজনকে অনুমোদন দিতে হবে। যাঁর ড্রয়ার, যিনি ভাউচার লিখেছেন বা যিনি বিল তুলেছেন, তাঁর অনুমোদন চলবে না।","অন্য একজনকে approve করতে হবে। যাঁর drawer, যিনি voucher লিখেছেন বা যিনি bill তুলেছেন, তাঁর approval চলবে না।","Another person has to approve. The approval of whoever keeps the drawer, wrote the voucher or entered one of the bills does not count."],
+"ap.hand.stuck":["যে ভাউচারে এখন টাকা দেওয়া যাবে না","যে voucher-এ এখন টাকা দেওয়া যাবে না","Vouchers that cannot be paid now"],
+"ap.hand.stuckNew":["এই সরবরাহকারীকে টাকা দিতে হলে নতুন ভাউচার লিখুন।","এই supplier-কে টাকা দিতে হলে নতুন voucher লিখুন।","To pay this supplier, write a new voucher."],
 "ap.hand.askWho":["এর অনুমোদন চাইবেন তিনি, যিনি পুরো কোম্পানির হয়ে সরবরাহকারীকে নগদ টাকা দেন।","এর approval চাইবেন তিনি, যিনি পুরো company-র হয়ে supplier-কে cash দেন।","Someone who pays suppliers for the whole company asks for the approval."],
 "ap.hand.payWho":["এটা খাতায় তোলার অধিকার আপনার নেই। এই দোকানে যিনি সরবরাহকারীকে নগদ দেন, তিনি শেষ করবেন।","এটা খাতায় তোলার right আপনার নেই। এই দোকানে যিনি supplier-কে cash দেন, তিনি শেষ করবেন।","You may not write this payment in the books. Whoever pays suppliers in cash at this shop finishes it."],
 "ap.hand.writeWho":["এই দোকানে ভাউচার লেখার অধিকার আপনার নেই। মালিককে বলুন।","এই দোকানে voucher লেখার right আপনার নেই। মালিককে বলুন।","You may not write a voucher at this shop. Ask the owner."],
