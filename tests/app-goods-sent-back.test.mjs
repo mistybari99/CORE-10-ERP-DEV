@@ -68,7 +68,14 @@ def journey(browser,info,server):
     amount=lambda goods:goods.locator('input[inputmode=decimal]')
     # Nothing is asked for that the system knows, and what is wrong is said before anything is sent.
     tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.sentback.nothing'))
-    amount(flour).fill('5'); tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.no.sentMuch'))
+    # Kilos stand on the shelf and bags are written: the most is said in the unit that is chosen, and follows it.
+    most=lambda n,all=None:w('ap.sentback.most').replace('{n}',n)+(' '+w('ap.sentback.mostAll').replace('{n}',all) if all else '')
+    hint,unit=flour.locator('.ap-field small').first,flour.locator('select[id$=unit]'); expect(flour).to_contain_text('১০০ কেজি')
+    expect(hint).to_have_text(most('৪ বস্তা','১০০ কেজি')); bags=unit.input_value(); unit.select_option(label='কেজি'); expect(hint).to_have_text(most('১০০ কেজি'))
+    # What is wrong is said of the goods it is about, and the unit that was chosen is still chosen.
+    amount(flour).fill('101'); tap('ap.desk.ask'); expect(alert).to_contain_text('Synthetic flour: '+most('১০০ কেজি')); expect(unit.locator('option:checked')).to_have_text('কেজি')
+    page.locator('.ap-sheet select').first.select_option('EN'); expect(unit.locator('option:checked')).to_have_text('kg'); page.locator('.ap-sheet select').first.select_option('BN'); expect(unit.locator('option:checked')).to_have_text('কেজি')
+    unit.select_option(bags); amount(flour).fill('5'); tap('ap.desk.ask'); expect(alert).to_contain_text(most('৪ বস্তা','১০০ কেজি')+' '+w('ap.no.sentMuch')); amount(flour).scroll_into_view_if_needed(); shot('most')
     amount(flour).fill('1'); tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.sentback.conditionRule'))
     flour.locator('select[id$=condition]').select_option('DAMAGED'); amount(sugar).fill('5.5'); sugar.locator('select[id$=condition]').select_option('SPOILED')
     tap('ap.desk.ask'); expect(alert).to_contain_text(w('ap.sentback.reasonHint')); page.locator('#reason').fill('বস্তা ভেজা এসেছিল')
@@ -85,6 +92,8 @@ def journey(browser,info,server):
     asked=page.locator('.ap-desk-asked .ap-order'); expect(asked).to_have_count(1); expect(asked).to_contain_text(w('ap.desk.asked.APPROVED'))
     page.locator('.ap-cards .ap-order',has_text='DN-১').last.click(); expect(flour).to_contain_text(w('ap.sentback.askedHere')); expect(page.locator('#sheet')).to_have_count(0); tap('ap.back')
     asked.click(); says(w('ap.desk.approved')); expect(send).to_have_class(re.compile('ap-buy-send')); shot('approved')
+    # The Owner reads that it is approved and whose turn it is, and has nothing to press.
+    other=person(info['readers']['maker']); other.goto(base+'/f/supplier_returns'); mine=other.locator('.ap-desk-asked'); expect(mine).to_contain_text('DN-১'); expect(mine).to_contain_text(w('ap.desk.asked.APPROVED')); expect(mine.locator('button')).to_have_count(0); other.context.close()
     tell('books',{'1300':'9170','2000':'-3000','2100':'-6170'})
     answer('b04_return_supplier_goods','ap.read.b04_return_supplier_goods'); says(w('ap.sentback.done')); shot('done')
     tell('books',{'1300':'7620','2000':'-3000','2100':'-4620'})
@@ -118,6 +127,11 @@ def journey(browser,info,server):
     tell('undo'); page.reload(); expect(past.filter(has_text='M-১')).to_contain_text(w('ap.sentback.undone')); expect(page.locator('.ap-cards .ap-order',has_text='M-১')).to_have_count(1); shot('undone')
     # The Owner reads all of it and is told who does it. The right without the right to hand in papers at the shop: said, and nothing was asked. No right: said.
     other=person(info['readers']['maker']); other.goto(base+'/f/supplier_returns'); expect(other.locator('#app')).to_contain_text(w('ap.sentback.askWho')); expect(other.locator('#app')).to_contain_text('DN-১'); expect(other.locator('.ap-cards .ap-order')).to_have_count(0); other.context.close()
+    # An Owner who asked and gave the right away since still opens the request, reads all of it, and is told who does the rest.
+    tell('owner may'); other=person(info['readers']['maker']); other.goto(base+'/f/supplier_returns'); other.locator('.ap-cards .ap-order',has_text='M-১').click(); other.locator('.ap-sheet input[inputmode=decimal]').first.fill('1'); other.locator('.ap-sheet select[id$=condition]').first.select_option('GOOD')
+    other.locator('#reason').fill('মালিকের কথা'); other.locator('#sheetNo').fill('SR-8'); other.get_by_role('button',name=w('ap.desk.ask'),exact=True).click(); expect(other.locator('#app')).to_contain_text(w('ap.desk.waitingWhy')); tell('approve rev2'); tell('owner may not')
+    other.goto(origin+'/#/b/'+info['business']); other.goto(base+'/f/supplier_returns'); other.reload(); other.locator('.ap-desk-asked .ap-order',has_text='M-১').click(); expect(other.locator('#app')).to_contain_text('মালিকের কথা'); expect(other.locator('#app')).to_contain_text(w('ap.sentback.askWho'))
+    expect(other.get_by_role('button',name=w('ap.read.b04_return_supplier_goods'),exact=True)).to_have_count(0); shot('read-only',other); other.context.close()
     other=person(info['readers']['second']); other.goto(base+'/f/supplier_returns'); other.locator('.ap-cards .ap-order',has_text='DN-২').click(); other.locator('.ap-sheet input[inputmode=decimal]').first.fill('1'); other.locator('.ap-sheet select[id$=condition]').first.select_option('GOOD')
     other.locator('#reason').fill('পরীক্ষা'); other.locator('#sheetNo').fill('SR-9'); other.get_by_role('button',name=w('ap.desk.ask'),exact=True).click(); expect(other.locator('#app [role=alert]').first).to_contain_text(w('ap.sentback.paperWho')); shot('paper-who',other); other.context.close()
     other=person(info['readers']['rev2']); other.goto(base+'/f/supplier_returns'); expect(other.locator('#app')).to_contain_text(w('ap.desk.noRight')); expect(other.locator('#app')).not_to_contain_text('DN-'); other.context.close()
@@ -247,6 +261,9 @@ async function serve(socketDir,database) {
     for await (const message of createInterface({input:process.stdin})) {
       let said='done';
       if (message.startsWith('approve ')) await approve(message.slice(8));
+      else if (message==='owner may') { await A.grant('maker','ReturnSupplierGoods'); for (const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence']) await grantAt('maker',action,shop); }
+      else if (message==='owner may not') await admin.begin(async tx=>{ await tx`SET LOCAL session_replication_role=replica`;
+        const {count}=await tx`UPDATE iam.authority_grant SET valid_to=${now(-1)} WHERE tenant_id=${A.T} AND membership_id=${A.m.maker} AND action_key='ReturnSupplierGoods'`; assert.equal(count,1); });
       else if (message==='undo') {
         const m=(await moves()).find(m=>m.source==='SUPPLIER_RETURN' && m.sheet_no==='SR-5'), q={movement_id:m.movement_id,reason:'Synthetic: written wrong',evidence_id:m.evidence_id};
         await done('boss','request_stock_reversal',{...q,valid_until:until()}); for (const who of ['rev1','rev2']) await approve(who);
