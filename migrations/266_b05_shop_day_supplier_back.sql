@@ -1,15 +1,15 @@
--- 264 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): cash of a supplier's payment that is taken back is not a customer's.
--- Sources: K-213 (C-329, 263) and what C10-PURCHASE asks of this page on #539; H-21.39 (2) (the end of a shop's day); H-20.3 unchanged.
--- Why: until 263 cash came into a drawer from a customer or from a running cost taken back. 263 brings a third source. The day page called it 'from customers', so the
+-- 266 (lane L2-sale, C10-SALES): cash of a supplier's payment that is taken back is not a customer's.
+-- Sources: K-213 (C-329, 264) and what C10-PURCHASE asks of this page on #539; H-21.39 (2) (the end of a shop's day); H-20.3 unchanged.
+-- Why: until 264 cash came into a drawer from a customer or from a running cost taken back. 264 brings a third source. The day page called it 'from customers', so the
 -- drawers and the sales of a day would disagree by that amount, and the page would send a person to look for a mistake that is not there.
--- What it changes: api.ui_shop_day (258), two names, by body hash (K-3). (1) Such cash has its own row, SUPPLIERS_BACK, beside COST_BACK. It covers both cases of 263: the money
+-- What it changes: api.ui_shop_day (258), two names, by body hash (K-3). (1) Such cash has its own row, SUPPLIERS_BACK, beside COST_BACK. It covers both cases of 264: the money
 -- came back, or the payment was written wrong and never left the drawer. The sum of the day's cash is what it was. Read only: no table, right, op or rule of the books.
---   (2) Goods that go back to a supplier (C-205, K-220, #537: occurrence 'pur.supplier_return') are SENT_BACK and not OTHER. Until such a return exists this row never shows, so 264 does not wait for it.
--- Order: after 263 (pay.tender.supplier_reversal_id). Renumbering: the file name and the '264' here and in the message. Tests: tests/b05-shop-day-postgres.mjs SD-05, tests/app-sales-screens.test.mjs.
+--   (2) Goods that go back to a supplier (C-205, K-220, #537: occurrence 'pur.supplier_return') are SENT_BACK and not OTHER. Until such a return exists this row never shows, so 266 does not wait for it.
+-- Order: after 264 (pay.tender.supplier_reversal_id). Renumbering: the file name and the '266' here and in the message. Tests: tests/b05-shop-day-postgres.mjs SD-05, tests/app-sales-screens.test.mjs.
 
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_shop_day(text,uuid,uuid,uuid,uuid,date)')) IS DISTINCT FROM '8b97676a7782a60e549aff4cb3343af77208d5f8856d2c0b4df9c74546128ef6' THEN
-        RAISE EXCEPTION '264 base differs from the reviewed body of api.ui_shop_day (258)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '266 base differs from the reviewed body of api.ui_shop_day (258)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_shop_day(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_day date DEFAULT NULL) RETURNS jsonb

@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 92,
+    "count": 93,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1939,6 +1939,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-transfer-postgres.mjs"
+        ]
+      },
+      "pay.supplier_payment_reversal": {
+        "migration": "migrations/264_b04_pay_reverse_supplier_payment.sql",
+        "line": 49,
+        "purpose": "A payment to a supplier that was taken back: one append-only row per payment, whole and once, with its case (the money came back, or it was written wrong), its reason, who did it and who approved it, and the money that came in, if any; the journals are reversed by link, the payment itself stays",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-213 (ruled 2026-12-27): C-329 ReverseSupplierPayment, two cases told apart, always a second person",
+          "C10-OWNER-MASTER H-20.3 (nothing is deleted or rewritten)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.reverse_supplier_payment"
+        ],
+        "sole_writer": "api.reverse_supplier_payment",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pay-reverse-payment-postgres.mjs"
         ]
       }
     }

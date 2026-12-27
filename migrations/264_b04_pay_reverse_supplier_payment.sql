@@ -1,4 +1,4 @@
--- 264 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2, C10-PURCHASE): C-329 ReverseSupplierPayment, a whole payment to a supplier taken back.
+-- 264 (lane L2, C10-PURCHASE): C-329 ReverseSupplierPayment, a whole payment to a supplier taken back.
 -- Sources: Center K-213, ruled 2026-12-27 (the number C-329; always a second person; two cases told apart; "written wrong" at a bank on synthetic data only, before real use only against a bank
 --   statement); K-145 (1), H-20.3 (by link, never an edit); 144 (what a payment writes), 149 (a payment's advances), 248 (C-263), 211 and 212 (the same for a running cost), 150 (the drawer).
 --

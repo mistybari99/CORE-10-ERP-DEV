@@ -1,4 +1,4 @@
--- 265 (PROVISIONAL number; lane L4, C10-CONNECT). A whole payment to a supplier is taken back, on the console: C-329 ReverseSupplierPayment (264, #539; Center K-213).
+-- 265 (lane L4, C10-CONNECT). A whole payment to a supplier is taken back, on the console: C-329 ReverseSupplierPayment (264, #539; Center K-213).
 -- Read only: no table, grant, hold or registry row changes here, and no new right.
 --   * api.ui_payments_back (new): one legal entity, one supplier or all: the newest 200 payments that stand, and how much of each is still on bills and how much paid a later one. For one payment that is named
 --     (p_tender) and free the whole request of each way there is: the bank's documents of money that came back, the running drawers of its shop, or its own paper. A person picks the case and writes the
