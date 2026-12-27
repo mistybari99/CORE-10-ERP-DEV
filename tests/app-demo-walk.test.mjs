@@ -37,21 +37,45 @@ const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.met
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
 // One person after another at the phone. Only what a person can do: open the home of the business, press what it offers, choose, write, press.
 const HANDS=String.raw`
-import json, os, re, sys, time
+import contextlib, greenlet, json, os, re, subprocess, sys, threading, time, traceback
 from playwright.sync_api import sync_playwright, expect
-info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=time.time(); taken=[0]
+info=json.loads(sys.stdin.readline()); origin=info['origin']; shots=os.getenv('UI_SHOT_DIR'); born=start=time.time(); taken=[0]
 t=lambda key: info['words'][key]
 CLERK,OWNER,APPROVER,REGISTRAR,CHECKER='demo_clerk','owner','demo_approver','registrar','checker'
 B='b/'+info['business']; SHOP=B+'/s/'+info['site']; METHOD='o/money/O23/'+info['T']+'/f/method_definitions'
 WHY='কাল্পনিক: মিলিয়ে দেখেছি'
+
+still=[]
+def watch(seconds):
+    # some calls of the browser have no time limit of their own; a walk that stands still says on which line, and ends as a failure
+    walk=greenlet.getcurrent()
+    def bark():
+        still.append(True)
+        try: print('THE WALK STANDS STILL AFTER '+str(seconds)+' s, HERE:',*traceback.format_stack(walk.gr_frame or sys._current_frames()[threading.main_thread().ident]),sep='\n',file=sys.stderr,flush=True)
+        finally:                                                                         # whatever went wrong with the telling: the browser goes, so the call that waits ends too
+            threading.Timer(30,lambda:os._exit(1)).start(); subprocess.run(['pkill','-KILL','-P',str(os.getpid())])
+    dog=threading.Timer(seconds,bark); dog.daemon=True; dog.start(); return dog
+dog=watch(float(os.getenv('WALK_LIMIT','720')))
 
 def store(page,one):
     user=dict(id=one['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
     session=dict(access_token=one['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
     return "localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');"
 
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium')); pages={}; refused=[]
+pages={}; answers=[]
+@contextlib.contextmanager
+def told():
+    # a walk that ends as a failure says what each person had before them, and what the server answered last
+    try: yield
+    except BaseException:
+        for who,page in ({} if still else pages).items():                                # a browser that is gone answers nothing
+            try: seen=page.url.split('#')[-1]+' | '+page.locator('#app').inner_text(timeout=3000)[:900].replace('\n',' | ')
+            except Exception as e: seen='no answer from the page: '+str(e)[:120]
+            print('ON THE PHONE OF',who+':',seen,file=sys.stderr,flush=True)
+        print('LAST ANSWERS:',*answers[-25:],sep='\n  ',file=sys.stderr,flush=True); raise
+
+with sync_playwright() as pw, told():
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium')); refused=[]
 
     def seat(sessions):
         # a page per person; a renewed session is a new page
@@ -60,6 +84,8 @@ with sync_playwright() as pw:
             page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2); page.set_default_timeout(15000)
             page.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
             page.on('response',lambda r: refused.append([r.status,r.url.split('/')[-1]]) if r.status>=400 and r.request.method=='POST' else None)
+            page.on('response',lambda r,who=one['who']: answers.append((who,round(time.time()-start),r.status,r.url.split('/')[-1])) if '/api/' in r.url or r.status>=400 else None)
+            page.on('requestfailed',lambda r,who=one['who']: answers.append((who,round(time.time()-start),r.failure,r.url.split('/')[-1])))
             page.add_init_script(store(page,one)); pages[one['who']]=page
     seat(info['sessions'])
 
@@ -133,7 +159,7 @@ async function walkDemo(host,steps,after) {
     await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
 
     // ======================================================================== the walk; a session is renewed before it runs out
-    child=spawn('python3',['-c',HANDS+steps+'\n    browser.close()\n'],{stdio:['pipe','pipe','inherit']});
+    child=spawn('python3',['-c',HANDS+steps+'\n    browser.close()\ndog.cancel()\n'],{stdio:['pipe','pipe','inherit']});
     const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('the walk stopped: '+c))));gone.catch(()=>{});
     const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
     put({origin:'http://127.0.0.1:'+app.address().port,words,T,business,site,other,sessions:await sessions()});
