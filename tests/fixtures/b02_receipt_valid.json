@@ -12497,7 +12497,9 @@
    "SD-08": "PASS",
    "SD-09": "PASS",
    "SD-10": "PASS",
-   "SD-13": "PASS"
+   "SD-13": "PASS",
+   "SD-11": "PASS",
+   "SD-12": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
