@@ -264,7 +264,7 @@ test('S2-10 the app never writes: every request is a GET for its own texts or a 
     const ops = new Set(h.calls.map(c => c.op));
     assert.deepEqual([...ops].sort(), ['catalog', 'hierarchy', 'my_requests', 'reviews', 'status']);
     for (const op of ops) if (op !== 'catalog') assert.match(route, new RegExp('\\n\\s*' + op + ':R\\('), op + ' is a read on the server');
-    for (const c of h.calls) assert.deepEqual(Object.keys(c.body).sort(), c.op === 'catalog' ? ['scope_id', 'tenant_id'] : ['input', 'scope_id', 'tenant_id']);
+    for (const c of h.calls) assert.deepEqual(Object.keys(c.body).sort(), c.op === 'catalog' ? ['reads', 'scope_id', 'tenant_id'] : ['input', 'scope_id', 'tenant_id']);
     assert.ok(h.fetches.length > 0 && h.fetches.every(f => f.method === 'GET' && /^\/[a-z-]+\.json$/.test(f.path)));
   } finally { h.restore(); }
   const src = WEB('app-main.js');

@@ -44,6 +44,8 @@ export const salesRefusal=(reason,has=()=>false)=>refusalWord.has(reason) ? 'ap.
 
 // Exact decimals as whole numbers of 10^-18. A float would change the money.
 const POINT=10n**18n;
+// Beside the box for an amount stands the same sign as in front of every amount.
+const sign=currency=>currency==='BDT' ? '৳' : currency;
 const whole=value=>{
   const [,n,f='']=/^(\d+)(?:\.(\d{1,18}))?$/.exec(value ?? '') ?? [];
   return n===undefined ? null : BigInt(n+f.padEnd(18,'0'));
@@ -224,7 +226,7 @@ export function salesPage(ctx) {
     const back=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'});
     const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
     reckon();
-    return [tillField(),field('amount',t('ap.sale.amount')+' · '+bill.currency,numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
+    return [tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
       field('given',t('ap.sale.given'),numeric('given',draft.given,value=>{ draft.given=value; reckon(); }),t('ap.sale.givenHint')),back,
       submit(t('ap.sale.take'),()=>{
         if (!validMoney(draft.amount)) return say('ap.sale.amountRule');
@@ -374,7 +376,7 @@ export function salesPage(ctx) {
     if (nobodyNamed()) return wrap(el('strong',{text:t('ap.sale.leave')}),el('p',{className:'ap-note',text:t('ap.sale.needName')}),addPerson(),again(),back);
     return wrap(el('strong',{text:t('ap.sale.leave')}),el('p',{text:t('ap.sale.keepWhy')}),
       noTill() ?? [field('customer',t('ap.sale.customer'),select('customer',all.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),mine.who?.id,id=>{ mine.who=all.find(x=>x.id===id); })),findPerson(state.book.customers_more),
-        tillField(),field('amount',t('ap.sale.amount')+' · '+currency,numeric('amount',mine.amount,value=>{ mine.amount=value; })),
+        tillField(),field('amount',t('ap.sale.amount')+' · '+sign(currency),numeric('amount',mine.amount,value=>{ mine.amount=value; })),
         submit(t('ap.sale.take'),()=>{
           if (!mine.who) return say('ap.sale.whoRule');
           if (!validMoney(mine.amount)) return say('ap.sale.amountRule');
@@ -553,7 +555,7 @@ export function salesPage(ctx) {
     if (!sides.length) return [el('p',{className:'ap-note',text:t('ap.sale.handNone')}),back];
     const hand=draft.hand, side=sides.find(x=>x.key===hand.side);
     return [field('hand',t('ap.sale.handWho'),select('hand',sides.map(x=>[x.key,x.text]),side?.key,key=>{ hand.side=key; })),
-      field('handed',t('ap.sale.handAmount')+' · '+mine.currency,numeric('handed',hand.amount,value=>{ hand.amount=value; }),t('ap.sale.handCheck')),
+      field('handed',t('ap.sale.handAmount')+' · '+sign(mine.currency),numeric('handed',hand.amount,value=>{ hand.amount=value; }),t('ap.sale.handCheck')),
       submit(t('ap.sale.do.HAND'),()=>{
         if (!sides.some(x=>x.key===hand.side)) return say('ap.sale.handWhoRule');
         if (!validMoney(hand.amount)) return say('ap.sale.amountRule');
@@ -589,7 +591,7 @@ export function salesPage(ctx) {
           go('open_handover_sheet',{...draft.facts,expires_at:clock(3600000)},state.scope);
         }),button('ap.back',()=>{ delete draft.hand.sure; draw(); }));
       if (draft.hand) delete draft.hand.sure;
-      const count=(d,action)=>[field('count',t('ap.sale.count.'+action)+' · '+(d?.currency ?? book.currency),numeric('count',draft.count,value=>{ draft.count=value; }),t('ap.sale.countHint.'+action)),
+      const count=(d,action)=>[field('count',t('ap.sale.count.'+action)+' · '+sign(d?.currency ?? book.currency),numeric('count',draft.count,value=>{ draft.count=value; }),t('ap.sale.countHint.'+action)),
         submit(t('ap.sale.do.'+action),()=>validMoney(draft.count,true) ? (draft.sure={id:d?.cash_shift_id,action,amount:draft.count},state.done=null,draw()) : say('ap.sale.countRule'))];
       const holdButton=d=>button('ap.sale.do.HOLD',()=>{ draft.sure={id:d.cash_shift_id,action:'HOLD'}; state.done=null; draw(); });
       const card=d=>el('section',{className:'ap-card'},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),
@@ -637,6 +639,9 @@ export function salesPage(ctx) {
       if (!state.scope) return;
       const body=saw(await ask('shop_day',{business_id:r.business,site_id:state.site,...(draft.day?{day:draft.day}:{})},state.scope));
       if (!['drawers','sales','cash','stock','open'].every(k=>Array.isArray(body[k])) || !['SETTLED','OPEN','NO_DRAWER'].includes(body.state)) throw Error();
+      // Who may not open the shipments is told of them without the way there. Only a refusal says so.
+      state.shut=null;
+      if (catalog.ops.stock_transfers && body.open.some(x=>x.kind.startsWith('GOODS_'))) try { await ask('stock_transfers',{},state.scope); } catch (error) { if (error?.failure?.failed===403) state.shut='stock_transfers'; }
       state.book=body;
     },
     view() {
@@ -662,7 +667,7 @@ export function salesPage(ctx) {
       return wrap(siteField(),picked,again(),
         el('section',{className:'ap-card',role:'status'},el('span',{className:'ap-chip',text:t('ap.close.state.'+b.state)}),el('p',{text:t('ap.close.why.'+b.state)}),b.over ? null : quiet('ap.close.soFar')),
         part('ap.close.open',waits.length ? rows(waits) : quiet('ap.close.nothing'),
-          ways.filter(([kinds,read])=>catalog.ops[read] && b.open.some(x=>kinds.split(' ').includes(x.kind)))
+          ways.filter(([kinds,read])=>catalog.ops[read] && read!==state.shut && b.open.some(x=>kinds.split(' ').includes(x.kind)))
             .filter((x,i,all)=>all.findIndex(y=>y[4]===x[4])===i).map(([,,hub,screen,op,word])=>ctx.open({level:'s',business:r.business,site:state.site,hub,screen,op},t(word ?? 'ap.read.'+op)))),
         part('ap.close.sales',b.sales.length ? b.sales.flatMap(sold) : quiet('ap.close.noSales')),
         part('ap.close.cash',b.cash_agrees ? null : el('p',{className:'ap-note',text:t('ap.close.disagree')}),b.cash.length ? sums([...b.cash.map(x=>['ap.close.cash.'+x.kind,signed(x.amount,x.currency)]),['ap.close.net',signed(b.cash_net,cur)]]) : quiet('ap.close.noCash')),

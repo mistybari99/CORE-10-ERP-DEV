@@ -377,6 +377,28 @@ with sync_playwright() as p:
     expect(app.locator('.ap-path-box')).not_to_have_attribute('open','')
     # Someone who is not the owner gets the steps and no figures, not a line that figures are missing.
     show(dict(home,figures=None)); expect(path).to_have_count(7); expect(app.locator('.ap-home .ap-kpis')).to_have_count(0); expect(app.locator('.ap-home')).not_to_contain_text(said('ap.empty'))
+    # A rule that comes into force by itself keeps nobody waiting for a person, and the page moves on without a press when its moment has come.
+    soon=[dict(key='price_rule',no=1,state='WAITING',task='START',waits_on=[],starts_at='2026-12-24T06:00:02.000Z'),*[dict(x,state='LATER',after='price_rule',give=None) for x in steps[1:]]]
+    show(dict(home,as_of='2026-12-24T06:00:00.000Z',steps=soon))
+    expect(path.first).to_contain_text(said('ap.home.startsSelf'))
+    expect(path.first).not_to_contain_text(said('ap.home.waits')); expect(path.first).not_to_contain_text(said('ap.home.task.START'))
+    before=page.evaluate("asked.filter(x=>x[0]==='business_home').length")
+    page.evaluate('h=>{world.home=h}',dict(home,as_of='2026-12-24T06:00:04.000Z',steps=steps)); page.wait_for_timeout(1500)
+    expect(path.first).to_contain_text(said('ap.home.startsSelf'))
+    expect(path.first).to_contain_text(said('ap.home.state.DONE'),timeout=8000)
+    page.wait_for_timeout(6000)
+    assert page.evaluate("asked.filter(x=>x[0]==='business_home').length")==before+1      # read once more, not again and again
+    # A read that fails then leaves what was there. A start that is days away is not waited for.
+    show(dict(home,as_of='2026-12-24T06:00:00.000Z',steps=soon)); expect(path.first).to_contain_text(said('ap.home.startsSelf'))
+    page.evaluate("world.home={status:503,body:{code:'unavailable'}}"); page.wait_for_timeout(6000)
+    expect(path.first).to_contain_text(said('ap.home.startsSelf')); expect(app.locator('.ap-home [role=alert]')).to_have_count(0)
+    show(dict(home,as_of='2026-12-24T06:00:00.000Z',steps=[dict(soon[0],starts_at='2027-02-24T06:00:00.000Z'),*soon[1:]]))
+    before=page.evaluate("asked.filter(x=>x[0]==='business_home').length"); page.wait_for_timeout(6000)
+    assert page.evaluate("asked.filter(x=>x[0]==='business_home').length")==before
+    every('business-home-starts')
+    # Only what starts by itself is said to: another wait that names nobody stays a wait.
+    show(dict(home,steps=[dict(soon[0],task='REVIEW'),*soon[1:]]))
+    expect(path.first).to_contain_text(said('ap.home.waits')); expect(path.first).not_to_contain_text(said('ap.home.startsSelf'))
     # An answer that is not this shape, or none, is said to be unread. No zero is made of it.
     for bad in (dict(status=403,body=dict(code='forbidden')),dict(home,steps=[dict(key='other',state='DONE')]),dict(home,as_of=None)):
         show(bad); expect(app.locator('.ap-home [role=alert]')).to_be_visible(); expect(app.locator('.ap-home .ap-kpi')).to_have_count(0)

@@ -94,7 +94,19 @@ def journey(browser,info,server):
     shot('lost')
     tap('ap.desk.askNew'); expect(page.locator('#reason')).to_have_value('এটা পানির বিলের টাকা ছিল')
     answer('request_payment_off_bill_approval','ap.desk.ask'); says(w('ap.desk.waitingWhy'))
-    tell('approve rev2'); tap('ap.desk.checkApproval'); says(w('ap.desk.approved')); expect(take).to_have_class(re.compile('ap-buy-send'))
+    # Agreed on the page. It says who finishes the work, and leads to the other requests and to the home of the business.
+    other=person(info['readers']['rev2'])
+    other.goto(origin+'/#/o/approvals/O06')
+    other.locator('.ap-review a[href*="/review_approve/"]').first.click()
+    other.locator('#ap-input-reason').fill('পড়ে দেখেছি, ঠিক আছে'); other.locator('.ap-sheet button[type=submit]').click()
+    sheet=other.locator('.ap-sheet')
+    for text in (w('ws.value.APPROVED'),w('ap.desk.askerMay')): expect(sheet).to_contain_text(text)
+    expect(sheet.get_by_role('link',name=w('ap.open.home'),exact=True)).to_have_attribute('href',re.compile('^#/b/[0-9a-f-]{36}$'))
+    shot('agreed',other)
+    sheet.get_by_role('link',name=w('ap.screen.O06'),exact=True).click()
+    expect(other).to_have_url(origin+'/#/o/approvals/O06'); expect(other.locator('.ap-sheet')).to_have_count(0)
+    other.context.close()
+    tap('ap.desk.checkApproval'); says(w('ap.desk.approved')); expect(take).to_have_class(re.compile('ap-buy-send'))
     shot('approved')
     # The page is closed before the work is done: it is still there, once.
     page.goto(origin+'/#/b/'+info['business']); page.goto(base+'/f/paid_bills'); page.reload()
@@ -126,6 +138,10 @@ def journey(browser,info,server):
     other=person(info['readers']['buyer']); other.goto(base+'/f/paid_bills')
     expect(other.locator('#app')).to_contain_text(w('ap.off.who')); expect(other.locator('#app')).to_contain_text('Synthetic flour'); expect(other.locator('.ap-cards .ap-order')).to_have_count(0)
     other.context.close()
+    # Someone without the right who has only the address is told that, and who can give it.
+    other=person(info['readers']['rev2']); other.goto(base+'/f/paid_bills')
+    expect(other.locator('#app')).to_contain_text(w('ap.desk.noRight')); expect(other.locator('#app')).not_to_contain_text('Synthetic flour')
+    shot('no-right',other); other.context.close()
     for step in ('list','ask'):
         if step=='ask': card('Synthetic flour').click(); expect(page.locator('#reason')).to_be_visible()
         for language in ('BN','ENG_BNG','EN'):

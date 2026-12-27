@@ -94,6 +94,18 @@ def journey(browser,info,server):
     says(page,w('ap.move.sendSaved'))
     page.close()
 
+    # The day of the shop that sent them tells of the shipment. Whoever only keeps the books there may not open the shipments, and is shown no way to them; whoever settles them is.
+    for role,ways in (('books',0),('lead',1)):
+        page=person(role)
+        page.goto(origin+'/#/b/'+business+'/s/'+one+'/money/S13/f/shop_day')
+        says(page,w('ap.close.wait.GOODS_NOT_TAKEN_IN').replace('{n}','১'))
+        expect(page.locator('a[href$="/stock/S08/f/stock_transfers"]')).to_have_count(ways)
+        shot(page,'way-day-'+role)
+        if ways:
+            page.locator('a[href$="/stock/S08/f/stock_transfers"]').click()
+            says(page,'Synthetic TWO')
+        page.close()
+
     # Whoever sent the goods may not take them in, and the clerk of the other shop may not either. The owner gives a person there that one job, on the page and in one press.
     arrive=origin+'/#/b/'+business+'/s/'+two+'/stock/S07/f/b04_confirm_receipt'
     page=person('taker')
@@ -190,7 +202,7 @@ with tempfile.TemporaryDirectory(prefix='core10-way-') as tmp:
 // Only the disposable, socket-only database created above.
 async function serve(socketDir,database) {
   let server;
-  const members=['maker','owner','sender','taker','lead',...ROUTE_MEMBERS];
+  const members=['maker','owner','sender','taker','lead','books',...ROUTE_MEMBERS];
   const H=await uiHarness('wl',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,trust,P,S}=H;
   try {
@@ -251,6 +263,15 @@ async function serve(socketDir,database) {
     for(const action of JOBS.SENDER.SITE.split(' '))await grantAt('sender',action,one.scope);      // the job as the page gives it, and nothing else
     await grantAt('taker','OpenEvidenceIntent',two.scope);await grantAt('owner','RevokeAuthority',two.scope);     // the last one opens the list of who may do what at TWO
     for(const s of [one,two])await grantAt('lead','SettleTransfer',s.scope);await A.grant('lead','SettleTransfer');
+    // FIXTURE: the shop's clock: the day of a shop needs one
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,
+          terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
+        SELECT ${randomUUID()},${A.T},${randomUUID()},1,now(),'EFFECTIVE',${bakery.scope},${bakery.id},${entity},p.formatter,'UTC','XTS','XX','2025-01-01T00:00:00Z',NULL,p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,'BOOTSTRAP',NULL,${P.owner},${randomUUID()}
+          FROM org.language_profile p ORDER BY p.profile_key LIMIT 1`;});
+    // PostJournal is on hold (074); it is promoted inside this throwaway database only, as in b05-shop-day
+    const [pj]=await admin`SELECT handler h, handler_migration m, state s FROM iam.grantable_action WHERE action_key='PostJournal'`;if(pj.s==='HELD')await admin`SELECT iam._promote_grantable_action('PostJournal',${pj.h},${pj.m},'999')`;
+    for(const who of ['books','lead'])await grantAt(who,'PostJournal',one.scope);await grantAt('books','SwitchContext',one.scope);      // it opens the day of the shop, not its shipments
     // The list of businesses answers whoever works there only from the read of train 10 on (207). Remove this line then.
     if (!CONSOLE_OPS.opening_sheet) for (const who of ['sender','lead']) await A.grant(who,'ConfigureLocation');
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
@@ -266,7 +287,7 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for (const who of ['maker','owner','sender','taker','lead','rev1']) users[who]={token:await H.token(who),subject:S(who)};
+    for (const who of ['maker','owner','sender','taker','lead','books','rev1']) users[who]={token:await H.token(who),subject:S(who)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business:bakery.id,one:one.id,two:two.id,shelf2:two.place,flour:items['Synthetic flour'],way:account['1350'],taker:P.taker,users}));
     for await (const message of createInterface({input:process.stdin})) {
       const action=message.replace('approve ','');
