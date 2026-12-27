@@ -395,7 +395,7 @@ function reportState(catalog, op) {
 const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 // Why goods moved. Some sources go both ways, and each way has a word of its own; a source this app does not know yet says so instead of nothing.
-export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK'].includes(source) ? source
+export const moveSource=({source,direction})=>['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK','SUPPLIER_RETURN'].includes(source) ? source
   : ['TRANSFER','MAKING','MADE','CHANGED'].includes(source) && ['IN','OUT'].includes(direction) ? source+'.'+direction : 'OTHER';
 export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
@@ -412,7 +412,7 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (row?.business_id !== route.business || (row.tenant_id !== undefined && row.tenant_id !== tenant) ||
         (route.site && row.site_id !== route.site) || (row.site_id !== null && !UUID.test(row.site_id))) return false;
     if (op.startsWith('supplier_')) return named(row.supplier_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '') &&
-      (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','ADVANCE_USED','REVERSAL'].includes(row.kind)
+      (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','ADVANCE_USED','REVERSAL','CREDIT_NOTE'].includes(row.kind)
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
     if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
       ['PAID','UNPAID','PARTIAL','CANCELLED','RETURNED'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed,row.returned ?? '0'].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
@@ -1840,8 +1840,9 @@ export function mountApp(root, options = {}) {
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
-      row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.billed===true ? t('ap.desk.billedAlready') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
+      row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '', row.credit_number ? t('ap.credit.number')+' '+codeText(row.credit_number) : '',
+      op==='receipts' && /[1-9]/.test(row.returned ?? '') && row.returned_unit ? t('ap.desk.source.SUPPLIER_RETURN')+' '+codeText(row.returned)+' '+unitName(row.returned_unit) : '',
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : op==='stock_movements' && row.credited===true ? t('ap.credit.credited') : op==='stock_movements' && row.returned===true ? t('ap.desk.wentBack') : op==='stock_movements' && row.billed===true ? t('ap.desk.billedAlready') : op==='stock_movements' && row.counted_after===true ? t('ap.desk.countedSince') : ''].filter(Boolean).join(' · ');
   }
   // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
   function receiptFigure(row) {

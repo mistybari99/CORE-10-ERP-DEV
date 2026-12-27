@@ -137,9 +137,17 @@ def journey(browser,info,server):
     says(w('ap.no.payAbove')); card('৬০').click()
     says(w('ap.no.payAbove')); expect(page.get_by_role('button',name=w('ap.desk.payNow'),exact=True)).to_have_count(0); expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_have_count(0)
     shot('dead')
+    # A bill that came into the books after the time on the voucher: said here with the time of the bill, and no voucher is written that nobody could use.
+    minute=page.evaluate('Math.ceil(Date.now()/60000)*60000'); page.wait_for_timeout(max(0,minute-page.evaluate('Date.now()'))+300)
+    tell('late bill','approved'); tap('ap.back'); owes('৯০').click()
+    page.locator('#gave').fill(page.evaluate("at=>new Date(at+6*3600000).toISOString().slice(0,16)",minute)); bill('Synthetic late').locator('input').fill('40')
+    count=len(sent); tap('ap.desk.reviewReceipt'); expect(app.locator('[role=alert]').first).to_contain_text(w('ap.hand.beforeBill').split('{time}')[1].lstrip('-এ')); assert len(sent)==count,sent[count:]
+    shot('before-bill')
+    page.locator('#gave').fill(page.evaluate("at=>new Date(at+6*3600000).toISOString().slice(0,16)",minute)); bill('Synthetic late').locator('input').fill(''); bill('Synthetic water').locator('input').fill('10')
+    tap('ap.desk.reviewReceipt'); says(w('ap.hand.voucherWhy'))
     # The page of the shop itself, in every width and language.
     page.goto(origin+'/#/b/'+info['business']+'/s/'+info['site']+'/money/S13/f/supplier_cash'); says(w('ap.hand.owed')); expect(page.locator('#site')).to_have_count(0)
-    owes('৫০').click()
+    owes('৯০').click()
     for language in ('BN','ENG_BNG','EN'):
         page.locator('.ap-sheet select').first.select_option(language)
         expect(app).to_contain_text(words['ap.hand.amount'][language])
@@ -220,12 +228,13 @@ async function serve(socketDir,database) {
         route_version_id:x.route_version_id,stage_assignment_id:x.stage_assignment_id,reason:'Synthetic: checked and agreed'});
     };
     await new Promise(resolve=>setTimeout(resolve,600));      // nothing at a shop is older than the shop
-    for (const [description,amount,due_date] of [['Synthetic rent','350','2035-01-31'],['Synthetic water','120','2035-02-28']]) {
+    const owe=async(description,amount,due_date)=>{
       const q={site_id,expense_account_id:account['5100'],currency,actual_at:now(-100),amount,paid_from:'PAYABLE',party_id,due_date,description};
       const {intent_id}=await done('buyer','open_expense_voucher',{...q,expires_at:now(3600000)},shop), {artifact_id:voucher_id}=await done('buyer','register_expense_voucher',{...q,intent_id,captured_at:now(-20)},shop);
       await done('buyer','request_operating_expense_approval',{...q,voucher_id,valid_until:now(3600000)}); await approve('rev1');
       await done('buyer','b04_record_operating_expense',{...q,voucher_id});
-    }
+    };
+    await owe('Synthetic rent','350','2035-01-31'); await owe('Synthetic water','120','2035-02-28');
     const count={site_id,custodian_id:H.P.till,currency,action:'OPEN',actual_at:now(-60),counted_amount:'500'}, sheet=await done('till','open_cash_sheet',{...count,expires_at:now(3600000)},shop);
     await done('till','b04_manage_cash_shift',{...count,sheet_id:(await done('till','register_cash_sheet',{...count,intent_id:sheet.intent_id,captured_at:now()},shop)).artifact_id},shop);
     // Replace provider lookup only. The server and database verify locally signed subjects.
@@ -235,6 +244,7 @@ async function serve(socketDir,database) {
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,business,site:site_id,currency,readers:{till:{token:await H.token('till'),subject:S('till')},rev1:{token:await H.token('rev1'),subject:S('rev1')}},token:await H.token('boss'),subject:S('boss')}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message.startsWith('approve ')) { await approve(message.slice(8)); console.log(JSON.stringify('approved')); continue; }
+      if (message==='late bill') { await owe('Synthetic late','40','2035-03-31'); console.log(JSON.stringify('approved')); continue; }
       assert.equal(message,'books');
       const books={};
       for (const code of ['1010','2000']) books[code]=(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${account[code]}`)[0].b;

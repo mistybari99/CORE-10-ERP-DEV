@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "9a161782ec416b97f4f69d6fede22b6f7dbfd4726f90e1cf1df5f62af088adc4",
  "inputs": 337,
- "app_places_sha256": "f5bbd581351d8f07224f7fd6cd6adb17f944ce38edaba21b4067dbd389184cfd",
+ "app_places_sha256": "fc32fe5d6e6829601d41c9027035f04e08e3e1e78486a646f7e014048d06adc8",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 328,
-  "covered": 314,
+  "covered": 325,
   "held": 80,
   "gap_functions": 119
  },
@@ -11451,15 +11451,39 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_supplier_returns",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.supplier_returns",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-goods-sent-back.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_supplier_return_approval",
@@ -11469,19 +11493,59 @@
    "action": "ReturnSupplierGoods",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_supplier_return_approval"
+     "message": "ap.read.request_supplier_return_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.delivery",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sentback.howMuch",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.conditionTitle",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.make.lot",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.sheetNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-goods-sent-back.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_return_supplier_goods",
@@ -11521,15 +11585,43 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_supplier_credits",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.supplier_credits",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-credit-note.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "open_supplier_credit_paper",
@@ -11539,19 +11631,47 @@
    "action": "OpenEvidenceIntent",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.open_evidence_intent",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.open_supplier_credit_paper"
+     "message": "ap.read.open_supplier_credit_paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.number",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.sum",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.date",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-credit-note.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "register_supplier_credit_paper",
@@ -11561,19 +11681,47 @@
    "action": "RegisterBankPaymentEvidence",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.register_evidence_artifact",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.register_supplier_credit_paper"
+     "message": "ap.read.register_supplier_credit_paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.number",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.sum",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.date",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-credit-note.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_supplier_credit_approval",
@@ -11583,19 +11731,71 @@
    "action": "RecognizeSupplierCreditNote",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_supplier_credit_approval"
+     "message": "ap.read.request_supplier_credit_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.goodsBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bill",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.onPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.sum",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.number",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.date",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.alike",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-credit-note.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "recognize_supplier_credit_note",
@@ -11605,19 +11805,63 @@
    "action": "RecognizeSupplierCreditNote",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B20",
+     "as": "task"
+    },
+    {
+     "screen": "app:B21",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.recognize_supplier_credit_note",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.recognize_supplier_credit_note"
+     "message": "ap.read.recognize_supplier_credit_note",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.goodsBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bill",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.onPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.sum",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.number",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.date",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.credit.alike",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-credit-note.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "supplier_credits_back",
@@ -13763,7 +14007,7 @@
     "tests/app-slice1-money.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "supplier_cash",
@@ -14087,15 +14331,39 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_payments_back",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.payments_back",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.which",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.past",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-payback.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_payment_back_approval",
@@ -14105,19 +14373,59 @@
    "action": "ReverseSupplierPayment",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_payment_back_approval"
+     "message": "ap.read.request_payment_back_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.case",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.returnPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.backTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-payback.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "reverse_supplier_payment",
@@ -14127,19 +14435,51 @@
    "action": "ReverseSupplierPayment",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.reverse_supplier_payment",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.reverse_supplier_payment"
+     "message": "ap.read.reverse_supplier_payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.payment",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.payback.case",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.returnPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.backTo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.papers",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-payback.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "operating_expenses",
