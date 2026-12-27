@@ -82,7 +82,7 @@ test('Movements and supplier accounts are shown only when every row is whole',()
 });
 test('Every movement of goods says why it happened, also one that this app does not know yet',()=>{
   const words=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url))).messages, said=(source,direction)=>words['ap.desk.source.'+moveSource({source,direction})]?.EN;
-  for (const source of ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK']) assert.ok(said(source,'IN') && said(source,'IN')===said(source,'OUT') && said(source,'IN')!==said('OTHER'),source);
+  for (const source of ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT','SALE','SALE_BACK','SUPPLIER_RETURN']) assert.ok(said(source,'IN') && said(source,'IN')===said(source,'OUT') && said(source,'IN')!==said('OTHER'),source);
   assert.deepEqual(['TRANSFER','MAKING','MADE'].map(x=>[said(x,'OUT'),said(x,'IN')]),[['Sent to another shop','Came from another shop'],['Taken for making goods','Left over from making, put back'],['Making taken back','Made here']]);
   for (const source of ['OTHER','SOMETHING_NEW','__proto__',undefined]) assert.equal(said(source,'IN'),'Another kind of entry');
 });
