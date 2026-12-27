@@ -139,8 +139,8 @@ await test('PIP-01',async(o,ok)=>{
     'MatchSupplierInvoice stays K-1 HELD at 073 and api.match_supplier_invoice is the 091 stub, byte for byte');
   o.unheld_pur=(await admin`SELECT c.oid::regclass::text t FROM pg_class c WHERE c.relnamespace='pur'::regnamespace AND c.relkind='r'
       AND NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.conname LIKE '%\_unadmitted')`).map(r=>r.t).sort();
-  ok(eq(o.unheld_pur,[...(E4?HELD4:[]),'pur.invoice_match','pur.invoice_match_line',...(await admin`SELECT to_regclass('pur.invoice_match_resolution') t`)[0].t?['pur.invoice_match_resolution']:[],...(await admin`SELECT to_regclass('pur.direct_note_withdrawal') t`)[0].t?['pur.direct_note_withdrawal']:[],'pur.invoice_receipt_allocation','pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),
-    'of the pur.* tables only the three match tables (118) and the three 103 tables are without a physical hold');
+  ok(eq(o.unheld_pur,[...(E4?HELD4:[]),'pur.invoice_match','pur.invoice_match_line',...(await admin`SELECT to_regclass('pur.invoice_match_resolution') t`)[0].t?['pur.invoice_match_resolution']:[],...(await admin`SELECT to_regclass('pur.direct_note_withdrawal') t`)[0].t?['pur.direct_note_withdrawal']:[],...(await admin`SELECT to_regprocedure('api._supplier_return_plan(uuid,jsonb,timestamptz)') p`)[0].p?['pur.supplier_return','pur.supplier_return_line']:[],'pur.invoice_receipt_allocation','pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),
+    'of the pur.* tables only the three match tables (118), the three 103 tables and, since 268, the return to a supplier are without a physical hold');
   o.fin_holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${['fin.open_item','fin.open_item_allocation']}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t);
   ok(eq(o.fin_holds,[]),'fin.open_item (118) and fin.open_item_allocation (119) are opened');
   // the ruled storage (K-144 (1), (4), (5))
@@ -435,13 +435,13 @@ await test('PIP-06',async(o,ok)=>{
   const l=await simple({posted:false});await stock(l.r,0,{qty:'11',val:'660'});await refused('a stock movement for more than the receipt line',R.mismatch,l);
   const l2=await simple({posted:false});await stock(l2.r,0,{qty:'11',val:'600'});await refused('11 kg in stock for a receipt line of 10 kg, at the billed value',R.mismatch,l2);
   const m=await simple({posted:false});await stock(m.r,0,{off:ctx.NOTLIAB});await refused('a receipt that credited an account that is no liability',R.account,m);
-  // a supplier return on the receipt line (its writer is HELD: the row is placed with the holds lifted, in a rolled-back transaction)
-  const n1=await simple();let ret;await rolledBack(async tx=>{await tx.unsafe('ALTER TABLE pur.supplier_return_line DROP CONSTRAINT supplier_return_line_unadmitted');
+  // goods of the receipt line went back to the supplier (268, K-220 (6)): the row is placed beside its writer, in a rolled-back transaction; the writer's own cases are in b04-eng-supplier-return
+  const n1=await simple();let ret;await rolledBack(async tx=>{
     const cols=(await tx`SELECT attname a, format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='pur.supplier_return_line'::regclass AND attnum>0 AND NOT attisdropped AND attnotnull`);
-    const row={};for(const c of cols)row[c.a]=c.a==='tenant_id'?A.T:c.a==='receipt_line_id'?n1.r.lines[0]:c.t==='uuid'?uuid():/^timestamp/.test(c.t)?new Date():/^(numeric|bigint|integer)/.test(c.t)?1:c.t==='jsonb'?tx.json([]):'X';
+    const row={};for(const c of cols)row[c.a]=c.a==='tenant_id'?A.T:c.a==='receipt_line_id'?n1.r.lines[0]:c.t==='uuid'?uuid():/^timestamp/.test(c.t)?new Date():/^(numeric|bigint|integer)/.test(c.t)?1:c.t==='jsonb'?tx.json([]):'X';row.base_uom_id=row.unit_id;      // 1 of the 10 went back, counted in the base unit
     await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pur.supplier_return_line ${tx(row)}`;await tx`SET LOCAL session_replication_role=origin`;
     ret=await why(()=>tx.savepoint(x=>send(n1.inv(),{},x)));});
-  o.returned=ret.out;ok(ret.out===R.returned&&ret.detail==='invoice_lines[1] receipt_line '+n1.r.lines[0],'a receipt line with a supplier return takes no invoice (K-144 (2))');
+  o.returned=ret.out;ok(ret.out===R.returned&&ret.detail==='invoice_lines[1] receipt_line '+n1.r.lines[0],'1 of 10 went back: a bill for all 10 is refused (K-144 (2), K-220 (6))');
   // the payable is never dated before the goods
   const e1=await simple(),first=(await admin`SELECT occurred_at o FROM inv.movement WHERE id=${e1.r.moves[0].movement_id}`)[0].o,before=new Date(new Date(first).getTime()-1);
   const ey=await why(()=>send(e1.inv(),{when:before.toISOString()}));o.early=ey.out;ok(ey.out===R.early&&ey.detail==='invoice_lines[1] receipt_line '+e1.r.lines[0],'an invoice dated a millisecond before its receipt movement: refused');
