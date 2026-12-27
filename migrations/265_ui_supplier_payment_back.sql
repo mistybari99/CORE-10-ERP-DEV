@@ -8,6 +8,7 @@
 --   * api.ui_b04_effect_basis (261), api._ui_may_finish (261), api._ui_involved (261): know ReverseSupplierPayment. A vote that will not count is said before it is given.
 --   * api._ui_names (261): a payment through a bank says to whom, and the drawer of a request that names a payment is found by the shop of that payment.
 --   * api.ui_supplier_report (261), api.ui_paid_bills (249), api.ui_supplier_cash (263): a payment that was taken back says so, and nothing of it waits for a bill any more.
+--     ui_supplier_cash also gives posted_at of a bill, as ui_supplier_payment_desk does: a payment may not be older than its bill, and the page can say so before the voucher is registered (C10-FLOW, 8117814842).
 -- K-3: the replaced bodies are checked by hash first. Renumbering: the file name, the '265' in the messages and 264 in the comments. Tests: tests/app-payments-back.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_may_finish(text,uuid,text,jsonb)')) IS DISTINCT FROM 'b533915b3f7494334bf58ee00e9dc9cf7bfae3c50672345a19edcdd15fac585a' THEN
@@ -867,7 +868,7 @@ BEGIN
         'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('supplier_id', z.party_id, 'supplier_label', z.supplier, 'owed', trim_scale(z.owed)::text, 'bills', z.bills, 'first_due', z.first_due) ORDER BY z.first_due, z.supplier, z.party_id), '[]'::jsonb)
                    FROM (SELECT t.party_id, t.supplier, sum(t.still) AS owed, count(*) AS bills, min(t.due_date) AS first_due FROM owed t GROUP BY 1, 2) z),
         -- a payment names at most 1000 bills: the ones due first
-        'bills', (SELECT coalesce(jsonb_agg(jsonb_build_object('open_item_id', b.id, 'bill_number', b.invoice_number, 'description', b.description, 'bill_date', b.invoice_date, 'due_date', b.due_date, 'amount', trim_scale(b.original_amount)::text,
+        'bills', (SELECT coalesce(jsonb_agg(jsonb_build_object('open_item_id', b.id, 'bill_number', b.invoice_number, 'description', b.description, 'bill_date', b.invoice_date, 'due_date', b.due_date, 'posted_at', b.posted_at, 'amount', trim_scale(b.original_amount)::text,
                     'open', trim_scale(b.still)::text) ORDER BY b.n), '[]'::jsonb) FROM bills b WHERE b.n<=1000),
         'more_bills', (SELECT count(*)>1000 FROM bills),
         -- the running drawers of the shop; never what one of them holds (K-168 (4))
