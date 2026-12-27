@@ -215,6 +215,45 @@ async function exercise(host) {
 
     // ======================================================================== 6. the bank account, then the payment
     await turn('payment','BANK_REQUEST','request_bank_account','owner');
+    // ---- the same bill paid out of a drawer (C-328): what somebody began there is what the step goes on with, at the shop it is for
+    for(const action of ['ManageCashShift','OpenEvidenceIntent','RegisterCashCountEvidence','RegisterExpenseEvidence'])await give('demo_clerk',action,one.scope);
+    const drawer=async(action,actual_at,counted_amount)=>{const q={site_id:one.id,custodian_id:P.demo_clerk,action,actual_at,counted_amount,currency:'BDT'},{intent_id}=await done('demo_clerk','open_cash_sheet',{...q,expires_at:until()},one.scope);
+      return done('demo_clerk','b04_manage_cash_shift',{...q,sheet_id:(await done('demo_clerk','register_cash_sheet',{...q,intent_id,captured_at:now()},one.scope)).artifact_id},one.scope);};
+    await drawer('OPEN',now(-100),'5000');
+    const owes=(await read('owner','supplier_payment_desk',{entity_id:entity,supplier_id:supplier},leaf)).bills[0].open_item_id;
+    const cash=async(amount,on)=>{const q={site_id:one.id,custodian_id:P.demo_clerk,party_id:supplier,amount,currency:'BDT',actual_at:now(-50),allocations:[{open_item_id:owes,amount:on}]},{intent_id}=await done('demo_clerk','open_supplier_voucher',{...q,expires_at:until()},one.scope);
+      return {...q,voucher_id:(await done('demo_clerk','register_supplier_voucher',{...q,intent_id,captured_at:now(-10)},one.scope)).artifact_id};};
+    // more than the drawer holds: nobody is sent on with that paper, and the page says why, without the amount of the drawer (K-168 (4))
+    const tooMuch=await cash('6000','3300');await turn('payment','BANK_REQUEST','request_bank_account','owner');
+    const papers=async()=>Object.fromEntries((await read('owner','supplier_cash',{site_id:one.id})).vouchers.map(v=>[v.voucher_id,v.why_not]));
+    assert.deepEqual(await papers(),{[tooMuch.voucher_id]:'cash_payment_not_enough_cash'});
+    const good=await cash('3300','3300');assert.deepEqual(await papers(),{[tooMuch.voucher_id]:'cash_payment_not_enough_cash',[good.voucher_id]:null});
+    const unheld=await step('owner','payment');
+    assert.deepEqual([unheld.state,unheld.task,unheld.then,unheld.site_id,unheld.give.rights.map(r=>[r.action_key,r.place_id])],['YOURS','GIVE_RIGHT','request_supplier_cash_approval',one.id,[['PaySupplierInCash',one.scope],['PaySupplierInCash',R],['SwitchContext',one.scope]]]);
+    // whoever holds only this right opens the page too. FIXTURE: rights by hand, as the option of the demo gives them to the Owner
+    const byHand=(who,action,scope,like='ReviewAction')=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const id=uuid();
+      await tx`INSERT INTO iam.authority_grant SELECT (jsonb_populate_record(g,jsonb_build_object('id',${id}::text,'action_key',${action}::text,'scope_id',${scope}::text,'membership_id',(SELECT m.id FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id=${P[who]??owner} AND m.scope_id=${R})))).*
+        FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id WHERE g.tenant_id=${T} AND g.action_key=${like} AND g.scope_id=${R} AND m.principal_id=${P.demo_approver} LIMIT 1`;return id;});
+    const drop=ids=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${ids}::uuid[])`;});
+    await refused(call('registrar','business_home',here),403);
+    const only=await byHand('registrar','PaySupplierInCash',one.scope);assert.equal((await home('registrar')).figures,null);await drop([only]);await refused(call('registrar','business_home',here),403);
+    const pays=[await byHand('owner','PaySupplierInCash',R),await byHand('owner','PaySupplierInCash',one.scope)];
+    const inHand=async(task,op,who)=>{await turn('payment',task,op,who);assert.equal((await step('owner','payment')).site_id,one.id);};
+    await inHand('REQUEST','request_supplier_cash_approval','owner');
+    const ask=async q=>(await done('owner','request_supplier_cash_approval',{...q,valid_until:until()})).approval_request_id;
+    // the cashier's own yes does not count: the paper is asked about anew
+    const vote=await byHand('demo_clerk','ReviewAction',R),lost=await ask(good);assert.deepEqual((await step('owner','payment')).waits_on,['APPROVER'],'not the cashier, who may review');
+    const q=(await read('demo_clerk','reviews')).rows.find(x=>x.id===lost);
+    await done('demo_clerk','review_approve',{request_id:lost,expected_request_version:Number(q.request_version),review_stage_key:q.stage_key,request_payload_hash:q.request_payload_hash,route_version_id:q.route_version_id,stage_assignment_id:q.stage_assignment_id,reason:'Synthetic: his own drawer'});
+    const said=(await read('owner','supplier_cash',{site_id:one.id})).requests.find(x=>x.request_id===lost);assert.deepEqual([said.state,said.vote_not_counted],['APPROVED',true]);
+    await inHand('REQUEST','request_supplier_cash_approval','owner');await drop([vote]);
+    const agreed=await ask(good);await inHand('REVIEW','review_approve','demo_approver');await review(agreed);
+    // who approved it does not pay it, also when he holds the right
+    const both=[await byHand('demo_approver','PaySupplierInCash',R),await byHand('demo_approver','PaySupplierInCash',one.scope),await byHand('demo_approver','SwitchContext',one.scope)];assert.equal((await step('demo_approver','payment')).state,'WAITING');await drop(both);
+    await inHand('FINISH','pay_supplier_in_cash','owner');
+    // for the way through the bank the good paper is set aside. FIXTURE: moved by hand, and put back below
+    const aside=scope=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE ops.artifact_provenance SET scope_id=${scope} WHERE tenant_id=${T} AND artifact_id=${good.voucher_id}`;});
+    await aside(two.scope);await turn('payment','BANK_REQUEST','request_bank_account','owner');
     const banks=()=>read('owner','bank_accounts',{entity_id:entity},leaf);
     const account={entity_id:entity,account_alias:'demo-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:(await banks()).accounts.find(a=>a.account_code==='1200').account_id};
     const bank=(await done('owner','request_bank_account',{...account,reason:'কাল্পনিক ব্যাংক হিসাব',valid_until:until()})).request_id;
@@ -238,7 +277,11 @@ async function exercise(host) {
     const evidence_id=(await done('owner','register_bank_advice',{...facts,intent_id:advice.intent_id,captured_at:now(-10)},leaf)).artifact_id;
     const payment={...facts,party_id:supplier,evidence_id,allocations:[{open_item_id:(await desk()).bills[0].open_item_id,amount:'3300'}]};
     const pay=(await done('owner','request_supplier_payment_approval',{...payment,valid_until:until()})).approval_request_id;
-    await turn('payment','REVIEW','review_approve','demo_approver');await review(pay);
+    await turn('payment','REVIEW','review_approve','demo_approver');
+    // agreed to at the drawer and only asked for at the bank: the drawer is further along. As far along: the bank
+    await aside(one.scope);await inHand('FINISH','pay_supplier_in_cash','owner');await review(pay);await turn('payment','FINISH','b04_record_manual_bank_tender','owner');assert.equal((await step('owner','payment')).site_id,undefined);
+    // the drawer is closed: nobody can pay out of it any more
+    await drawer('CLOSE',now(-20),'5000');assert.deepEqual([...new Set(Object.values(await papers()))],['cash_payment_no_shift']);await drop(pays);
     // who approved it does not finish it, also when he holds the right
     await give('demo_approver','RecordManualBankTender',leaf);assert.equal((await step('demo_approver','payment')).state,'WAITING');
     await turn('payment','FINISH','b04_record_manual_bank_tender','owner');

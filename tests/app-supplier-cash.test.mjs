@@ -145,6 +145,7 @@ async function exercise(socketDir,database) {
       for(const who of ['till','nobody','outsider'])assert.equal((await send(who,'register_supplier_voucher',{...first,intent_id:randomUUID(),captured_at:now(-10)},one.scope)).status,403,who);
     });
     const A1=await file('clerk',first),[paper]=(await page()).vouchers;
+    assert.equal(paper.why_not,null,'nothing stands against it');
     assert.deepEqual([paper.voucher_id,paper.mine,paper.site_label,paper.supplier_label,paper.drawer,paper.payment],[A1.voucher_id,false,'Synthetic ONE','Synthetic landlord',{...drawer,state:'OPEN'},A1],'the paper is the whole payment');
     await quiet(async()=>{
       for(const [over,why] of [[{amount:'351'},'cash_payment_evidence_mismatch'],[{voucher_id:randomUUID()},'cash_payment_evidence_unknown']])await refused(ask({...A1,...over}),422,why);
@@ -152,7 +153,8 @@ async function exercise(socketDir,database) {
       assert.notEqual((await give(A1)).status,200,'nobody has agreed yet');
     });
     // a bill of the other shop is unknown here; more than the drawer holds
-    for(const [q,why] of [[pay('10',[[far,'10']]),'supplier_payment_open_item_unknown'],[pay('501',[[rent,'300']]),'cash_payment_not_enough_cash']]){const v=await file('manager',q);await quiet(async()=>refused(ask(v),422,why));}
+    for(const [q,why] of [[pay('10',[[far,'10']]),'supplier_payment_open_item_unknown'],[pay('501',[[rent,'300']]),'cash_payment_not_enough_cash']]){const v=await file('manager',q);await quiet(async()=>refused(ask(v),422,why));
+      const all=(await page()).vouchers;assert.deepEqual([all.find(x=>x.voucher_id===v.voucher_id).why_not,all.find(x=>x.voucher_id===A1.voucher_id).why_not],[why,null],'the paper says it before anybody is asked');}
 
     // ======================================================================== another person agrees
     const a1=await asked(A1),mine=()=>page().then(p=>Object.fromEntries(p.requests.map(r=>[r.request_id,[r.state,r.can_finish,r.vote_not_counted,r.why_not]])));
@@ -192,7 +194,8 @@ async function exercise(socketDir,database) {
     // ======================================================================== more than the bills: it stays with the supplier
     const more=await file('manager',pay('100',[[water,'70']],{actual_at:now(-50)}));
     await quiet(async()=>assert.equal((await ask(more)).status,409,'no account for money paid ahead'));
-    await role('SUPPLIER_ADVANCE','1500');assert.equal((await page()).advance_ready,true);
+    const said=async()=>(await page()).vouchers.find(x=>x.voucher_id===more.voucher_id).why_not;assert.equal(await said(),'ACCOUNT_ROLE_UNASSIGNED');
+    await role('SUPPLIER_ADVANCE','1500');assert.deepEqual([(await page()).advance_ready,await said()],[true,null]);
     await reviewBy('rev1',await asked(more));const r2=await give(more);assert.equal(r2.status,200,JSON.stringify(r2.body));
     assert.deepEqual([(await page()).payments.map(p=>[p.amount,p.left_over]),await balance('2000'),await balance('1500'),await balance('1010')],[[['100','30'],['350','0']],'-90','30','-450']);
     // the page of bank payments has it as money paid ahead: no bank has a reference for it. The cashier's vote does not count for its use either
@@ -212,6 +215,8 @@ async function exercise(socketDir,database) {
     assert.deepEqual([(await mine())[l1],(await page()).drawers],[['APPROVED',false,false,'cash_payment_no_shift'],[]]);
     await step({action:'OPEN',actual_at:when(-40),counted_amount:'50'});
     assert.deepEqual([(await mine())[l1],(await page()).drawers.length],[['APPROVED',false,false,'DRAWER_CHANGED'],1]);
+    // the paper names the cashier, not the drawer, and is dated after the new one was opened: it can be asked about anew
+    assert.equal((await page()).vouchers.find(x=>x.voucher_id===last.voucher_id).why_not,null);
     await quiet(async()=>assert.notEqual((await give(last)).status,200));
 
     // ======================================================================== the Owner at the root; who may read; the live marker
