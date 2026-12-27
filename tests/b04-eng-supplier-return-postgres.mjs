@@ -245,7 +245,8 @@ await test('SR-04',async(o,ok)=>{
   // a part, more dear than all that lies there: at the average, and what stays is not worth nothing
   const f=await bring(I.salt,10,10);const h=await bring(I.salt,10,100);await use([L(I.salt,14)]);o.part0=await pool(I.salt);v=await send(h,[back(h.lines[0],5)]);o.part=await ledger(v);
   ok(o.part0.v==='330'&&o.part.join()==='COGS C 225,GRNI D 225,GRNI D 275,INV C 275'&&JSON.stringify(await pool(I.salt))==='{"q":"1","v":"55"}','5 at 100 out of a shelf of 330: 275 leave it, 225 are the difference');void c;void f;
-  // without the role for the difference nothing happens
+  // a part that is worth exactly all that lies there: what stays would be worth nothing, so the average again
+  await bring(I.nuts,10,10);const n1=await bring(I.nuts,10,100);await use([L(I.nuts,14)]);const n0=await pool(I.nuts);v=await send(n1,[back(n1.lines[0],'3.3')]);o.exact=await ledger(v);ok(n0.v==='330'&&o.exact.join()==='COGS C 148.5,GRNI D 148.5,GRNI D 181.5,INV C 181.5'&&JSON.stringify(await pool(I.nuts))==='{"q":"2.7","v":"148.5"}','3.3 at 100 out of a shelf of 330: the 2.7 that stay keep their 55 | '+o.exact);
   const [roleRow]=await admin`SELECT count(*)::int n FROM fin.account_role_assignment WHERE tenant_id=${A.T} AND role_key='COST_OF_GOODS' AND entity_id=${EA.E}`;ok(roleRow.n===1,'no new account role was needed');
 });
 
@@ -348,7 +349,7 @@ await test('SR-10',async(o,ok)=>{
     const two2=giveBack('clerk',A,q,key('sr'),s2).then(z=>({v:z,out:'OK'}),z=>({out:fmt(z)})).then(z=>{waiting=false;return z;});await sleep(700);const waited=waiting;go();return {first:await one1,waited,...await two2};}finally{go();await s1.end();await s2.end();}};
   {const e=await bring(I.rice,10,50),z=await RT(e,[back(e.lines[0],6)]);await agree(z);const c=await second(s=>bill(e,[10],50,'INV-FIRST',s),z);o.after_bill=[c.first,c.waited,c.out];ok(c.first==='OK'&&c.waited&&c.out==='OK'&&(await projection(c.v)).supplier_owes==='300','the bill first: the return waits, and says that 300 are owed | '+o.after_bill);}
   {const e=await bring(I.rice,10,50),z=await RT(e,[back(e.lines[0],6)]);await agree(z);const whole=await askBack((await moves(e.v))[0].id,e.ev),c=await second(s=>whole(key('rev'),s),z);o.after_reversal=[c.first,c.waited,c.out];ok(c.first==='OK'&&c.waited&&c.out==='23514:supplier_return_line_reversed','the reversal first: the return waits, and finds nothing | '+o.after_reversal);}
-  // a return and the reversal of the whole delivery: one of them, never a deadlock
+  // a return and the reversal of the whole delivery at once: one of them, never a deadlock
   for(let i=0;i<4;i++){const e=await bring(I.rice,10,50),z=await RT(e,[back(e.lines[0],6)]);await agree(z);const whole=await askBack((await moves(e.v))[0].id,e.ev);r=await race(s=>giveBack('clerk',A,z,key('sr'),s),s=>whole(key('rev'),s));(o.reversal??=[]).push(r.join('|'));
     ok(r.filter(c=>c==='OK').length===1&&!r.some(c=>c.startsWith('40P01'))&&(r[0]==='23514:supplier_return_line_reversed'||r[1].startsWith('55000:HELD: RETURNED_RECEIPT_REVERSAL_HELD')||r[1].startsWith('55P03:')),'one of them: '+r.join(' | '));}
   // a reversal beside anything else that touches the same goods or the same delivery: nobody waits for the other in a circle

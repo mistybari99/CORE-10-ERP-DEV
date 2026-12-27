@@ -20,7 +20,8 @@
 -- TAKEN BACK (C-210): line by line, together with its difference. A delivery line with a standing return is not reversed before that return is.
 -- THE ENGINE takes a value for goods that leave only under the slot 'pur.supplier_return_line:n', and only there demands it. An item set aside may still go back.
 -- NOT HERE: the credit note (C-298), a bill for goods that went back together with its credit note, goods the supplier sends again (a new purchase).
--- Lock order: request key, the order (as 137 and 143), pools (as 159), the delivery (143), sheet number, audit. A reversal takes pool, delivery, audit, and only tries the order (137).
+-- Lock order: request key, pools (as 159), the delivery (143), sheet number, audit. A bill takes the order, then the delivery; a delivery the order, then the pools; a reversal
+--   pool, delivery, audit, and only tries the order (137). A return changes nothing of the order and does not lock it.
 --   C-210 took the audit chain first (its adoption writes it) and the pool after it, so a reversal and any other entry of the same goods at one moment could end 40P01 (rolled back,
 --   503 "try again" at the console). It takes the goods first now, as every other stock command.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority, resource admission, replay (another actor or payload 23505), plan,
@@ -554,15 +555,14 @@ BEGIN
                AND a.subject_id = (prior.result_projection->>'supplier_return_id')::uuid AND a.action_key = 'ReturnSupplierGoods'), true;
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
-    -- the locks, before anything is read that decides: the order (a bill or another delivery of it), the pools of these goods, the delivery (a bill of it, its reversal)
-    SELECT re.po_id, re.occurrence_id, o.entity_id, si.business_id, si.id AS site_id, array_agg(DISTINCT y.item_id) AS items INTO g
+    -- the locks, before anything is read that decides: the pools of these goods, then the delivery (another return, a bill of it, its reversal)
+    SELECT re.occurrence_id, o.entity_id, si.business_id, si.id AS site_id, array_agg(DISTINCT y.item_id) AS items INTO g
       FROM pur.receipt_evidence re JOIN pur.purchase_order o ON o.tenant_id = re.tenant_id AND o.id = re.po_id JOIN pur.receipt_line rl ON rl.tenant_id = re.tenant_id AND rl.parent_id = re.id
       JOIN pur.purchase_line y ON y.tenant_id = rl.tenant_id AND y.id = rl.po_line_id JOIN org.location lo ON lo.tenant_id = rl.tenant_id AND lo.id = rl.location_id
       JOIN org.site si ON si.tenant_id = lo.tenant_id AND si.id = lo.site_id
      WHERE re.tenant_id = p_tenant AND re.id = (q->>'receipt_id')::uuid AND rl.id IN (SELECT (z->>'original_line_id')::uuid FROM jsonb_array_elements(q->'return_lines') z)
-     GROUP BY 1, 2, 3, 4, 5 LIMIT 1;
+     GROUP BY 1, 2, 3, 4 LIMIT 1;
     IF FOUND THEN
-        PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:po:' || p_tenant::text || ':' || g.po_id::text, 0));
         PERFORM api._lock_stock_pools(p_tenant, g.entity_id, g.business_id, g.site_id, g.items);
         PERFORM pg_advisory_xact_lock(hashtextextended('pur.receipt_post:' || p_tenant::text || ':' || g.occurrence_id::text, 0));
     END IF;
