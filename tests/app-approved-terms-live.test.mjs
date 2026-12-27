@@ -24,7 +24,7 @@ def exercise(info,browser):
                      user=dict(id=user['subject'],aud='authenticated',app_metadata={},user_metadata={},is_anonymous=False))
         page=browser.new_page(viewport=dict(width=390,height=844),timezone_id='America/New_York')
         page.set_default_timeout(15000)
-        page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN')")
+        page.add_init_script("if(location.protocol!=='about:'){localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN')}")
         page.on('pageerror',lambda e:errors.append(str(e)))
         return page
     def api(actor,op,body):

@@ -18,7 +18,7 @@ import {activationRead,activationReady,activationWrite,packRead,packWrites} from
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
-import { actionPlan, actionSheet, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
+import { actionPlan, actionSheet, keyWord, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
 import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -3648,7 +3648,11 @@ export function mountApp(root, options = {}) {
     const rowTitle = (row,index,brief) => {
       const days = row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label) ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null;
       if (row.kind === 'ACTION') return rightName(row.action_key,catalog);
-      if (brief) return days ?? publicName(row.label);
+      // A line of the budget is known by what it is for, for when and whose. What tells two apart comes first: a phone cuts the rest.
+      const [owner,span] = row.kind==='BUDGET' ? (row.label ?? '').split(' · ') : [], word = keyWord('purpose_key',row.purpose_key);
+      const line = row.kind==='BUDGET' ? [word ? t(word) : publicName(row.purpose_key?.replace(/[._]/g,' ')),span?.split(' – ').map(day=>formatDay(day,prof())).join(' – '),publicName(owner)].filter(Boolean).join(' · ') : null;
+      if (brief) return line || days || publicName(row.name ?? row.label);
+      if (line) return [num(index+1),line,row.state==='ACTIVE' ? null : label('ws.value.'+row.state,''),amountText(row.amount,row.currency,profile==='BN')].filter(Boolean).join(' · ');
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? deviceName(row) : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name
@@ -3680,7 +3684,7 @@ export function mountApp(root, options = {}) {
       }}) : null;
     if (jobs && entry.attempt.job) return wrap(jobs);
     return wrap([asked,jobs].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
-      localTime:v => formatAsOf(new Date(v),prof()), active, post, state:entry.attempt, place, groups:registry.groups,
+      localTime:(v,year) => formatAsOf(new Date(v),prof(),year), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {

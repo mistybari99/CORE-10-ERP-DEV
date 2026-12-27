@@ -76,6 +76,8 @@ const named={
   reviewer_role:['stock_checker','cash_checker'].map(k=>[k,'ap.role.'+k]),
   purpose_key:['purchases','running_costs','salaries','repairs'].map(k=>[k,'ap.key.'+k]),
 };
+// The word for a key the server keeps, where it has one.
+export const keyWord=(name,key)=>named[name]?.find(([k])=>k===key)?.[1];
 const namedFor=(name,op)=>Object.hasOwn(named,name) && !(name==='reviewer_role' && op!=='register_role_key') ? named[name] : null;
 // The short code printed on papers. The app writes the first free one; whoever wants another may change it.
 const codeFields={site_code:['site_kind','SITE'],location_code:['location_kind','LOCATION']};
@@ -354,9 +356,10 @@ export function actionSheet(ctx) {
       comparison.append(t('ap.same'));
     }
     if (selected?.kind==='APPROVAL' && plan.context[0]==='treasury') {
-      const told = ['entity_id','period_id','budget_envelope_id','party_id','purpose_key'].filter(name => bound[name]).map(name => {
+      const told = ['entity_id','period_id','budget_envelope_id','party_id','purpose_key','commitment_until','valid_from','valid_to'].filter(name => bound[name]).map(name => {
+        if (/^(commitment|valid)_/.test(name)) return [name,ctx.localTime(bound[name],'numeric')+' · '+t('ap.dhaka')];
         const [read,kind] = sourceFor(name,op) ?? [];
-        const row = data[read]?.find(x => (!kind || x.kind===kind) && x.id===bound[name]), word = named.purpose_key.find(([key]) => key===bound[name])?.[1];
+        const row = data[read]?.find(x => (!kind || x.kind===kind) && x.id===bound[name]), word = keyWord('purpose_key',bound[name]);
         return [name,row ? rowTitle(row,0,true) || t('ap.needed') : name==='purpose_key' ? (word ? t(word) : bound[name].replace(/[._]/g,' ')) : t('ap.needed')];
       });
       if (told.length) comparison.append(el('dl',{className:'ap-desk-facts'},told.flatMap(([name,text]) => [el('dt',{text:label('ws.field.'+name,t('ap.task'))}),el('dd',{text})])));
@@ -434,6 +437,8 @@ export function actionSheet(ctx) {
         if (list?.length===1) control.value = list[0][0];
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
+        // With one answer only there is no question.
+        if (!optional && choices[name]?.length===1) control.value = choices[name][0];
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
       else if (type === 'list') control = el('textarea',attrs);
       else control = el('input', { ...attrs,
@@ -507,7 +512,8 @@ export function actionSheet(ctx) {
     for (const box of groups.slice(1)) box.hidden = box.childElementCount === 1;
   }
   if (plan.context) {
-    context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
+    context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets),
+      ctx.limited(plan.context[0],data[plan.context[0]] ?? []) ? el('small',{className:'ap-list-bound',text:t('ap.pickerLimited')}) : null));
     context.append(comparison);
     target.addEventListener('change', renderFields);
     const fixedSite = atOnce && (['create_site','transition_business_lifecycle'].includes(op) ? route.business : route.site);

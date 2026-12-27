@@ -35,7 +35,7 @@ def journey(browser,info,sql):
             user=dict(id=user['subject'],aud='authenticated',app_metadata={},user_metadata={},is_anonymous=False)))
         page=browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if os.getenv('APP_SHOTS') else 1)
         page.set_default_timeout(20000)
-        page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(session)+");localStorage.setItem('core10.language','BN')")
+        page.add_init_script("if(location.protocol!=='about:'){localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(session)+");localStorage.setItem('core10.language','BN')}")
         page.on('pageerror',lambda e:errors.append(str(e)))
         return page
     def shot(page,name):
@@ -239,9 +239,9 @@ def journey(browser,info,sql):
     # A list that came back full may lack the very record. Nothing is said about it.
     def full(route):
         answer=route.fetch(); body=answer.json(); row=dict(kind='APPROVAL',id=info['tenant'],state='SUBMITTED',used=False,created_at='2026-12-01T00:00:00Z')
-        route.fulfill(response=answer,json={**body,'rows':(body['rows']+[row]*200)[:200]})
+        route.fulfill(response=answer,json={**body,'rows':body['rows']+[row]*200})
     page.route('**/api/v1/workspace/treasury',full)
-    visit('money','O22','publish_budget'); expect(card).to_have_count(0); expect(form).to_contain_text(w('ap.list.bound'))
+    visit('money','O22','publish_budget'); expect(card).to_have_count(0); expect(form.locator('.ap-list-bound').first).to_have_text(w('ap.pickerLimited'))
     page.unroute('**/api/v1/workspace/treasury',full)
     # A question: how long it waits for a yes stands there already, a day from now in Dhaka, and no part of the form is empty.
     visit('money','O22','request_budget_approval')
@@ -252,7 +252,7 @@ def journey(browser,info,sql):
     shot(page,'ask-budget')
     # With a role there is somebody to give it to, and people are known by what they do, not by the day they came.
     visit('people','O09','register_role_key')
-    form.locator('#ap-input-reviewer_role').fill('stock_checker')
+    form.locator('#ap-input-reviewer_role').select_option('stock_checker')
     with page.expect_response(origin+'/api/v1/workspace/register_role_key') as made: form.locator('[type=submit]').click()
     assert made.value.status==200,made.value.text()
     visit('people','O09','assign_role')
