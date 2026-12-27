@@ -2746,7 +2746,8 @@
     "bill_amount",
     "advance_amount",
     "advance_open_item_id",
-    "advance_journal_id"
+    "advance_journal_id",
+    "takes_place_of"
    ],
    "fks": [
     {
@@ -2892,6 +2893,18 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "supplier_credit_note_takes_place_of_fkey",
+     "columns": [
+      "tenant_id",
+      "takes_place_of"
+     ],
+     "target": "pur.supplier_credit_note",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -2904,13 +2917,12 @@
     ],
     [
      "tenant_id",
-     "entity_id",
-     "supplier_id",
-     "supplier_credit_number"
+     "evidence_id",
+     "takes_place_of"
     ],
     [
      "tenant_id",
-     "evidence_id"
+     "takes_place_of"
     ]
    ],
    "not_null": [
@@ -2955,7 +2967,8 @@
     "bill_amount": "1",
     "advance_amount": "0",
     "advance_open_item_id": "NULL",
-    "advance_journal_id": "NULL"
+    "advance_journal_id": "NULL",
+    "takes_place_of": "NULL"
    },
    "produced_by": "RecognizeSupplierCreditNote"
   },
@@ -3659,12 +3672,19 @@
     "pur.supplier_credit_note",
     "pur.supplier_credit_line"
    ]
+  },
+  "ReverseSupplierCreditNote": {
+   "fn": "reverse_supplier_credit_note",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "265",
+   "produces": []
   }
  },
  "schemas_created": [
   "pur"
  ],
- "fk_count": 171,
+ "fk_count": 172,
  "engines": {
   "_post_supplier_invoice_match": {
    "migration": "143",
