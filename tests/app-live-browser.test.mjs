@@ -41,7 +41,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
-    errors, posts, denied = [], [], []
+    errors, posts, denied, carried = [], [], [], []
     page.on('pageerror',lambda e: errors.append(str(e)))
 
     allowed_grant = None
@@ -54,6 +54,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if op=='catalog': carried.append(request.post_data_json.get('reads'))
                 if compose and path=='/api/v1/workspace/'+op and posts.count(op)==1:
                     if op=='compose_profile':
                         assert request.post_data_json['input']==dict(business_id=info['catalog']['business'],
@@ -80,8 +81,6 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         route.abort()
 
     page.route('**/*',guard)
-    hierarchy_reads = []
-    page.on('response',lambda r: hierarchy_reads.append(r) if r.url.endswith('/workspace/hierarchy') else None)
     hierarchy = info['hierarchy']
     business = '#/b/'+hierarchy['business']
     site = business+'/s/'+hierarchy['main']
@@ -114,15 +113,18 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    # The first two reads of a company come with its catalog, each with its own answer or refusal.
+    opening = response.value.json()['reads']
+    assert set(opening)=={'hierarchy','status'} and all(x['status'] in (200,403) for x in opening.values()),opening
+    first = opening['hierarchy']
     if actor in ('owner','staff','newcomer'):
         expect(page.locator('.ap-tiles')).to_be_visible()
-        first=hierarchy_reads[0]
-        if first.status==403:
+        if first['status']==403:
             expect(page.locator('button.ap-context')).to_have_count(0)
             assert 'Synthetic Main Branch' not in page.inner_text('#app')
         else:
-            assert first.status==200
-            allowed=[r for r in first.json()['rows'] if r['kind']=='BUSINESS']
+            assert first['status']==200
+            allowed=[r for r in first['body']['rows'] if r['kind']=='BUSINESS']
             expect(page.locator('button.ap-context')).to_have_count(1 if allowed else 0)
             if allowed:
                 page.locator('button.ap-context').click()
@@ -469,16 +471,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     if actor=='newcomer':
         # This tenant has only a root membership for this principal. No writer action grants.
         expect(page.locator('.ap-tiles')).to_be_visible()
-        read = hierarchy_reads[0]
-        assert read.status in (200,403)
         for path in ('#/o','#/o/business/O02'):
             page.goto(origin+'/'+path)
-            if read.status==403:
+            if first['status']==403:
                 expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
                 expect(page.locator('.ap-pending',has_text=labels['ap.pending.businesses'][lang]).first).to_be_visible()
                 expect(page.locator('.ap-infotext').first).to_be_hidden()
             else:
-                companies = [r for r in read.json()['rows'] if r['kind']=='BUSINESS']
+                companies = [r for r in first['body']['rows'] if r['kind']=='BUSINESS']
                 expect(page.locator('.ap-cards .ap-card')).to_have_count(len(companies))
                 if not companies: expect(page.locator('#app')).to_contain_text(labels['ap.board.none'][lang])
             assert 'not_authorized' not in page.inner_text('#app')
@@ -1015,7 +1015,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         # Goods from another shop: this person may not take them in, so the page names none and has nothing to press.
         page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S07/f/b04_confirm_receipt')
         expect(page.locator('.ap-desk')).to_contain_text('Synthetic Main Branch')
-        expect(page.locator('.ap-desk')).to_contain_text(labels['ap.denied'][lang])
+        expect(page.locator('.ap-desk')).to_contain_text(labels['ap.desk.noRight'][lang])
         expect(page.locator('.ap-desk .ap-order, .ap-desk .ap-buy-send, .ap-desk [type=submit]')).to_have_count(0)
         held='b04_move_stock_within_site'
         page.goto(origin+'/#'+site.split('#')[-1]+'/stock/S09')
@@ -1031,7 +1031,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         assert 'items' not in posts
     page.locator('.ap-sheet [type=submit]').click()
     expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
-    assert {'catalog','hierarchy','status'} <= set(posts)
+    assert carried and all(x==['hierarchy','status'] for x in carried),carried   # every catalog brought them
     assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
     assert not denied and not errors, (denied,errors)
     page.close()

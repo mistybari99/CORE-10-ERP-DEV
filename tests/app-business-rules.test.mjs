@@ -216,7 +216,7 @@ with sync_playwright() as p:
     main('ap.desk.ask')
     page.evaluate('world.noAsk=true')
     tap('ap.desk.ask')
-    warns('ap.denied')
+    warns('ap.desk.noRight')
     page.evaluate('world.noAsk=false')
     tap('ap.desk.ask')
     says('ap.desk.waitingWhy')
