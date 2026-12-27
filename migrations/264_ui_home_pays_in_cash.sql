@@ -1,4 +1,4 @@
--- 263 (PROVISIONAL number; lane L4, C10-CONNECT). Paying a supplier: the home of a business knows the way out of a drawer (C-328, K-212), and a voucher that cannot be paid with says why.
+-- 264 (PROVISIONAL number; lane L4, C10-CONNECT). Paying a supplier: the home of a business knows the way out of a drawer (C-328, K-212), and a voucher that cannot be paid with says why.
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api._ui_business_steps (244): the step 'payment' knew only the bank. With a voucher that the command would take now it says what comes next for that one: the approval, the vote, the payment, each at
 --     its shop (site_id). A payment through the bank that is as far along stays the one that is shown. With no such voucher the step says what it said, and an approval for a bank account that is closed is not one to go on with.
@@ -6,16 +6,16 @@
 --   * api.ui_supplier_cash (261): why_not on a voucher, the word the command would answer now. More than the drawer holds, a bill that is paid: such a paper stays, nobody can use it, and the page can say so.
 --     The amount of a drawer is in no answer (K-168 (4)); who reads this may ask for the approval, and gets the same word there.
 --   * api._ui_supplier_in_cash_refusal (261): also for a voucher without a request.
--- K-3: the four replaced bodies are checked by hash first. Renumbering: the file name and the '263' in the messages. Tests: tests/app-supplier-cash.test.mjs, tests/app-business-home.test.mjs.
+-- K-3: the four replaced bodies are checked by hash first. Renumbering: the file name and the '264' in the messages. Tests: tests/app-supplier-cash.test.mjs, tests/app-business-home.test.mjs.
 DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_supplier_in_cash_refusal(uuid,uuid,jsonb)')) IS DISTINCT FROM '78ee99a2c3b19ec43675208fb526027400f9bd25ef65c7da4d1621e54596e85c' THEN
-        RAISE EXCEPTION '263 base differs from the reviewed body of api._ui_supplier_in_cash_refusal (261)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 base differs from the reviewed body of api._ui_supplier_in_cash_refusal (261)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_supplier_cash(text,uuid,uuid,uuid,uuid)')) IS DISTINCT FROM 'ee7e2c69ba118b2793502dccb0e4272285bd71c69da30560cd6a51f059f49784' THEN
-        RAISE EXCEPTION '263 base differs from the reviewed body of api.ui_supplier_cash (261)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 base differs from the reviewed body of api.ui_supplier_cash (261)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api._ui_business_steps(uuid,uuid,uuid,uuid,boolean,jsonb)')) IS DISTINCT FROM '91a60c67b58d29cbe6ee13056921bfa3f77e6734a03a60e38d66e11a49e33baa' THEN
-        RAISE EXCEPTION '263 base differs from the reviewed body of api._ui_business_steps (244)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 base differs from the reviewed body of api._ui_business_steps (244)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure('api.ui_business_home(text,uuid,uuid,uuid)')) IS DISTINCT FROM '69e59873df8d607e9862987ec77c652800a232009d70b42d2ef4799a916fd2dc' THEN
-        RAISE EXCEPTION '263 base differs from the reviewed body of api.ui_business_home (244)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '264 base differs from the reviewed body of api.ui_business_home (244)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api._ui_supplier_in_cash_refusal(p_tenant uuid, p_request uuid, p_document jsonb) RETURNS text
