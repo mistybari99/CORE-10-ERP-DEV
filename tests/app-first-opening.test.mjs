@@ -30,7 +30,7 @@ with sync_playwright() as p:
       window.biz=i=>id('b',i); window.shop=i=>id('c',i); window.root=i=>id('a',i);
       const live={kind:'read',outcome:'SUPPORTED'};
       // held: companies whose answers wait. calls: [company, read]. refused: companies whose list of businesses is refused.
-      window.held=new Set(); window.refused=new Set(); window.calls=[]; window.now=0; window.peak=0; let waiting=[];
+      window.held=new Set(); window.refused=new Set(); window.calls=[]; window.server=null; window.now=0; window.peak=0; let waiting=[];
       window.release=i=>{ held.delete(i); waiting=waiting.filter(([n,go])=>n!==i || go()); };
       window.workspaces=[1,2,3,4,5].map(i=>({tenant_id:id('a',i),scope_id:id('d',i),scope_kind:'TENANT',name:'Company '+i}));
       const post=async (op,body)=>{
@@ -39,7 +39,14 @@ with sync_playwright() as p:
         if (held.has(i)) await new Promise(go=>waiting.push([i,go]));
         await new Promise(go=>setTimeout(go,0));
         --now;
-        if (op==='catalog') return {status:200,body:{ops:{hierarchy:live,status:live,reviews:live,my_requests:live}}};
+        const catalog={ops:{hierarchy:live,status:live,reviews:live,my_requests:live}};
+        // server: 'one' sends the asked reads with the catalog, 'old' refuses the question, 'down' answers nothing. Without it the question is passed over.
+        if (op==='catalog' && window.server==='down') return {status:503,body:{code:'unavailable'}};
+        if (op==='catalog' && window.server==='old' && body.reads) return {status:400,body:{code:'invalid_request'}};
+        if (op==='catalog') return {status:200,body:server==='one' && body.reads ? {...catalog,reads:Object.fromEntries(body.reads.map(x=>[x,answer(x,i)]))} : catalog};
+        return answer(op,i);
+      };
+      const answer=(op,i)=>{
         if (op==='status') return {status:200,body:{rows:[{tenant_id:id('a',i),scope_id:id('d',i),tenant_name:'Company '+i,tenant_state:'ACTIVE',synthetic:true}]}};
         if (op==='hierarchy') return refused.has(i) ? {status:403,body:{}} : {status:200,body:{rows:[{kind:'BUSINESS',id:id('b',i),label:'Bakery '+i,subkind:'T01',state:'ACTIVE'},
           {kind:'SITE',id:id('c',i),parent_id:id('b',i),label:'Shop '+i,subkind:'SHOP',state:'ACTIVE',code:'X'}]}};
@@ -113,6 +120,23 @@ with sync_playwright() as p:
     page.wait_for_function('calls.length===15')
     page.evaluate("location.hash='#/o'")
     expect(app).to_contain_text(words['ap.pending.businesses']['EN'])
+    # A server that sends both reads with the catalog is asked once for a company; an older one refuses that question once and is asked as before. The page is the same.
+    seen={}
+    for server in ('one','old'):
+        page.evaluate("server=>{window.server=server;refused.clear();refused.add(2);open_('#/b/'+biz(3)+'/s/'+shop(3),[])}",server)
+        expect(chip).to_have_text('Shop 3')
+        page.wait_for_timeout(300)
+        asked=[op for i,op in calls() if i==3 and op in ('catalog','hierarchy','status')]
+        assert asked==(['catalog'] if server=='one' else ['catalog','catalog','hierarchy','status']),(server,asked)
+        page.evaluate("location.hash='#/o'"); page.wait_for_timeout(300); seen[server]=app.inner_text()
+        assert 'Company 3' in seen[server] or 'Bakery 3' in seen[server],seen[server]
+    import re
+    clock=lambda x:re.sub(r'\d+:\d+( [AP]M)?','',x)
+    assert clock(seen['one'])==clock(seen['old']),seen
+    # Nothing answers: it is said, and not asked a second time in another way.
+    page.evaluate("()=>{window.server='down';open_('#/o',[])}")
+    expect(app.locator('[role=alert]').first).to_be_visible()
+    assert sorted(calls())==[[i,'catalog'] for i in range(1,6)],calls()
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit'});

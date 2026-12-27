@@ -202,7 +202,6 @@ export default {
 "ap.open.save":["তালিকা জমা দিন","List জমা দিন","Send the list"],
 "ap.open.saved":["শুরুর মজুতের তালিকা জমা হয়েছে।","Opening stock-এর list জমা হয়েছে।","The opening stock list is in."],
 "ap.open.next":["এবার আরেকজন তালিকাটা মিলিয়ে অনুমোদন চাইবেন। অনুমোদনের পর মাল মজুতে উঠবে।","এবার আরেকজন list মিলিয়ে approval চাইবেন। Approval-এর পর মাল stock-এ উঠবে।","Another person now checks the list and asks for approval. After that the goods go into stock."],
-"ap.open.home":["এখন কার পালা দেখুন",0,"See whose turn it is"],
 "ap.open.noGoods":["এই ব্যবসায় মজুত রাখার কোনো পণ্য এখনো নেই। আগে পণ্য যোগ করুন।","এই business-এ stock রাখার কোনো product এখনো নেই। আগে product যোগ করুন।","This business has no product it keeps in stock yet. Add products first."],
 "ap.open.allOpen":["সব পণ্যের মজুত এখানে আগেই শুরু হয়েছে। নতুন মাল এলে মাল গ্রহণে লিখুন।","সব product-এর stock এখানে আগেই শুরু হয়েছে। নতুন মাল এলে goods receipt-এ লিখুন।","The stock of every product has already started here. New goods go through the goods receipt."],
 "ap.open.byLot":["এগুলো লট ধরে রাখা হয়, তাই এদের শুরুর মজুত এখনো এখানে লেখা যায় না: {names}।","এগুলো lot ধরে রাখা হয়, তাই এদের শুরুর stock এখনো এখানে লেখা যায় না: {names}।","Kept by lot, so their first stock cannot be written here yet: {names}.",{"params":{"names":"text"}}],
@@ -1172,7 +1171,7 @@ export default {
 "ap.no.changeGoods":["এই মাল এই ব্যবসায় বানানো হয় না, বা এমন মাল কমেছে লেখা যা নেওয়াই হয়নি।","এই মাল এই business-এ বানানো হয় না, বা এমন মাল কমেছে লেখা যা নেওয়াই হয়নি।","This business does not make these goods, or something is lost that did not go in."],
 "ap.no.changeSame":["যে মাল নেওয়া হলো সেই মালই লেখা, আর তার লট রাখা হয় না। এতে কিছুই বদলায় না।","যে মাল নেওয়া হলো সেই মালই লেখা, আর তার lot রাখা হয় না। এতে কিছুই বদলায় না।","The same goods came out as went in, and they are not kept by lot. Nothing would change."],
 "ap.no.changeYoung":["একই মালের নতুন লটের মেয়াদ আগের লটের চেয়ে বেশি হতে পারে না।","একই মালের নতুন lot-এর expiry date আগের lot-এর চেয়ে পরে হতে পারে না।","A new lot of the same goods cannot be good for longer than the lot it came from."],
-"ap.no.changeRule":["ওই দিন মাল বদলের হিসাবের নিয়ম চালু ছিল না।","ওই দিন মাল change-এর method চালু ছিল না।","The rule for changing goods was not in force on that day."],
+"ap.no.changeRule":["ওই সময় মাল বদলের হিসাবের নিয়ম চালু ছিল না।","ওই সময় মাল change-এর method চালু ছিল না।","The rule for changing goods was not in force at that time."],
 "ap.no.changeUnits":["এই মালগুলোর একক এক নয়, তাই দুই দিক মেলানো যায় না।","এই মালগুলোর unit এক নয়, তাই দুই দিক মেলানো যায় না।","These goods are not kept in the same unit, so the two sides cannot be compared."],
 "ap.no.changeBig":["এক লেখায় অনেক বেশি লট। ভাগ করে লিখুন।","এক entry-তে অনেক বেশি lot। ভাগ করে লিখুন।","Too many lots in one entry. Write it in smaller parts."],
 "ap.change.paperSaved":["কাগজ জমা হয়েছে। যাঁর মাল বদলের অধিকার আছে, তিনি এতে যা আছে লিখবেন।","Sheet save হয়েছে। যাঁর মাল change করার right আছে, তিনি এতে যা আছে লিখবেন।","The sheet is saved. Whoever may change goods writes what is on it."],
@@ -1183,7 +1182,7 @@ export default {
 "ap.sale.needName":["আগাম টাকা রাখতে খদ্দেরের নাম লাগে। তালিকায় এখনো নামওয়ালা কোনো খদ্দের নেই।","Advance রাখতে customer-এর নাম লাগে। List-এ এখনো নামওয়ালা কোনো customer নেই।","Money kept for later belongs to a customer with a name. Nobody is on the list yet."],
 "ap.off.lead":["যে পেমেন্ট ভুল বিলে বসেছে সেটা বাছুন। কোনো টাকা নড়বে না। বিলটি আবার বাকি হবে, আর টাকাটা একই শাখার অন্য বিলের অপেক্ষায় থাকবে।","যে payment ভুল bill-এ বসেছে সেটা বাছুন। কোনো টাকা নড়বে না। Bill-টি আবার বাকি হবে, আর টাকাটা একই site-এর অন্য bill-এর অপেক্ষায় থাকবে।","Choose the payment that is on the wrong bill. No money moves. The bill is owed again, and the money waits for another bill of the same site."],
 "ap.off.which":["যেসব পেমেন্ট বিলে বসে আছে","যেসব payment bill-এ বসে আছে","Payments that are on a bill"],
-"ap.off.none":["কোনো পেমেন্ট এখন কোনো বিলে বসে নেই।","কোনো payment এখন কোনো bill-এ বসে নেই।","No payment is on a bill."],
+"ap.off.none":["এখান থেকে তোলার মতো আর কোনো পেমেন্ট নেই।","এখান থেকে তোলার মতো আর কোনো payment নেই।","There is no other payment to take off here."],
 "ap.off.amount":["এই বিলে বসেছে","এই bill-এ বসেছে","Paid on this bill"],
 "ap.off.billAmount":["পুরো বিল","পুরো bill","The whole bill"],
 "ap.off.paidAt":["কবে দেওয়া",0,"Paid on"],
@@ -1199,5 +1198,7 @@ export default {
 "ap.off.stays":["কোনো টাকা নড়বে না। বিলটি আবার বাকি হবে, আর এই টাকা একই শাখার অন্য বিলের অপেক্ষায় থাকবে।","কোনো টাকা নড়বে না। Bill-টি আবার বাকি হবে, আর এই টাকা একই site-এর অন্য bill-এর অপেক্ষায় থাকবে।","No money moves. The bill is owed again, and this money waits for another bill of the same site."],
 "ap.no.offChanged":["অনুমোদন চাওয়ার পরে অগ্রিমের হিসাব বদলেছে। আবার অনুমোদন চান।","Approval চাওয়ার পরে advance-এর account বদলেছে। আবার approval চান।","The account for money paid in advance was changed after this was asked. Ask again."],
 "ap.no.offHeld":["এই পেমেন্ট এখান থেকে বিলের বাইরে তোলা যায় না।","এই payment এখান থেকে bill-এর বাইরে তোলা যায় না।","This payment cannot be taken off its bill here."],
-"ap.off.all":["সব সরবরাহকারী","সব supplier","All suppliers"]
+"ap.off.all":["সব সরবরাহকারী","সব supplier","All suppliers"],
+"ap.desk.hasAhead":["এই সরবরাহকারীর কাছে অগ্রিম {amount} জমা আছে।","এই supplier-এর কাছে advance {amount} জমা আছে।","This supplier already holds {amount} paid ahead.",{"params":{"amount":"text"}}],
+"ap.desk.noRight":["এই কাজের অধিকার এখন আপনার নেই। মালিক সেটা দিতে পারেন।","এই কাজের right এখন আপনার নেই। Owner সেটা দিতে পারেন।","You do not have the right for this work now. The owner can give it."]
 };

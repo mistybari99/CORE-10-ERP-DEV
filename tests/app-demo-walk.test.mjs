@@ -12,7 +12,8 @@
 //
 // The second walk. Goods made on the demo bakery, walked by hand on the pages from flour and sugar to the counter of the showroom (Center H-21.39 (1), (3)): at 390 px, in Bangla,
 // by the demo's own five people. No cake is in the opening stock, so every cake that is sent and sold here was made here.
-//   the shop makes goods -> the cake is made here -> the rule of recipes -> a recipe, agreed to by another person -> an order -> its materials -> ten cakes ->
+//   the shop makes goods -> the cake and the biscuits are made here -> the rule of goods that become other goods, and flour that becomes biscuits, agreed to by another
+//   person -> the rule of recipes -> a recipe, agreed to by another person -> an order -> its materials -> ten cakes ->
 //   ten sent to the other shop, eight taken in by the clerk, two settled as lost -> three sold there -> the books.
 // Until a workspace without an approval setting can agree its first recipe (K-209 (3)), the way ends at the recipe: the home says so and sends nobody to ask.
 // The test follows the migrations it finds: with that one the whole way is walked, without it the stop is.
@@ -21,9 +22,11 @@
 // A script walks here, not a person. FIXTURE, not product: the synthetic sign-ins. UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {readdirSync,readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
@@ -270,19 +273,19 @@ const WALK=STOCK_RULE+String.raw`
 
 // ============================================================================ the second walk: goods made here
 const ROUTE=readdirSync(new URL('../migrations/',import.meta.url)).some(f=>/^\d{3}_b04_eng_recipe_default\.sql$/.test(f));
-const MAKING_STEPS=['method','opening','makes','made_here','recipe_rule',...ROUTE?['recipe','order','taken','made','sent','arrived','settled','sold']:['stopped'],'books','next_release'];
+const MAKING_STEPS=['method','opening','makes','made_here','change_rule','changed','recipe_rule',...ROUTE?['recipe','order','taken','made','sent','arrived','settled','sold']:['stopped'],'books','next_release'];
 const MAKES=STOCK_RULE+String.raw`
     import datetime
-    SHOP2=B+'/s/'+info['other']; MAKE,MOVE=t('ap.home.step.making'),t('ap.home.step.transfer')
+    SHOP2=B+'/s/'+info['other']; MAKE,MOVE=t('ap.home.step.making'),t('ap.home.step.transfer'); GOODS=B+'/items/B07/f/item_settings'
     def row(who,name): return open_(who,B).locator('#app li[data-state]').filter(has=pages[who].locator('.ap-row-name',has_text=name)).first
     def step(who,name):
         link=row(who,name).locator('a.ap-button'); expect(link).to_have_count(1); link.click(); calm(pages[who]); return pages[who]
     def first(page,words=''): page.locator('#app .ap-order').filter(has_text=words).first.click(); calm(page)
     def over(name): expect(row(OWNER,name)).to_contain_text(t('ap.home.state.DONE'))
     def until(who,name,words):
-        for n in range(15):
+        for n in range(60):
             if words in row(who,name).inner_text(): return
-            pages[who].wait_for_timeout(8000)
+            pages[who].wait_for_timeout(2000)
         raise AssertionError((name,words,row(who,name).inner_text()))
 
     # ------------------------------------------------------------------ the first stock: flour, sugar, bread and biscuits, and no cake
@@ -295,15 +298,32 @@ const MAKES=STOCK_RULE+String.raw`
 
     # ------------------------------------------------------------------ this shop makes goods, and the cake is one of them
     page=step(OWNER,MAKE); press(page,t('ap.desk.change'),exact=False); page.locator('#mode').select_option('true'); calm(page); page.locator('#reason').fill('কাল্পনিক: এই দোকান নিজে বানায়'); press(page,t('ap.desk.save')); done('makes',page)
-    page=step(OWNER,MAKE); page.locator('#app li').filter(has_text='ডেমো কেক').get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save')); done('made_here',page)
+    for good in ['কেক','বিস্কুট']:                                                                                       # the home leads to the first one and asks for no second
+        page=step(OWNER,MAKE) if good=='কেক' else open_(OWNER,GOODS); page.locator('#app li').filter(has_text='ডেমো '+good).get_by_role('button').first.click(); calm(page); page.locator('#use-make').check(); press(page,t('ap.desk.save'))
+    done('made_here',page)
     page.wait_for_timeout(2500)                                                                                          # it is in force a moment later
 
-    # ------------------------------------------------------------------ how a recipe is worked out: a rule of its own, by the people of the first rule
-    def rule(who):
-        page=open_(who,METHOD); page.locator('#app select:not(#ap-form-language)').first.select_option(label='রেসিপির হিসাব'); calm(page); return page
-    page=rule(CLERK); press(page,t('ap.method.paperNow')); page.locator('#app input[type=checkbox]').check(); press(page,t('ap.method.proofNow'))
-    page=rule(CHECKER); page.locator('#reason').fill(WHY); press(page,t('ap.method.yes')); page=rule(REGISTRAR); press(page,t('ap.method.listNow'))
-    page=step(CLERK,MAKE); press(page,t('ap.desk.ask'),exact=False); approve(); page=step(CLERK,MAKE); press(page,t('ap.method.startNow')); done('recipe_rule',page)
+    # ------------------------------------------------------------------ a rule of its own for goods that become other goods, and one for recipes: each by the people of the first rule
+    def rule(who,name):
+        page=open_(who,METHOD); page.locator('#app select:not(#ap-form-language)').first.select_option(label=t(name)); calm(page); return page
+    def in_force(name,home=False):                                                                                       # home: the clerk is led there by the home of the business
+        way=lambda: step(CLERK,MAKE) if home else rule(CLERK,name)
+        page=rule(CLERK,name); press(page,t('ap.method.paperNow')); page.locator('#app input[type=checkbox]').check(); press(page,t('ap.method.proofNow'))
+        page=rule(CHECKER,name); page.locator('#reason').fill(WHY); press(page,t('ap.method.yes')); page=rule(REGISTRAR,name); press(page,t('ap.method.listNow'))
+        page=way(); press(page,t('ap.desk.ask'),exact=False); approve(); page=way(); press(page,t('ap.method.startNow')); return page
+    done('change_rule',in_force('ap.method.change'))
+
+    # ------------------------------------------------------------------ five kilos of flour become four and a half of biscuits, half a kilo is lost; no recipe says so, so another person agrees
+    page=open_(OWNER,SHOP+'/production/PB3/f/transform_lot')
+    for n in range(60):                                                                                                  # the rule begins at the time it was given, a minute or two later
+        if page.locator('#in-0-item').count(): break
+        page.wait_for_timeout(2000); page=open_(OWNER,SHOP+'/production/PB3/f/transform_lot')
+    page.wait_for_timeout(2500)                                                                                          # untouched, the time is two seconds ago: that must not be before the rule began
+    choose(page,'#in-0-item','ময়দা'); page.locator('#in-0-qty').fill('৫'); choose(page,'#out-0-item','বিস্কুট'); page.locator('#out-0-qty').fill('৪.৫')
+    says(page,'০.৫'); page.locator('#lost-0').fill('০.৫'); says(page,t('ap.change.even')); page.locator('#sheetNo').fill('CHANGE-DEMO-1'); press(page,t('ap.desk.reviewReceipt')); press(page,t('ap.desk.ask')); approve()
+    page=open_(OWNER,SHOP+'/production/PB3/f/transform_lot'); first(page); press(page,t('ap.change.save')); says(page,t('ap.change.saved')); done('changed',page)
+
+    page=in_force('ap.method.recipe',home=True); done('recipe_rule',page)
 `;
 const STOPPED=String.raw`
     until(OWNER,MAKE,t('ap.home.state.HELD')); expect(row(OWNER,MAKE)).to_contain_text(t('ap.home.why.REVIEW_ROUTE_MISSING')); expect(row(OWNER,MAKE).locator('a.ap-button, button')).to_have_count(0); done('stopped',pages[OWNER])
@@ -356,14 +376,20 @@ const MADE=String.raw`
     says(page,'৳১৫০'); press(page,t('ap.sale.cash')); page.locator('#given').fill('২০০'); press(page,t('ap.sale.take')); says(page,'৳৫০'); done('sold',page)
 `;
 
+// Both walks are at work at the same time, each with a database, an app and phones of its own: most of a walk is waiting (a rule begins a minute later).
+const FILE='tests/app-demo-walk.test.mjs';
 if (process.argv.length===2) {
-  test('The demo path on a phone, pressed and written by its own five people from the opening stock to the end of the day',()=>{
-    assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',['bought']),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
+  const walks=Object.fromEntries(['bought','made'].map(w=>[w,promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),'walk',w],{maxBuffer:1<<26})]));
+  for (const w of Object.values(walks)) w.catch(()=>{});                                                                 // each is asked for by its own test below
+  const walked=async w=>{ const {stdout,stderr}=await walks[w].catch(e=>{ throw new Error('the walk "'+w+'" stopped\n'+e.stderr); }); if (stderr) console.error(stderr); return JSON.parse(stdout); };
+  test('The demo path on a phone, pressed and written by its own five people from the opening stock to the end of the day',async()=>{
+    assert.deepEqual(await walked('bought'),Object.fromEntries(STEPS.map(k=>[k,'DONE'])));
   });
-  test('Goods made on the demo bakery, on a phone by its own five people: '+(ROUTE?'cakes from flour and sugar, sent to the showroom and sold there':'the way ends where nobody can agree the first recipe, and the home says so'),()=>{
-    assert.deepEqual(withPostgres('tests/app-demo-walk.test.mjs',['made']),Object.fromEntries(MAKING_STEPS.map(k=>[k,'DONE'])));
+  test('Goods made on the demo bakery, on a phone by its own five people: '+(ROUTE?'cakes from flour and sugar, sent to the showroom and sold there':'the way ends where nobody can agree the first recipe, and the home says so'),async()=>{
+    assert.deepEqual(await walked('made'),Object.fromEntries(MAKING_STEPS.map(k=>[k,'DONE'])));
   });
 }
+else if (process.argv[2]==='walk') process.stdout.write(JSON.stringify(withPostgres(FILE,[process.argv[3]])));
 else if (process.argv[3]==='bought') await walkDemo(process.argv[2],WALK,async({books,left,nextRelease,result})=>{
   assert.deepEqual(books,{1100:'300',1200:'-3500',1300:'21980',1400:'200',2100:'-3360',2300:'-120.5',3100:'-15560',4100:'-300',5100:'180',5200:'60',5500:'120.5'});
   assert.deepEqual([left('ডেমো কেক'),left('ডেমো পাউরুটি'),left('ডেমো ডিম'),left('ডেমো ময়দা'),left('ডেমো ময়দা','DEMO-2'),left('ডেমো কেক','DEMO-2')],['7','60','280','150','30','5']);
@@ -372,8 +398,10 @@ else if (process.argv[3]==='bought') await walkDemo(process.argv[2],WALK,async({
 });
 else await walkDemo(process.argv[2],MAKES+(ROUTE?MADE:STOPPED),async({books,left,nextRelease,result})=>{
   // 14,960 at first, 230 of it became ten cakes; 46 was lost on the way and 69 was sold. Goods in making (1600) and goods on the way (1700) are back at nothing
+  // five kilos of flour became four and a half of biscuits, half a kilo was lost: the worth of the flour is in the biscuits, so the stock is worth what it was
+  assert.deepEqual([left('ডেমো ময়দা'),left('ডেমো বিস্কুট')],[ROUTE?'93':'95','14.5']);
   assert.deepEqual(books,!ROUTE?{1300:'14960',3100:'-14960'}:{1100:'150',1300:'14845',3100:'-14960',4100:'-150',5100:'69',5200:'46'});
-  if(ROUTE)assert.deepEqual([left('ডেমো কেক'),left('ডেমো কেক','DEMO-2'),left('ডেমো ময়দা'),left('ডেমো চিনি')],['0','5','98','39']);
+  if(ROUTE)assert.deepEqual([left('ডেমো কেক'),left('ডেমো কেক','DEMO-2'),left('ডেমো চিনি')],['0','5','39']);
   result.books='DONE';
   await nextRelease();result.next_release='DONE';
 });

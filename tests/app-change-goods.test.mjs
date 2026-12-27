@@ -49,7 +49,7 @@ SCRIPT=r"""async(before)=>{
   // Two kilograms of the milk are over since the 20th, and stay where they are.
   const shelves=()=>world.full?[{location_id:SHELF,item_id:MILK,quantity:'12',lots:[{lot_code:'MC-1',expiry_date:'2026-12-20',quantity:'2'},{lot_code:'MC-2',expiry_date:'2026-12-24',quantity:'6'},{lot_code:'MC-3',expiry_date:'2026-12-30',quantity:'4'}]},
     {location_id:SHELF,item_id:FLOUR,quantity:'40',lots:[]},{location_id:SHELF,item_id:TIN,quantity:'8',lots:[]},{location_id:COOL,item_id:FLOUR,quantity:'5',lots:[]}]:[{location_id:SHELF,item_id:MILK,quantity:'2',lots:[{lot_code:'MC-1',expiry_date:'2026-12-20',quantity:'2'}]}];
-  const boss=()=>world.me==='owner', clerk=()=>world.me==='clerk', reads=['hierarchy','status','my_authority','items','units','parties','transformations','item_settings','grant_places','my_requests','reviews'];
+  const boss=()=>world.me==='owner', clerk=()=>world.me==='clerk', reads=['method_definitions','hierarchy','status','my_authority','items','units','parties','transformations','item_settings','grant_places','my_requests','reviews'];
   const commands={open_stock_sheet:'OpenEvidenceIntent',register_stock_sheet:'RegisterStockSheetEvidence',request_transform_approval:'TransformLot',transform_lot:'TransformLot'};
   const sum=list=>list.reduce((a,l)=>a+Math.round(Number(l.qty)*1000),0);
   // What the engine refuses, in its order: a line that is not whole, goods this business does not make, sides that do not match, goods made fresher.
@@ -74,6 +74,8 @@ SCRIPT=r"""async(before)=>{
       changes:world.changes,next_after:world.old?n('c',1):null,sheets:world.sheets.filter(x=>!world.used.includes(x.sheet_id)),more_sheets:false,
       requests:world.asks.filter(x=>['SUBMITTED','APPROVED'].includes(x.state)).map(x=>({request_id:x.request_id,action_key:'TransformLot',state:x.state,mine:boss(),asked_at:at,valid_until:x.valid_until,can_finish:boss()&&x.state==='APPROVED'&&!x.stale,stale:x.stale??null,
         site_id:S,site_label:'Factory WH-1',change:x.said}))},
+    method_definitions:input=>input.action_key!=='TransformLot'||!world.starts?no(403,'forbidden'):{rows:[{kind:'SCHEMA',state:'RECONCILED',version_key:'TransformLot/1',schema_version:'c10.transform-method/1'},
+      {kind:'DEFINITION',state:world.starts,valid_from:'2026-12-24T04:01:00Z',valid_to:null}]},
     open_stock_sheet:({expires_at,...said},scope)=>scope===SS?(world.intent=said,ok({intent_id:INTENT})):no(403,'forbidden'),
     register_stock_sheet:({intent_id,captured_at,...said},scope)=>scope!==SS?no(403,'forbidden'):!same(said,world.intent)?no(422,'invalid','evidence_intent_digest_mismatch'):(
       world.sheets.unshift({sheet_id:n('e',++world.made),site_id:S,site_label:'Factory WH-1',registered_at:at,...said}),ok({artifact_id:n('e',world.made)})),
@@ -183,7 +185,15 @@ with sync_playwright() as p:
         says(word)
         expect(page.locator('.ap-desk input')).to_have_count(0)
         offers('ap.change.new',0)
-    go(place,'transformations',full=True)
+    # Started, and not in force for another minute: nobody has to do anything, and nobody is sent back to the steps.
+    go(place,'transformations',rule=False,starts='FUTURE')
+    says('ap.home.startsSelf'); expect(page.locator('.ap-desk')).to_contain_text('১০:০১')
+    expect(page.locator('.ap-desk')).not_to_contain_text(w('ap.change.noRule')); offers('ap.change.new',0)
+    expect(page.locator('.ap-desk a[href*="method_definitions"]')).to_have_count(0)
+    look('starts')
+    go(place,'transformations',starts=None)
+    says('ap.change.noRule'); expect(page.locator('.ap-desk a[href*="method_definitions"]')).to_have_count(1)
+    go(place,'transformations',rule=True,full=True)
     says('ap.change.none')
     look('empty')
 

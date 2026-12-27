@@ -227,7 +227,7 @@ with sync_playwright() as p:
     world(goods=keep['goods'],places=keep['places'][:1]); expect(f(0,'place')).to_have_count(0); expect(f(0,'item')).to_be_visible()
     world(accounts=None); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)
     world(accounts=keep['accounts'],business_id=ids['S']); expect(form).to_contain_text(said('ws.err.unavailable')); expect(send).to_have_count(0)      # the answer is about another business
-    world(business_id=ids['B'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.denied'))
+    world(business_id=ids['B'],status=403,body=dict(code='denied')); expect(form).to_contain_text(said('ap.desk.noRight'))
 
     # Pausing a shop asks for a stored record. Without any the form says so at once and cannot be sent.
     go('#/b/'+ids['B']+'/s/'+ids['S']+'/setup/S04/f/pause_site')

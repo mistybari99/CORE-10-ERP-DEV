@@ -571,7 +571,7 @@ with sync_playwright() as p:
     page.locator('#reason').fill('  Synthetic: typed twice ')
     page.evaluate('world.noAsk=true')
     tap('ap.desk.ask')
-    warns('ap.denied')
+    warns('ap.desk.noRight')
     assert page.locator('#reason').input_value().strip()=='Synthetic: typed twice'
     page.evaluate('world.noAsk=false')
     tap('ap.desk.ask')

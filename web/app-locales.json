@@ -14128,7 +14128,7 @@
   "ap.no.changeGoods": {"type": "label", "terms": [], "EN": "This business does not make these goods, or something is lost that did not go in.", "BN": "এই মাল এই ব্যবসায় বানানো হয় না, বা এমন মাল কমেছে লেখা যা নেওয়াই হয়নি।", "ENG_BNG": "এই মাল এই business-এ বানানো হয় না, বা এমন মাল কমেছে লেখা যা নেওয়াই হয়নি।"},
   "ap.no.changeSame": {"type": "label", "terms": [], "EN": "The same goods came out as went in, and they are not kept by lot. Nothing would change.", "BN": "যে মাল নেওয়া হলো সেই মালই লেখা, আর তার লট রাখা হয় না। এতে কিছুই বদলায় না।", "ENG_BNG": "যে মাল নেওয়া হলো সেই মালই লেখা, আর তার lot রাখা হয় না। এতে কিছুই বদলায় না।"},
   "ap.no.changeYoung": {"type": "label", "terms": [], "EN": "A new lot of the same goods cannot be good for longer than the lot it came from.", "BN": "একই মালের নতুন লটের মেয়াদ আগের লটের চেয়ে বেশি হতে পারে না।", "ENG_BNG": "একই মালের নতুন lot-এর expiry date আগের lot-এর চেয়ে পরে হতে পারে না।"},
-  "ap.no.changeRule": {"type": "label", "terms": [], "EN": "The rule for changing goods was not in force on that day.", "BN": "ওই দিন মাল বদলের হিসাবের নিয়ম চালু ছিল না।", "ENG_BNG": "ওই দিন মাল change-এর method চালু ছিল না।"},
+  "ap.no.changeRule": {"type": "label", "terms": [], "EN": "The rule for changing goods was not in force at that time.", "BN": "ওই সময় মাল বদলের হিসাবের নিয়ম চালু ছিল না।", "ENG_BNG": "ওই সময় মাল change-এর method চালু ছিল না।"},
   "ap.no.changeUnits": {"type": "label", "terms": [], "EN": "These goods are not kept in the same unit, so the two sides cannot be compared.", "BN": "এই মালগুলোর একক এক নয়, তাই দুই দিক মেলানো যায় না।", "ENG_BNG": "এই মালগুলোর unit এক নয়, তাই দুই দিক মেলানো যায় না।"},
   "ap.no.changeBig": {"type": "label", "terms": [], "EN": "Too many lots in one entry. Write it in smaller parts.", "BN": "এক লেখায় অনেক বেশি লট। ভাগ করে লিখুন।", "ENG_BNG": "এক entry-তে অনেক বেশি lot। ভাগ করে লিখুন।"},
   "ap.desk.source.CHANGED.IN": {"type": "label", "terms": [], "EN": "Came from other goods", "BN": "অন্য মাল থেকে হওয়া", "ENG_BNG": "অন্য মাল থেকে হওয়া"},
@@ -14149,7 +14149,7 @@
   "ap.read.b04_reverse_tender_allocation": {"type": "label", "terms": [], "EN": "Take the payment off the bill", "BN": "বিল থেকে পেমেন্ট তুলুন", "ENG_BNG": "Bill থেকে payment তুলুন"},
   "ap.off.lead": {"type": "label", "terms": [], "EN": "Choose the payment that is on the wrong bill. No money moves. The bill is owed again, and the money waits for another bill of the same site.", "BN": "যে পেমেন্ট ভুল বিলে বসেছে সেটা বাছুন। কোনো টাকা নড়বে না। বিলটি আবার বাকি হবে, আর টাকাটা একই শাখার অন্য বিলের অপেক্ষায় থাকবে।", "ENG_BNG": "যে payment ভুল bill-এ বসেছে সেটা বাছুন। কোনো টাকা নড়বে না। Bill-টি আবার বাকি হবে, আর টাকাটা একই site-এর অন্য bill-এর অপেক্ষায় থাকবে।"},
   "ap.off.which": {"type": "label", "terms": [], "EN": "Payments that are on a bill", "BN": "যেসব পেমেন্ট বিলে বসে আছে", "ENG_BNG": "যেসব payment bill-এ বসে আছে"},
-  "ap.off.none": {"type": "label", "terms": [], "EN": "No payment is on a bill.", "BN": "কোনো পেমেন্ট এখন কোনো বিলে বসে নেই।", "ENG_BNG": "কোনো payment এখন কোনো bill-এ বসে নেই।"},
+  "ap.off.none": {"type": "label", "terms": [], "EN": "There is no other payment to take off here.", "BN": "এখান থেকে তোলার মতো আর কোনো পেমেন্ট নেই।", "ENG_BNG": "এখান থেকে তোলার মতো আর কোনো payment নেই।"},
   "ap.off.amount": {"type": "label", "terms": [], "EN": "Paid on this bill", "BN": "এই বিলে বসেছে", "ENG_BNG": "এই bill-এ বসেছে"},
   "ap.off.billAmount": {"type": "label", "terms": [], "EN": "The whole bill", "BN": "পুরো বিল", "ENG_BNG": "পুরো bill"},
   "ap.off.paidAt": {"type": "label", "terms": [], "EN": "Paid on", "BN": "কবে দেওয়া", "ENG_BNG": "কবে দেওয়া"},
@@ -14165,6 +14165,10 @@
   "ap.off.stays": {"type": "label", "terms": [], "EN": "No money moves. The bill is owed again, and this money waits for another bill of the same site.", "BN": "কোনো টাকা নড়বে না। বিলটি আবার বাকি হবে, আর এই টাকা একই শাখার অন্য বিলের অপেক্ষায় থাকবে।", "ENG_BNG": "কোনো টাকা নড়বে না। Bill-টি আবার বাকি হবে, আর এই টাকা একই site-এর অন্য bill-এর অপেক্ষায় থাকবে।"},
   "ap.no.offChanged": {"type": "label", "terms": [], "EN": "The account for money paid in advance was changed after this was asked. Ask again.", "BN": "অনুমোদন চাওয়ার পরে অগ্রিমের হিসাব বদলেছে। আবার অনুমোদন চান।", "ENG_BNG": "Approval চাওয়ার পরে advance-এর account বদলেছে। আবার approval চান।"},
   "ap.no.offHeld": {"type": "label", "terms": [], "EN": "This payment cannot be taken off its bill here.", "BN": "এই পেমেন্ট এখান থেকে বিলের বাইরে তোলা যায় না।", "ENG_BNG": "এই payment এখান থেকে bill-এর বাইরে তোলা যায় না।"},
-  "ap.off.all": {"type": "label", "terms": [], "EN": "All suppliers", "BN": "সব সরবরাহকারী", "ENG_BNG": "সব supplier"}
+  "ap.off.all": {"type": "label", "terms": [], "EN": "All suppliers", "BN": "সব সরবরাহকারী", "ENG_BNG": "সব supplier"},
+  "ap.home.startsSelf": {"type": "label", "terms": [], "EN": "Starts by itself, nobody has to do anything", "BN": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না", "ENG_BNG": "নিজে থেকেই চালু হবে, কারও কিছু করতে হবে না"},
+  "ap.desk.hasAhead": {"type": "label", "terms": [], "EN": "This supplier already holds {amount} paid ahead.", "BN": "এই সরবরাহকারীর কাছে অগ্রিম {amount} জমা আছে।", "ENG_BNG": "এই supplier-এর কাছে advance {amount} জমা আছে।", "params": {"amount": "text"}},
+  "ap.desk.noRight": {"type": "label", "terms": [], "EN": "You do not have the right for this work now. The owner can give it.", "BN": "এই কাজের অধিকার এখন আপনার নেই। মালিক সেটা দিতে পারেন।", "ENG_BNG": "এই কাজের right এখন আপনার নেই। Owner সেটা দিতে পারেন।"},
+  "ap.desk.askerMay": {"type": "label", "terms": [], "EN": "The person who asked can finish the work now.", "BN": "যিনি চেয়েছেন, তিনি এখন কাজটি শেষ করতে পারবেন।", "ENG_BNG": "যিনি request করেছেন, তিনি এখন কাজটি শেষ করতে পারবেন।"}
  }
 }
