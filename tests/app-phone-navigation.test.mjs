@@ -162,7 +162,10 @@ with sync_playwright() as pw:
             home.press('Enter')
             expect(chip).to_be_focused()
             expect(picker).to_have_count(0)
-    for path,op,leave in [('#/o','owner_board',False),(valid,'site_board',False),(valid,'site_board',True)]:
+    find=page.locator('header button.ap-find')
+    language=page.locator('#language')
+    for path,op,control in [('#/o','owner_board',chip),(valid,'site_board',chip),(valid,'site_board',language),
+                            ('#/o','owner_board',find),(valid,'site_board',find)]:
         go(path+'/more')
         expect(more).to_have_attribute('aria-current','page')
         page.evaluate('op=>slowBoard(op)',op)
@@ -170,10 +173,12 @@ with sync_playwright() as pw:
         home.press('Enter')
         page.wait_for_function('!!window.releaseBoard')
         expect(chip).to_be_focused()
-        if leave: page.locator('#language').focus()
+        if control is find: page.keyboard.press('Tab')
+        if control is language: language.focus()
+        expect(control).to_be_focused()
         page.evaluate('releaseBoard()')
         expect(app.locator('.ap-board-report time')).to_be_visible()
-        expect(page.locator('#language') if leave else chip).to_be_focused()
+        expect(control).to_be_focused()
         expect(picker).to_have_count(0)
     def delay(path):
         go(path)

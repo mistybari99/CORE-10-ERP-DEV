@@ -1468,11 +1468,12 @@ export function mountApp(root, options = {}) {
           pending.node.replaceWith(boardReport(ws,op,input,keys,title,to,money));
           data.pendingBusinessReport=null;
         } else {
-          // The report still belongs to this board. Keep keyboard focus
-          // only if it is still on the context button at redraw time.
-          const onPlace=document.activeElement?.matches?.('header button.ap-context:focus-visible');
+          // Only restore the header control still in keyboard use when
+          // this same board is redrawn. The user may have tabbed to Search.
+          const focused=['header button.ap-context','header button.ap-find']
+            .find(selector=>document.activeElement?.matches?.(selector+':focus-visible'));
           draw();
-          if (onPlace) focusPlace();
+          if (focused) document.querySelector(focused)?.focus({preventScroll:true});
         }
       });
     }
