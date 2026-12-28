@@ -1,6 +1,7 @@
 // B03: follow one new product, never a fixture substitute. Synthetic socket only.
-// The five sign-ins and restricted server follow app-demo-walk. No authority changes.
+// The five sign-ins and restricted server follow app-demo-walk. Only the disposable demo uses the three checked valuation grants.
 import assert from 'node:assert/strict';
+import {randomUUID as uuid} from 'node:crypto';
 import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -11,7 +12,7 @@ import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
-import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
+import {DEMO_KEY,demoWorkspace,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 
@@ -36,21 +37,25 @@ def check(phase,**data):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    owner=next(s for s in info['sessions'] if s['who']=='owner')
-    user=dict(id=owner['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
-    session=dict(access_token=owner['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
-    p=browser.new_page(viewport=dict(width=390,height=844))
-    p.set_default_timeout(10000)
-    p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
-    p.on('request',observe)
-    p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');")
-    p.goto(origin+'/#/o')
-    expect(p.locator('#app')).to_contain_text('DEMO')
-    p.wait_for_load_state('networkidle')
-    if not p.locator('.ap-path').count():
-        p.get_by_role('link',name='ডেমো বেকারি').first.click()
-    expect(p.locator('.ap-path')).to_be_visible()
-    p.wait_for_load_state('networkidle')
+    def bakery(who):
+        person=next(s for s in info['sessions'] if s['who']==who)
+        user=dict(id=person['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
+        session=dict(access_token=person['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
+        p=browser.new_page(viewport=dict(width=390,height=844))
+        p.set_default_timeout(10000)
+        p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+        p.on('request',observe)
+        p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');")
+        p.goto(origin+'/#/o')
+        expect(p.locator('#app')).to_contain_text('DEMO')
+        p.wait_for_load_state('networkidle')
+        if not p.locator('.ap-path').count():
+            p.locator('a[href$="/b/'+info['business']+'"]').first.click()
+        expect(p.locator('.ap-path')).to_be_visible()
+        p.wait_for_load_state('networkidle')
+        assert p.url.endswith('/b/'+info['business'])
+        return p
+    p=bakery('owner')
     assert not writes
     check('home')
     assert p.locator('.ap-flow summary').is_visible(), 'B06 prerequisite missing: demo business Home has no workflow summary'
@@ -128,18 +133,53 @@ with sync_playwright() as pw:
     expect(row).to_contain_text(t('ap.goods.sell'))
     assert writes==['register_item','register_barcode','set_item_settings']
     check('eligible',item=item,unit=unit)
+    # Only after the signed valuation handoff. Enter the shop through the clerk's Home task.
+    clerk=bakery('demo_clerk')
+    task=clerk.locator('.ap-path li').nth(1)
+    task.get_by_role('link',name=t('ap.home.do'),exact=True).click()
+    place=clerk.locator('#open-0-place')
+    expect(place).to_be_visible()
+    place.select_option(info['store'])
+    expect(place.locator('option:checked')).to_contain_text('শাখা ১')
+    picker=clerk.locator('#open-0-item')
+    expect(picker.locator('option[value="'+item+'"]')).to_contain_text('Silver Rain')
+    picker.select_option(item)
+    if clerk.locator('#open-0-unit').count(): clerk.select_option('#open-0-unit','kg')
+    clerk.fill('#open-0-qty','১০')
+    clerk.fill('#open-0-price','১৮০')
+    clerk.get_by_role('button',name=t('ap.desk.reviewReceipt'),exact=True).click()
+    summary=clerk.locator('.ap-buy-summary')
+    expect(summary).to_contain_text('Silver Rain')
+    expect(summary).to_contain_text('১০ কেজি')
+    expect(summary).to_contain_text('১,৮০০')
+    with clerk.expect_response('**/workspace/stage_opening_r1') as staged:
+        clerk.get_by_role('button',name=t('ap.open.save'),exact=True).click()
+    assert staged.value.ok
+    assert writes[3:]==['open_evidence_intent','register_opening_source_evidence','stage_opening_r1']
+    check('posted',item=item,batch=staged.value.json()['receipt']['batch_id'])
+    # Reopen the actual stock report. Both tabs must read this item at the selected site.
+    listing('B22')
+    stock=p.locator('.ap-report-row').filter(has_text='Silver Rain')
+    expect(stock.locator('.ap-stock-balance')).to_have_text('১০ কেজি')
+    p.reload()
+    expect(stock.locator('.ap-stock-balance')).to_have_text('১০ কেজি')
+    expect(stock).to_contain_text('শাখা ১')
+    p.get_by_role('button',name=t('ap.stockValue'),exact=True).click()
+    expect(stock.locator('.ap-stock-value')).to_contain_text('১,৮০০')
+    expect(stock).to_contain_text('১০ কেজি')
+    check('reconciled',item=item)
     browser.close()
 `;
 
 if(process.argv.length===2) {
-  test('B06 new kg item keeps its receipt identity across business settings and opening eligibility',()=>{
-    assert.deepEqual(withPostgres(fileURLToPath(import.meta.url),[]),{home:true,cancel:true,excluded:true,barcode:true,reopened:true,eligible:true});
+  test('B06 new kg item keeps its receipt identity across business settings and approved opening, replay and valuation',()=>{
+    assert.deepEqual(withPostgres(fileURLToPath(import.meta.url),[]),{home:true,cancel:true,excluded:true,barcode:true,reopened:true,eligible:true,posted:true,reconciled:true});
   });
 } else await walkDemo(process.argv[2]);
 
 async function walkDemo(host) {
   assert.ok(host?.startsWith('/') && !host.includes('://'),'private Unix socket required');
-  const H=await uiHarness('flow',PEOPLE.slice(1),{socketDir:host,database:'flow'}),{admin,w,verify,S}=H,result={};
+  const H=await uiHarness('flow',PEOPLE.slice(1),{socketDir:host,database:'flow'}),{admin,w,verify,S,P,key,bearer}=H,result={};
   const D=await demoWorkspace(host,'flow',S('owner'));let app,child;
   try {
     // ======================================================================== the workspace and its people, as in tests/app-demo-slice1.test.mjs
@@ -147,7 +187,7 @@ async function walkDemo(host) {
     await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
       (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
     await D.apply(D.batch());
-    const [{t:T,business,site}]=await admin`SELECT t.id t,b.id business,a.id site FROM sas.tenant t JOIN org.business b ON b.tenant_id=t.id AND b.setup_key='demo-seed/bakery'
+    const [{t:T,owner,business,site}]=await admin`SELECT t.id t,t.bootstrap_principal_id owner,b.id business,a.id site FROM sas.tenant t JOIN org.business b ON b.tenant_id=t.id AND b.setup_key='demo-seed/bakery'
       JOIN org.site a ON a.tenant_id=t.id AND a.site_code='DEMO-1' WHERE t.setup_key=${DEMO_KEY}`;
 
     // ======================================================================== the real app with locally signed sessions
@@ -162,27 +202,129 @@ async function walkDemo(host) {
     app=createApp({sql:w,trust:H.trust,auth,queries,browserAuth:{url:'/auth/v1'}},{readResource,workspaces:a=>lifecycle.workspaces(a),workspaceConsole:createWorkspaceConsole(w,verify)});
     await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
 
-    const [{root}]=await admin`SELECT id AS root FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='TENANT'`;
-    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
-    async function read(who,op,input){
-      const res=await route({method:'POST',path:'/api/v1/workspace/'+op,authorization:'Bearer '+await H.token(who),
-        body:{tenant_id:T,scope_id:root,input}});
-      assert.equal(res.status,200,op);
-      return res.body;
+    const [{r:R}]=await admin`SELECT id r FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='TENANT'`;
+    P.owner=owner;
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify)),now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
+    const call=async(who,op,input,scope=R,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:T,scope_id:scope,input,...extra}});
+    const send=(who,op,input,scope,k=key(op))=>call(who,op,input,scope,{idempotency_key:k});
+    const done=async(who,op,input,scope,k)=>{const r=await send(who,op,input,scope,k);assert.equal(r.status,200,who+' '+op+' '+JSON.stringify(r.body));return r.body.receipt;};
+    const read=async(who,op,input={},scope=R)=>{const r=await call(who,op,input,scope);assert.equal(r.status,200,who+' '+op+' '+JSON.stringify(r.body));return r.body;};
+    const review=async request=>{const r=(await read('demo_approver','reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,'the approver sees the request');
+      await done('demo_approver','review_approve',{request_id:request,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+        route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});};
+    const [{entity}]=await admin`SELECT entity_id entity FROM org.business_entity WHERE tenant_id=${T} AND business_id=${business}`;
+    const [{store}]=await admin`SELECT id store FROM org.location WHERE tenant_id=${T} AND site_id=${site} AND kind='STORE'`;
+    assert.ok(PEOPLE.every(k=>P[k]));
+    assert.equal(new Set(PEOPLE.map(k=>P[k])).size,5);
+    // app-opening-sheet-read: disclosed comparison fixture only. No item, stock, accounts, shops or permission rows copied.
+    const other=await admin.begin(async tx=>{   // FIXTURE: a second business, of another legal entity
+      const e=uuid(),b=uuid();
+      await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.legal_entity SELECT (jsonb_populate_record(x,jsonb_build_object('id',${e}::text,'legal_name','Synthetic other company','setup_key','synthetic-other'))).* FROM org.legal_entity x WHERE x.id=${entity}`;
+      await tx`INSERT INTO org.business SELECT (jsonb_populate_record(x,jsonb_build_object('id',${b}::text,'name','Synthetic other business','setup_key','synthetic-other'))).* FROM org.business x WHERE x.id=${business}`;
+      const [be]=await tx`SELECT string_agg(quote_ident(column_name),',') c FROM information_schema.columns WHERE table_schema='org' AND table_name='business_entity' AND is_generated='NEVER'`;
+      await tx.unsafe(`INSERT INTO org.business_entity (${be.c}) SELECT ${be.c} FROM jsonb_populate_record(NULL::org.business_entity,(SELECT to_jsonb(x)-'association_period'||$1::text::jsonb FROM org.business_entity x WHERE x.business_id=$2))`,
+        [JSON.stringify({id:uuid(),business_id:b,entity_id:e}),business]);
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${uuid()},${T},'ENTITY',${e},${now(-86400000)})`;
+      return {e,b};});
+
+    const here={business_id:business},away={business_id:other.b};
+    const sheet=()=>read('demo_clerk','opening_sheet',here);
+    async function isolated(item){
+      const bare=await read('owner','opening_sheet',away);
+      assert.equal(bare.business_id,other.b);
+      assert.deepEqual([bare.places,bare.accounts,bare.goods,bare.more_goods],[[],null,[],false]);
+      const separate=await read('owner','item_settings',{...away,item_id:item});
+      assert.equal(separate.business.business_id,other.b);
+      assert.deepEqual(separate.business.items.map(x=>[x.item_id,x.revision,x.now,x.next]),[[item,0,null,null]]);
+      assert.equal((await call('demo_approver','opening_sheet',away)).status,403);
+      assert.equal((await call('demo_approver','opening_sheet',here)).status,403);
+    }
+
+    async function valuation(){
+      assert.equal((await sheet()).held,'OPENING_METHOD_NOT_REGISTERED');
+      for(const action_key of ['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'])
+        await done('owner','grant_authority',{subject_id:P.demo_clerk,action_key,valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});
+      const method=await registerMethod(H,{T,R,who:'demo_clerk',registrar:'registrar',checker:'checker',done,send,read,review});
+      assert.deepEqual(method.refused_method,[409,'VALUATION_METHOD_HELD']);
+      assert.equal(method.requester,P.demo_clerk);
+      assert.deepEqual(method.reviewers,[P.demo_approver]);
+      const [chosen]=await admin`SELECT convert_from(a.object_bytes,'UTF8')::jsonb->>'method' AS method,
+        pol.stock_valuation_method(${T}::uuid,now()) in_force FROM pol.registered_definition d
+        JOIN ops.evidence_artifact a ON a.id=d.definition_artifact_id WHERE d.id=${method.definition_id} AND d.approval_id IS NOT NULL`;
+      assert.deepEqual({...chosen},{method:'MOVING_AVERAGE',in_force:[method.definition_id]});
+      assert.equal((await sheet()).held,null);
+      assert.equal((await read('owner','opening_sheet',away)).held,'ACCOUNT_ROLE_UNASSIGNED');
+    }
+
+    async function reconcile(item){
+      const good=(await sheet()).goods.find(x=>x.item_id===item);
+      assert.deepEqual(good.opened,[site]);
+      for(const op of ['stock_on_hand','stock_valuation']){
+        const report=await read('owner',op,here);
+        assert.equal(report.complete,true);
+        const matches=report.rows.filter(x=>x.item_id===item);
+        assert.equal(matches.length,1);
+        const [r]=matches;
+        assert.deepEqual([r.business_id,r.site_id,r.item_label,r.unit,r.quantity],[business,site,'M575 Silver Rain','kg','10']);
+        if(op==='stock_valuation') assert.deepEqual([r.currency,Number(r.value)],['BDT',1800]);
+      }
+      await isolated(item);
+    }
+
+    async function post(item,batch_id){
+      const plan=()=>read('owner','opening_plan',{batch_id});
+      const ready=await plan();
+      assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','1800','BDT',1]);
+      const [line]=ready.rows;
+      assert.deepEqual([line.item_label,line.unit,Number(line.quantity),Number(line.value)],['M575 Silver Rain','kg',10,1800]);
+      const asked=await done('owner','request_opening_approval',{batch_id,valid_until:until()});
+      await review(asked.approval_request_id);
+      const approval=(await plan()).approval;
+      assert.equal(approval.request_id,asked.approval_request_id);
+      const [decision]=await admin`SELECT r.requested_by,d.reviewer_id FROM pol.action_request r
+        JOIN pol.review_decision d ON d.tenant_id=r.tenant_id AND d.request_id=r.id
+        WHERE r.tenant_id=${T} AND r.id=${approval.request_id} AND d.id=${approval.review_id} AND d.decision='APPROVE'`;
+      assert.deepEqual([decision.requested_by,decision.reviewer_id],[P.owner,P.demo_approver]);
+      const input={batch_id,review_receipt_id:approval.review_id},once=key('opening');
+      assert.notEqual((await send('demo_clerk','approve_opening',input)).status,200);
+      assert.deepEqual((await sheet()).goods.find(x=>x.item_id===item).opened,[]);
+      const opened=await done('owner','approve_opening',input,R,once);
+      assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',1,1]);
+      const replay=await send('owner','approve_opening',input,R,once);
+      assert.deepEqual([replay.status,replay.body.status],[200,'REPLAYED']);
+      const moves=await admin`SELECT m.id FROM inv.movement m JOIN inv.stock_account a ON a.tenant_id=m.tenant_id AND a.id=m.to_account_id
+        WHERE m.tenant_id=${T} AND a.item_id=${item}`;
+      assert.deepEqual(moves.map(x=>x.id),opened.movement_ids);
+      assert.deepEqual(replay.body.receipt.movement_ids,opened.movement_ids);
+      assert.deepEqual(replay.body.receipt.journal_ids,opened.journal_ids);
+      const staged=await admin`SELECT actor_id FROM ops.occurrence WHERE tenant_id=${T}
+        AND origin_namespace='mdm.opening_batch' AND origin_id=${batch_id}`;
+      assert.deepEqual(staged.map(x=>x.actor_id),[P.demo_clerk]);
+      const journals=await admin`SELECT o.actor_id,j.id,sum(l.debit_base) debit,sum(l.credit_base) credit
+        FROM ops.occurrence o JOIN fin.journal j ON j.tenant_id=o.tenant_id AND j.occurrence_id=o.id
+        JOIN fin.journal_line l ON l.tenant_id=j.tenant_id AND l.journal_id=j.id
+        WHERE o.tenant_id=${T} AND o.origin_namespace='mdm.opening_posting' AND o.origin_id=${batch_id}
+        GROUP BY o.actor_id,j.id`;
+      assert.deepEqual(journals.map(j=>[j.actor_id,j.id,Number(j.debit),Number(j.credit)]),
+        [[P.owner,opened.journal_ids[0],1800,1800]]);
+      await reconcile(item);
     }
     child=spawn('python3',['-c',HANDS],{stdio:['pipe','pipe','inherit']});
     const gone=new Promise((resolve,reject)=>child.once('exit',c=>c===0?resolve():reject(new Error('browser stopped: '+c))));
     gone.catch(()=>{});
     const put=x=>child.stdin.write(JSON.stringify(x)+'\n'),words=Object.fromEntries(Object.entries(WORDS).map(([k,v])=>[k,v.BN]));
-    put({origin:'http://127.0.0.1:'+app.address().port,words,business,sessions:await sessions()});
+    put({origin:'http://127.0.0.1:'+app.address().port,words,business,store,sessions:await sessions()});
     for await (const line of createInterface({input:child.stdout})) {
-      const {phase,item,unit,barcode}=JSON.parse(line);
+      const {phase,item,unit,barcode,batch}=JSON.parse(line);
       const rows=await admin`SELECT id,name,base_uom_id FROM mdm.item WHERE tenant_id=${T} AND name LIKE 'M575%'`;
       if (phase==='home'||phase==='cancel') assert.equal(rows.length,0);
       else {
         assert.equal(rows.length,1);
         assert.equal(rows[0].id,item);
         assert.equal(rows[0].name,'M575 Silver Rain');
+        if (phase==='posted') await post(item,batch);
+        if (phase==='reconciled') await reconcile(item);
         if (phase==='barcode') {
           const aliases=await admin`SELECT item_id FROM mdm.barcode_alias WHERE tenant_id=${T} AND id=${barcode} AND code='2000000005751' AND scheme='EAN13'`;
           assert.deepEqual(aliases.map(x=>x.item_id),[item]);
@@ -218,15 +360,9 @@ async function walkDemo(host) {
             assert.deepEqual(matches[0].opened,[]);
             const profiles=await admin`SELECT DISTINCT business_id FROM mdm.business_item_profile WHERE tenant_id=${T} AND item_id=${item}`;
             assert.deepEqual(profiles.map(x=>x.business_id),[business]);
-            const others=settings.businesses.filter(b=>b.business_id!==business);
-            assert.ok(others.length,'A second authorized business is required for opening isolation. Opening status: '+sheet.held);
-            for(const b of others){
-              const elsewhere=await read('owner','opening_sheet',{business_id:b.business_id});
-              assert.equal(elsewhere.business_id,b.business_id);
-              assert.equal(elsewhere.more_goods,false);
-              assert.ok(!elsewhere.goods.some(x=>x.item_id===item));
-            }
-            assert.equal(sheet.held,null,'Opening prerequisite: '+sheet.held);
+            assert.ok(settings.businesses.some(b=>b.business_id===other.b));
+            await isolated(item);
+            await valuation();
           }
         }
       }
