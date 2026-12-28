@@ -1375,6 +1375,17 @@ export function mountApp(root, options = {}) {
   }
   let collapsed=false;
   let pendingMore=null;
+  // Home replaces its focused link. Start keyboard users at the new
+  // context button, without opening the picker or intercepting navigation.
+  const keyboardHomes=new WeakSet();
+  const focusPlace=()=>document.querySelector?.('header button.ap-context')?.focus({preventScroll:true});
+  function homeClick(event) {
+    const link=event.currentTarget;
+    if (event.detail!==0 || event.defaultPrevented || document.activeElement!==link ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (location.hash===link.hash) focusPlace();
+    else keyboardHomes.add(link);
+  }
   function bottomBar(r, current, waitForPlace) {
     const home = { level: r.level, business: r.business, site: r.site };
     const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
@@ -1392,6 +1403,7 @@ export function mountApp(root, options = {}) {
         }
         const hub = k === 'home' ? undefined : k.toUpperCase();
         return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
+          onclick:k==='home' && current ? homeClick : null,
           'aria-label':t('ap.nav.'+k),'aria-current': current && r.hub === hub && !r.view ? 'page' : null },
           icon(k),el('span',{text:t('ap.nav.'+k)}));
       }),el('div',{className:'ap-side ap-shortcuts'},data?shortcutLists(r):null));
@@ -1455,7 +1467,13 @@ export function mountApp(root, options = {}) {
         if (op==='business_board' && pending?.key===key && pending.node.isConnected) {
           pending.node.replaceWith(boardReport(ws,op,input,keys,title,to,money));
           data.pendingBusinessReport=null;
-        } else draw();
+        } else {
+          // The report still belongs to this board. Keep keyboard focus
+          // only if it is still on the context button at redraw time.
+          const onPlace=document.activeElement?.matches?.('header button.ap-context:focus-visible');
+          draw();
+          if (onPlace) focusPlace();
+        }
       });
     }
     const report=reports.get(key);
@@ -4380,6 +4398,8 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
     pendingMore=null;
+    const active=document.activeElement;
+    const focusHome=keyboardHomes.delete(active) && active.hash===location.hash;
     const next=parseRoute(location.hash);
     const contextKey=listContext(next);
     const kept=part ?? data;
@@ -4398,7 +4418,10 @@ export function mountApp(root, options = {}) {
       if (!entry.busy && !entry.done && !entry.loading) kept.publications.delete(key);
     }
     if (part) data=holds(part,next) ? part : null;
-    if (kept?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
+    if (kept?.dirty) refresh(); else draw();
+    globalThis.scrollTo?.(0, 0);
+    if (focusHome && data && (next.level==='o' || holds(data,next))) focusPlace();
+  });
 
   // Language and delayed Add checks replace the list DOM. Transfer a query only
   // between the same live read and address, never through URL or storage.

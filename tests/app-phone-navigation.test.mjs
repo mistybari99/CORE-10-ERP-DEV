@@ -1,4 +1,4 @@
-// Isolated Chromium. Only catalog, status and authorized hierarchy reads are supplied.
+// Isolated Chromium. Only synthetic catalog, status, hierarchy and board reads are supplied.
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
@@ -52,6 +52,22 @@ with sync_playwright() as pw:
             const rows=[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')];
             if(mode!=='restricted') rows.push(biz(2,'Indigo Paint'),site(4,2,'Indigo Depot'));
             return {status:200,body:{rows}};
+          }});
+      };
+      window.slowBoard=op=>{
+        app.connect(null);
+        window.releaseBoard=null;
+        const read={kind:'read',outcome:'SUPPORTED'};
+        app.connect({subject:key(21),workspaces:[{tenant_id:key(8),scope_id:key(9),scope_kind:'TENANT',name:'Demo'}],
+          post:async name=>{
+            if(name==='catalog') return {status:200,body:{ops:{hierarchy:read,[op]:read}}};
+            if(name==='hierarchy') return {status:200,body:{rows:[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')]}};
+            if(name!==op){unexpected.push(name);return {status:403}}
+            await new Promise(resolve=>window.releaseBoard=resolve);
+            const one={available:true,value:1};
+            return {status:200,body:{tenant_id:key(8),scope_id:key(9),business_id:name==='site_board'?key(1):null,
+              site_id:name==='site_board'?key(3):null,as_of:'2026-01-02T10:00:00Z',
+              measures:{businesses:one,sites:one,active_sites:one,locations:one}}};
           }});
       };
       // A second company can finish after the first board is usable.
@@ -115,6 +131,50 @@ with sync_playwright() as pw:
             page.screenshot(path=str(Path(os.environ['UI_SHOT_DIR'])/f'recovery-{lang}-{width}.png'))
     more=app.locator('[data-tab=more]')
     items=app.locator('.ap-group a[href$="/B06"]')
+    # A keyboard return to Home should land on the authorized context.
+    # A tap must not move focus there. Neither should open the picker.
+    picker=app.locator('.ap-place-picker')
+    for width in [320,360,390,411,768,1280]:
+        page.set_viewport_size(dict(width=width,height=844))
+        for path in ['#/o',business,valid]:
+            go(path)
+            expect(home).to_have_attribute('href',path)
+            expect(home).to_have_attribute('aria-current','page')
+            more.press('Enter')
+            page.wait_for_function('h=>location.hash===h',arg=path+'/more')
+            expect(more).to_have_attribute('aria-current','page')
+            home.press('Enter')
+            expect(home).to_have_attribute('aria-current','page')
+            expect(chip).to_be_focused()
+            expect(picker).to_have_count(0)
+            page.keyboard.press('Space')
+            expect(picker.locator('input')).to_be_focused()
+            expect(picker.locator('a[aria-current]')).to_have_attribute('href',path)
+            page.keyboard.press('Escape')
+            expect(chip).to_be_focused()
+            more.tap()
+            expect(more).to_have_attribute('aria-current','page')
+            home.tap()
+            expect(home).to_have_attribute('aria-current','page')
+            expect(chip).not_to_be_focused()
+            expect(picker).to_have_count(0)
+            assert page.evaluate('location.hash')==path
+            home.press('Enter')
+            expect(chip).to_be_focused()
+            expect(picker).to_have_count(0)
+    for path,op,leave in [('#/o','owner_board',False),(valid,'site_board',False),(valid,'site_board',True)]:
+        go(path+'/more')
+        expect(more).to_have_attribute('aria-current','page')
+        page.evaluate('op=>slowBoard(op)',op)
+        expect(chip).to_have_attribute('aria-haspopup','dialog')
+        home.press('Enter')
+        page.wait_for_function('!!window.releaseBoard')
+        expect(chip).to_be_focused()
+        if leave: page.locator('#language').focus()
+        page.evaluate('releaseBoard()')
+        expect(app.locator('.ap-board-report time')).to_be_visible()
+        expect(page.locator('#language') if leave else chip).to_be_focused()
+        expect(picker).to_have_count(0)
     def delay(path):
         go(path)
         page.evaluate("start('delay')")
@@ -237,6 +297,8 @@ with sync_playwright() as pw:
     page.keyboard.press('Enter')
     page.evaluate('resume()')
     board()
+    expect(chip).not_to_be_focused()
+    expect(picker).to_have_count(0)
     go(wrong)
     expect(app).to_contain_text(word('ap.err.notFound'))
     page.evaluate("start('denied')")
