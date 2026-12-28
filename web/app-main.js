@@ -1353,7 +1353,7 @@ export function mountApp(root, options = {}) {
         [...items].reverse().map(([id])=>el('option',{value:id,text:t('ap.screen.'+id)}))));
   }
   let collapsed=false;
-  function bottomBar(r) {
+  function bottomBar(r, current) {
     const home = { level: r.level, business: r.business, site: r.site };
     const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
     const side=el('div',{className:'ap-side'});
@@ -1361,7 +1361,7 @@ export function mountApp(root, options = {}) {
       side,tabs.map(k => {
         const hub = k === 'home' ? undefined : k.toUpperCase();
         return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
-          'aria-label':t('ap.nav.'+k),'aria-current': r.hub === hub && !r.view ? 'page' : null },
+          'aria-label':t('ap.nav.'+k),'aria-current': current && r.hub === hub && !r.view ? 'page' : null },
           icon(k),el('span',{text:t('ap.nav.'+k)}));
       }),el('div',{className:'ap-side ap-shortcuts'},data?shortcutLists(r):null));
     const title=t('ap.ds.sidebar');
@@ -4256,7 +4256,6 @@ export function mountApp(root, options = {}) {
       const op=r.op ?? MENU.find(row=>row.id===r.screen)?.ops[0];
       if (routeHash({...r,op,record:undefined})!==data.search.address) data.search=null;
     }
-    headerTools(r);
     let page, renderedWorkspace;
     if (!data && r.hub === 'MORE') page = [appBar(r,t('ap.nav.more'),{level:'o'}),account(),stateBlock()];
     else if (r.level === 'o') {
@@ -4286,7 +4285,11 @@ export function mountApp(root, options = {}) {
         page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
-    root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
+    // Keep the requested URL for retry, but never build shortcuts from an
+    // unresolved business/site pair. Home and Back both reach the owner board.
+    const navigation = r.level === 'o' || renderedWorkspace ? r : { level: 'o' };
+    headerTools(navigation);
+    root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(navigation, navigation === r));
     // UI-00: certify the selected tenant, or every visible root on a shared board.
     const scopes = renderedWorkspace ? [renderedWorkspace] : session.workspaces.filter(ws => ws.scope_kind === 'TENANT');
     if (data && scopes.length && scopes.every(ws => synthetic(data.markers.get(ws.tenant_id),ws))) {
