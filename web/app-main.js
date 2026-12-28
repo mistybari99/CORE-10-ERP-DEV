@@ -1353,12 +1353,22 @@ export function mountApp(root, options = {}) {
         [...items].reverse().map(([id])=>el('option',{value:id,text:t('ap.screen.'+id)}))));
   }
   let collapsed=false;
-  function bottomBar(r, current) {
+  let pendingMore=null;
+  function bottomBar(r, current, waitForPlace) {
     const home = { level: r.level, business: r.business, site: r.site };
     const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
     const side=el('div',{className:'ap-side'});
     const nav=el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label'),'data-collapsed':String(collapsed) },
       side,tabs.map(k => {
+        if (waitForPlace && k==='more') {
+          const address=location.hash;
+          return el('button',{type:'button',className:'ap-tab','data-tab':k,'aria-label':t('ap.nav.more'),
+            onclick:event=>{
+              if (!event.currentTarget.isConnected || address!==location.hash || !loading || data) return;
+              pendingMore={address,session,version};
+              event.currentTarget.setAttribute('aria-busy','true');
+            }},icon(k),el('span',{text:t('ap.nav.more')}));
+        }
         const hub = k === 'home' ? undefined : k.toUpperCase();
         return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
           'aria-label':t('ap.nav.'+k),'aria-current': current && r.hub === hub && !r.view ? 'page' : null },
@@ -4250,6 +4260,17 @@ export function mountApp(root, options = {}) {
     }
     root.hidden = false;
     const r = parseRoute(location.hash);
+    // A post-write refresh temporarily has no place. Only the fresh hierarchy
+    // may resolve a More tap, and only for the same visit and signed-in user.
+    if (pendingMore && (data || !loading)) {
+      const intent=pendingMore;
+      pendingMore=null;
+      if (intent.session===session && intent.version===version && intent.address===location.hash &&
+          data?.figures.hierarchy.kind==='count' && holds(data,r)) {
+        go({level:r.level,business:r.business,site:r.site,hub:'MORE'});
+        return;
+      }
+    }
     if (data) data.listContext ??= listContext(r);
     if (data && data.openExtra!==routeHash(r)) data.openExtra=null;
     if (data?.search) {
@@ -4289,7 +4310,7 @@ export function mountApp(root, options = {}) {
     // unresolved business/site pair. Home and Back both reach the owner board.
     const navigation = r.level === 'o' || renderedWorkspace ? r : { level: 'o' };
     headerTools(navigation);
-    root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(navigation, navigation === r));
+    root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(navigation, navigation === r, loading && !data && r.level!=='o'));
     // UI-00: certify the selected tenant, or every visible root on a shared board.
     const scopes = renderedWorkspace ? [renderedWorkspace] : session.workspaces.filter(ws => ws.scope_kind === 'TENANT');
     if (data && scopes.length && scopes.every(ws => synthetic(data.markers.get(ws.tenant_id),ws))) {
@@ -4325,6 +4346,7 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
+    pendingMore=null;
     const next=parseRoute(location.hash);
     const contextKey=listContext(next);
     const kept=part ?? data;
@@ -4347,6 +4369,7 @@ export function mountApp(root, options = {}) {
 
   const this_ = {
     connect(next) {
+      if (next!==session) pendingMore=null;
       const was = session;
       if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;

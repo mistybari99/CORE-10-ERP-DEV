@@ -23,7 +23,7 @@ def serve(route):
     route.fulfill(path='web/'+name)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page()
+    page=browser.new_page(has_touch=True)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_default_timeout(5000)
@@ -39,13 +39,15 @@ with sync_playwright() as pw:
       const site=(i,b,label)=>({kind:'SITE',id:key(i),parent_id:key(b),label,state:'ACTIVE',subkind:'SHOP'});
       window.unexpected=[];
       window.start=mode=>{
+        window.resume=null;
         app.connect(null);
         app.connect({subject:key(mode==='restricted'?20:21),
           workspaces:[{tenant_id:key(8),scope_id:key(9),scope_kind:'TENANT',name:'Demo'}],
           post:async op=>{
-            if(op==='catalog') return {status:200,body:{ops:{hierarchy:{kind:'read',outcome:'SUPPORTED'}}}};
+            if(op==='catalog') return {status:200,body:{ops:{hierarchy:{kind:'read',outcome:'SUPPORTED'},items:{kind:'read',outcome:'SUPPORTED'}}}};
             if(op!=='hierarchy'){unexpected.push(op);return {status:403}}
-            if(mode==='delay') await new Promise(resolve=>window.resume=resolve);
+            if(mode==='delay') mode=await new Promise(resolve=>window.resume=resolve);
+            if(mode==='retry'){mode='full';return {status:503}}
             if(mode==='denied') return {status:403};
             const rows=[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')];
             if(mode!=='restricted') rows.push(biz(2,'Indigo Paint'),site(4,2,'Indigo Depot'));
@@ -93,6 +95,73 @@ with sync_playwright() as pw:
             go(wrong)
             expect(app).to_contain_text(word('ap.err.notFound'))
             page.screenshot(path=str(Path(os.environ['UI_SHOT_DIR'])/f'recovery-{lang}-{width}.png'))
+    more=app.locator('[data-tab=more]')
+    items=app.locator('.ap-group a[href$="/B06"]')
+    def delay(path):
+        go(path)
+        page.evaluate("start('delay')")
+        page.wait_for_function('!!window.resume')
+        assert not items.count()
+    def release(mode='full'):
+        page.evaluate('mode=>resume(mode)',mode)
+    def request(path,keyboard=False):
+        delay(path)
+        if keyboard: more.press('Enter')
+        else: more.tap()
+        assert page.evaluate('location.hash')==path
+        assert not items.count()
+    # Hold the hierarchy response across the More gesture, not for a timer.
+    for width in [320,360,390,411,768,1280]:
+        page.set_viewport_size(dict(width=width,height=844))
+        request(business,keyboard=width>=768)
+        release()
+        expect(items).to_have_count(1)
+        expect(items).to_have_attribute('href',business+'/items/B06')
+        expect(home).to_have_attribute('href',business)
+        page.go_back()
+        expect(home).to_have_attribute('aria-current','page')
+        assert page.evaluate('location.hash')==business
+        more.click()
+        expect(items).to_have_count(1)
+        home.click()
+        expect(home).to_have_attribute('aria-current','page')
+    request(valid,keyboard=True)
+    release()
+    page.wait_for_function('p=>location.hash===p',arg=valid+'/more')
+    expect(chip).to_contain_text('Amber Shop')
+    expect(home).to_have_attribute('href',valid)
+    request(business)
+    home.click()
+    release()
+    board()
+    request(business)
+    back.click()
+    release()
+    board()
+    request(business)
+    go(other)
+    release()
+    expect(chip).to_contain_text('Indigo Paint')
+    assert page.evaluate('location.hash')==other and not items.count()
+    request(wrong)
+    release()
+    expect(app).to_contain_text(word('ap.err.notFound'))
+    expect(home).to_have_attribute('href','#/o')
+    assert not items.count()
+    request(other)
+    page.evaluate("window.stale=window.resume;start('restricted');stale('full')")
+    expect(app).to_contain_text(word('ap.err.notFound'))
+    assert not items.count() and 'Indigo' not in app.inner_text()
+    for status in ['denied','retry']:
+        request(business)
+        release(status)
+        expect(app.locator('[role=alert]')).to_be_visible()
+        assert not items.count()
+        if status=='retry':
+            app.get_by_role('button',name=word('ap.retry'),exact=True).click()
+            expect(chip).to_have_text('Amber Bakery')
+            expect(home).to_have_attribute('aria-current','page')
+            assert not items.count()
     go(other)
     expect(chip).to_contain_text('Indigo Paint')
     page.evaluate("start('restricted')")
