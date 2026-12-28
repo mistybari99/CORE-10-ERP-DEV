@@ -851,6 +851,8 @@ export function mountApp(root, options = {}) {
   try { showPlanned = localStorage.getItem('core10.planned') === '1'; } catch { /* Hidden, as by default. */ }
   const t = (k, p) => lang ? lang.t(k, p) : '';
   let focusSearch = false;
+  const itemFilters = new WeakMap();
+  let translatingFilter=null;
   const go = r => { const h = routeHash(r); if (location.hash !== h) location.hash = h; else draw(); };
 
   async function loadBundles() {
@@ -3197,13 +3199,23 @@ export function mountApp(root, options = {}) {
     // refresh or replacement response starts with an empty search.
     const remember=['items','units','barcodes','parties'].includes(r.op);
     const address=routeHash(r);
-    const initial=remember && data.search?.part===part && data.search.address===address ? data.search.value : '';
+    const saved=translatingFilter ?? data.search;
+    const initial=remember && saved?.part===part && saved.address===address ? saved.value : '';
     const search=el('input',{type:'search',className:'ap-search',placeholder:hint,'aria-label':hint});
     search.value=initial;
     if (remember) search.autocomplete='off';
     const saveSearch=()=>{
       if (remember && data?.lists===cache) data.search=search.value ? {part,address,value:search.value} : null;
     };
+    if (r.op==='items') {
+      const field={part,address};
+      itemFilters.set(search,field);
+      search.addEventListener('compositionstart',()=>{ field.composing=true; });
+      search.addEventListener('compositionend',()=>{
+        field.composing=false;
+        if (field.deferred && search.isConnected) redrawLanguage();
+      });
+    }
     // Only carry a filter into a detail that the user actually opened.
     if (remember) list.addEventListener('click',event=>{
       if (event.target.closest('a[href]')) saveSearch();
@@ -4367,6 +4379,24 @@ export function mountApp(root, options = {}) {
     if (part) data=holds(part,next) ? part : null;
     if (kept?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
+  // A language change replaces the list DOM. Transfer an unsent query only
+  // between the same live read and address, never through URL or storage.
+  function redrawLanguage() {
+    const input=root?.querySelector?.('input.ap-search');
+    const field=itemFilters.get(input);
+    if (!field || !data || !session || !lang) return draw();
+    if (field.composing) { field.deferred=true; return; }
+    const focused=document.activeElement===input;
+    translatingFilter={...field,value:input.value};
+    try { draw(); } finally { translatingFilter=null; }
+    const next=root.querySelector('input.ap-search');
+    const target=itemFilters.get(next);
+    if (focused && target && target.part===field.part && target.address===field.address) {
+      next.focus({preventScroll:true});
+      next.setSelectionRange(input.selectionStart,input.selectionEnd,input.selectionDirection);
+    }
+  }
+
   const this_ = {
     connect(next) {
       if (next!==session) pendingMore=null;
@@ -4391,7 +4421,7 @@ export function mountApp(root, options = {}) {
       if (!data && !loading && !failed && !lang) return load();
       try { const b = await loadBundles(); if (profile !== id) return; lang = createLanguage(b, id); }
       catch { lang = null; }
-      if (session && lang && !data && !loading && !failed) void load(); else draw();
+      if (session && lang && !data && !loading && !failed) void load(); else redrawLanguage();
     },
     go,
   };
