@@ -1,4 +1,4 @@
-// Isolated Chromium. Only catalog and authorized hierarchy reads are supplied.
+// Isolated Chromium. Only catalog, status and authorized hierarchy reads are supplied.
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
@@ -52,6 +52,24 @@ with sync_playwright() as pw:
             const rows=[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')];
             if(mode!=='restricted') rows.push(biz(2,'Indigo Paint'),site(4,2,'Indigo Depot'));
             return {status:200,body:{rows}};
+          }});
+      };
+      // A second company can finish after the first board is usable.
+      window.splitRoots=()=>{
+        app.connect(null);
+        window.finishRoot=null;
+        app.connect({subject:key(21),workspaces:[12,8].map(i=>({
+          tenant_id:key(i),scope_id:key(i+1),scope_kind:'TENANT',name:'Demo'})),
+          post:async (op,body)=>{
+            if(op==='catalog') return {status:200,body:{ops:{
+              hierarchy:{kind:'read',outcome:'SUPPORTED'},status:{kind:'read',outcome:'SUPPORTED'}}}};
+            if(op==='status') return {status:200,body:{rows:[]}};
+            if(op!=='hierarchy'){unexpected.push(op);return {status:403}}
+            if(body.tenant_id===key(12)){
+              await new Promise(resolve=>window.finishRoot=resolve);
+              return {status:200,body:{rows:[biz(2,'Indigo Paint'),site(4,2,'Amber Shop')]}};
+            }
+            return {status:200,body:{rows:[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')]}};
           }});
       };
       start('full');
@@ -162,6 +180,49 @@ with sync_playwright() as pw:
             expect(chip).to_have_text('Amber Bakery')
             expect(home).to_have_attribute('aria-current','page')
             assert not items.count()
+    # The late company has an identically named shop. Restore only the
+    # focused place in the same business, never the first matching label.
+    modal=page.locator('.ap-place-picker')
+    field=modal.locator('input')
+    target=modal.locator(f'a[href="{valid}"]')
+    def partial():
+        go(business)
+        page.evaluate('splitRoots()')
+        page.wait_for_function('!!window.finishRoot')
+        expect(chip).to_have_text('Amber Bakery')
+        chip.press('Enter')
+        expect(field).to_be_focused()
+        expect(modal.locator('[role=status]')).to_be_visible()
+    for width in [320,360,390,411,768,1280]:
+        page.set_viewport_size(dict(width=width,height=844))
+        partial()
+        field.fill('Amber Shop')
+        for _ in range(4): page.keyboard.press('Tab')
+        expect(target).to_be_focused()
+        page.evaluate('finishRoot()')
+        expect(modal.locator('details a')).to_have_count(2)
+        expect(target).to_be_focused()
+        expect(field).to_have_value('Amber Shop')
+        page.keyboard.press('Enter')
+        page.wait_for_function('h=>location.hash===h',arg=valid)
+        expect(chip).to_have_text('Amber Shop')
+    partial()
+    summary=target.locator('..').locator('summary')
+    summary.press('Enter')
+    expect(target).to_be_hidden()
+    page.evaluate('finishRoot()')
+    expect(modal.locator('summary')).to_have_count(2)
+    expect(target).to_be_hidden()
+    expect(summary).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(chip).to_be_focused()
+    partial()
+    target.focus()
+    page.evaluate("start('denied');finishRoot()")
+    expect(app.locator('[role=alert]')).to_be_visible()
+    expect(modal).to_have_count(0)
+    assert 'Amber' not in page.locator('body').inner_text()
+    page.evaluate("start('full')")
     go(other)
     expect(chip).to_contain_text('Indigo Paint')
     page.evaluate("start('restricted')")

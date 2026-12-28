@@ -1225,7 +1225,7 @@ export function mountApp(root, options = {}) {
     modal.addEventListener('keydown',e=>{ if (e.key==='Escape') { e.preventDefault(); close(); } });
     const results=el('div',{className:'ap-place-results'});
     const search=el('input',{type:'search',className:'ap-search',placeholder:t('ap.pick.search'),
-      'aria-label':t('ap.pick.search'),oninput:render});
+      'aria-label':t('ap.pick.search'),oninput:()=>render()});
     const choice=(route,name,detail,current,state)=>{
       const a=link(route,'ap-place-link',el('span',{},el('strong',{text:name}),detail && el('small',{text:detail})),
         current ? el('span',{className:'ap-chip ap-chip-active',text:t('ap.current')}) : state && bchip(state));
@@ -1242,7 +1242,14 @@ export function mountApp(root, options = {}) {
       });
       return a;
     };
-    function render() {
+    // A late root replaces the results while keyboard users may already
+    // be on a site. Keep disclosure and focus only for the same workspace
+    // and route still present in this picker. Never activate a choice here.
+    let partialGroups=new Map();
+    function render(arrival=false) {
+      const active=arrival && results.contains(document.activeElement) ? document.activeElement : null;
+      const nextGroups=new Map();
+      let restore;
       const query=search.value.trim().toLocaleLowerCase();
       const found=(...fields)=>fields.join(' ').toLocaleLowerCase().includes(query);
       const groups=[];
@@ -1260,18 +1267,30 @@ export function mountApp(root, options = {}) {
         });
         if (!show && !sites.length) continue;
         const board=choice(business,name,detail,b.id===r.business && !r.site,b.state);
-        groups.push(el('div',{className:'ap-place-group'},board,sites.length ?
-          el('details',{open:!!query || b.id===r.business || data.businesses.length===1},
-            el('summary',{text:t('ap.count.sites',{n:sites.length})}),sites) : null));
+        const prior=arrival && partialGroups.get(b.id);
+        const same=prior && prior.workspace===b.workspace;
+        const summary=sites.length ? el('summary',{text:t('ap.count.sites',{n:sites.length})}) : null;
+        const open=same && prior.details ? prior.details.open : !!query || b.id===r.business || data.businesses.length===1;
+        const details=sites.length ? el('details',{open},summary,sites) : null;
+        if (same && active && prior.group.contains(active)) {
+          if (active===prior.board) restore=board;
+          else if (details && active===prior.summary) restore=summary;
+          else if (open) restore=sites.find(a=>a.hash===active.hash);
+        }
+        const group=el('div',{className:'ap-place-group'},board,details);
+        if (part) nextGroups.set(b.id,{workspace:b.workspace,group,board,summary,details});
+        groups.push(group);
       }
       if (part) groups.push(el('p',{role:'status',text:t('ap.loading')}));
+      partialGroups=nextGroups;
       results.replaceChildren(...(groups.length ? groups : [el('p',{role:'status',text:t('ap.empty')})]));
+      if (active) (restore ?? search).focus();
     }
     modal.append(el('div',{className:'ap-place-top'},el('h2',{text:heading}),
       el('button',{type:'button',className:'ap-button',text:t('ap.pick.close'),onclick:close})),
       search,choice({level:'o'},t('ap.board.title'),null,r.level==='o'),results);
     render();
-    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw,arrived:render};
+    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw,arrived:()=>render(true)};
     modal.addEventListener('close',()=>{
       modal.remove();
       if (picker!==open) return;
