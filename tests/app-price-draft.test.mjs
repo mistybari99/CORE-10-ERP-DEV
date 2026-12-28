@@ -11,7 +11,7 @@ const line=(item_id,unit_price)=>({item_id,uom_id:'pcs',unit_price});
 function fixture() {
   const setup={complete:true,business_id:'shop',price_scope_id:'scope',currency:'BDT',
     as_of:'2026-12-28T02:00:00Z',shown:'list',items:['A','B','C'].map(item),items_more:0,
-    lists:[{price_rule_id:'list',state:'IN_FORCE',revision:1,line_count:3}],lines:[line('A','10'),line('B','20'),line('C','30')]};
+    lists:[{price_rule_id:'list',state:'IN_FORCE',revision:1,line_count:3}],lines:[line('A','10'),line('B','20'),line('C','30')].map(x=>({...x,unit:'pcs',item_label:x.item_id}))};
   const sent=[], effects=new Map();
   let tree,signal=new AbortController(),lose=false;
   function el(tag,props,...children) {
@@ -162,4 +162,47 @@ test('explicit comparison carries only intentional edits and requires another Sa
   await f.tap(save);
   assert.equal(f.sent[0].input.expected_revision,2);
   assert.deepEqual(f.sent[0].input.lines,[line('A','12'),line('B','45'),line('C','30')]);
+});
+
+test('a conflicting lost reply permits inspection after navigation, never a new write',async()=>{
+  const f=fixture();
+  await f.edit(); f.drop(); await f.tap(save);
+  f.setup.lists[0].revision=2;
+  f.setup.lines[0].unit_price='57';
+  await f.tap(retry);
+  assert.ok(f.find('57 / pcs'));
+  await f.visit();
+  await f.tap('ap.again');
+  assert.ok(f.find('57 / pcs'));
+  for (const key of [retry,save,'ap.sale.publish','ap.sale.newList']) assert.ok(!f.find(key),key);
+  assert.equal(f.sent.length,1);
+});
+
+test('inspect while an untouched product is missing, then compare without losing edits',async()=>{
+  const f=fixture();
+  await f.edit();
+  f.setup.lists[0].revision=2;
+  f.setup.items.pop(); f.setup.items_more=1;
+  await f.visit(); await f.tap('ap.back');
+  assert.ok(f.find('30 / pcs'));
+  assert.ok(!f.find(save));
+  f.setup.items.push(item('C')); f.setup.items_more=0;
+  await f.tap('ap.again'); await f.tap('ap.sale.newList');
+  assert.equal(f.find('price-A-pcs').value,'12');
+  assert.equal(f.sent.length,0);
+});
+
+test('truncated headers and a first list without authoritative items fail closed', async()=>{
+  const f=fixture();
+  await f.edit();
+  for (let i=1;i<200;i++) f.setup.lists.push({price_rule_id:'draft-'+i,state:'DRAFT',revision:null});
+  await f.tap(save);
+  assert.equal(f.sent.length,0);
+  assert.ok(!f.find(save));
+  const empty=fixture();
+  Object.assign(empty.setup,{lists:[],shown:null,lines:null,items_more:3});
+  await empty.visit(); await empty.tap('ap.sale.firstList');
+  assert.ok(empty.find('ap.sale.no.price'));
+  assert.ok(!empty.find(save));
+  assert.equal(empty.sent.length,0);
 });
