@@ -287,7 +287,7 @@ async function walkDemo(host) {
         WHERE r.tenant_id=${T} AND r.id=${approval.request_id} AND d.id=${approval.review_id} AND d.decision='APPROVE'`;
       assert.deepEqual([decision.requested_by,decision.reviewer_id],[P.owner,P.demo_approver]);
       const input={batch_id,review_receipt_id:approval.review_id},once=key('opening');
-      assert.notEqual((await send('demo_clerk','approve_opening',input)).status,200);
+      assert.equal((await send('demo_clerk','approve_opening',input)).status,403);
       assert.deepEqual((await sheet()).goods.find(x=>x.item_id===item).opened,[]);
       const opened=await done('owner','approve_opening',input,R,once);
       assert.deepEqual([opened.state,opened.movement_ids.length,opened.journal_ids.length],['POSTED',1,1]);
