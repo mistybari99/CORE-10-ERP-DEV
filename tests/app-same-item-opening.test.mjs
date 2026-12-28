@@ -13,10 +13,10 @@ import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/rest
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {DEMO_KEY,demoWorkspace,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
 const PEOPLE=['owner','demo_clerk','demo_approver','registrar','checker'];
-
-import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 
 const HANDS=String.raw`
 import json, os, sys
@@ -40,6 +40,7 @@ with sync_playwright() as pw:
     user=dict(id=owner['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
     session=dict(access_token=owner['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,refresh_token='synthetic-not-used',user=user)
     p=browser.new_page(viewport=dict(width=390,height=844))
+    p.set_default_timeout(10000)
     p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
     p.on('request',observe)
     p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");localStorage.setItem('core10.language','BN');")
@@ -90,19 +91,24 @@ with sync_playwright() as pw:
     assert alias.value.ok
     check('barcode',item=item,barcode=alias.value.json()['receipt']['barcode_id'])
     def listing(screen):
+        if p.locator('.ap-shade').count(): p.locator('.ap-sheet .ap-back').click()
         p.locator('.ap-tabs [data-tab=more]').click()
         p.locator('.ap-group a[href$="/'+screen+'"]').click()
     listing('B06')
     p.locator('a[href$="/items/'+item+'"]').click()
-    expect(p.locator('#app')).to_contain_text(name)
+    expect(p.locator('.ap-item-data')).to_be_visible()
     p.reload()
+    assert p.url.endswith('/items/'+item)
+    digits=str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')
+    assert p.locator('.ap-item-codes strong').inner_text().translate(digits)=='2000000005751'
     expect(p.locator('#app')).to_contain_text(name)
     expect(p.locator('#app')).to_contain_text('কেজি')
     assert writes==['register_item','register_barcode']
     check('reopened',item=item)
     listing('B07')
+    p.locator('.ap-extra:not([open]) > summary').click()
     p.locator('a[href$="/item_settings"]').click()
-    row=p.locator('.ap-report-row').filter(has_text=name)
+    row=p.locator('.ap-report-row').filter(has_text='Silver Rain')
     expect(row).to_contain_text(t('ap.goods.unsaid'))
     row.get_by_role('button').click()
     p.select_option('#what','INVENTORY')
@@ -117,7 +123,7 @@ with sync_playwright() as pw:
     payload=setting.value.request.post_data_json['input']
     assert payload['item_id']==item and payload['business_id']==info['business']
     assert payload['stock_uom_id']==payload['sales_uom_id']==unit
-    expect(p.locator('.ap-desk-done')).to_contain_text(name)
+    expect(p.locator('.ap-desk-done')).to_contain_text('Silver Rain')
     p.reload()
     expect(row).to_contain_text(t('ap.goods.sell'))
     assert writes==['register_item','register_barcode','set_item_settings']
@@ -213,7 +219,7 @@ async function walkDemo(host) {
             const profiles=await admin`SELECT DISTINCT business_id FROM mdm.business_item_profile WHERE tenant_id=${T} AND item_id=${item}`;
             assert.deepEqual(profiles.map(x=>x.business_id),[business]);
             const others=settings.businesses.filter(b=>b.business_id!==business);
-            assert.ok(others.length,'A second authorized business is required for opening isolation');
+            assert.ok(others.length,'A second authorized business is required for opening isolation. Opening status: '+sheet.held);
             for(const b of others){
               const elsewhere=await read('owner','opening_sheet',{business_id:b.business_id});
               assert.equal(elsewhere.business_id,b.business_id);
@@ -224,6 +230,7 @@ async function walkDemo(host) {
           }
         }
       }
+      console.error('Verified',phase);
       result[phase]=true;
       put(phase);
     }
