@@ -18,7 +18,7 @@ import {activationRead,activationReady,activationWrite,packRead,packWrites} from
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
-import { valuationTarget, valuationFacts, checkedValuation, actionPlan, actionSheet, keyWord, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
+import { publicationInstant, valuationTarget, valuationFacts, checkedValuation, actionPlan, actionSheet, keyWord, jobFor, jobSheet, synthetic, sendAttempt } from './app-actions.js';
 import {deviceKeysWork,deviceKind,deviceNameKind,makeDevice,savedDevice} from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -826,14 +826,6 @@ const el = (tag, props = {}, ...kids) => {
 };
 
 const workspaceKey = s => JSON.stringify([s.subject,s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind])]);
-// Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
-function publicationInstant(value) {
-  const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
-  const ms=stamp && Date.parse(value);
-  if (!Number.isFinite(ms) || new Date(stamp[1]).toISOString().slice(0,10)!==stamp[1]) return null;
-  return BigInt(ms)*1000n+BigInt((stamp[3]??'').padEnd(6,'0').slice(3));
-}
-
 export function mountApp(root, options = {}) {
   let attempts = new Map();
   const decisions = new Map();

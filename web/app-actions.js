@@ -174,6 +174,19 @@ export function valuationTarget(ws,business,home) {
   return {tenant:ws.tenant_id,scope:ws.scope_id,business,person:give.to_id,missing};
 }
 
+// Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
+export function publicationInstant(value) {
+  const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
+  const ms=stamp && Date.parse(value);
+  if (!Number.isFinite(ms) || new Date(stamp[1]).toISOString().slice(0,10)!==stamp[1]) return null;
+  return BigInt(ms)*1000n+BigInt((stamp[3]??'').padEnd(6,'0').slice(3));
+}
+
+function sameInstant(actual,expected) {
+  const instant=publicationInstant(expected);
+  return instant!==null && publicationInstant(actual)===instant;
+}
+
 // ui_staff_authority can truncate each kind at 500. A principal alone
 // cannot bind a grant to the current membership. Reject ambiguous reads.
 export function valuationFacts(target,staff,authority,at) {
@@ -189,7 +202,7 @@ export function valuationFacts(target,staff,authority,at) {
   const member=members[0];
   if (members.length!==1 || member.part!=='CLERK' || member.scope_id!==target.scope ||
       !receiptId.test(member.id) || member.membership_id!==member.id || !current(member)) return null;
-  const held=new Map();
+  const held=new Map(), terms=new Map();
   for (const key of ['OpenEvidenceIntent',...methodRights]) {
     const actions=staff.filter(x=>x.kind==='ACTION' && x.action_key===key);
     if (actions.length!==1 || actions[0].state!=='SUPPORTED') return null;
@@ -199,12 +212,13 @@ export function valuationFacts(target,staff,authority,at) {
           ['REVOKED','EXPIRED'].includes(row.state)) continue;
       if (row.state!=='CURRENT' || row.principal_id!==target.person || row.membership_id!==member.id ||
           row.scope_id!==target.scope || row.effect!=='ALLOW' || !current(row) || row.parent_grant_id!==null ||
-          !receiptId.test(row.id) || held.has(key)) return null;
+          !receiptId.test(row.id) || held.has(key) || terms.has(row.id)) return null;
       held.set(key,row.id);
+      terms.set(row.id,{valid_from:row.valid_from,valid_to:row.valid_to,delegable:row.delegable});
     }
   }
   if (!held.has('OpenEvidenceIntent')) return null;
-  return {member:member.id,held,missing:methodRights.filter(key=>!held.has(key))};
+  return {member:member.id,held,terms,missing:methodRights.filter(key=>!held.has(key))};
 }
 
 export async function checkedValuation(target,member,body,{reload,active,send,attempts}) {
@@ -220,8 +234,13 @@ export async function checkedValuation(target,member,body,{reload,active,send,at
   // Only a verified send acquires an idempotency key and a start time. Keep
   // both for an uncertain delivery, retire them on an explicit interval
   // rejection, and never use the normal automatic clock retry here.
-  const reply=await sendAttempt({},(_,request)=>active() ? send(request) : null,
-    'grant_authority',before.ws,body.input,attempts,()=>new Date(before.home.as_of).toISOString(),true);
+  let submittedStart;
+  const reply=await sendAttempt({},(_,request)=>{
+    if (!active()) return null;
+    // An explicitly reconfirmed uncertain request retains its original start.
+    submittedStart=request.input.valid_from;
+    return send(request);
+  },'grant_authority',before.ws,body.input,attempts,()=>new Date(before.home.as_of).toISOString(),true);
   if (!active()) return null;
   const after=await reload();
   const receipt=reply?.body?.receipt;
@@ -229,6 +248,9 @@ export async function checkedValuation(target,member,body,{reload,active,send,at
       receipt.state!=='COMMITTED' || !receiptId.test(receipt.command_id) || !receiptId.test(receipt.grant_id) ||
       after.facts.held.get(action_key)!==receipt.grant_id ||
       [...before.facts.held].some(([key,id])=>after.facts.held.get(key)!==id)) return null;
+  const grant=after.facts.terms.get(receipt.grant_id);
+  if (!grant || grant.delegable!==delegable || !sameInstant(grant.valid_from,submittedStart) ||
+      !sameInstant(grant.valid_to,valid_to)) return null;
   const next=after.home.steps?.filter(x=>x.key==='price_rule');
   if (next?.length!==1) return null;
   if (after.facts.missing.length) {
@@ -239,7 +261,7 @@ export async function checkedValuation(target,member,body,{reload,active,send,at
     if (step.give || step.state!=='WAITING' || step.task!=='PROOF' || step.op!=='record_release_evidence' ||
         !Array.isArray(step.waits_on) || !step.waits_on.includes('CLERK')) return null;
   }
-  return reply;
+  return {...reply,verifiedUntil:grant.valid_to};
 }
 
 export function actionResult(op, reply) {
@@ -790,7 +812,7 @@ export function actionSheet(ctx) {
     }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
-        until:input.valid_to,person:input.subject_id,place:input.place_id};
+        until:state.guide ? reply.verifiedUntil : input.valid_to,person:input.subject_id,place:input.place_id};
     }
     finished(form.isConnected);
     if (!active()) return;

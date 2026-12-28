@@ -26,10 +26,12 @@ function setup(count=1) {
   let reads=0;
   const io={
     active:()=>true,attempts:new Map(),
-    reload:async()=>{reads++; return {ws,home,facts:valuationFacts(target,staff,authority,now)};},
+    reload:async()=>{reads++; return {ws,home,facts:valuationFacts(target,staff,authority,home.as_of)};},
     send:async request=>{
       calls.push(request);
-      const g=grant(request.input.action_key); staff.push(g);
+      const {valid_from,valid_to,delegable}=request.input;
+      const g={...grant(request.input.action_key),valid_from,valid_to,delegable};
+      staff.push(g);
       give.rights=missing.filter(k=>!staff.some(x=>x.kind==='GRANT' && x.action_key===k)).map(action_key=>({place_kind:'TENANT',place_id:scope_id,action_key}));
       if (!give.rights.length) Object.assign(step,{state:'WAITING',task:'PROOF',op:step.then,give:undefined,waits_on:['CLERK']});
       return {status:200,body:{status:'COMMITTED',receipt:{state:'COMMITTED',grant_id:g.id,command_id:id()}}};
@@ -132,3 +134,52 @@ for (const wrong of [{state:'DONE'},{task:'REQUEST'},{op:'register_capability'},
     assert.equal(f.calls.length,1);
   });
 }
+
+// Change only the readback, keeping the receipt and every other grant intact.
+for (const [term,value] of [
+  ['valid_from','2026-12-20T04:59:59Z'],
+  ['valid_to','2027-01-30T00:00:00Z'],
+  ['delegable',true],
+  ['valid_to',null],
+  ['delegable',null],
+  ['valid_to','2027-01-31T00:00:00.000001Z']
+]) test('Unverified terms stop without replay when '+term+' becomes '+value,async()=>{
+  const f=setup(),send=f.io.send;
+  f.io.send=async request=>{
+    const result=await send(request);
+    const row=f.staff.find(x=>x.id===result.body.receipt.grant_id);
+    row[term]=value;
+    return result;
+  };
+  assert.equal(await f.confirm(),null);
+  assert.equal(f.reads(),2);
+  assert.equal(f.calls.length,1);
+  assert.equal(await f.confirm(),null);
+  assert.equal(f.calls.length,1);
+});
+
+test('Matching instants with different offsets verify and supply the refreshed expiry',async()=>{
+  const f=setup(),send=f.io.send;
+  f.io.send=async request=>{
+    const result=await send(request);
+    const row=f.staff.find(x=>x.id===result.body.receipt.grant_id);
+    row.valid_from='2026-12-20T11:00:00.000000+06:00';
+    row.valid_to='2027-01-31T06:00:00+06:00';
+    return result;
+  };
+  const reply=await f.confirm();
+  assert.equal(reply.status,200);
+  assert.equal(reply.verifiedUntil,'2027-01-31T06:00:00+06:00');
+  assert.equal(f.calls.length,1);
+});
+
+test('Explicit reconfirmation verifies the retained start, not the new preflight time',async()=>{
+  const f=setup(),send=f.io.send;
+  let lost;
+  f.io.send=async request=>{lost=request;throw Error('lost');};
+  assert.equal(await f.confirm(),null);
+  f.home.as_of='2026-12-20T05:00:10.000Z';
+  f.io.send=send;
+  assert.equal((await f.confirm()).status,200);
+  assert.deepEqual(f.calls,[lost]);
+});
