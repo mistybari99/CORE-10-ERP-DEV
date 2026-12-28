@@ -1,12 +1,13 @@
 // Chromium, isolated synthetic reads. No cookie or hosted identity.
 import test from 'node:test';
+import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 import {execFileSync} from 'node:child_process';
 
 test('B06 unsent search survives a profile change only for the same trusted list',()=>{
   execFileSync('python3',['-c',String.raw`
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
-import os
+import os,json,sys
 def serve(route):
     name=route.request.url.split('/')[-1]
     if not name:
@@ -22,14 +23,24 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',serve)
     page.goto('https://screen.invalid/#/o')
-    page.evaluate("""async()=>{
+    page.evaluate("""async ops=>{
       const {mountApp}=await import('/app-main.js');
       const app=window.front=mountApp(document.querySelector('#app'));
       const key=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0');
       const read={kind:'read',outcome:'SUPPORTED'};
       window.reads=0;window.unexpected=[];
       const goods=['Roshogolla','Flour','Rice','Salt','Water','Sugar'];
-      const post=async op=>{
+      const post=async (op,body)=>{
+        if(window.inline) {
+          if(op==='catalog')return {status:200,body:{visibility:'RELEASED_ONLY',screens:{items:{ops:['register_item']}},ops}};
+          if(op==='status')return {status:200,body:{rows:[{tenant_id:key(8),scope_id:key(9),synthetic:true,
+            environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}};
+          if(op==='my_authority' && body.input.actions.join('')==='RegisterItem') {
+            window.checks++;
+            await new Promise(resolve=>{window.release=resolve;});
+            return {status:200,body:{rows:[{action_key:'RegisterItem',allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}]}};
+          }
+        }
         if(op==='catalog')return {status:200,body:{ops:{hierarchy:read,items:read}}};
         if(op==='hierarchy')return {status:200,body:{rows:[1,2].map(n=>({kind:'BUSINESS',id:key(n),state:'ACTIVE',label:'Shop '+n}))}};
         if(op==='items'){
@@ -41,7 +52,7 @@ with sync_playwright() as pw:
       window.signIn=(actor,company=8)=>app.connect({subject:key(actor),workspaces:[{tenant_id:key(company),scope_id:key(9),scope_kind:'TENANT',name:'Demo'}],post});
       await app.setProfile('EN');
       signIn(20);
-    }""")
+    }""",json.loads(sys.argv[1]))
     def visit(n):
         page.evaluate("n=>location.hash='#/b/11111111-1111-4111-8111-'+String(n).padStart(12,'0')+'/items/B06/f/items'",n)
     search=page.locator('#app input.ap-search')
@@ -93,8 +104,26 @@ with sync_playwright() as pw:
         page.evaluate(change)
         clear()
     assert page.evaluate('reads')>initial
+    # Inline B06 can receive an Add permission result after the first list render.
+    page.evaluate("""()=>{
+      front.connect(null);
+      window.inline=true;window.checks=0;
+      history.replaceState(null,'',location.hash.split('/f/')[0]);
+      signIn(20);
+    }""")
+    clear()
+    page.wait_for_function('!!window.release')
+    search.fill('Sugar')
+    page.evaluate("front.setProfile('BN')")
+    expect(search).to_have_value('Sugar')
+    page.evaluate('release()')
+    expect(page.locator('.ap-add:not(.ap-preview)')).to_be_visible()
+    expect(search).to_have_value('Sugar')
+    expect(search).to_be_focused()
+    expect(rows).to_have_count(1)
+    assert page.evaluate('checks')==1
     assert not page.evaluate('unexpected')
     assert not errors,errors
     browser.close()
-`],{stdio:'inherit'});
+`,JSON.stringify(Object.fromEntries(['status','my_authority','hierarchy','items','register_item'].map(k=>[k,CONSOLE_OPS[k]])))],{stdio:'inherit'});
 });
