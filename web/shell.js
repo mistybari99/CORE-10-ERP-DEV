@@ -30,6 +30,10 @@ const workspaceScreens = {
     }
     workspaceMount?.connect(next);
   },
+  suspend() {
+    workspaceSession=null;
+    workspaceMount?.suspend();
+  },
   setProfile(id) { return workspaceMount?.setProfile(id); },
 };
 // Public language assets only. Keep the JSON path for older browsers.
@@ -76,6 +80,12 @@ const mountFrontEnd = m => {
         const pending=earlyAssets;
         earlyAssets=null;
         return pending ?? staticAssets();
+      },
+      recheck() {
+        returning=true;
+        previousSubject=workspaceSession?.subject;
+        workspaceScreens.suspend();
+        void checkAccess();
       },
       loadingText:()=>lang.t('loading'),
       languagePicker() {
@@ -193,33 +203,71 @@ function render() {
 }
 // The bearer is read at call time from the official client and sent only to the same-origin settings route.
 async function postSettings(op, body) {
-  const current = auth ? await auth.getSession() : null;
+  const epoch=checkVersion;
+  const current = auth ? await providerSession() : null;
+  if (epoch!==checkVersion || (!consoleMode && !samePrincipal(current))) return {status:401,body:null};
   const token = current?.data?.session?.access_token;
   if (!token) return { status: 401, body: null };
   const response = await fetch('/api/v1/approval-settings/' + op, { method: 'POST', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   let parsed = null;
   try { parsed = await response.json(); } catch { /* held */ }
+  if (epoch!==checkVersion) return {status:0,body:null};
   return { status: response.status, body: parsed };
 }
 // Same bearer rule for the workspace screens: read at call time, sent only to the same-origin workspace route.
 async function postWorkspace(op, body, signal) {
-  const current = auth ? await auth.getSession() : null;
+  const epoch=checkVersion;
+  const current = auth ? await providerSession() : null;
+  if (epoch!==checkVersion || (!consoleMode && !samePrincipal(current))) return {status:401,body:null};
   const token = current?.data?.session?.access_token;
   if (!token) return { status: 401, body: { code: 'unauthenticated' } };
   const response = await fetch('/api/v1/workspace/' + op, { signal, method: 'POST', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   let parsed = null;
   try { parsed = await response.json(); } catch { /* unavailable */ }
+  if (epoch===checkVersion && !consoleMode && workspaceSession?.renewed) {
+    const last=await providerSession();
+    if (epoch===checkVersion && (!samePrincipal(last) || last?.data?.session?.access_token!==token)) {
+      ++checkVersion;
+      workspaceScreens.connect(null);
+      returning=true;
+      stage='error';
+      render();
+    }
+  }
+  if (epoch!==checkVersion) return {status:0,body:null};
   return { status: response.status, body: parsed, date: response.headers.get('date') }; // the server clock, for 'start now'
 }
+// Bind every operation to the session actually checked, including the gap
+// between awaiting the provider and sending a request.
+let refreshWhenVisible=false, returning=false, previousSubject;
+async function providerSession() {
+  if (!auth) return null;
+  let timer;
+  try {
+    return await Promise.race([auth.getSession(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('provider timeout')),20000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+function samePrincipal(current) {
+  return workspaceSession && !current?.error && workspaceSession.subject===current?.data?.session?.user?.id;
+}
 async function checkAccess() {
-  if (!lang) return; // neutral chooser: nothing is checked until a language is chosen
+  if (!lang || refreshWhenVisible) return; // neutral chooser: nothing is checked until a language is chosen
+  if (!consoleMode && document.hidden) {
+    refreshWhenVisible=returning=true;
+    previousSubject ??= workspaceSession?.subject;
+    workspaceScreens.suspend();
+    return;
+  }
   const version = ++checkVersion;
   accessCheckPending = true;
   showAvailability = false;
   stage='loading'; render();
   try {
+    if (returning && globalThis.navigator?.onLine===false) throw Error('offline');
     const provider = document.querySelector('meta[name="core10-auth"]');
     if (provider && !auth) {
       const url = new URL(decodeURIComponent(provider.content), location.origin).href;
@@ -228,20 +276,28 @@ async function checkAccess() {
         autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce',
         headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
       });
-      auth.onAuthStateChange(event => {
+      auth.onAuthStateChange((event,next) => {
+        if (!consoleMode && event==='SIGNED_IN' && workspaceSession && next?.user?.id!==workspaceSession.subject) {
+          workspaceScreens.connect(null);
+          returning=true;
+          void checkAccess();
+        }
         if (event === 'SIGNED_OUT' && authActionPending) signOutDuringAction = true;
         if (event === 'SIGNED_OUT' && !authActionPending) {
           ++checkVersion;
           accessCheckPending = false;
           showAvailability = false;
           providerSignedIn = false;
+          returning=false;
+          previousSubject=undefined;
+          refreshWhenVisible=false;
           approvalSettings.connect(null); workspaceScreens.connect(null);
           stage = 'closed';
           render();
         }
       });
     }
-    const current = auth ? await auth.getSession() : null;
+    const current = auth ? await providerSession() : null;
     if (version !== checkVersion) return;
     if (current?.error) throw new Error('provider_unavailable');
     const token = current?.data.session?.access_token;
@@ -250,7 +306,22 @@ async function checkAccess() {
     // session endpoint. A response without current server verification stays closed.
     const response=await fetch('/api/v1/session',{signal:deadline(),cache:'no-store',redirect:'error',
       headers: token ? { Authorization: 'Bearer ' + token } : {} });
+    if (version !== checkVersion) return;
+    if (returning && (response.status===401 || response.status===403)) workspaceScreens.connect(null);
     const session=await response.json();
+    if (version !== checkVersion) return;
+    if (returning && auth && session?.authenticated===true) {
+      const latest=await providerSession();
+      if (version!==checkVersion) return;
+      if (latest?.error || !token || typeof current?.data?.session?.user?.id!=='string' || !current.data.session.user.id.trim() ||
+          latest.data?.session?.user?.id!==current.data.session.user.id ||
+          latest.data.session.access_token!==token ||
+          (previousSubject && previousSubject!==current.data.session.user.id)) {
+        workspaceScreens.connect(null);
+        previousSubject=undefined;
+        throw Error('changed session');
+      }
+    }
     if (version !== checkVersion) return;
     if (!response.ok || typeof session?.authenticated !== 'boolean' || session.workspace !== null ||
         !Array.isArray(session.admitted_actions) || session.admitted_actions.length) throw new Error('unrecognized_session');
@@ -258,12 +329,25 @@ async function checkAccess() {
     // Workspaces are listed by the server for this verified session and admit no action by themselves. The settings
     // route re-checks current authority on every call; a malformed list keeps the panel in local-check mode.
     const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
-    workspaceCount = listed && auth ? session.workspaces.length : 0;
+    if (returning && session.authenticated && !showAvailability && !isWorkspaceList(session.workspaces))
+      throw Error('unrecognized membership');
+    workspaceCount = listed && auth && token ? session.workspaces.length : 0;
     // In app mode the settings panel is hidden and must not read anything (review of #196, SHOULD 1); it stays in the console.
     approvalSettings.connect(consoleMode && listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
-    workspaceScreens.connect(listed && auth ? { subject:current?.data?.session?.user?.id, workspaces: session.workspaces, post: postWorkspace } : null);
+    workspaceScreens.connect(listed && auth && token ? {
+      subject:current.data.session.user?.id, workspaces:session.workspaces, renewed:returning,
+      post:(...args)=>version===checkVersion ? postWorkspace(...args) : Promise.resolve({status:401,body:null})
+    } : null);
+    returning=false;
+    previousSubject=undefined;
     stage=session.authenticated ? 'signedIn' : 'closed';
-  } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); workspaceScreens.connect(null); stage='error'; }
+  } catch {
+    if (version !== checkVersion) return;
+    workspaceCount=0;
+    approvalSettings.connect(null);
+    if (!returning) workspaceScreens.connect(null);
+    stage='error';
+  }
   finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }
@@ -299,6 +383,7 @@ signIn.addEventListener('submit',async event=>{
 signOut.addEventListener('click',async ()=>{
   if (!auth || stage==='loading' || authActionPending) return;
   authActionPending = true;
+  workspaceScreens.connect(null);
   ++checkVersion;
   showAvailability=false;
   stage='loading'; render();
@@ -311,27 +396,30 @@ signOut.addEventListener('click',async ()=>{
   finally { authActionPending = false; if (signOutDuringAction) { signOutDuringAction = false; void checkAccess(); } else render(); }
 });
 retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
-// Navigation or a restored browser page must obtain a current disclosure.
-window.addEventListener('pagehide',()=>{
+// Both events can describe the same departure. Retire the view synchronously,
+// then consume that departure once regardless of visibility/pageshow ordering.
+function conceal() {
+  if (refreshWhenVisible) return;
+  refreshWhenVisible=accessCheckPending || providerSignedIn || showAvailability || !!workspaceSession;
   ++checkVersion;
-  showAvailability = false;
-  if (catalogs) render();
-});
-window.addEventListener('pageshow',event=>{ if (event.persisted && catalogs) void checkAccess(); });
-// The app navigates by hash; a hash change fires popstate and must not re-run the access check (review of #196, MUST 1).
-window.addEventListener('popstate',()=>{ if (catalogs && consoleMode) void checkAccess(); });
-let refreshWhenVisible = false;
-document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) {
-    // An unsigned initial request can also be invalidated by hiding the tab.
-    // Recheck it on return even before a provider session exists.
-    refreshWhenVisible = accessCheckPending || providerSignedIn || showAvailability;
-    ++checkVersion;
-    showAvailability = false;
-    if (catalogs) render();
-  } else if (refreshWhenVisible && catalogs) {
-    refreshWhenVisible = false;
-    void checkAccess();
+  showAvailability=false;
+  if (!consoleMode && refreshWhenVisible) {
+    returning=true;
+    previousSubject ??= workspaceSession?.subject;
+    workspaceScreens.suspend();
+    workspaceCount=0;
+    stage='loading';
   }
-});
+  if (catalogs) render();
+}
+function returnToPage() {
+  if (!refreshWhenVisible || document.hidden || !catalogs) return;
+  refreshWhenVisible=false;
+  void checkAccess();
+}
+window.addEventListener('pagehide',conceal);
+window.addEventListener('pageshow',event=>{ if (event.persisted) returnToPage(); });
+// A normal hash navigation never re-runs the session check.
+window.addEventListener('popstate',()=>{ if (catalogs && consoleMode) void checkAccess(); });
+document.addEventListener('visibilitychange',()=>document.hidden ? conceal() : returnToPage());
 await initialize();

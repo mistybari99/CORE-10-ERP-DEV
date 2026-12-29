@@ -846,6 +846,48 @@ export function mountApp(root, options = {}) {
   let loading = null, failed = null, version = 0;
   // While companies are still being read: what is in so far. It is shown only for a business that is in it, never for the board or a list.
   let part = null;
+  let returning=null;
+  const sameSeat=(a,b)=>a && b && a.tenant_id===b.tenant_id && a.scope_id===b.scope_id;
+  const actionKey=(ws,r)=>[ws.tenant_id,ws.scope_id,routeHash(r)].join('/');
+  // Keep only the active unsent form and its picker identities. Never keep the
+  // previous DOM, a catalog, read permission or list of display rows.
+  const revisions=rows=>JSON.stringify(Object.entries(rows).map(([name,values])=>[name,
+    values.map(x=>[x.id,x.kind,x.version,x.revision,x.form_hash,x.state,x.scope_id,x.effective_from,x.created_at,x.precision,x.base_uom_id])]));
+  function suspend() {
+    if (!returning) {
+      const r=parseRoute(location.hash);
+      const ws=data && findBusiness(r)?.workspace;
+      const entry=ws && r.op && data.actions.get(actionKey(ws,r));
+      const draft=entry?.attempt?.draft;
+      returning={address:location.hash,principal:session && workspaceKey(session),
+        seat:ws && {tenant_id:ws.tenant_id,scope_id:ws.scope_id}};
+      if (ws && data.restore?.key===actionKey(ws,r)) returning.form=data.restore;
+      if (draft && masterOps.has(r.op) && entry.rows && !entry.error && !entry.attempt.busy && !entry.attempt.done && session.subject)
+        returning.form={key:actionKey(ws,r),draft,revision:revisions(entry.rows)};
+    }
+    pendingMore=null;
+    redrawFilter=languageStock=null;
+    focusSearch=false;
+    ++version;
+    session=null;
+    loading=false;
+    failed=data=part=null;
+    invalidateReads();
+    routeReads.abort();
+    routeReads=new AbortController();
+    decisions.clear(); resolutions.clear(); bookReceipts.clear();
+    root.hidden=true;
+    root.inert=true;
+    if (picker) {
+      const modal=picker.modal;
+      picker=null;
+      modal.close();
+      modal.remove();
+    }
+    document.querySelector('header .ap-context')?.remove();
+    document.querySelector('header .ap-find')?.remove();
+    root.replaceChildren();
+  }
   const LAST='core10.root'; // The company opened last on this device. It only decides which one is read first.
   let showPlanned = false;
   try { showPlanned = localStorage.getItem('core10.planned') === '1'; } catch { /* Hidden, as by default. */ }
@@ -1036,7 +1078,55 @@ export function mountApp(root, options = {}) {
     const b=r.level!=='o' && owner.businesses.find(x=>x.id===r.business);
     return !!b && (!r.site || b.sites.some(x=>x.id===r.site));
   };
+  // Session membership is not a list grant. Populate only this new owner's
+  // first page, before making any part of the workspace interactive.
+  async function checkReturn(owner,r,gate,signal) {
+    if (options.offline?.() || !session.subject) throw Error('unverified');
+    if (r.level==='o') return;
+    const matches=owner.businesses.filter(b=>b.id===r.business);
+    const ws=matches[0]?.workspace;
+    if (matches.length!==1 || !holds(owner,r) ||
+        (gate.seat && gate.address===location.hash && !sameSeat(ws,gate.seat)))
+      throw Object.assign(Error('scope'),{failure:{failed:403}});
+    const catalog=owner.catalogs.get(ws.tenant_id);
+    const items=r.screen==='B06' || r.op==='items';
+    const stock=REPORTS[r.screen]==='stock_on_hand';
+    if (!items && !stock) return;
+    const op=items?'items':'stock_on_hand';
+    if (catalog?.ops?.[op]?.kind!=='read' || opState(catalog,op)!=='LIVE')
+      throw Object.assign(Error('held'),{failure:{failed:403}});
+    const input=stock ? {business_id:r.business,...(r.site?{site_id:r.site}:{})} : {};
+    const body=await read(ws,op,input,undefined,signal);
+    const matchesPlace=x=>x && (x.tenant_id===undefined || x.tenant_id===ws.tenant_id) &&
+      (x.business_id===undefined || x.business_id===r.business) &&
+      (x.scope_id===undefined || x.scope_id===ws.scope_id);
+    if (!matchesPlace(body) || (body.site_id!==undefined && body.site_id!==(r.site??null)) ||
+        !Array.isArray(body.rows)) throw Error('invalid reply');
+    if (stock) {
+      if (!validReport(body,r,ws.tenant_id,op) || !stockPage(body,input) ||
+          body.business_id!==r.business || body.site_id!==(r.site??null) ||
+          !body.rows.every(x=>matchesPlace(x) && (x.site_id===null || matches[0].sites.some(s=>s.id===x.site_id)))) throw Error('invalid stock');
+      owner.firstStock={address:location.hash,body};
+    } else {
+      // ui_item_master 258 returns NULL scope for tenant-wide items and
+      // units. A barcode's own scope is an attribute of that alias.
+      if (!body.rows.every(x=>x && UUID.test(x.id) && ['ITEM','UNIT','CONVERSION','BARCODE'].includes(x.kind) &&
+          matchesPlace({...x,scope_id:x.kind==='BARCODE'?undefined:x.scope_id??undefined}) &&
+          (x.site_id===undefined || x.site_id===(r.site??null)) &&
+          (x.kind!=='ITEM' || str(x.label)))) throw Error('invalid items');
+      if (masterOps.has(r.op)) {
+        if (opState(catalog,r.op)!=='LIVE') throw Object.assign(Error('held'),{failure:{failed:403}});
+        const authority=await masterAuthority(ws,catalog,r.op,signal);
+        if (authority.failed!==undefined) throw Object.assign(Error('authority'),{failure:authority});
+        const grant=commandGrant(catalog,r.op,{ws,marker:owner.markers.get(ws.tenant_id),registry,authority});
+        if (!grant.plan) throw Object.assign(Error('authority'),{failure:{failed:403}});
+        owner.returnedForm={key:actionKey(ws,r),authority};
+      }
+      owner.lists.set([ws.tenant_id,ws.scope_id,op].join('/'),{rows:body.rows,at:new Date()});
+    }
+  }
   async function load() {
+    const gate=returning, address=location.hash, language=profile;
     const mine = ++version;
     let first=data && findBusiness(parseRoute(location.hash))?.workspace.tenant_id;
     try { first ||= localStorage.getItem(LAST); } catch { /* The order the server gave. */ }
@@ -1070,7 +1160,7 @@ export function mountApp(root, options = {}) {
       const come=async p=>{
         p.done=true;
         const labels=await texts;
-        if (mine!==version || !labels || per.every(x=>x.done)) return;
+        if (gate || mine!==version || !labels || per.every(x=>x.done)) return;
         const now=facts(per.filter(x=>x.done && Array.isArray(x.parts.hierarchy?.rows) && Array.isArray(x.parts.status?.rows)));
         part=Object.assign(part ?? blank(),now);
         if (data) picker?.arrived?.();
@@ -1089,13 +1179,33 @@ export function mountApp(root, options = {}) {
       });
       if (mine!==version) return;
       const labels=await texts;
-      if (mine!==version || !labels) return;
-      if (!lang) lang=createLanguage(labels,profile);
+      if (mine!==version) return;
+      if (!labels) throw Error('locale');
+      if (lang?.profile!==profile) lang=createLanguage(labels,profile);
       // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
       else {
-        const shown=!!data, owner=data=Object.assign(part ?? blank(),facts(per));
+        const shown=!!data, owner=Object.assign(part ?? blank(),facts(per));
+        if (gate) {
+          // Reject failed or mixed workspace replies, including bundled reads.
+          if (new Set(roots.map(w=>w.tenant_id)).size!==roots.length) throw Error('ambiguous tenant');
+          for (const {ws,catalog,parts} of per) {
+            for (const answer of [parts.hierarchy,parts.status]) {
+              if (answer?.failed!==undefined) throw Object.assign(Error('access'),{failure:answer});
+            }
+            if (!catalog?.ops || !Array.isArray(parts.hierarchy?.rows) ||
+                !parts.hierarchy.rows.every(x=>x && (x.tenant_id===undefined || x.tenant_id===ws.tenant_id)) ||
+                (parts.status!=='off' && (parts.status?.rows?.length!==1 || !sameSeat(parts.status.rows[0],ws))))
+              throw Error('invalid workspace');
+          }
+          await checkReturn(owner,parseRoute(address),gate,routeReads.signal);
+          if (mine!==version) return;
+          if (address!==location.hash || language!==profile || options.offline?.()) throw Error('obsolete');
+          if (gate.form && gate.address===address) owner.restore=gate.form;
+          returning=null;
+        }
+        data=owner;
         part=null;
         owner.loadCounts=()=>{
           owner.loadCounts=null;
@@ -1113,7 +1223,10 @@ export function mountApp(root, options = {}) {
         if (owner.dirty) { void load(); return; }
       }
     } catch (e) { if (mine === version) { part=null; failed = failureOf(e); } }
-    finally { if (mine === version && loading) { loading = false; draw(); } }
+    finally { if (mine === version && loading) {
+      if (gate && [401,403].includes(failed?.failed)) delete gate.form;
+      loading = false; draw();
+    } }
   }
   const refresh = () => { if (session) void load(); };
 
@@ -1755,6 +1868,11 @@ export function mountApp(root, options = {}) {
     // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
     let seat=ws, own={};
     async function ask(name,params,exactScope) {
+      if (current.firstStock?.address===location.hash && name==='stock_on_hand') {
+        const fresh=current.firstStock.body;
+        delete current.firstStock;
+        return fresh;
+      }
       try { return await read(seat,name,{...params,...own},undefined,signal); }
       catch (error) {
         if (exactScope || seat!==ws || failureOf(error).failed!==403) throw error;
@@ -3569,7 +3687,7 @@ export function mountApp(root, options = {}) {
     const ws = b.workspace;
     const current = data;
     const route = routeHash(r);
-    const key = [ws.tenant_id,ws.scope_id,route].join('/');
+    const key = actionKey(ws,r);
     const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
     const cache = data.actions;
     const cached = cache.get(key);
@@ -3589,8 +3707,12 @@ export function mountApp(root, options = {}) {
       const parts = ['roles','work_context'].includes(plan.context?.[0]) && !plan.reads.includes('staff') && opState(catalog,'staff')==='LIVE';
       if (parts) reads.push('staff');
       void Promise.all(reads.map(async op => {
+        if (op==='items' && r.screen==='B06') {
+          const fresh=current.lists.get([ws.tenant_id,ws.scope_id,op].join('/'));
+          if (fresh?.rows && current.returnedForm?.key===key) return [op,fresh];
+        }
         if (op==='my_authority' && masterOps.has(r.op)) {
-          pending.authority=await masterAuthority(ws,catalog,r.op,signal);
+          pending.authority=current.returnedForm?.key===key ? current.returnedForm.authority : await masterAuthority(ws,catalog,r.op,signal);
           return [op,pending.authority];
         }
         if (op === 'my_authority') {
@@ -3615,6 +3737,7 @@ export function mountApp(root, options = {}) {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
         cache.set(key,{ signal,authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:pending.attempt });
+        delete current.returnedForm;
         if (active()) draw();
       });
     }
@@ -3626,7 +3749,10 @@ export function mountApp(root, options = {}) {
       el('p',{'aria-live':'polite',text:t('ap.loading')}),
       el('button',{type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op)})));
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
-    if (entry.error) return wrap(failNote(entry.error,true));
+    if (entry.error) {
+      if ([401,403].includes(entry.error.failed)) delete current.restore;
+      return wrap(failNote(entry.error,true));
+    }
     if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
     function masterState() {
       const ctx=context(ws,r);
@@ -3635,6 +3761,7 @@ export function mountApp(root, options = {}) {
     }
     if (masterOps.has(r.op) && !entry.attempt.done) {
       const state=masterState();
+      if (state!=='OPERATIONAL') delete current.restore;
       if (state!=='OPERATIONAL') return wrap(el('section',{className:'ap-card'},chip(state),
         el('p',{role:'alert',text:t(entry.authority?.rows?.[0]?.allowed===false?'ap.noMasterWrite':'ap.denied')}),
         el('button',{type:'button',className:'ap-button',text:t('ap.again'),onclick:refresh})));
@@ -3773,7 +3900,12 @@ export function mountApp(root, options = {}) {
     };
     // Nobody has to approve an amount alone: what was asked stands above the decision.
     const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
-    const post=(op,body)=>current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    if (current.restore?.key===key) {
+      const saved=current.restore;
+      delete current.restore;
+      if (masterOps.has(r.op) && saved.revision===revisions(entry.rows)) entry.attempt.draft=saved.draft;
+    }
+    const post=(op,body)=>!active() || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
     const jobs=['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
@@ -4058,7 +4190,7 @@ export function mountApp(root, options = {}) {
       state.input=input;
       state.attributeKey=row.attribute_key;
       pick.disabled=submit.disabled=true;
-      const reply=await sendAttempt(state,(op,body)=>session.post(op,body),r.op,ws,input,attempts);
+      const reply=await sendAttempt(state,(op,body)=>here() ? session.post(op,body) : null,r.op,ws,input,attempts);
       if (current!==data) return;
       if (state.done && state.result==='ap.saved') {
         state.receipt=reply.body.receipt;
@@ -4132,6 +4264,8 @@ export function mountApp(root, options = {}) {
     return box;
   }
   function formPage(r, b, place) {
+    const source=data;
+    const post=(op,body)=>source===data && routeHash(parseRoute(location.hash))===routeHash(r) ? session.post(op,body) : null;
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
     const state = design ? 'DESIGN' : opState(catalog, r.op);
@@ -4155,7 +4289,7 @@ export function mountApp(root, options = {}) {
       const ws=b.workspace, owner=data;
       const activationPage=editors.get('activation')?.activationPage;
       if (!activationPage) return loadEditor(r,bar,'activation',()=>import('./app-activation.js'));
-      return activationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+      return activationPage({ws,r,bar,place,el,info,chip,read,post,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         activationOpen:()=>owner===data && [activationRead,activationWrite].includes(parseRoute(location.hash).op),
         clearLists:()=>owner.lists.clear(),cache:data.activations ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
@@ -4175,7 +4309,7 @@ export function mountApp(root, options = {}) {
       const evidencePage=editors.get('evidence')?.evidencePage;
       if (!evidencePage) return loadEditor(r,bar,'evidence',()=>import('./app-evidence.js'));
       return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
-        post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
+        post,draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
         chip,marker:data.markers.get(ws.tenant_id),catalog,options,asOfRow,uuid:UUID,displayName,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),groups:registry.groups,attempts,dhakaInstant,num});
     }
@@ -4185,7 +4319,7 @@ export function mountApp(root, options = {}) {
       const purchasePage=editors.get('buying')?.purchasePage;
       if (!purchasePage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       return purchasePage({el,t,info,num,ws,r,bar,place,catalog,marker:data.markers.get(ws.tenant_id),
-        read,post:(op,body)=>session.post(op,body),current,draw,chip,asOfRow,uuid:UUID,
+        read,post,current,draw,chip,asOfRow,uuid:UUID,
         displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
         digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
@@ -4199,7 +4333,7 @@ export function mountApp(root, options = {}) {
       if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
       const own=r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id));
-      return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
+      return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post,
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,limited:possiblyLimited,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
@@ -4216,7 +4350,7 @@ export function mountApp(root, options = {}) {
       const ws=b.workspace, owner=data;
       const reactivationPage=editors.get('reactivation')?.reactivationPage;
       if (!reactivationPage) return loadEditor(r,bar,'reactivation',()=>import('./app-reactivation.js'));
-      return reactivationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+      return reactivationPage({ws,r,bar,place,el,info,chip,read,post,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && parseRoute(location.hash).op===reactivationRead,
         cache:data.reactivations ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
@@ -4226,7 +4360,7 @@ export function mountApp(root, options = {}) {
       const ws=b.workspace, owner=data;
       const scenarioPage=editors.get('scenario')?.scenarioPage;
       if (!scenarioPage) return loadEditor(r,bar,'scenario',()=>import('./app-scenarios.js'));
-      return scenarioPage({ws,bar,place,el,info,chip,read,business:r.business,targets:data.trackingTargets ??= new Map(),post:(op,body)=>session.post(op,body),
+      return scenarioPage({ws,bar,place,el,info,chip,read,business:r.business,targets:data.trackingTargets ??= new Map(),post,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         dhakaInstant,historyOpen:()=>owner===data && [scenarioRead,impactRead,trackingRead,trackingWrite,impactWrite].includes(parseRoute(location.hash).op),
         cache:data.scenarios ??= new Map(),marker:data.markers.get(ws.tenant_id),attempts,op:r.op,
@@ -4237,7 +4371,7 @@ export function mountApp(root, options = {}) {
       const projectionPage=editors.get('projection')?.projectionPage;
       if (!projectionPage) return loadEditor(r,bar,'projection',()=>import('./app-projections.js'));
       return projectionPage({ws,discover:reportState(catalog,'projection_choices')==='LIVE',bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite || r.op===metricWrite,metricMode:r.op===metricWrite,
-        post:(op,body)=>session.post(op,body),attempts,
+        post,attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && [projectionRead,projectionWrite,reportWrite,metricWrite].includes(parseRoute(location.hash).op),
         cache:data.projections ??= new Map(),marker:data.markers.get(ws.tenant_id),
@@ -4247,7 +4381,7 @@ export function mountApp(root, options = {}) {
       const ws=b.workspace, owner=data;
       const subjectPage=editors.get('subjects')?.subjectPage;
       if (!subjectPage) return loadEditor(r,bar,'subjects',()=>import('./app-subjects.js'));
-      return subjectPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+      return subjectPage({ws,bar,place,el,info,chip,read,post,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         listOpen:()=>owner===data && parseRoute(location.hash).op===subjectRead,
         cache:data.subjects ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
@@ -4341,6 +4475,15 @@ export function mountApp(root, options = {}) {
     document.querySelector?.('header .ap-context')?.remove();
     document.querySelector?.('header .ap-find')?.remove();
     if (!session) { root.hidden = true; root.replaceChildren(); return; }
+    root.inert=false;
+    if (returning) {
+      root.hidden=false;
+      root.replaceChildren(el('p',{role:failed?'alert':'status',
+        text:failed?(t('ap.fig.error') || SAFE_FAILURE[profile].status):options.loadingText?.() ?? t('ap.loading')}));
+      if (failed) root.append(el('button',{type:'button',className:'ap-button',text:t('ap.retry') || SAFE_FAILURE[profile].retry,
+        onclick:()=>{ suspend(); options.recheck?.(); }}));
+      return;
+    }
     root.hidden = false;
     if (!lang) {
       // The app's texts could not load: the built-in safe text, never a blank page or a raw key.
@@ -4422,7 +4565,7 @@ export function mountApp(root, options = {}) {
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
   globalThis.addEventListener?.('keydown',event=>{
-    if (root.hidden || !session || picker || event.defaultPrevented || event.isComposing ||
+    if (root.hidden || !session || returning || picker || event.defaultPrevented || event.isComposing ||
         !(event.ctrlKey || event.metaKey) || event.key?.toLowerCase()!=='k' ||
         event.target?.closest?.('form,[contenteditable],input,textarea,select') ||
         root.querySelector?.('.ap-sheet,dialog[open]')) return;
@@ -4438,6 +4581,12 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
     pendingMore=null;
+    if (returning) {
+      delete returning.form;
+      if (session) void load();
+      return;
+    }
+    if (data) { delete data.restore; delete data.returnedForm; delete data.firstStock; }
     const active=document.activeElement;
     const focusHome=keyboardHomes.delete(active) && active.hash===location.hash;
     const next=parseRoute(location.hash);
@@ -4495,13 +4644,21 @@ export function mountApp(root, options = {}) {
   }
 
   const this_ = {
+    suspend,
     connect(next) {
       if (next!==session) pendingMore=null;
       const was = session;
-      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
+      if (next?.renewed && !returning) returning={address:location.hash};
+      const same=next && Array.isArray(next.workspaces) &&
+        (returning?.principal ?? (was && workspaceKey(was)))===workspaceKey(next);
+      if (!same) {
+        attempts=new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear();
+        if (returning) delete returning.form;
+      }
+      if (!next) returning=null;
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
-      if (session && was && workspaceKey(was)===workspaceKey(session)) {
+      if (!returning && session && was && same) {
         if (data) { draw(); return; }
         if (loading) return;
       }
@@ -4512,7 +4669,9 @@ export function mountApp(root, options = {}) {
     async setProfile(id) {
       if (!isProfileId(id)) return;
       if (profile===id && session && (loading || (lang && (data || failed)))) return;
+      const changed=profile!==id;
       profile = id;
+      if (changed && returning && session) { void load(); return; }
       // Texts are fetched only for a signed-in session with workspaces: a visitor who is not signed in loads nothing extra.
       if (!session) { if (lang && lang.profile !== id) lang = null; return; }
       if (!data && !loading && !failed && !lang) return load();
