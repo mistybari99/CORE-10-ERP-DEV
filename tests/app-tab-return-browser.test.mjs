@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
 
-for (const mode of ['simulated','trusted','races','draft','lifecycle','scope']) test('M-586 Chromium tab return • '+mode,()=>{
+for (const mode of ['simulated','trusted','races','draft','lifecycle','scope','authority','owner','publication','back']) test('M-586 Chromium tab return • '+mode,()=>{
   execFileSync('python3',['-B','-c',String.raw`
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -86,8 +86,11 @@ def serve(r):
         calls.append(op)
         if op=='catalog':
             ops={op:dict(kind='read',outcome='SUPPORTED') for op in ['status','hierarchy','my_authority','items',stock]}
+            if state['publication']:
+                ops['master_attributes']=dict(kind='read',outcome='SUPPORTED')
+                ops['request_attribute_publication']=dict(kind='command',action='PublishMasterAttribute',outcome='SUPPORTED')
             ops['register_item']=dict(kind='command',action='RegisterItem',outcome='SUPPORTED')
-            return reply(dict(ops=ops,visibility='RELEASED_ONLY',screens={'items':{'ops':['register_item'],'authority':['RegisterItem']}}))
+            return reply(dict(ops=ops,visibility='RELEASED_ONLY',screens={'items':{'ops':['register_item'],'authority':['RegisterItem']},'publications':{'ops':['request_attribute_publication'] if state['publication'] else []}}))
         if op=='status':
             return reply(dict(rows=[dict(tenant_id=key(21),scope_id=key(31),synthetic=True,environment_kind='DEMO',
                  synthetic_scope=True,production_allowed=False,outbound_allowed=False,operational_activation=False)]))
@@ -97,7 +100,16 @@ def serve(r):
                 dict(kind='SITE',id=key(11),parent_id=key(1),label='Demo Factory',state='ACTIVE',subkind='FACTORY')]))
         if op=='my_authority':
             facts=[dict(action_key=a,allowed=state['allow'],fact='ROOT_ALLOW_FACT',valid_to=None) for a in body['input']['actions']]
-            return reply(dict(rows=facts))
+            result=dict(rows=facts)
+            if state['mismatch']:
+                part,k=state['mismatch']
+                (result if part=='envelope' else facts[0])[k]=key(777)
+            return reply(result)
+        if op=='master_attributes':
+            row=dict(id=key(88),scope_id=key(31),attribute_schema_id=key(88),state='SCHEMA',
+                     action_key='PublishMasterAttribute',kind='SCHEMA',attribute_key='customer_type',
+                     subject_kind='mdm.party',effective_from='2026-01-01T00:00:00Z',version=state['rev'])
+            return r.fulfill(json=dict(rows=[row]),headers={**headers,'Date':'Mon, 21 Dec 2026 04:00:00 GMT'})
         if op in ('items',stock):
             if op==stock:
                 assert body['input']['business_id']==key(1)
@@ -107,7 +119,8 @@ def serve(r):
     errors.append(path)
     r.abort()
 def session():
-    return dict(authenticated=True,workspace=None,workspaces=[workspace],admitted_actions=[])
+    places=[workspace,dict(workspace,scope_kind='SITE',scope_id=key(11))]
+    return dict(authenticated=True,workspace=None,workspaces=places[::-1] if state['reverse'] else places,admitted_actions=[])
 def payload(op,name):
     if op=='items':
         return dict(rows=[dict(kind='ITEM',state='ACTIVE',id=key(40+i),label=name+' '+s) for i,s in enumerate(['Dawn','Rain','Sky','Sun','Lake','Mist'])]
@@ -136,7 +149,7 @@ def begin(w,lang,screen):
     global width,rows
     width=w
     rows=p.locator('.ap-rows a' if screen=='B06' else '.ap-report-row')
-    state.update(label='Saffron',pause=False,delay=False,narrow=False,allow=True,rev=1,site=None)
+    state.update(label='Saffron',pause=False,delay=False,narrow=False,allow=True,rev=1,site=None,reverse=False,mismatch=None,publication=False)
     calls.clear();sessions.clear();details.clear()
     dev.send('Emulation.setDeviceMetricsOverride',dict(width=w,height=844,deviceScaleFactor=1,mobile=w<768))
     dev.send('Emulation.setTouchEmulationEnabled',dict(enabled=w<768))
@@ -275,6 +288,7 @@ def draft():
     with p.expect_request(origin+'api/v1/workspace/register_item'):press(submit)
     expect(submit).to_be_enabled()
     assert len(writes)==1
+    state['reverse']=True
     resume()
     expect(name).to_have_value('Unsubmitted millet')
     assert len(writes)==1
@@ -283,6 +297,74 @@ def draft():
     assert len(writes)==2 and writes[0]==writes[1] and writes[0][1]
     print('lost response: two explicit synthetic submissions only, identical request key, neither committed')
     writes.clear()
+def authority():
+    for place in ['envelope','fact']:
+        for k in ['scope_id','tenant_id']:
+            begin(390,'EN','B06')
+            press(p.locator('.ap-add:not(.ap-preview)').first)
+            p.fill('#ap-input-item_name','Unsubmitted millet')
+            state['mismatch']=(place,k)
+            toggle()
+            release('items')
+            details[-1].fulfill(json=payload('items','Marigold'),headers=headers)
+            expect(p.locator('#app > [role=alert]')).to_be_visible()
+            private_absent()
+            state.update(mismatch=None,delay=False)
+            press(p.locator('#app button'))
+            expect(p.locator('#ap-input-item_name')).to_have_value('')
+def owner():
+    begin(390,'BN','B06')
+    p.evaluate("location.hash='#/o/system/O19'")
+    press(p.locator('.ap-work-check'))
+    pick=p.locator('.ap-work-index a[href$="/register_item"]')
+    expect(pick.locator('.ap-chip-operational')).to_have_count(1)
+    press(pick)
+    name=p.locator('#ap-input-item_name')
+    name.fill('Private rye')
+    for allowed in [True,False]:
+        state['allow']=allowed
+        toggle()
+        release('items')
+        details[-1].fulfill(json=payload('items','Marigold'),headers=headers)
+        if allowed:expect(name).to_have_value('Private rye')
+        else:
+            expect(p.locator('#app [role=alert]')).to_be_visible()
+            private_absent()
+def publication():
+    begin(390,'EN','B06')
+    state['publication']=True
+    p.goto('about:blank')
+    p.goto(origin+'#/o/system/O19/'+key(21)+'/f/request_attribute_publication')
+    reason=p.locator('.ap-publication-form input[name=reason]')
+    choose=p.locator('.ap-publication-form select')
+    choose.select_option(index=1)
+    reason.fill('Private schema reason')
+    listen(p)
+    for rev,allow in [(1,True),(2,True),(2,False)]:
+        state.update(rev=rev,allow=allow)
+        toggle()
+        state['pause']=False
+        sessions[-1].fulfill(json=session(),headers=headers)
+        if allow:
+            expect(reason).to_have_value('Private schema reason' if rev==1 else '')
+            expect(choose).to_have_value('0' if rev==1 else '')
+            choose.select_option(index=1)
+            reason.fill('Private schema reason')
+        else:
+            expect(p.locator('#app [role=alert]')).to_be_visible()
+            expect(reason).to_have_count(0)
+def back():
+    begin(390,'EN','B06')
+    state['pause']=True
+    p.goto('https://destination.invalid/')
+    with p.expect_request(origin+'api/v1/session'):p.go_back(wait_until='commit')
+    expect(p.locator('#state')).to_be_visible()
+    private_absent()
+    assert len(sessions)==1
+    release('items')
+    details[-1].fulfill(status=403,json={},headers=headers)
+    expect(p.locator('#app [role=alert]')).to_be_visible()
+    private_absent()
 def races():
     for screen,op in [('B06','items'),('B22',stock)]:
         begin(1280,'EN',screen)
@@ -431,7 +513,8 @@ with sync_playwright() as pw, isolated(pw) as ctx:
             for screen in ('B06','B22'):matrix(w,lang,screen)
         print(sys.argv[1],'tab returns',w,'3 languages x 2 screens',flush=True)
     else:
-        {'draft':draft,'races':races,'lifecycle':lifecycle,'scope':scope}[sys.argv[1]]()
+        {'draft':draft,'races':races,'lifecycle':lifecycle,'scope':scope,'authority':authority,\
+         'owner':owner,'publication':publication,'back':back}[sys.argv[1]]()
     assert not errors and not writes,(errors,writes)
     print(sys.argv[1],'completed, no unexpected requests or browser errors')
 `,mode],{stdio:'inherit'});

@@ -241,7 +241,9 @@ async function postWorkspace(op, body, signal) {
 }
 // Bind every operation to the session actually checked, including the gap
 // between awaiting the provider and sending a request.
-let refreshWhenVisible=false, returning=false, previousSubject;
+// Back may recreate the document instead of restoring it from the page cache.
+let refreshWhenVisible=false, previousSubject;
+let returning=!consoleMode && globalThis.performance?.getEntriesByType?.('navigation')[0]?.type==='back_forward';
 async function providerSession() {
   if (!auth) return null;
   let timer;

@@ -825,7 +825,7 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-const workspaceKey = s => JSON.stringify([s.subject,s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind])]);
+const workspaceKey = s => JSON.stringify([s.subject,s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]).sort()]);
 // Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
 function publicationInstant(value) {
   const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
@@ -848,22 +848,27 @@ export function mountApp(root, options = {}) {
   let part = null;
   let returning=null;
   const sameSeat=(a,b)=>a && b && a.tenant_id===b.tenant_id && a.scope_id===b.scope_id;
+  const ownerSeat=r=>session?.workspaces.find(w=>w.scope_kind==='TENANT' && w.tenant_id===r.tenant);
   const actionKey=(ws,r)=>[ws.tenant_id,ws.scope_id,routeHash(r)].join('/');
   // Keep only the active unsent form and its picker identities. Never keep the
   // previous DOM, a catalog, read permission or list of display rows.
   const revisions=rows=>JSON.stringify(Object.entries(rows).map(([name,values])=>[name,
-    values.map(x=>[x.id,x.kind,x.version,x.revision,x.form_hash,x.state,x.scope_id,x.effective_from,x.created_at,x.precision,x.base_uom_id])]));
+    values.map(x=>[x?.id,x?.kind,x?.version,x?.revision,x?.form_hash,x?.state,x?.scope_id,x?.effective_from,x?.created_at,
+      x?.precision,x?.base_uom_id,x?.attribute_schema_id,x?.attribute_key,x?.subject_kind,x?.can_capture,x?.in_force])]));
   function suspend() {
     if (!returning) {
       const r=parseRoute(location.hash);
-      const ws=data && findBusiness(r)?.workspace;
+      const ws=data && (r.level==='o' ? ownerSeat(r) : findBusiness(r)?.workspace);
       const entry=ws && r.op && data.actions.get(actionKey(ws,r));
       const draft=entry?.attempt?.draft;
       returning={address:location.hash,principal:session && workspaceKey(session),
         seat:ws && {tenant_id:ws.tenant_id,scope_id:ws.scope_id}};
       if (ws && data.restore?.key===actionKey(ws,r)) returning.form=data.restore;
-      if (draft && masterOps.has(r.op) && entry.rows && !entry.error && !entry.attempt.busy && !entry.attempt.done && session.subject)
+      if (draft && entry.rows && !entry.error && !entry.attempt.busy && !entry.attempt.done && session.subject)
         returning.form={key:actionKey(ws,r),draft,revision:revisions(entry.rows)};
+      const publication=ws && r.op==='request_attribute_publication' && data.publications?.get(actionKey(ws,r));
+      if (publication?.draft && publication.part?.rows && publication.allowed && !publication.busy && !publication.done)
+        returning.form={key:actionKey(ws,r),draft:publication.draft,revision:revisions({schemas:publication.part.rows})};
     }
     pendingMore=null;
     redrawFilter=languageStock=null;
@@ -966,7 +971,18 @@ export function mountApp(root, options = {}) {
     try { r=await flight; } catch { r=null; }
     finally { if (key && pending.get(key)===flight) pending.delete(key); }
     if (epoch!==lifetime) throw new Error('obsolete');
-    if (r?.status === 200 && r.body && typeof r.body === 'object') { onDate?.(r.date); return r.body; }
+    if (r?.status === 200 && r.body && typeof r.body === 'object') {
+      // 067 normally returns only the action, fact, allow bit and expiry.
+      // Validate any explicit scope before consumers strip the envelope.
+      if (op==='my_authority') {
+        const agrees=x=>x && (x.tenant_id===undefined || x.tenant_id===ws.tenant_id) &&
+          (x.scope_id===undefined || x.scope_id===ws.scope_id);
+        if (!agrees(r.body) || !Array.isArray(r.body.rows) || !r.body.rows.every(agrees))
+          throw Object.assign(Error('authority scope'),{failure:{failed:403}});
+      }
+      onDate?.(r.date);
+      return r.body;
+    }
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
     throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
   }
@@ -1082,16 +1098,27 @@ export function mountApp(root, options = {}) {
   // first page, before making any part of the workspace interactive.
   async function checkReturn(owner,r,gate,signal) {
     if (options.offline?.() || !session.subject) throw Error('unverified');
-    if (r.level==='o') return;
+    const atOwner=r.level==='o';
+    if (atOwner && !r.tenant) return;
     const matches=owner.businesses.filter(b=>b.id===r.business);
-    const ws=matches[0]?.workspace;
-    if (matches.length!==1 || !holds(owner,r) ||
+    const ws=atOwner ? ownerSeat(r) : matches[0]?.workspace;
+    if (!ws || (!atOwner && (matches.length!==1 || !holds(owner,r))) ||
         (gate.seat && gate.address===location.hash && !sameSeat(ws,gate.seat)))
       throw Object.assign(Error('scope'),{failure:{failed:403}});
     const catalog=owner.catalogs.get(ws.tenant_id);
-    const items=r.screen==='B06' || r.op==='items';
-    const stock=REPORTS[r.screen]==='stock_on_hand';
-    if (!items && !stock) return;
+    const items=r.screen==='B06' || r.op==='items' || r.op==='register_item';
+    const stock=!atOwner && REPORTS[r.screen]==='stock_on_hand';
+    async function verifyForm() {
+      // The publication editor has its own schema and permission check.
+      if (r.op==='request_attribute_publication' || (!masterOps.has(r.op) && !gate.form)) return;
+      if (opState(catalog,r.op)!=='LIVE') throw Object.assign(Error('held'),{failure:{failed:403}});
+      const authority=await masterAuthority(ws,catalog,r.op,signal);
+      if (authority.failed!==undefined) throw Object.assign(Error('authority'),{failure:authority});
+      const grant=commandGrant(catalog,r.op,{ws,marker:owner.markers.get(ws.tenant_id),registry,authority});
+      if (!grant.plan) throw Object.assign(Error('authority'),{failure:{failed:403}});
+      owner.returnedForm={key:actionKey(ws,r),authority};
+    }
+    if (!items && !stock) return verifyForm();
     const op=items?'items':'stock_on_hand';
     if (catalog?.ops?.[op]?.kind!=='read' || opState(catalog,op)!=='LIVE')
       throw Object.assign(Error('held'),{failure:{failed:403}});
@@ -1102,6 +1129,7 @@ export function mountApp(root, options = {}) {
       (x.scope_id===undefined || x.scope_id===ws.scope_id);
     if (!matchesPlace(body) || (body.site_id!==undefined && body.site_id!==(r.site??null)) ||
         !Array.isArray(body.rows)) throw Error('invalid reply');
+    await verifyForm();
     if (stock) {
       if (!validReport(body,r,ws.tenant_id,op) || !stockPage(body,input) ||
           body.business_id!==r.business || body.site_id!==(r.site??null) ||
@@ -1114,14 +1142,6 @@ export function mountApp(root, options = {}) {
           matchesPlace({...x,scope_id:x.kind==='BARCODE'?undefined:x.scope_id??undefined}) &&
           (x.site_id===undefined || x.site_id===(r.site??null)) &&
           (x.kind!=='ITEM' || str(x.label)))) throw Error('invalid items');
-      if (masterOps.has(r.op)) {
-        if (opState(catalog,r.op)!=='LIVE') throw Object.assign(Error('held'),{failure:{failed:403}});
-        const authority=await masterAuthority(ws,catalog,r.op,signal);
-        if (authority.failed!==undefined) throw Object.assign(Error('authority'),{failure:authority});
-        const grant=commandGrant(catalog,r.op,{ws,marker:owner.markers.get(ws.tenant_id),registry,authority});
-        if (!grant.plan) throw Object.assign(Error('authority'),{failure:{failed:403}});
-        owner.returnedForm={key:actionKey(ws,r),authority};
-      }
       owner.lists.set([ws.tenant_id,ws.scope_id,op].join('/'),{rows:body.rows,at:new Date()});
     }
   }
@@ -3707,11 +3727,11 @@ export function mountApp(root, options = {}) {
       const parts = ['roles','work_context'].includes(plan.context?.[0]) && !plan.reads.includes('staff') && opState(catalog,'staff')==='LIVE';
       if (parts) reads.push('staff');
       void Promise.all(reads.map(async op => {
-        if (op==='items' && r.screen==='B06') {
+        if (op==='items' && current.returnedForm?.key===key) {
           const fresh=current.lists.get([ws.tenant_id,ws.scope_id,op].join('/'));
-          if (fresh?.rows && current.returnedForm?.key===key) return [op,fresh];
+          if (fresh?.rows) return [op,fresh];
         }
-        if (op==='my_authority' && masterOps.has(r.op)) {
+        if (op==='my_authority' && (masterOps.has(r.op) || current.returnedForm?.key===key)) {
           pending.authority=current.returnedForm?.key===key ? current.returnedForm.authority : await masterAuthority(ws,catalog,r.op,signal);
           return [op,pending.authority];
         }
@@ -3903,7 +3923,7 @@ export function mountApp(root, options = {}) {
     if (current.restore?.key===key) {
       const saved=current.restore;
       delete current.restore;
-      if (masterOps.has(r.op) && saved.revision===revisions(entry.rows)) entry.attempt.draft=saved.draft;
+      if (saved.revision===revisions(entry.rows)) entry.attempt.draft=saved.draft;
     }
     const post=(op,body)=>!active() || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     // Several rights of one job are given on one page. The form below stays for a single right.
@@ -4085,10 +4105,19 @@ export function mountApp(root, options = {}) {
         const time=Date.parse(date), start=performance.now();
         if (Number.isFinite(time)) state.now=()=>time+performance.now()-start;
       });
-      const grants=opState(catalog,'my_authority')==='LIVE' && !state.done
-        ? await read(ws,'my_authority',{actions:['PublishMasterAttribute']}).catch(()=>null) : null;
-      state.permissionFailed=!Array.isArray(grants?.rows);
-      state.allowed=Array.isArray(grants?.rows) && grants.rows.some(g=>g?.allowed===true && g.action_key==='PublishMasterAttribute');
+      if (current!==data) return;
+      const grants=!state.done ? await actionFacts(ws,catalog,['PublishMasterAttribute']) : null;
+      if (current!==data) return;
+      const grant=grants?.rows?.[0];
+      state.permissionFailed=!grant;
+      state.allowed=grant?.allowed===true &&
+        (grant.fact===undefined || ['ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'].includes(grant.fact)) &&
+        (grant.valid_to==null ||
+        (publicationInstant(grant.valid_to)!==null && Date.parse(grant.valid_to)>grants.now?.()));
+      if (!state.allowed || [401,403].includes(state.part.failed)) {
+        delete state.draft;
+        if (current.restore?.key===key) delete current.restore;
+      }
       state.at=new Date();
       state.loading=false;
       if (here()) draw();
@@ -4156,6 +4185,12 @@ export function mountApp(root, options = {}) {
       submit.disabled = !row || !!options.offline?.() || !!state.busy || !!state.loading;
     };
     if (asking) {
+      if (current.restore?.key===key) {
+        const saved=current.restore;
+        delete current.restore;
+        if (rows.length===state.part.rows.length && saved.revision===revisions({schemas:state.part.rows}) &&
+            (!saved.draft.schema || choices.some(row=>row.id===saved.draft.schema))) state.draft=saved.draft;
+      }
       const draft=state.draft ??= {};
       for (const input of form.querySelectorAll('input')) {
         input.value=draft[input.name] ?? '';
@@ -4514,7 +4549,7 @@ export function mountApp(root, options = {}) {
     let page, renderedWorkspace;
     if (!data && r.hub === 'MORE') page = [appBar(r,t('ap.nav.more'),{level:'o'}),account(),stateBlock()];
     else if (r.level === 'o') {
-      const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
+      const ws = ownerSeat(r);
       if (!data) page = ownerBoard(r);
       else if (r.op && designsFor(r.screen).includes(r.op)) page = formPage(r, null, t('ap.board.title'));
       else if (r.op && ws) {
