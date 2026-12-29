@@ -929,10 +929,69 @@ def walk(info, browser, lang, actor="manager", *, revoke=False, overview=False, 
                   return r.width>=44 && r.height>=44 && (e.ariaLabel||e.labels?.length)
                 })
             }'''),(lang,width)
+    # E166 B / H21.104: P120 + Unified 2.1.0 appearance.js (SHA-256
+    # a6535d24cd4663ed14a95ece536512d9c874aecbec79b11110ad664b730a9a35).
+    panels={'dark':'rgb(18, 27, 39)','light':'rgb(255, 255, 255)'}
+    def rgb(color):
+        color=color.strip()
+        if re.fullmatch('#[0-9a-fA-F]{3}',color):
+            color='#'+''.join(c*2 for c in color[1:])
+        if re.fullmatch('#[0-9a-fA-F]{6}',color):
+            return 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(color[1:]))
+        assert re.fullmatch(r'rgb\(\d+, \d+, \d+\)',color),color
+        return color
+
+    def contrast(a,b):
+        def luminance(color):
+            channels=[int(c)/255 for c in re.findall(r'\d+',rgb(color))]
+            r,g,b=[c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4 for c in channels]
+            return .2126*r+.7152*g+.0722*b
+        lo,hi=sorted((luminance(a),luminance(b)))
+        return (hi+.05)/(lo+.05)
+
+    def check_palette(os_mode,selection):
+        expected=panels[os_mode if selection=='system' else selection]
+        root=page.locator('html')
+        expect(root).to_have_attribute('data-theme',selection)
+        assert root.evaluate("e=>e.classList.contains('ap-night')")==(os_mode=='dark')
+        surface=root.evaluate("e=>getComputedStyle(e).getPropertyValue('--surface')")
+        assert rgb(surface)==expected,(lang,os_mode,selection,surface)
+        expect(page.locator('.ap-kpi:not(.ap-kpi-error):visible').first).to_be_visible()
+        cards=page.locator('.ap-kpi:visible').evaluate_all('''nodes=>nodes.map(node=>{
+          const style=getComputedStyle(node)
+          const token=name=>style.getPropertyValue('--'+name)
+          const colors=selector=>[...node.querySelectorAll(selector)].filter(e=>e.checkVisibility()).map(e=>getComputedStyle(e).color)
+          return {error:node.matches('.ap-kpi-error'), background:style.backgroundColor,
+                  surface:token('surface'), caution:token('caution'), navy:token('navy'), deep:token('deep'),
+                  labels:colors('.ap-kpi-label'), values:colors('.ap-kpi-n,.ap-home-n,.ap-kpi-note')}
+        })''')
+        assert any(not card['error'] for card in cards),(lang,selection,cards)
+        for card in cards:
+            assert rgb(card['surface'])==expected,(lang,selection,card)
+            assert expected not in [rgb(card[k]) for k in ('navy','deep','caution')]
+            background=card['background']
+            assert background==(rgb(card['caution']) if card['error'] else expected),(lang,selection,card)
+            assert card['labels'] and card['values'],card
+            for color in card['labels']+card['values']:
+                assert contrast(color,background)>=4.5,(lang,selection,color,background)
+        print('DS01',lang,os_mode,selection,expected,'cards',len(cards),'errors',sum(c['error'] for c in cards),file=sys.stderr)
+
+    def check_search_focus():
+        # The keyboard outline has a positive offset, so its neighbour is the enclosing surface.
+        ring,adjacent=page.locator('.ap-search:focus-visible').evaluate('''e=>{
+          const s=getComputedStyle(e)
+          if(s.outlineStyle==='none'||!(parseFloat(s.outlineWidth)>0 && parseFloat(s.outlineOffset)>0))
+            throw Error('search focus outline missing')
+          let parent=e.parentElement
+          while(getComputedStyle(parent).backgroundColor==='rgba(0, 0, 0, 0)') parent=parent.parentElement
+          return [s.outlineColor,getComputedStyle(parent).backgroundColor]
+        }''')
+        assert contrast(ring,adjacent)>=3,(lang,ring,adjacent)
+
     page.emulate_media(color_scheme='dark',reduced_motion='reduce')
     expect(page.locator('html')).to_have_class(re.compile('ap-night'))
     expect(page.locator('.ap-tab').first).to_have_css('transition-duration','0s')
-    expect(page.locator('.ap-kpi').first).to_have_css('background-color','rgb(16, 36, 72)')
+    check_palette('dark','system')
     check_shell()
     layout('night-owner')
     toggle=page.locator('.ap-collapse summary')
@@ -943,19 +1002,31 @@ def walk(info, browser, lang, actor="manager", *, revoke=False, overview=False, 
     expect(page.locator('.ap-tabs')).to_have_attribute('data-collapsed','false')
     page.keyboard.press('Control+k')
     expect(page.locator('.ap-search')).to_be_focused()
+    check_search_focus()
     theme=page.locator('.ap-account select')
     theme.select_option('light')
     assert page.evaluate("localStorage.getItem('core10.theme')")=='light'
     page.locator('[data-tab=home]').click()
     expect(page.locator('.ap-kpi').first).to_have_css('background-color','rgb(255, 255, 255)')
+    check_palette('dark','light')
     check_shell()
+    page.keyboard.press('Control+k')
+    expect(page.locator('.ap-search')).to_be_focused()
+    check_search_focus()
     page.locator('[data-tab=more]').click()
     theme.select_option('dark')
     page.emulate_media(color_scheme='light')
     expect(page.locator('html')).to_have_attribute('data-theme','dark')
+    expect(page.locator('html')).not_to_have_class(re.compile('ap-night'))
+    assert page.evaluate("localStorage.getItem('core10.theme')")=='dark'
+    page.locator('[data-tab=home]').click()
+    check_palette('light','dark')
+    page.locator('[data-tab=more]').click()
     theme.select_option('system')
+    assert page.evaluate("localStorage.getItem('core10.theme')")=='system'
     page.locator('[data-tab=home]').click()
     expect(link(business)).to_be_visible()
+    check_palette('light','system')
     picker=page.locator('.ap-place-picker')
     page.locator('button.ap-context').click()
     picker.locator('input').fill('Main Branch')
