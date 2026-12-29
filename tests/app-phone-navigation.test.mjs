@@ -86,8 +86,10 @@ with sync_playwright() as pw:
             if(reply==='delay') await new Promise(resolve=>window.finishStock=resolve);
             return {status:200,body:{business_id:key(1),site_id:input.site_id??null,
               as_of:'2026-01-02T10:00:00.000123+00:00',page:0,next_page:null,complete:true,
+              ...(reply==='wrongScope'?{scope_id:key(66)}:{}),
               snapshot:(reply==='changed'?'b':'a').repeat(64),
               rows:['Dawn 73','Flour'].map(item_label=>({business_id:key(1),site_id:key(3),
+                ...(reply==='wrongRow'?{scope_id:key(66)}:{}),
                 site_label:'Amber Shop',item_label,quantity:'5',unit:'kg'}))}};
           }});
       };
@@ -370,12 +372,18 @@ with sync_playwright() as pw:
         first,again=page.evaluate('calls.slice(-2)')
         assert again==dict(first,page=0,snapshot='a'*64,as_of='2026-01-02T10:00:00.000123+00:00')
         assert not page.evaluate("JSON.stringify([calls,location.href,localStorage,sessionStorage]).includes('Dawn')")
-        page.evaluate("reply='changed'")
-        switch(lang)
-        expect(app.locator('.ap-report [role=alert]')).to_be_visible()
-        expect(query).to_have_count(0)
-        expect(stock).to_have_count(0)
-        page.evaluate("reply='normal'")
+        for issue in ['wrongScope','wrongRow','changed']:
+            page.evaluate("v=>window.reply=v",issue)
+            switch(lang)
+            expect(app.locator('.ap-report [role=alert]')).to_be_visible()
+            expect(query).to_have_count(0)
+            expect(stock).to_have_count(0)
+            page.evaluate("reply='normal'")
+            if issue!='changed':
+                switch(alternate)
+                expect(query).to_have_value('')
+                expect(stock).to_have_count(2)
+                query.fill('Dawn ৭৩')
     page.evaluate('stockSession(21)')
     expect(stock).to_have_count(2)
     query.fill('Dawn')

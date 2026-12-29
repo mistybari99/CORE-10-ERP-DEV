@@ -1794,6 +1794,10 @@ export function mountApp(root, options = {}) {
       void ask(reading,params,!!filter).then(body => {
         if (!live()) return;
         if (!validReport(body,own.site_id ? {...r,site:own.site_id} : r,ws.tenant_id,reading)) throw Error('shape');
+        if (stock) {
+          const wrongScope=x=>x.scope_id!==undefined && x.scope_id!==seat.scope_id;
+          if (wrongScope(body) || body.rows.some(wrongScope)) throw Error('scope');
+        }
         const page=money ? ledgerPage(body,params) : stockPage(body,params);
         if (page===false || (filter && (!page || page.as_of!==filter.page.as_of || seat.scope_id!==filter.scope))) throw Error('page');
         stockFilters.delete(panel);
