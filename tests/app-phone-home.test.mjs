@@ -131,6 +131,20 @@ with sync_playwright() as pw:
     assert writes==[(OWNER,'register_item')],writes
     picture(page,'saved')
     page=bakery(OWNER)
+    # A persisted return expires the visit, never converting the locked
+    # fields into the editable, unverified generic grant form.
+    press(page,t('ap.home.giveOpen'))
+    expect(page.locator('#ap-input-subject_id')).to_be_disabled()
+    page.evaluate('''() => {
+        window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true}));
+        window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));
+    }''')
+    calm(page)
+    says(page,t('ap.mstate.VERIFICATION_FAILED'))
+    expect(page.locator('#ap-input-subject_id')).to_have_count(0)
+    assert writes==[(OWNER,'register_item')],writes
+    press(page,t('ap.open.home'),'link')
+    page=bakery(OWNER)
     # If a fresh verification is refused after the form opened, no command leaves.
     press(page,t('ap.home.giveOpen'))
     until=page.locator('#ap-input-valid_to').input_value()

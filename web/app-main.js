@@ -852,10 +852,15 @@ export function mountApp(root, options = {}) {
       const r=parseRoute(location.hash);
       const ws=data && (r.level==='o' ? ownerSeat(r) : findBusiness(r)?.workspace);
       const entry=ws && r.op && data.actions.get(actionKey(ws,r));
-      const draft=entry?.attempt?.draft;
+      // A Home grant is a single visit. Its values must never be restored
+      // without the guide, member and live authority checks that bound them.
+      const fromHome=entry?.guide || entry?.prefill?.home || entry?.prefill?.job?.business ||
+        entry?.attempt?.guide || entry?.attempt?.home || entry?.attempt?.job?.business;
+      const draft=!fromHome && entry?.attempt?.draft;
       returning={address:location.hash,principal:session && workspaceKey(session),
         seat:ws && {tenant_id:ws.tenant_id,scope_id:ws.scope_id}};
-      if (ws && data.restore?.key===actionKey(ws,r)) returning.form=data.restore;
+      if (ws && r.op && (fromHome || data?.expiredGrant===actionKey(ws,r))) returning.expiredGrant=actionKey(ws,r);
+      else if (ws && data.restore?.key===actionKey(ws,r)) returning.form=data.restore;
       if (draft && entry.rows && !entry.error && !entry.attempt.busy && !entry.attempt.done && session.subject)
         returning.form={key:actionKey(ws,r),draft,revision:revisions(entry.rows)};
       const publication=ws && r.op==='request_attribute_publication' && data.publications?.get(actionKey(ws,r));
@@ -1214,6 +1219,7 @@ export function mountApp(root, options = {}) {
           await checkReturn(owner,parseRoute(address),gate,routeReads.signal);
           if (mine!==version) return;
           if (address!==location.hash || language!==profile || options.offline?.()) throw Error('obsolete');
+          if (gate.expiredGrant && gate.address===address) owner.expiredGrant=gate.expiredGrant;
           if (gate.form && gate.address===address) owner.restore=gate.form;
           returning=null;
         }
@@ -2700,7 +2706,7 @@ export function mountApp(root, options = {}) {
         // Valuation rights require an individual confirmation and fresh Home after each grant.
         const give=step.give, rights=give && Array.isArray(give.rights) ? give.rights : [], first=rights[0];
         const valuation=rights.some(x=>isMethodRight(x?.action_key)) || step.key==='price_rule' || step.then==='record_release_evidence';
-        const guide=valuation && opState(catalog,'record_release_evidence')==='LIVE' &&
+        const guide=valuation && step.key==='price_rule' && opState(catalog,'record_release_evidence')==='LIVE' &&
           catalog.ops.record_release_evidence.action==='RecordEvidence' && valuationTarget(ws,b.id,home);
         const grant=(!valuation || guide) && give?.to_id && first && ['grant_authority_below_root','grant_authority'].find(op=>(op==='grant_authority')===(first.place_kind==='TENANT') && opState(catalog,op)==='LIVE');
         const toWhom=give && label('ap.home.who.'+give.to,t('ap.home.who.MEMBER')), main='ap-button'+(step===next?' ap-buy-send':'');
@@ -2765,7 +2771,7 @@ export function mountApp(root, options = {}) {
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op:'grant_authority_below_root'};
     const key=actionKey(ws,to);
-    if (data.actions.get(key)?.attempt?.busy) return;
+    if (data.actions.get(key)?.attempt?.busy || data.actions.get(key)?.attempt?.job?.busy) return;
     data.actions.set(key,{prefill:{job:{who:id,...job,business:b.id,fresh:true}}});
     go(to);
   }
@@ -2777,8 +2783,8 @@ export function mountApp(root, options = {}) {
     const row=MENU.find(x=>x.id==='O08');
     const to={level:'o',hub:row.group.toUpperCase(),screen:row.id,tenant:ws.tenant_id,op};
     const key=[ws.tenant_id,ws.scope_id,routeHash(to)].join('/');
-    if (data.actions.get(key)?.attempt?.busy) return;
-    data.actions.set(key,{guide,asOf,prefill:{home:guide ? null : {business:b.id,rest},now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
+    if (data.actions.get(key)?.attempt?.busy || data.actions.get(key)?.attempt?.job?.busy) return;
+    data.actions.set(key,{guide,asOf,prefill:{home:guide ? null : {business:b.id,rest,person:person.id,right},now:true,who:person,values:{subject_id:person.id,action_key:right.action_key,
       place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
     go(to);
   }
@@ -3725,7 +3731,10 @@ export function mountApp(root, options = {}) {
     const current = data;
     const route = routeHash(r);
     const key = actionKey(ws,r);
-    const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
+    if (current.expiredGrant===key || current.actions.get(key)?.expired) return [bar,el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')}),
+      link({level:'o'},'ap-button',t('ap.open.home'))];
+    const visit=routeReads.signal;
+    const active = () => current === data && !visit.aborted && routeHash(parseRoute(location.hash)) === route;
     const cache = data.actions;
     const cached = cache.get(key);
     // A return from the index needs fresh grants and picker rows. Keep the input
@@ -3906,11 +3915,13 @@ export function mountApp(root, options = {}) {
             own.length===1 && homeReady(catalog) ? link({level:'b',business:own[0].id},'ap-button',t('ap.open.home')) : null)].filter(Boolean));
       }
       // Opened from a step of the home: what the step still needs is said and is one press away, and so is the home.
-      const from=entry.attempt.home, onward=from ? el('div',{className:'ap-desk ap-review-actions'},
-        from.rest ? [el('p',{className:'ap-note',role:'status',text:t('ap.home.giveLeft',{n:from.rest.n})}),
-          el('button',{type:'button',className:'ap-button ap-buy-send',text:t(from.rest.n>1 ? 'ap.home.giveAll' : 'ap.home.giveLast',{n:from.rest.n}),onclick:from.rest.go})] : null,
-        el('button',{type:'button',className:'ap-button'+(from.rest ? '' : ' ap-buy-send'),text:t('ap.open.home'),onclick:()=>{ cache.delete(key); go({level:'b',business:from.business}); }})) : null;
-      const grant = entry.attempt.grant;
+      const grant=entry.attempt.grant, from=entry.attempt.home;
+      const rest=grant && from && grant.person===from.person && grant.action===from.right.action_key &&
+        grant.effect==='ALLOW' && !grant.delegable && (grant.place ?? ws.scope_id)===from.right.place_id && from.rest;
+      const onward=from ? el('div',{className:'ap-desk ap-review-actions'},
+        rest ? [el('p',{className:'ap-note',role:'status',text:t('ap.home.giveLeft',{n:rest.n})}),
+          el('button',{type:'button',className:'ap-button ap-buy-send',text:t(rest.n>1 ? 'ap.home.giveAll' : 'ap.home.giveLast',{n:rest.n}),onclick:()=>{ if (active() && cache.get(key)===entry) rest.go(); }})] : null,
+        el('button',{type:'button',className:'ap-button'+(rest ? '' : ' ap-buy-send'),text:t('ap.open.home'),onclick:()=>{ cache.delete(key); go({level:'b',business:from.business}); }})) : null;
       if (!grant) return wrap(saved,onward);
       return wrap(el('section',{className:'ap-card'},saved,
         el('strong',{text:rightName(grant.action,catalog)}),
@@ -3958,7 +3969,7 @@ export function mountApp(root, options = {}) {
       delete current.restore;
       if (saved.revision===revisions(entry.rows)) entry.attempt.draft=saved.draft;
     }
-    const post=(op,body)=>!active() || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    const post=(op,body)=>!active() || cache.get(key)!==entry || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
     const signal=routeReads.signal;
     async function confirmValuation(body) {
       const here=()=>active() && !signal.aborted && cache.get(key)===entry;
@@ -3986,13 +3997,13 @@ export function mountApp(root, options = {}) {
       }
     }
     // Several rights of one job are given on one page. The form below stays for a single right.
-    const jobs=!guide && ['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
+    const jobs=!guide && !attempt.home && ['grant_authority','grant_authority_below_root'].includes(r.op) ? jobSheet({data:entry.rows,route:r,ws,catalog,el,t,info,num,label,rowTitle,publicName,dhakaInstant,active,post,attempts,localTime:v=>formatAsOf(new Date(v),prof()),
       rightName:action=>rightName(action,catalog),state:entry.attempt,serverNow:entry.serverNow,readAt:async scope_id=>(await read({...ws,scope_id},'staff')).rows,redraw:draw,
       reload:()=>{ cache.delete(key); draw(); },home:business=>{ cache.delete(key); go({level:'b',business}); },changed:()=>{
         Object.assign(current,{dirty:true}); current.lists.clear(); delete current.homes;
-        for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy) cache.delete(other);
+        for (const [other,value] of cache) if (other!==key && !value.loading && !value.attempt?.busy && !value.attempt?.job?.busy) cache.delete(other);
       }}) : null;
-    if (jobs && entry.attempt.job) return wrap(jobs);
+    if (entry.attempt.job) return wrap(jobs || el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')}));
     const businessName=guide && current.businesses.find(x=>x.id===guide.business && x.workspace.tenant_id===guide.tenant)?.name;
     const review=guide ? el('section',{className:'ap-card'},el('strong',{text:t('ap.home.step.price_rule')+' · '+t('ap.home.who.CLERK')}),
       el('p',{text:displayName(businessName,'ap.screen.B01')+' · '+t('ap.job.company')}),
@@ -4015,7 +4026,7 @@ export function mountApp(root, options = {}) {
         current.lists.clear();
         // A second route may still be waiting on a picker. Its completion must retain the pending entry.
         for (const [other, value] of cache) {
-          if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
+          if (other !== key && !value.loading && !value.attempt?.busy && !value.attempt?.job?.busy) cache.delete(other);
         }
         if (entry.attempt.bookReceipt) {
           bookReceipts.set([ws.tenant_id,ws.scope_id,'b04_books'].join('/'),entry.attempt.bookReceipt);
@@ -4686,11 +4697,11 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('hashchange', () => {
     pendingMore=null;
     if (returning) {
-      delete returning.form;
+      delete returning.form; delete returning.expiredGrant;
       if (session) void load();
       return;
     }
-    if (data) { delete data.restore; delete data.returnedForm; delete data.firstStock; }
+    if (data) { delete data.expiredGrant; delete data.restore; delete data.returnedForm; delete data.firstStock; }
     const active=document.activeElement;
     const focusHome=keyboardHomes.delete(active) && active.hash===location.hash;
     const next=parseRoute(location.hash);
@@ -4704,7 +4715,11 @@ export function mountApp(root, options = {}) {
     if (kept) { delete kept.ledgerView; delete kept.homes; }
     // A Home confirmation belongs to this visit, not a future visit to O08.
     for (const [key,entry] of kept?.actions ?? []) {
-      if (entry.attempt?.guide && !entry.attempt.busy) kept.actions.delete(key);
+      const a=entry.attempt;
+      if (a?.guide || a?.home || a?.job?.business) {
+        if (a.busy || a.job?.busy) entry.expired=true;
+        else kept.actions.delete(key);
+      }
     }
     routeReads.abort();
     routeReads=new AbortController();

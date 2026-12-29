@@ -292,6 +292,10 @@ export const LIVE_NOW=Object.freeze({create_site:'effective_from',configure_loca
 // A transport failure retains the key. A successful response retires it.
 // The server looks for the key before it looks at the time (055), so "too late" says that nothing was written: then a new moment goes with a new key, once.
 const TOO_LATE=['effective_time_not_live','grant_interval_not_live'];
+function grantCommitted(reply) {
+  const r=reply?.body?.receipt;
+  return r?.state==='COMMITTED' && [r.grant_id,r.command_id].every(id=>typeof id==='string' && receiptId.test(id));
+}
 export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map(), startNow, again) {
   if (state.busy || state.done) return null;
   const body = { tenant_id:ws.tenant_id, scope_id:ws.scope_id, input };
@@ -313,6 +317,8 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
       if (!again) { state.busy=false; return await sendAttempt(state,post,op,ws,input,attempts,startNow,true); }
     }
     state.result = actionResult(op,reply);
+    if ((state.jobGrant || state.home) && state.result==='ws.value.COMMITTED' && !grantCommitted(reply))
+      state.result=null;
     if (state.result) {
       state.done = true;
       attempts.delete(signature);
@@ -813,7 +819,7 @@ export function actionSheet(ctx) {
     }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
-        until:state.guide ? reply.verifiedUntil : input.valid_to,person:input.subject_id,place:input.place_id};
+        delegable:input.delegable,until:state.guide ? reply.verifiedUntil : input.valid_to,person:input.subject_id,place:input.place_id};
     }
     finished(form.isConnected);
     if (!active()) return;
@@ -873,7 +879,8 @@ export function jobSheet(ctx) {
   const named=job?.rights;
   if (named) {
     // A stale named list must not turn into a generic grant or cross business boundaries.
-    const valid=x=>x && !isMethodRight(x.action_key) && x.action_key && x.place_id &&
+    const supported=openRights(data);
+    const valid=x=>x && !isMethodRight(x.action_key) && supported.has(x.action_key) && x.place_id &&
       (x.kind==='TENANT' ? x.place_id===ws.scope_id : ['SITE','BUSINESS'].includes(x.kind) &&
         data.grant_places?.some(p=>p.scope_id===x.place_id && p.scope_kind===x.kind && p.business_id===job.business));
     const target=data.staff?.filter(x=>x.kind==='MEMBER' && x.principal_id===job.who);
@@ -883,7 +890,7 @@ export function jobSheet(ctx) {
         data.staff.length>=500 || data.grant_places?.length>=500)
       return el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')});
   }
-  if (!serverNow || !named && !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
+  if (!serverNow || (!named && !sites.length) || !can('grant_authority') || !can('grant_authority_below_root')) return null;
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
@@ -911,7 +918,7 @@ export function jobSheet(ctx) {
     await Promise.all(starts.map(chainOf).flatMap(chain=>chain.map(async(id,depth)=>{
       if (!lists.has(id)) lists.set(id,id===ws.scope_id ? data.staff : readAt(id).catch(()=>null));
       const rows=await lists.get(id);
-      if (!Array.isArray(rows) || rows.length>=500) {
+      if (!Array.isArray(rows) || (named && rows.length>=500)) {
         if (named) for (const x of named) bars.add(key(x));
         return;
       }
@@ -934,9 +941,10 @@ export function jobSheet(ctx) {
     for (const x of left) {
       if (!active() || state.job!==job) break;
       const op=x.kind==='TENANT' ? 'grant_authority' : 'grant_authority_below_root';
-      const attempt={}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
+      const attempt={jobGrant:true}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
         effect:'ALLOW',valid_to:until.toISOString(),delegable:false},attempts,serverNow);
-      if (!attempt.done) { job.error={right:x,reason:reply?.body?.reason ?? reply?.body?.code,status:reply?.status}; break; }
+      if (!active() || state.job!==job) { job.busy=false; return; }
+      if (!attempt.done || !grantCommitted(reply)) { job.error={right:x,reason:reply?.body?.reason ?? reply?.body?.code,status:reply?.status}; break; }
       (job.held ??= new Map()).set(key(x),+until);
       job.gave=true;
       if (active()) redraw();
