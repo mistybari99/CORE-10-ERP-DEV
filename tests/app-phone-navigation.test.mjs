@@ -70,6 +70,27 @@ with sync_playwright() as pw:
               measures:{businesses:one,sites:one,active_sites:one,locations:one}}};
           }});
       };
+      window.stockSession=actor=>{
+        const read={kind:'read',outcome:'SUPPORTED'};
+        window.language=id=>app.setProfile(id);
+        window.calls=[];
+        window.reply='normal';
+        app.connect(null);
+        app.connect({subject:key(actor),workspaces:[{tenant_id:key(8),scope_id:key(9),scope_kind:'TENANT',name:'Demo'}],
+          post:async (op,{input})=>{
+            if(op==='catalog') return {status:200,body:{ops:{hierarchy:read,stock_on_hand:read}}};
+            if(op==='hierarchy') return {status:200,body:{rows:[biz(1,'Amber Bakery'),site(3,1,'Amber Shop')]}};
+            if(op!=='stock_on_hand'){unexpected.push(op);return {status:403}}
+            calls.push(input);
+            if(reply==='denied') return {status:403};
+            if(reply==='delay') await new Promise(resolve=>window.finishStock=resolve);
+            return {status:200,body:{business_id:key(1),site_id:input.site_id??null,
+              as_of:'2026-01-02T10:00:00.000123+00:00',page:0,next_page:null,complete:true,
+              snapshot:(reply==='changed'?'b':'a').repeat(64),
+              rows:['Dawn 73','Flour'].map(item_label=>({business_id:key(1),site_id:key(3),
+                site_label:'Amber Shop',item_label,quantity:'5',unit:'kg'}))}};
+          }});
+      };
       // A second company can finish after the first board is usable.
       window.splitRoots=()=>{
         app.connect(null);
@@ -325,6 +346,52 @@ with sync_playwright() as pw:
     expect(app.locator('[role=alert]')).to_be_visible()
     expect(app).not_to_contain_text(word('ap.err.notFound'))
     expect(home).to_have_attribute('href','#/o')
+    # Only a verified repeat of the same stock page may recover text.
+    alternate={'BN':'ENG_BNG','ENG_BNG':'EN','EN':'BN'}[lang]
+    query=app.locator('.ap-report input.ap-search')
+    stock=app.locator('.ap-report-row')
+    def switch(profile):
+        page.evaluate('p=>window.language(p)',profile)
+    go('#/o')
+    page.evaluate('stockSession(21)')
+    board()
+    for address in [business+'/stock/B22',valid+'/stock/S06']:
+        go(address)
+        expect(stock).to_have_count(2)
+        expect(query).to_have_value('')
+        query.fill('Dawn ৭৩')
+        expect(stock).to_have_count(1)
+        query.evaluate('x=>x.setSelectionRange(1,3)')
+        switch(alternate)
+        expect(query).to_have_value('Dawn ৭৩')
+        expect(query).to_be_focused()
+        assert query.evaluate('x=>[x.selectionStart,x.selectionEnd]')==[1,3]
+        expect(stock).to_have_count(1)
+        first,again=page.evaluate('calls.slice(-2)')
+        assert again==dict(first,page=0,snapshot='a'*64,as_of='2026-01-02T10:00:00.000123+00:00')
+        assert not page.evaluate("JSON.stringify([calls,location.href,localStorage,sessionStorage]).includes('Dawn')")
+        page.evaluate("reply='changed'")
+        switch(lang)
+        expect(app.locator('.ap-report [role=alert]')).to_be_visible()
+        expect(query).to_have_count(0)
+        expect(stock).to_have_count(0)
+        page.evaluate("reply='normal'")
+    page.evaluate('stockSession(21)')
+    expect(stock).to_have_count(2)
+    query.fill('Dawn')
+    page.evaluate("reply='delay'")
+    switch(alternate)
+    page.wait_for_function('!!window.finishStock')
+    expect(query).to_have_count(0)
+    page.evaluate("stockSession(22);finishStock()")
+    expect(stock).to_have_count(2)
+    expect(query).to_have_value('')
+    query.fill('Dawn')
+    page.evaluate("reply='denied'")
+    switch(lang)
+    expect(app.locator('.ap-report .ap-pending')).to_be_visible()
+    expect(query).to_have_count(0)
+    expect(stock).to_have_count(0)
     assert not page.evaluate('unexpected')
     assert not errors,errors
     browser.close()

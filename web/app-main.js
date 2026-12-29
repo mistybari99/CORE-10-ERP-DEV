@@ -853,6 +853,8 @@ export function mountApp(root, options = {}) {
   let focusSearch = false;
   const itemFilters = new WeakMap();
   let redrawFilter=null;
+  const stockFilters=new WeakMap();
+  let languageStock=null;
   const go = r => { const h = routeHash(r); if (location.hash !== h) location.hash = h; else draw(); };
 
   async function loadBundles() {
@@ -1752,10 +1754,10 @@ export function mountApp(root, options = {}) {
     panel.append(output);
     // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
     let seat=ws, own={};
-    async function ask(name,params) {
+    async function ask(name,params,exactScope) {
       try { return await read(seat,name,{...params,...own},undefined,signal); }
       catch (error) {
-        if (seat!==ws || failureOf(error).failed!==403) throw error;
+        if (exactScope || seat!==ws || failureOf(error).failed!==403) throw error;
         const lists=new Map(), placeOf=(kind,id)=>ownScope(op=>lists.get(op) ?? lists.set(op,read(ws,op,{},undefined,signal)).get(op),catalog,kind,id).catch(()=>null);
         const at=async(scope_id,more={})=>{ const body=await read({...ws,scope_id},name,{...params,...more},undefined,signal); seat={...ws,scope_id}; own=more; return body; };
         const place=await placeOf(r.site?'SITE':'BUSINESS',r.site ?? r.business);
@@ -1770,23 +1772,31 @@ export function mountApp(root, options = {}) {
         return await at(mine[0].id,{site_id:mine[0].site.id});
       }
     }
-    function load(request) {
+    function load(request,filter=null) {
+      stockFilters.delete(panel);
       const serial=++generation;
       const live=()=>active() && !signal.aborted && generation===serial;
       const reading=shownOp(), value=reading==='stock_valuation';
       if (money) view.request=request;
       if (views) current.reportView.request=request;
+      // Re-authorize the exact displayed stock page on a language change.
+      // Keep its snapshot out of normal refresh, view and navigation requests.
+      if (filter) {
+        stockFilters.set(panel,filter);
+        request={...request,page:filter.page.page,snapshot:filter.page.snapshot,as_of:filter.page.as_of};
+      }
       const {cutoff,...params}=request;
       const windowEnd=params.snapshot ? cutoff : params.as_of;
       const restart=()=>load(money ? {...scope,...(params.from_at?{from_at:params.from_at}:{}),
         ...(windowEnd?{as_of:windowEnd}:{})} : input);
       output.replaceChildren();
       status.replaceChildren(t('ap.loading'));
-      void ask(reading,params).then(body => {
+      void ask(reading,params,!!filter).then(body => {
         if (!live()) return;
         if (!validReport(body,own.site_id ? {...r,site:own.site_id} : r,ws.tenant_id,reading)) throw Error('shape');
         const page=money ? ledgerPage(body,params) : stockPage(body,params);
-        if (page===false) throw Error('page');
+        if (page===false || (filter && (!page || page.as_of!==filter.page.as_of || seat.scope_id!==filter.scope))) throw Error('page');
+        stockFilters.delete(panel);
         const list=el('ul',{className:'ap-rows'});
         const render=query=>{
           const entries=[];
@@ -1828,7 +1838,9 @@ export function mountApp(root, options = {}) {
           add();
           if (!entries.length) list.append(el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')}));
         };
-        render('');
+        const initial=filter?.query ?? '';
+        const searchFor=q=>render(latinDigits(q.trim().toLowerCase()));
+        searchFor(initial);
         if (reading===op) record({rows:[]});
         status.replaceChildren(asOfRow(new Date(body.as_of),money || plain?restart:refresh));
         if (value) output.append(el('p',{className:'ap-card-note',text:t('ap.stockValueNote')}));
@@ -1847,11 +1859,30 @@ export function mountApp(root, options = {}) {
             page.page ? action('ap.ledger.previous',()=>move(page.page-1)) : null,
             page.next ? action('ap.ledger.next',()=>move(page.next)) : null));
         } else if (!body.complete) output.append(el('p',{className:'ap-note',text:t('ap.list.bound')}));
-        if (body.rows.length) output.append(el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
-          'aria-label':t('ap.screen.O28'),oninput:e=>render(latinDigits(e.target.value.trim().toLowerCase()))}));
+        if (body.rows.length) {
+          const field=el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
+            'aria-label':t('ap.screen.O28'),oninput:e=>searchFor(e.target.value)});
+          field.value=initial;
+          output.append(field);
+          if (stock && page && seat===ws) {
+            field.autocomplete='off';
+            const state={current,session,signal,placeKey,reading,scope:seat.scope_id,page,field};
+            stockFilters.set(panel,state);
+            field.addEventListener('compositionstart',()=>{ state.composing=true; });
+            field.addEventListener('compositionend',()=>{
+              state.composing=false;
+              if (state.deferred && field.isConnected) redrawLanguage();
+            });
+            if (filter?.selection && document.activeElement===document.body) {
+              field.focus({preventScroll:true});
+              field.setSelectionRange(...filter.selection);
+            }
+          }
+        }
         output.append(list);
       }).catch(e=>{
         if (!live()) return;
+        stockFilters.delete(panel);
         const failure=failureOf(e);
         output.replaceChildren();
         if (e.shops) {
@@ -1871,7 +1902,9 @@ export function mountApp(root, options = {}) {
           : failNote(failure,true,reading,restart));
       });
     }
-    load(view?.request ?? (views ? current.reportView.request : null) ?? input);
+    const carry=stock && languageStock?.current===current && languageStock.session===session &&
+      languageStock.signal===signal && languageStock.placeKey===placeKey && languageStock.reading===shownOp();
+    load(view?.request ?? (views ? current.reportView.request : null) ?? input,carry ? languageStock : null);
     return panel;
   }
 
@@ -4426,6 +4459,19 @@ export function mountApp(root, options = {}) {
     if (focusHome && data && (next.level==='o' || holds(data,next))) focusPlace();
   });
 
+  // Transfer text only for a profile redraw. Never restore stock from storage
+  // or carry a snapshot into a fallback scope if permission is refused.
+  function redrawLanguage() {
+    const state=stockFilters.get(root?.querySelector?.('.ap-report'));
+    if (!state) return redrawWithItemFilter();
+    if (state.composing) { state.deferred=true; return; }
+    const {field,...metadata}=state;
+    if (!field) languageStock=state; // another language while the fresh read is pending
+    else if (field.value) languageStock={...metadata,query:field.value,
+      selection:document.activeElement===field ? [field.selectionStart,field.selectionEnd,field.selectionDirection] : null};
+    try { draw(); } finally { languageStock=null; }
+  }
+
   // Language and delayed Add checks replace the list DOM. Transfer a query only
   // between the same live read and address, never through URL or storage.
   function redrawWithItemFilter() {
@@ -4468,7 +4514,7 @@ export function mountApp(root, options = {}) {
       if (!data && !loading && !failed && !lang) return load();
       try { const b = await loadBundles(); if (profile !== id) return; lang = createLanguage(b, id); }
       catch { lang = null; }
-      if (session && lang && !data && !loading && !failed) void load(); else redrawWithItemFilter();
+      if (session && lang && !data && !loading && !failed) void load(); else redrawLanguage();
     },
     go,
   };
