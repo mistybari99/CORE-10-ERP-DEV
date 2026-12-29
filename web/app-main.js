@@ -1461,6 +1461,7 @@ export function mountApp(root, options = {}) {
   const paths={
     home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
     business:'M3 21H21M5 21V4H15V21M15 10H20V21M9 8H11M9 12H11M9 16H11',
+    items:'M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z',
     stock:'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 9',
     sales:'M2 4H5L8 16H19L22 8H6M10 20H9M19 20H18',
     approvals:'M8 4H4V21H20V4H16M8 2H16V6H8ZM8 13L11 16L16 10',
@@ -1638,6 +1639,8 @@ export function mountApp(root, options = {}) {
     for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: displayName(c.name,'ap.companyInfo') }), ' ',
       el('span', { className: 'ap-chip ap-chip-' + (c.state === 'ACTIVE' ? 'active' : 'paused'), text: t('ap.tstate.' + (c.state === 'ACTIVE' ? 'ACTIVE' : 'other')) }),
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
+    // Put the authorized destinations ahead of the slower optional reports.
+    if (data.figures.hierarchy.kind !== 'error') page.push(...businessCards());
     const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
       boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
         displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'),undefined,
@@ -1676,7 +1679,7 @@ export function mountApp(root, options = {}) {
           el('strong',{text:displayName(data.markers.get(ws.tenant_id).tenant_name || ws.name,'ap.companyInfo')}),
           el('span',{className:'ap-card-note',text:t('ap.home.step.price_rule')+' · '+t('ap.home.path')})));
     }
-    return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
+    return page;
   }
   function businessCards() {
     const f = data.figures;
@@ -1686,8 +1689,8 @@ export function mountApp(root, options = {}) {
     const list = data.businesses;
     if (!list.length) page.push(el('p', { className: 'ap-note', text: t('ap.board.none') }));
     page.push(el('ul', { className: 'ap-cards' }, list.map(b => el('li', {},
-      link({ level: 'b', business: b.id }, 'ap-card',
-        el('span', { className: 'ap-card-name', text: displayName(b.name,'ap.screen.B01') }),
+      link({ level: 'b', business: b.id }, 'ap-card ap-hero',
+        el('span', { className: 'ap-card-name' }, icon('business'), displayName(b.name,'ap.screen.B01')),
         el('span', { className: 'ap-card-meta' }, bchip(b.state), el('span', { text: typeText(b) }),
           el('span', { text: b.sites.length ? t('ap.count.sites', { n: b.sites.length }) : t('ap.fig.none.sites') })),
         b.entity ? el('span', { className: 'ap-card-note', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
@@ -1780,7 +1783,7 @@ export function mountApp(root, options = {}) {
     }
     if (r.hub) render('');
     const entries = [...groups].filter(([, rows]) => showPlanned || !isPlanned(stateOf(rows))).map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
-      el('span', { className: 'ap-tile-name' },icon(({Buying:'sales',Items:'stock',Parties:'business',Setup:'more'})[group]??group.toLowerCase()),t('ap.group.' + group)), badge(rows))));
+      el('span', { className: 'ap-tile-name' },icon(({Buying:'sales',Items:'items',Parties:'business',Setup:'more'})[group]??group.toLowerCase()),t('ap.group.' + group)), badge(rows))));
     function updateBadges() {
       workflow?.refreshBadges();
       // The answer about rights can move a task out of, or into, the folded line.
@@ -2119,7 +2122,7 @@ export function mountApp(root, options = {}) {
     if (r.site) {
       sections.push(link({level:'b',business:b.id,hub:'STOCK',screen:'B22'},'ap-row',t('ap.screen.B22')));
     } else {
-      sections.push(el('h3',{className:'ap-h',text:t('ap.stockSelect')}),asOfRow());
+      sections.push(el('div',{className:'ap-overview'},el('h3',{className:'ap-h',text:t('ap.stockSelect')}),asOfRow()));
       sections.push(b.sites.length ? el('ul',{className:'ap-cards'},b.sites.map(site =>
         el('li',{},link({level:'s',business:b.id,site:site.id,hub:'STOCK',screen:'S06'},'ap-row',
           el('span',{className:'ap-row-name',text:displayName(site.name,'ap.site')}),bchip(site.state)))))
@@ -2479,7 +2482,9 @@ export function mountApp(root, options = {}) {
       const destination = inline ? actions : page;
       if (inline) {
         const primary = addOp && shown.includes(addOp) ? addOp : null;
-        const toolbar = el('div',{className:'ap-tools'}, b ? null : el('strong',{text:displayName(ws.name)}));
+        const items=b && row.id==='B06';
+        const toolbar = el('div',{className:items?'ap-tools ap-trail':'ap-tools'},
+          items ? businessTrail(b) : b ? null : el('strong',{text:displayName(ws.name)}));
         firstToolbar ??= toolbar;
         if (masterOps.has(primary)) {
           const button=masterButton(ws,catalog,primary,base,readOp);
@@ -2497,7 +2502,11 @@ export function mountApp(root, options = {}) {
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
-      } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), pageChip(capability(ws,row,r))));
+      } else if (!planned) {
+        const stock=b && row.id==='B22';
+        page.push(el('div',{className:stock?'ap-company ap-trail':'ap-company'},
+          stock ? businessTrail(b) : b ? null : displayName(ws.name),pageChip(capability(ws,row,r))));
+      }
       if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog,b.sites));
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
@@ -2788,15 +2797,36 @@ export function mountApp(root, options = {}) {
       place_id:right.place_id,valid_to:until,effect:'ALLOW',delegable:'no'}}});
     go(to);
   }
+  // The board links to existing lists, never to a command or another scope.
+  function browseBusiness(b) {
+    const home={level:'b',business:b.id};
+    const catalog=data.catalogs.get(b.workspace.tenant_id);
+    const entries=[];
+    for (const row of menuFor('b',b.type)) {
+      if (row.id!=='B06' && row.id!=='B22') continue;
+      const op=APP_REPORTS[row.id] ?? row.ops[0];
+      if (catalog?.ops?.[op]?.kind!=='read' || opState(catalog,op)!=='LIVE') continue;
+      const target={...home,hub:row.group.toUpperCase(),screen:row.id};
+      entries.push(link(target,'ap-button',icon(row.id==='B06'?'items':'stock'),t('ap.screen.'+row.id)));
+    }
+    return entries.length ? el('nav',{className:'ap-launch','aria-label':t('ap.ds.tasks')},entries) : null;
+  }
+  function businessTrail(b) {
+    return el('span',{className:'ap-place-name'},
+      link({level:'b',business:b.id},'ap-button',icon('business'),
+        el('span',{text:displayName(b.name,'ap.screen.B01')})));
+  }
   function businessBoard(r, b) {
     const workflow=profileWorkflow(b);
     const home=homePart(b);
     const counts = siteCounts(b), places = b.sites.some(s => s.locations===null) ? null : b.sites.reduce((a, s) => a + s.locations, 0);
     return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
-      el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
+      el('div',{className:'ap-overview'},
+        el('p',{className:'ap-lead'},bchip(b.state),' ',el('span',{text:typeText(b)}),b.type ? info(b.type) : null),
+        link({level:'b',business:b.id,view:'sites'},'ap-button ap-sites',t('ap.sites'))),
       b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
       b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
-      home,
+      browseBusiness(b), home,
       ...[boardReport(b.workspace,'business_board',{business_id:b.id},['sites','active_sites','locations'],
         null,{level:'b',business:b.id,view:'sites'},home ? null : undefined) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
