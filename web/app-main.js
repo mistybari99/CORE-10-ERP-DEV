@@ -972,12 +972,12 @@ export function mountApp(root, options = {}) {
     finally { if (key && pending.get(key)===flight) pending.delete(key); }
     if (epoch!==lifetime) throw new Error('obsolete');
     if (r?.status === 200 && r.body && typeof r.body === 'object') {
-      // 067 normally returns only the action, fact, allow bit and expiry.
-      // Validate any explicit scope before consumers strip the envelope.
-      if (op==='my_authority') {
+      // Check the optional reply scope before readPart or actionFacts
+      // extracts rows. Schema records also have their own row-level filter.
+      if (op==='my_authority' || op==='master_attributes') {
         const agrees=x=>x && (x.tenant_id===undefined || x.tenant_id===ws.tenant_id) &&
           (x.scope_id===undefined || x.scope_id===ws.scope_id);
-        if (!agrees(r.body) || !Array.isArray(r.body.rows) || !r.body.rows.every(agrees))
+        if (!agrees(r.body) || !Array.isArray(r.body.rows) || (op==='my_authority' && !r.body.rows.every(agrees)))
           throw Object.assign(Error('authority scope'),{failure:{failed:403}});
       }
       onDate?.(r.date);

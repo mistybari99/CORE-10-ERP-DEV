@@ -109,7 +109,9 @@ def serve(r):
             row=dict(id=key(88),scope_id=key(31),attribute_schema_id=key(88),state='SCHEMA',
                      action_key='PublishMasterAttribute',kind='SCHEMA',attribute_key='customer_type',
                      subject_kind='mdm.party',effective_from='2026-01-01T00:00:00Z',version=state['rev'])
-            return r.fulfill(json=dict(rows=[row]),headers={**headers,'Date':'Mon, 21 Dec 2026 04:00:00 GMT'})
+            schema=dict(rows=[row])
+            if state['foreign']:schema[state['foreign']]=key(777)
+            return r.fulfill(json=schema,headers={**headers,'Date':'Mon, 21 Dec 2026 04:00:00 GMT'})
         if op in ('items',stock):
             if op==stock:
                 assert body['input']['business_id']==key(1)
@@ -149,7 +151,7 @@ def begin(w,lang,screen):
     global width,rows
     width=w
     rows=p.locator('.ap-rows a' if screen=='B06' else '.ap-report-row')
-    state.update(label='Saffron',pause=False,delay=False,narrow=False,allow=True,rev=1,site=None,reverse=False,mismatch=None,publication=False)
+    state.update(label='Saffron',pause=False,delay=False,narrow=False,allow=True,rev=1,site=None,reverse=False,mismatch=None,publication=False,foreign=None)
     calls.clear();sessions.clear();details.clear()
     dev.send('Emulation.setDeviceMetricsOverride',dict(width=w,height=844,deviceScaleFactor=1,mobile=w<768))
     dev.send('Emulation.setTouchEmulationEnabled',dict(enabled=w<768))
@@ -340,6 +342,20 @@ def publication():
     choose.select_option(index=1)
     reason.fill('Private schema reason')
     listen(p)
+    for fieldName in ('scope_id','tenant_id'):
+        state['foreign']=fieldName
+        toggle()
+        state['pause']=False
+        sessions[-1].fulfill(json=session(),headers=headers)
+        expect(p.locator('.ap-sheet [role=alert]:visible')).to_have_count(1)
+        expect(reason).to_have_count(0)
+        expect(choose).to_have_count(0)
+        state['foreign']=None
+        press(p.locator('.ap-sheet .ap-form > button.ap-button'))
+        expect(reason).to_have_value('')
+        expect(choose).to_have_value('')
+        choose.select_option(index=1)
+        reason.fill('Private schema reason')
     for rev,allow in [(1,True),(2,True),(2,False)]:
         state.update(rev=rev,allow=allow)
         toggle()
