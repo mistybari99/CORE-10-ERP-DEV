@@ -162,6 +162,21 @@ with sync_playwright() as pw:
             home.press('Enter')
             expect(chip).to_be_focused()
             expect(picker).to_have_count(0)
+            # Two keyboard-style activations in one turn, after the URL
+            # changes but before hashchange replaces the old Home link.
+            more.press('Enter')
+            expect(more).to_have_attribute('aria-current','page')
+            assert home.evaluate('''link=>{
+                link.focus();
+                link.click();
+                if (location.hash!==link.hash || !link.isConnected) return false;
+                link.click();
+                return true;
+            }''')
+            expect(home).to_have_attribute('aria-current','page')
+            expect(chip).to_be_focused()
+            expect(picker).to_have_count(0)
+            assert page.evaluate('location.hash')==path
     find=page.locator('header button.ap-find')
     language=page.locator('#language')
     for path,op,control in [('#/o','owner_board',chip),(valid,'site_board',chip),(valid,'site_board',language),

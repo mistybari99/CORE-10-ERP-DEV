@@ -1383,8 +1383,10 @@ export function mountApp(root, options = {}) {
     const link=event.currentTarget;
     if (event.detail!==0 || event.defaultPrevented || document.activeElement!==link ||
         event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    if (location.hash===link.hash) focusPlace();
-    else keyboardHomes.add(link);
+    if (location.hash!==link.hash) keyboardHomes.add(link);
+    // A second Enter can arrive after the URL changes but before hashchange.
+    // Leave focus on the pending link until its replacement is mounted.
+    else if (!keyboardHomes.has(link)) focusPlace();
   }
   function bottomBar(r, current, waitForPlace) {
     const home = { level: r.level, business: r.business, site: r.site };
