@@ -88,6 +88,21 @@ with sync_playwright() as pw:
             expect(target).to_be_focused()
         page.keyboard.press('Shift+Tab')
         expect(page.locator('.ap-find')).to_be_focused()
+        # The search ring is painted on the dark header, even in light mode.
+        for theme in ('light','dark','system'):
+            ratio=page.locator('.ap-find').evaluate("""(e,theme)=>{
+              document.documentElement.dataset.theme=theme;
+              const s=getComputedStyle(e);
+              if(!e.matches(':focus-visible') || s.outlineStyle==='none' || parseFloat(s.outlineWidth)<2) return 0;
+              const lum=color=>color.match(/[0-9]+/g).slice(0,3).reduce((total,c,i)=>{
+                const v=Number(c)/255;
+                return total+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+              },0);
+              const a=lum(s.outlineColor),b=lum(getComputedStyle(e.closest('header')).backgroundColor);
+              return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+            }""",theme)
+            print(profile,theme,'search focus contrast',round(ratio,2),flush=True)
+            assert ratio>=3,(profile,theme,ratio)
         assert page.url==address
     # A very tall business name must scroll away rather than cover the board.
     page.set_viewport_size(dict(width=320,height=600))

@@ -114,7 +114,6 @@ header .ap-find{position:relative;flex:none;width:44px;height:44px;min-height:44
 .ap-find::before,.ap-find::after{content:"";position:absolute}
 .ap-find::before{inset:11px auto auto 11px;border:2px solid;width:14px;height:14px;border-radius:50%}
 .ap-find::after{width:9px;height:2px;background:currentColor;transform:rotate(45deg);top:28px;left:25px}
-header .ap-find:focus-visible{outline:3px solid var(--focus)}
 #app .ap-search{scroll-margin-top:9rem}
 #app.ap{overflow:visible}
 .ap-barcode{display:block;margin-top:.25rem;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
