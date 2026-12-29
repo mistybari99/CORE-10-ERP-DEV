@@ -17,6 +17,38 @@ if (!consoleMode) {
   const sync=()=>document.documentElement.classList.toggle('ap-night',Boolean(night?.matches));
   sync();
   night?.addEventListener?.('change',sync);
+  if (typeof ResizeObserver === 'function' && typeof MutationObserver === 'function') {
+    trackPageBars(document.querySelector('body > header'), document.querySelector('#app'));
+  }
+}
+
+// Keep Back below the actual (possibly wrapped) header. Long business and
+// site names must scroll away if the two bars would occupy over half a screen.
+function trackPageBars(header, app) {
+  if (!header || !app) return;
+  let bar, headerHeight = 0, barHeight = 0;
+  const fit = () => bar?.classList.toggle('ap-scroll-title', headerHeight + barHeight > innerHeight / 2);
+  const sizes = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const height = Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+      if (entry.target === header) {
+        headerHeight = height;
+        app.style.setProperty('--ap-header-height', height + 'px');
+        header.classList.add('ap-measured');
+      } else if (entry.target === bar) barHeight = height;
+    }
+    fit();
+  });
+  sizes.observe(header);
+  // Only page replacements. List edits and the independent sheet bars are out of scope.
+  new MutationObserver(() => {
+    const next = app.querySelector(':scope > .ap-page > .ap-bar');
+    if (bar === next) return;
+    if (bar) sizes.unobserve(bar);
+    bar = next;
+    if (bar) sizes.observe(bar);
+  }).observe(app, {childList:true});
+  globalThis.addEventListener('resize',fit);
 }
 let workspaceMount = null, workspaceSession = null;
 // Start only public static resources once the server confirms a workspace.
