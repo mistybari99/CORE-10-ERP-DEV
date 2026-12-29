@@ -11,7 +11,7 @@ import postgres from 'postgres';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHandler, type AppExtras } from '../../src/server.ts';
 import { readRuntimeConfig, composeRuntime } from '../../src/runtime.ts';
-import { ASSETS } from './assets.generated.js';
+import { ASSETS, GZIP } from './assets.generated.js';
 
 interface Hyperdrive { readonly connectionString: string }
 type Env = Readonly<Record<string, unknown>> & { readonly C10_HYPERDRIVE?: Hyperdrive };
@@ -44,9 +44,18 @@ function responseSink(): { res: ServerResponse; done: Promise<Response> } {
   const done = new Promise<Response>(r => { resolve = r; });
   const res = {
     get headersSent() { return sent; },
+    staticGzip(path: string) { return Buffer.from(GZIP[path], 'base64'); },
+    getHeader(name: string) { return headers.get(name) ?? undefined; },
     setHeader(name: string, value: string | number) { headers.set(name, String(value)); return res; },
     writeHead(code: number, extra?: Record<string, string>) { status = code; for (const [k, v] of Object.entries(extra ?? {})) headers.set(k, v); sent = true; return res; },
-    end(content?: Uint8Array | string) { sent = true; resolve(new Response(status === 204 || status === 304 ? null : (content ?? null) as BodyInit | null, { status, headers })); return res; },
+    end(content?: Uint8Array | string) {
+      sent = true;
+      // workerd otherwise treats the already encoded bytes as a second gzip input.
+      const init: ResponseInit & { encodeBody?: 'manual' } = { status, headers };
+      if (headers.get('Content-Encoding') === 'gzip') init.encodeBody = 'manual';
+      resolve(new Response(status === 204 || status === 304 ? null : (content ?? null) as BodyInit | null, init));
+      return res;
+    },
   };
   return { res: res as unknown as ServerResponse, done };
 }

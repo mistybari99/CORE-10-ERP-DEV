@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+import { Buffer } from 'node:buffer';
 import type postgres from 'postgres';
 import type { ProviderSessionClient, SubjectTrust } from './verified-subject.ts';
 import { createRootScopeBackend, type RootQueries } from './root-scope-backend.ts';
@@ -37,6 +39,64 @@ const resources = new Map([
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
 ]);
+// H-21.99 signed cold trace. Never infer eligibility from a suffix, MIME or directory.
+// The provider script is the fixed package asset, only after its existing route gate.
+export const staticGzipPaths = Object.freeze([
+  '/styles.css', '/app.css', '/shell.js', '/provider-fetch.js', '/availability.js', '/language.js',
+  '/approval-settings.js', '/auth-client.js', '/locales.json', '/app-text.js', '/app-main.js', '/app-actions.js',
+]);
+
+const publicVariants = new Set<string>(staticGzipPaths);
+
+function representations(header: string | undefined) {
+  const weights = new Map<string, number>();
+  let malformed = false;
+  for (const part of header?.split(',') ?? []) {
+    if (!part.trim()) continue;
+    const match = /^([!#$%&'*+.^_`|~a-z0-9-]+)(?:[ \t]*;[ \t]*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(part.trim());
+    if (!match) { malformed = true; continue; }
+    const token = match[1].toLowerCase();
+    // Repeated codings must never undo a refusal.
+    weights.set(token, Math.min(weights.get(token) ?? 1, Number(match[2] ?? 1)));
+  }
+  const wildcard = weights.get('*');
+  const gzip = weights.get('gzip') ?? wildcard ?? 0;
+  const identity = weights.get('identity') ?? (wildcard === 0 ? 0 : 1);
+  return { identity: identity > 0, gzip: !malformed && gzip > 0 && gzip >= identity };
+}
+
+// The Worker sink can supply the build-time representation of the same immutable asset.
+type StaticSink = ServerResponse & { staticGzip?: (path: string) => Uint8Array };
+
+function sendStatic(req: IncomingMessage, res: StaticSink, path: string, mime: string, content: Uint8Array | string) {
+  const head = req.method === 'HEAD';
+  const plain = () => res.writeHead(200, {'Content-Type':mime}).end(head ? undefined : content);
+  if (!publicVariants.has(path) || res.getHeader('Content-Encoding') || res.getHeader('Set-Cookie') ||
+      res.getHeader('Content-Range')) return plain();
+
+  const vary = String(res.getHeader('Vary') ?? '').split(',').map(v => v.trim()).filter(Boolean);
+  if (!vary.some(v => v === '*' || v.toLowerCase() === 'accept-encoding')) {
+    res.setHeader('Vary', [...vary, 'Accept-Encoding'].join(', '));
+  }
+  if (req.headers.range !== undefined || req.headers.cookie !== undefined || req.headers.authorization !== undefined)
+    return plain();
+
+  const choice = representations(req.headers['accept-encoding']);
+  const bytes = typeof content === 'string' ? Buffer.from(content) : content;
+  if (choice.gzip && bytes.length <= 512 * 1024 && !(bytes[0] === 0x1f && bytes[1] === 0x8b)) {
+    let encoded: Uint8Array | undefined;
+    try { encoded = res.staticGzip ? res.staticGzip(path) : gzipSync(bytes, {level: 6}); }
+    catch { /* No headers committed. Only fall back to an acceptable representation. */ }
+    if (encoded) {
+      res.writeHead(200, {'Content-Type':mime, 'Content-Encoding':'gzip','Content-Length':encoded.length});
+      return res.end(head ? undefined : encoded);
+    }
+  }
+  if (!choice.identity) return res.writeHead(406, {'Content-Length':0}).end();
+  res.writeHead(200, {'Content-Type':mime, 'Content-Length':bytes.length});
+  return res.end(head ? undefined : bytes);
+}
+
 const denied = {code:'scope_denied', effect_refs:[]};
 function json(res: ServerResponse, status: number, value: unknown) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify(value));
@@ -239,8 +299,7 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);
       if (provider && path === '/auth-client.js' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const content = req.method === 'HEAD' ? undefined : await readResource(AUTH_CLIENT);
-        return res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}).end(content);
+        return sendStatic(req, res, path, 'text/javascript; charset=utf-8', await readResource(AUTH_CLIENT));
       }
       const file = resources.get(path);
       if (!file) return json(res,404,{code:'not_found'});
@@ -251,7 +310,7 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
           '" data-key="' + provider.key + '"><script src="/auth-client.js" defer></script>';
         content = (typeof content === 'string' ? content : new TextDecoder().decode(content)).replace('<script type="module"', config + '<script type="module"');
       }
-      res.writeHead(200,{'Content-Type':file[1]}).end(req.method === 'HEAD' ? undefined : content);
+      return sendStatic(req, res, path, file[1], content);
     } catch { if (!res.headersSent) json(res,500,{code:'unavailable'}); else res.end(); }
   };
 }
