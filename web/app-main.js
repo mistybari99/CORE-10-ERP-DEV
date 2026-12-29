@@ -844,9 +844,15 @@ export function mountApp(root, options = {}) {
   const actionKey=(ws,r)=>[ws.tenant_id,ws.scope_id,routeHash(r)].join('/');
   // Keep only the active unsent form and its picker identities. Never keep the
   // previous DOM, a catalog, read permission or list of display rows.
-  const revisions=rows=>JSON.stringify(Object.entries(rows).map(([name,values])=>[name,
-    values.map(x=>[x?.id,x?.kind,x?.version,x?.revision,x?.form_hash,x?.state,x?.scope_id,x?.effective_from,x?.created_at,
-      x?.precision,x?.base_uom_id,x?.attribute_schema_id,x?.attribute_key,x?.subject_kind,x?.can_capture,x?.in_force])]));
+  const revisions=rows=>JSON.stringify(Object.entries(rows).map(([name,values])=>{
+    // Reordering a master list doesn't change a revision. Keep every row and
+    // every scope discriminator in the return check.
+    const list=['items','units','barcodes'].includes(name) ?
+      values.toSorted((a,b)=>String(a?.id).localeCompare(String(b?.id))) : values;
+    return [name,list.map(x=>[x?.id,x?.kind,x?.version,x?.revision,x?.form_hash,x?.state,x?.scope_id,x?.effective_from,x?.created_at,
+      x?.precision,x?.base_uom_id,x?.attribute_schema_id,x?.attribute_key,x?.subject_kind,x?.can_capture,x?.in_force,
+      x?.tenant_id,x?.business_id,x?.site_id])];
+  }));
   function suspend() {
     if (!returning) {
       const r=parseRoute(location.hash);
@@ -971,11 +977,16 @@ export function mountApp(root, options = {}) {
     if (r?.status === 200 && r.body && typeof r.body === 'object') {
       // Check the optional reply scope before readPart or actionFacts
       // extracts rows. Schema records also have their own row-level filter.
-      if (op==='my_authority' || op==='master_attributes') {
+      if (['my_authority','master_attributes','duplicates','items','units','barcodes'].includes(op)) {
         const agrees=x=>x && (x.tenant_id===undefined || x.tenant_id===ws.tenant_id) &&
           (x.scope_id===undefined || x.scope_id===ws.scope_id);
-        if (!agrees(r.body) || !Array.isArray(r.body.rows) || (op==='my_authority' && !r.body.rows.every(agrees)))
+        if (!agrees(r.body) || !Array.isArray(r.body.rows) || (['my_authority','duplicates'].includes(op) && !r.body.rows.every(agrees)))
           throw Object.assign(Error('authority scope'),{failure:{failed:403}});
+        if (op==='duplicates') {
+          const ids=new Set(r.body.rows.map(row=>row.id));
+          if (ids.size!==r.body.rows.length || !r.body.rows.every(row=>UUID.test(row.id)))
+            throw Object.assign(Error('duplicates'),{failure:{failed:200,code:'shape'}});
+        }
       }
       onDate?.(r.date);
       return r.body;
@@ -1317,6 +1328,47 @@ export function mountApp(root, options = {}) {
     return kind ? t('ap.ledger.'+kind.toLowerCase(),{n:profile==='BN' ? publicName(n) : n}) : publicName(name);
   };
   const displayName = (name, fallback = 'ap.task') => nameOf(name) || t(fallback);
+  const unitChoice=code=>unitName(code) || nameOf(code);
+  const choiceTitle=row=>row.kind==='UNIT' ? unitChoice(row.code) :
+    [...new Set([nameOf(row.name ?? row.label),nameOf(row.code),unitChoice(row.base_unit)])].filter(Boolean).join(' · ');
+  // A label helps identify a choice, but never binds it. Admit only unambiguous
+  // IDs and labels from the current read, within the current seat.
+  function masterChoices(rows,ws,r) {
+    const ids=new Set(), titles=new Set(), clashes=new Set();
+    const eligible=rows.filter(x=>{
+      if (!x || !['ITEM','UNIT'].includes(x.kind) || !UUID.test(x.id) ||
+          (x.state!=='ACTIVE' && !(x.kind==='UNIT' && x.state==null)) ||
+          // ui_item_master projects NULL scope for tenant-wide items and units.
+          (x.tenant_id!==undefined && x.tenant_id!==ws.tenant_id) || (x.scope_id!=null && x.scope_id!==ws.scope_id) ||
+          (x.business_id!=null && x.business_id!==r.business) || (x.site_id!=null && x.site_id!==r.site)) return false;
+      const label=choiceTitle(x);
+      if (!label) return false;
+      const id=x.kind+'/'+x.id, title=x.kind+':'+label;
+      if (ids.has(id)) clashes.add(id);
+      if (titles.has(title)) clashes.add(title);
+      ids.add(id);
+      titles.add(title);
+      return true;
+    });
+    return eligible.filter(x=>!clashes.has(x.kind+'/'+x.id) && !clashes.has(x.kind+':'+choiceTitle(x)));
+  }
+  // The pack editor keeps a draft across navigation. A lost item must not
+  // turn an item-specific conversion into a conversion for every item.
+  function checkPack(ws,r) {
+    const key=[ws.tenant_id,ws.scope_id,r.business,r.site,'pack',r.record].join('/');
+    const pack=data.desks?.get(key);
+    if (!pack?.ready || pack.loading || pack.signal?.aborted || !pack.may) return;
+    pack.units=masterChoices(pack.units,ws,r);
+    pack.goods=masterChoices(pack.goods,ws,r).map(row=>({...row,name:row.name ?? row.label,label:choiceTitle(row)}));
+    const d=pack.draft;
+    const lost=['big','small'].filter(k=>d[k] && !pack.units.some(u=>u.id===d[k]));
+    if (lost.length || (d.who && d.who!=='*' &&
+        !pack.goods.some(x=>x.id===d.who && [d.big,d.small].includes(x.base_uom_id)))) {
+      for (const k of lost) delete d[k];
+      delete d.who;
+      pack.error={word:'ap.none.gone'};
+    }
+  }
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   // A workspace has no reliable role flag. A refused read cannot establish missing membership.
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
@@ -2974,6 +3026,12 @@ export function mountApp(root, options = {}) {
     if (r.op==='duplicates') {
       for (const [id,saved] of resolutions) {
         if (!id.startsWith(key+'/')) continue;
+        if (saved.closed) {
+          const decided=part?.rows?.some(row=>row.id===saved.dedup_case_id && row.state==='RESOLVED');
+          receipts.set(saved.dedup_case_id,el('p',{role:'alert',text:t('ws.reason.dedup_case_not_open')+
+            (decided?'':' · '+t('ws.value.UNKNOWN'))}));
+          continue;
+        }
         receipts.set(saved.dedup_case_id,el('section',{className:'ap-resolution',role:'status','data-form':'resolve_duplicate:'+saved.dedup_case_id},
               el('strong',{text:t('ws.value.COMMITTED')}),
               el('dl',{className:'ap-details'},['version','audit_seq'].map(k=>el('div',{},
@@ -3139,7 +3197,14 @@ export function mountApp(root, options = {}) {
         }
         for (const k of ['used','mine']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
         if (/^[A-Z]{3}$/.test(row.currency ?? '')) add('currency',row.currency);
-        if (typeof row.revision==='string' && /^\d+$/.test(row.revision)) add('revision',digits(row.revision));
+        // api.ui_b04_books projects NULL into columns that don't apply to this kind.
+        const count=row.kind==='CHART' ? 'accounts' : ['ENTITY','PLAN'].includes(row.kind) ||
+          (row.kind==='APPROVAL' && row.action_key==='PublishChartOfAccounts') ? 'revision' : null;
+        if (count) {
+          const value=row[count];
+          add(count,Number.isSafeInteger(value) && value>=0 ? num(value) :
+            count==='revision' && typeof value==='string' && /^\d+$/.test(value) ? digits(value) : t('ws.value.UNKNOWN'));
+        }
       }
       if (r.op==='treasury') {
         add('headroom',amountText(row.headroom,row.currency,profile==='BN'));
@@ -3149,7 +3214,7 @@ export function mountApp(root, options = {}) {
       }
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
-        if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
+        if (r.op!=='b04_books' && Number.isSafeInteger(row[k])) add(k, num(row[k]));
       for (const k of ['base_unit','from_unit','to_unit']) add(k, unitName(row[k]));
       for (const k of ['item_label','form_name']) add(k, k==='form_name' && row[k] ? paperName(row) : safe(row[k]));
       for (const k of ['numerator','denominator']) {
@@ -3761,6 +3826,11 @@ export function mountApp(root, options = {}) {
     const current = data;
     const route = routeHash(r);
     const key = actionKey(ws,r);
+    const caseList=[ws.tenant_id,ws.scope_id,'duplicates'].join('/');
+    const closed=id=>resolutions.get(caseList+'/'+id)?.closed;
+    if (r.op==='resolve_duplicate' && r.record && closed(r.record)) return [bar,
+      el('p',{role:'alert',text:t('ws.reason.dedup_case_not_open')}),
+      link({...r,op:'duplicates',record:undefined},'ap-button',opLabel('duplicates'))];
     if (current.expiredGrant===key || current.actions.get(key)?.expired) return [bar,el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')}),
       link({level:'o'},'ap-button',t('ap.open.home'))];
     const visit=routeReads.signal;
@@ -3844,6 +3914,7 @@ export function mountApp(root, options = {}) {
         el('button',{type:'button',className:'ap-button',text:t('ap.again'),onclick:refresh})));
     }
     const attempt=entry.attempt, guide=attempt.guide;
+    if (r.op==='resolve_duplicate') entry.rows.duplicates=entry.rows.duplicates.filter(row=>!closed(row.id));
     const homeLink=()=>link({level:'b',business:guide.business},'ap-button ap-buy-send',t('ap.open.home'));
     const stopped=()=>wrap(el('p',{role:'alert',className:'ap-note',text:t('ap.mstate.VERIFICATION_FAILED')}),homeLink());
     if (guide && !attempt.done) {
@@ -3966,6 +4037,7 @@ export function mountApp(root, options = {}) {
     for (const row of Object.values(entry.rows).flat()) if (nameKey(row)) times.set(nameKey(row),(times.get(nameKey(row)) ?? new Set()).add(row.id));
     // brief: only the name, where the page has already said what it is.
     const rowTitle = (row,index,brief) => {
+      if (row.kind==='UNIT' || row.kind==='ITEM') return choiceTitle(row);
       const days = row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label) ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null;
       if (row.kind === 'ACTION') return rightName(row.action_key,catalog);
       // A line of the budget is known by what it is for, for when and whose. What tells two apart comes first: a phone cuts the rest.
@@ -4044,9 +4116,20 @@ export function mountApp(root, options = {}) {
       go({...r,op:undefined,record:undefined});
     }}) : null;
     return wrap([asked,jobs,review].filter(Boolean), actionSheet({ first:op => opState(catalog,op)==='LIVE' ? link({...r,op,record:undefined},'ap-button',opLabel(op)) : null,serverNow:entry.serverNow,dhakaInstant,limited:possiblyLimited,makeUnit:opState(catalog,'publish_unit')==='LIVE' ? link({...r,hub:'ITEMS',screen:r.level==='o' ? undefined : 'B08',op:'publish_unit',record:undefined},'ap-button',opLabel('publish_unit')) : null,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+      masterChoices:rows=>masterChoices(rows,ws,r),
       localTime:(v,year) => formatAsOf(new Date(v),prof(),year), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, confirmValuation, finished:attached => {
         if (current !== data) return;
+        if (entry.attempt.closedCase) {
+          const id=entry.attempt.closedCase;
+          if (cache.get(key)!==entry) return;
+          cache.delete(key);
+          if (!active() || (r.record && r.record!==id)) return;
+          resolutions.set(caseList+'/'+id,{closed:true,dedup_case_id:id});
+          current.lists.delete(caseList);
+          go({...r,op:'duplicates',record:undefined});
+          return;
+        }
         if (!entry.attempt.done) {
           if (active() && (!attached || guide)) draw();
           return;
@@ -4478,8 +4561,9 @@ export function mountApp(root, options = {}) {
       if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
       const own=r.business ?? (list=>list.length===1 ? list[0].id : undefined)(data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id));
+      if (r.op==='publish_conversion') checkPack(ws,r);
       return deskPage({el,t,profile,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post,
-        current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
+        current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName:r.op==='publish_conversion'?unitChoice:unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,limited:possiblyLimited,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
         // The business of this page, or the only one of the company; its home says whose turn it is.

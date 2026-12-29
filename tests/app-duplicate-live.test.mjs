@@ -11,6 +11,9 @@ import run_pg
 
 def exercise(info,browser,count):
     before=count()
+    def audits():
+        return int(psql("SELECT count(*) FROM aud.audit_record WHERE subject_table='ops.dedup_case' AND action_key='ResolveDuplicate'",db=db))
+    prior_audits=audits()
     origin=info['origin']
     base=origin+'/#/o/capture/B14/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
@@ -91,6 +94,11 @@ def exercise(info,browser,count):
     p.close()
     assert count()==before
     p=open_page('owner','EN')
+    stale=open_page('owner','EN')
+    stale.locator('.ap-case',has_text='online-0007').locator('a[href*="/resolve_duplicate/"]').click()
+    stale.fill('#ap-input-reason','Another synthetic decision')
+    stale.check('#ap-input-confirm')
+    old_link=stale.url
     row=p.locator('.ap-case',has_text='online-0007').filter(has_text='paper-0001')
     expect(row).to_have_attribute('data-state','OPEN')
     card=row.locator('a[href*="/resolve_duplicate/"]')
@@ -114,6 +122,30 @@ def exercise(info,browser,count):
     assert native['version'] == '2'  # 063 permits only OPEN v1 -> RESOLVED v2
     assert native['decision'] == case['decision'] == 'SAME_OCCURRENCE'
     assert case['reason'] == reason and case['can_resolve'] is False
+    committed=count()
+    assert committed==before+1
+    assert audits()==prior_audits+1
+    reads=stale.posts.count('duplicates')
+    stale.allow=True
+    with stale.expect_response(endpoint+'resolve_duplicate') as refused:
+        stale.locator('.ap-sheet button[type=submit]').click()
+    assert refused.value.status==422,refused.value.status
+    denial=refused.value.json()
+    assert denial['reason']=='dedup_case_not_open' and denial['code']=='refused_invalid',denial
+    decided=stale.locator('.ap-case',has_text='online-0007')
+    expect(decided).to_have_attribute('data-state','RESOLVED',timeout=3000)
+    expect(decided).to_contain_text(reason)
+    expect(stale.locator('#app')).to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+    expect(stale.locator('.ap-resolution,.ap-case a')).to_have_count(0)
+    assert stale.posts.count('duplicates')==reads+1
+    stale.goto(old_link)
+    expect(stale.locator('#app')).to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+    expect(stale.locator('.ap-sheet button[type=submit]')).to_have_count(0)
+    assert stale.writes==['resolve_duplicate'] and count()==committed
+    assert audits()==prior_audits+1
+    assert re.fullmatch('[0-9a-f-]{36}',case_id)
+    assert psql("SELECT resolution_receipt_id FROM ops.dedup_case WHERE state='RESOLVED' AND version=2 AND id='"+case_id+"'",db=db)==native['receipt_id']
+    stale.close()
 
     expect(row).to_have_attribute('data-state','RESOLVED')
     expect(card).to_have_count(0)

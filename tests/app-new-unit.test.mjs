@@ -55,12 +55,19 @@ SCRIPT=r"""async(before)=>{
       return ok({unit_id:id});
     }};
   if (before) { Object.assign(world,before[0]); sent.push(...before[1]); }
+  if (world.goods) {
+    commands.register_barcode='RegisterBarcode';
+    answers.barcodes=()=>({rows:structuredClone(world.goods)});
+    answers.items=()=>({rows:structuredClone(world.units)});
+    answers.units=()=>({rows:structuredClone([...world.units,...world.goods])});
+  }
   const app=window.front=mountApp(document.querySelector('#app'));
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
     if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}])),
       ...(world.held?{publish_unit:{kind:'command',outcome:'HELD',action:'PublishUnit',reason:'UNIT_REGISTRY_NOT_ADMITTED'}}:{})},
-      screens:{units:{ops:['publish_conversion','publish_unit'],authority:['PublishConversion','PublishUnit']},items:{ops:['register_item'],authority:['RegisterItem']}},explore:{ops:{}}}};
+      screens:{units:{ops:['publish_conversion','publish_unit'],authority:['PublishConversion','PublishUnit']},items:{ops:['register_item'],authority:['RegisterItem']},
+        ...(world.goods?{barcodes:{ops:['register_barcode'],authority:['RegisterBarcode']}}:{})},explore:{ops:{}}}};
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     const known=commands[op] && (world.kept??={})[idempotency_key];
     const answer=known ? {status:200,body:{...known.body,status:'REPLAYED'}} : answers[op]?.(input??{},scope_id) ?? {rows:[]};
@@ -212,6 +219,83 @@ with sync_playwright() as p:
     expect(page.locator('#unit')).to_have_count(0)
     assert have()[0]=='কেজি'
     look('reader')
+    assert not errors,errors
+    # Scripted picker responses exercise the real form, not database writes.
+    a,b=ids['R'],ids['E']
+    goods=[dict(kind='ITEM',id=i,label='Sample oil',state='ACTIVE',code=c,base_unit='kg',scope_id=None)
+           for i,c in [(a,'OIL_A'),(b,'OIL_B')]]
+    units=[dict(kind='UNIT',id=i,label=c,code=c,dimension='MASS',scope_id=None) for i,c in [(a,'kg'),(b,'g')]]
+    url='/items/B09/f/register_barcode'
+    go(url,goods=goods+[{**goods[0],'id':ids['S'],'business_id':ids['T']},
+                        {**goods[0],'id':ids['T'],'scope_id':ids['S']},
+                        {**goods[1],'id':ids['B'],'state':'RETIRED'}],units=units,may=True)
+    selector=page.locator('#ap-input-item_id')
+    expect(selector).to_be_visible(timeout=3000)
+    assert selector.locator('option').evaluate_all('xs=>xs.map(x=>x.value)')==['',a,b]
+    for i,code in [(a,'OIL_A'),(b,'OIL_B')]:
+        choice=selector.locator('option[value="'+i+'"]').inner_text()
+        assert code in choice and 'Sample oil' in choice and i not in choice,choice
+    pick('ap-input-item_id',b)
+    page.fill('#ap-input-code','4006381333931')
+    pick('ap-input-scheme','EAN13')
+    before=page.evaluate('sent.length')
+    def revisit(path):
+        page.goto(root)
+        expect(page.locator('.ap-sheet form')).to_have_count(0)
+        page.goto(root+path)
+    page.evaluate('world.goods.reverse();0')
+    revisit(url)
+    for lang in ['EN','ENG_BNG','BN']:
+        page.evaluate('l=>front.setProfile(l)',lang)
+        expect(selector).to_have_value(b)
+    page.evaluate('world.goods=world.goods.filter(x=>x.id!==ids.E);0')
+    revisit(url)
+    expect(selector).to_have_value('')
+    says('ap.none.gone')
+    page.locator('.ap-sheet button[type=submit]').click()
+    assert page.evaluate('sent.length')==before
+    # Reappearing in a later read cannot revive a selection already rejected.
+    page.evaluate('x=>world.goods.push(x)',goods[1])
+    revisit(url)
+    expect(selector).to_have_value('')
+    says('ap.none.gone')
+    pick('ap-input-item_id',a)
+    page.locator('.ap-sheet button[type=submit]').click()
+    page.wait_for_function('n=>sent.length===n+1',arg=before,timeout=2000)
+    assert page.evaluate('sent.at(-1).input.item_id')==a
+    path='/items/B06/f/register_item'
+    go(path,units=units)
+    pick('ap-input-base_uom_id',b)
+    page.evaluate('world.units.push({...world.units[1]});0')
+    revisit(path)
+    expect(page.locator('#ap-input-base_uom_id')).to_have_value('')
+    says('ap.none.gone')
+    expect(page.locator('#ap-input-base_uom_id option[value="'+b+'"]')).to_have_count(0)
+    assert page.evaluate('sent.length')==before+1 and not errors,errors
+    # A missing optional product must never widen a pack rule to every item.
+    pack='/items/B08/f/publish_conversion'
+    products=[{**x,'base_uom_id':b} for x in goods]
+    packs=[dict(kind='UNIT',id=i,label=c,code=c,dimension='COUNT',scope_id=None) for i,c in [(a,'box'),(b,'pc')]]
+    go(pack,units=packs,goods=products)
+    pick('big',a)
+    pick('small',b)
+    pick('who',a)
+    page.fill('#count','8')
+    before=page.evaluate('sent.length')
+    page.evaluate('world.goods.reverse();0')
+    revisit(pack)
+    expect(page.locator('#who')).to_have_value(a)
+    page.evaluate('world.goods=world.goods.filter(x=>x.id!==ids.R);0')
+    revisit(pack)
+    expect(page.locator('#who')).to_have_value('')
+    warns('ap.none.gone')
+    tap('ap.pack.save')
+    warns('ap.pack.pickWho')
+    assert page.evaluate('sent.length')==before
+    pick('who',b)
+    tap('ap.pack.save')
+    page.wait_for_function('n=>sent.length===n+1',arg=before,timeout=2000)
+    assert page.evaluate('sent.at(-1).input.item_id')==b
     assert not errors,errors
     browser.close()
 `],{stdio:'inherit',env:{...process.env,PYTHONUTF8:'1'},timeout:300000});

@@ -8,6 +8,30 @@ const ws = { tenant_id:'company', scope_id:'root' };
 const marker = { ...ws, synthetic:true, environment_kind:'DEMO', synthetic_scope:true, production_allowed:false,
   outbound_allowed:false, operational_activation:false };
 const catalog = { ops:CONSOLE_OPS };
+test('B14 only the exact closed-case refusal ends the attempt without a receipt',async()=>{
+  const id='22222222-2222-4222-8222-222222222222';
+  const input={dedup_case_id:id,decision:'SAME_OCCURRENCE',reason:'Synthetic duplicate'};
+  const body={code:'refused_invalid',reason:'dedup_case_not_open'};
+  for (const reply of [{status:403,body},{status:422,body:{...body,reason:'another'}},
+      {status:422,body:{...body,code:'other'}},{status:422,body:{...body,dedup_case_id:'different'}},
+      {status:422,body:{...body,scope_id:'other'}},{status:422,body:{...body,tenant_id:'other'}},
+      {status:200,body:{status:'COMMITTED',receipt:{state:'RESOLVED',dedup_case_id:'different'}}},
+      {status:422,body}]) {
+    const terminal=reply.status===422 && reply.body===body, state={};
+    let writes=0;
+    const send=()=>sendAttempt(state,async()=>{writes++;return reply;},'resolve_duplicate',ws,input);
+    await Promise.all([send(),send()]);
+    assert.equal(writes,1);
+    assert.equal(state.result,null);
+    assert.equal(!!state.done,terminal);
+    if (terminal) {
+      assert.equal(state.closedCase,id);
+      await send();
+      assert.equal(writes,1);
+      assert.equal(state.attempts.size,0);
+    }
+  }
+});
 test('S9a writes need a listed command and a complete synthetic marker for that exact workspace', () => {
   const op = 'pause_site', spec = registry.operations[op];
   for (const key of Object.keys(marker)) assert.equal(actionPlan(op,spec,catalog,{ ...marker,[key]:undefined },ws),null);
