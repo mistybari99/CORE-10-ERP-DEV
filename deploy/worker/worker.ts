@@ -39,10 +39,14 @@ function toNodeRequest(request: Request): IncomingMessage {
   } as unknown as IncomingMessage;
 }
 
-function responseSink(): { res: ServerResponse; done: Promise<Response> } {
+function responseSink(request: Request): { res: ServerResponse; done: Promise<Response> } {
   const headers = new Headers(); let status = 200; let sent = false; let resolve!: (r: Response) => void;
   const done = new Promise<Response>(r => { resolve = r; });
+  // Workers may normalize Accept-Encoding. Use the original client offer only
+  // for static representation selection, never an untrusted forwarding header.
+  const cf = (request as Request & { cf?: { clientAcceptEncoding?: unknown } }).cf;
   const res = {
+    clientEncoding: typeof cf?.clientAcceptEncoding === 'string' ? cf.clientAcceptEncoding : undefined,
     get headersSent() { return sent; },
     staticGzip(path: string) { return Buffer.from(GZIP[path], 'base64'); },
     getHeader(name: string) { return headers.get(name) ?? undefined; },
@@ -81,7 +85,7 @@ export default {
         return new Response(JSON.stringify({ code: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
       }
     }
-    const { res, done } = responseSink();
+    const { res, done } = responseSink(request);
     try { await handler(toNodeRequest(request), res); }
     catch { if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"code":"unavailable"}'); }
     const response = await done;

@@ -66,7 +66,10 @@ function representations(header: string | undefined) {
 }
 
 // The Worker sink can supply the build-time representation of the same immutable asset.
-type StaticSink = ServerResponse & { staticGzip?: (path: string) => Uint8Array };
+type StaticSink = ServerResponse & {
+  clientEncoding?: string;
+  staticGzip?: (path: string) => Uint8Array;
+};
 
 function sendStatic(req: IncomingMessage, res: StaticSink, path: string, mime: string, content: Uint8Array | string) {
   const head = req.method === 'HEAD';
@@ -78,12 +81,12 @@ function sendStatic(req: IncomingMessage, res: StaticSink, path: string, mime: s
   if (!vary.some(v => v === '*' || v.toLowerCase() === 'accept-encoding')) {
     res.setHeader('Vary', [...vary, 'Accept-Encoding'].join(', '));
   }
-  if (req.headers.range !== undefined || req.headers.cookie !== undefined || req.headers.authorization !== undefined)
-    return plain();
-
-  const choice = representations(req.headers['accept-encoding']);
+  const choice = representations(res.clientEncoding ?? req.headers['accept-encoding']);
+  // These requests may only use identity. A gzip offer cannot override an identity refusal.
+  const identityOnly = req.headers.range !== undefined || req.headers.cookie !== undefined ||
+    req.headers.authorization !== undefined;
   const bytes = typeof content === 'string' ? Buffer.from(content) : content;
-  if (choice.gzip && bytes.length <= 512 * 1024 && !(bytes[0] === 0x1f && bytes[1] === 0x8b)) {
+  if (!identityOnly && choice.gzip && bytes.length <= 512 * 1024 && !(bytes[0] === 0x1f && bytes[1] === 0x8b)) {
     let encoded: Uint8Array | undefined;
     try { encoded = res.staticGzip ? res.staticGzip(path) : gzipSync(bytes, {level: 6}); }
     catch { /* No headers committed. Only fall back to an acceptable representation. */ }

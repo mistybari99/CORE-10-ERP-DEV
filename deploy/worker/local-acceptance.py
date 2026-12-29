@@ -4,6 +4,86 @@ static bytes). Usage: python3 deploy/worker/local-acceptance.py <config.json>   
 import json, os, signal, subprocess, sys, time, urllib.request, urllib.error, concurrent.futures as cf
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]; wdir = root/'deploy/worker'
+
+def wire_probe(port, configured):
+    """Raw HTTP entity bytes, without automatic content decoding or credential capture."""
+    import gzip, hashlib, http.client
+    rows = []
+    def check(path, offer, status, encoding=None, extra=None, source=None, methods=('GET','HEAD')):
+        pair = []
+        for method in methods:
+            conn = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
+            try:
+                conn.request(method, path, headers={'Accept-Encoding':offer, **(extra or {})})
+                res = conn.getresponse()
+                raw = res.read()
+            finally:
+                conn.close()
+            h = {k:res.getheader(k) for k in ('Content-Encoding','Content-Length','Content-Type',
+                 'Vary','Cache-Control','Content-Security-Policy','X-Content-Type-Options')}
+            errors = []
+            if res.status != status: errors.append('status')
+            if h['Content-Encoding'] != encoding: errors.append('encoding')
+            if (h['Cache-Control'] != 'no-store' or h['X-Content-Type-Options'] != 'nosniff' or
+                    "frame-ancestors 'none'" not in (h['Content-Security-Policy'] or '')):
+                errors.append('security')
+            if source and h['Vary'] != 'Accept-Encoding': errors.append('vary')
+            if status == 406 and (raw or h['Content-Length'] != '0'): errors.append('refusal')
+            if method == 'HEAD':
+                if raw: errors.append('head-body')
+                if h != pair[0]['headers']: errors.append('head-headers')
+            elif h['Content-Length'] is not None and str(len(raw)) != h['Content-Length']:
+                errors.append('length')
+            try:
+                decoded = raw
+                if method != 'HEAD' and h['Content-Encoding'] == 'gzip':
+                    decoded = gzip.decompress(raw)
+                elif method != 'HEAD' and h['Content-Encoding'] == 'br':
+                    decoded = subprocess.check_output(['node', '-e',
+                        "process.stdout.write(require('node:zlib').brotliDecompressSync(require('node:fs').readFileSync(0)))"],
+                        input=raw, timeout=10)
+            except (OSError, EOFError, subprocess.SubprocessError):
+                decoded = b''
+                errors.append('invalid-coding')
+            if source and status == 200:
+                if method == 'GET' and decoded != source.read_bytes(): errors.append('asset')
+                if not h['Content-Length']: errors.append('asset-length')
+                mime = {'.js':'text/javascript', '.css':'text/css', '.json':'application/json'}[source.suffix]
+                if (h['Content-Type'] or '').split(';')[0] != mime: errors.append('mime')
+            row = dict(path=path, method=method, offer=offer, guard=list(extra or {}),
+                       status=res.status, headers=h, size=len(raw), sha256=hashlib.sha256(raw).hexdigest(),
+                       decoded=len(decoded), decoded_sha256=hashlib.sha256(decoded).hexdigest(), errors=errors)
+            rows.append(row)
+            pair.append(row)
+        return pair[0]
+
+    assets = ('styles.css app.css shell.js provider-fetch.js availability.js language.js '
+              'approval-settings.js locales.json app-text.js app-main.js app-actions.js').split()
+    sources = {'/'+name:root/'web'/name for name in assets}
+    if configured:
+        sources['/auth-client.js'] = root/'node_modules/@supabase/supabase-js/dist/umd/supabase.js'
+    for path, source in sources.items():
+        for offer, enc in [('identity',None), ('gzip','gzip')]:
+            check(path, offer, 200, enc, source=source)
+    css = sources['/styles.css']
+    for offer, status, enc in [('gzip;q=0, *;q=1',200,None), ('*;q=1',200,'gzip'), ('gzip;q=0.3, identity;q=1',200,None),
+                               ('gzip, identity;q=0',200,'gzip'), ('*;q=0',406,None)]:
+        check('/styles.css', offer, status, enc, source=css)
+    for extra in [{'Cookie':'synthetic=1'}, {'Authorization':'Bearer fixture'}, {'Range':'bytes=0-5'}]:
+        for offer, status in [('gzip',200), ('identity',200), ('gzip, identity;q=0',406), ('*;q=0',406)]:
+            check('/styles.css', offer, status, extra=extra, source=css)
+    excluded = [('/',200),('/workspace.js',200),('/api/v1/session',200),('/central/x',403),('/missing',404)]
+    if not configured: excluded.append(('/auth-client.js',404))
+    for path, status in excluded + [('/styles.css',405)]:
+        methods = ('POST',) if status == 405 else ('GET',)
+        plain = check(path, 'identity', status, methods=methods)
+        for offer in ('gzip','br, gzip','*;q=0'):
+            other = check(path, offer, status, methods=methods)
+            if (other['sha256'] != plain['sha256'] or
+                    other['headers']['Content-Type'] != plain['headers']['Content-Type']):
+                other['errors'].append('excluded-representation')
+    return rows
+
 cfg = json.loads(Path(sys.argv[1]).read_text())
 noproxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def call(base, method, path, token=None, body=None, raw=False):
@@ -87,6 +167,9 @@ for configured in (False, True):
                 res = list(ex.map(lambda i: call('http://127.0.0.1:8787','GET','/api/v1/session', token if i % 2 else 'forged.bearer.value'), range(40)))
             out['worker_concurrent_sessions'] = {'requests': 40, 'statuses': sorted({r[0] for r in res}),
                                                  'consistent': all(r[1] == res[i % 2][1] for i, r in enumerate(res))}
+        for port in (3100, 8787):
+            records = wire_probe(port, configured)
+            rows.append({'wire_port': port, 'equal': all(not r['errors'] for r in records), 'records': records})
         out['configured' if configured else 'unconfigured'] = rows
     finally: stop(procs)
 out['all_equal'] = all(r['equal'] for k in ('configured','unconfigured') for r in out[k])

@@ -144,3 +144,42 @@ test('K228 worker representation failure does not leak an unacceptable identity 
     assert.equal(b.h['content-encoding'],undefined);
   }
 });
+
+test('N603 identity-only requests honor refusals without falling through to gzip',async t=>{
+  const get=await staticClient(t);
+  for(const headers of [{Cookie:'synthetic=1'},{Authorization:'Bearer fixture'},{Range:'bytes=0-5'}]){
+    for(const method of ['GET','HEAD']){
+      for(const coding of ['gzip, identity;q=0','*;q=0','gzip, IDENTITY;q=0.000, *;q=1']){
+        const r=await get('/styles.css',coding,method,headers);
+        assert.equal(r.status,406);
+        assert.equal(r.body.length,0);
+        assert.equal(r.h['content-length'],'0');
+        assert.equal(r.h['content-encoding'],undefined);
+        assert.equal(r.h.vary,'Accept-Encoding');
+        assert.equal(r.h['cache-control'],'no-store');
+        assert.equal(r.h['x-content-type-options'],'nosniff');
+        assert.match(r.h['content-security-policy'],/frame-ancestors 'none'/);
+      }
+      const ok=await get('/styles.css','*;q=0, identity;q=1, gzip',method,headers);
+      assert.equal(ok.status,200);
+      assert.equal(ok.h['content-encoding'],undefined);
+      assert.deepEqual(ok.body,method==='GET'?readFileSync(new URL('../web/styles.css',import.meta.url)):Buffer.alloc(0));
+    }
+  }
+});
+
+test('N603 static representation uses the original client offer ahead of normalized encoding',async t=>{
+  for (const offer of ['', 'identity', 'gzip;q=0, *;q=1', 'gzip,identity;q=0', '*;q=0']) {
+    const get=await staticClient(t,undefined,(_,res)=>{res.clientEncoding=offer;});
+    for(const method of ['GET','HEAD']){
+      const r=await get('/app-main.js','br, gzip',method,{'Client-Accept-Encoding':'gzip'});
+      const gzip=offer==='gzip,identity;q=0', refused=offer==='*;q=0';
+      assert.equal(r.status,refused?406:200);
+      assert.equal(r.h['content-encoding'],gzip?'gzip':undefined);
+      const raw=readFileSync(new URL('../web/app-main.js',import.meta.url));
+      if (!gzip) assert.equal(+r.h['content-length'],refused?0:raw.length);
+      if (method==='HEAD'||refused) assert.equal(r.body.length,0);
+      else assert.deepEqual(gzip?gunzipSync(r.body):r.body,raw);
+    }
+  }
+});
