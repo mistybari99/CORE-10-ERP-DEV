@@ -158,6 +158,113 @@ export function eligibleRows(plan, data, route) {
   });
 }
 const receiptId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// A Home suggestion is not permission. Only the single next right can be
+// confirmed. The server also checks the caller and the target when writing.
+const methodRights=['RegisterRuleDefinitionEvidence','RecordEvidence','RegisterRuleDefinition'];
+export const isMethodRight=key=>methodRights.includes(key);
+export function valuationTarget(ws,business,home) {
+  const steps=Array.isArray(home?.steps) && home.steps.filter(x=>x?.key==='price_rule');
+  const step=steps?.[0], give=step?.give, rights=give?.rights;
+  if (ws?.scope_kind!=='TENANT' || ![ws.tenant_id,ws.scope_id,business,give?.to_id].every(id=>typeof id==='string' && receiptId.test(id)) ||
+      home.business_id!==business || steps.length!==1 || step.state!=='YOURS' || step.task!=='GIVE_RIGHT' ||
+      step.op!=='grant_authority' || step.then!=='record_release_evidence' || give.to!=='CLERK' ||
+      !Array.isArray(rights) || !rights.length || rights.length>3 ||
+      !rights.every(x=>x?.place_kind==='TENANT' && x.place_id===ws.scope_id && methodRights.includes(x.action_key))) return null;
+  const missing=rights.map(x=>x.action_key);
+  if (new Set(missing).size!==missing.length) return null;
+  return {tenant:ws.tenant_id,scope:ws.scope_id,business,person:give.to_id,missing};
+}
+
+// Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
+export function publicationInstant(value) {
+  const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
+  const ms=stamp && Date.parse(value);
+  if (!Number.isFinite(ms) || new Date(stamp[1]).toISOString().slice(0,10)!==stamp[1]) return null;
+  return BigInt(ms)*1000n+BigInt((stamp[3]??'').padEnd(6,'0').slice(3));
+}
+
+function sameInstant(actual,expected) {
+  const instant=publicationInstant(expected);
+  return instant!==null && publicationInstant(actual)===instant;
+}
+
+// ui_staff_authority can truncate each kind at 500. A principal alone
+// cannot bind a grant to the current membership. Reject ambiguous reads.
+export function valuationFacts(target,staff,authority,at) {
+  const now=Date.parse(at);
+  const current=x=>!x.ended_at && Date.parse(x.valid_from)<=now && (x.valid_to===null || Date.parse(x.valid_to)>now);
+  const fact=authority?.[0];
+  if (!Number.isFinite(now) || !Array.isArray(authority) || authority.length!==1 ||
+      fact?.action_key!=='GrantAuthority' || fact.fact!=='ROOT_ALLOW_FACT' || fact.allowed!==true ||
+      !(fact.valid_to===null || Date.parse(fact.valid_to)>now) ||
+      !Array.isArray(staff) || staff.some(x=>!x || !['MEMBER','GRANT','ACTION'].includes(x.kind)) ||
+      ['MEMBER','GRANT'].some(kind=>staff.filter(x=>x.kind===kind).length>=500)) return null;
+  const members=staff.filter(x=>x.kind==='MEMBER' && x.principal_id===target.person && x.state==='ACTIVE');
+  const member=members[0];
+  if (members.length!==1 || member.part!=='CLERK' || member.scope_id!==target.scope ||
+      !receiptId.test(member.id) || member.membership_id!==member.id || !current(member)) return null;
+  const held=new Map(), terms=new Map();
+  for (const key of ['OpenEvidenceIntent',...methodRights]) {
+    const actions=staff.filter(x=>x.kind==='ACTION' && x.action_key===key);
+    if (actions.length!==1 || actions[0].state!=='SUPPORTED') return null;
+    for (const row of staff) {
+      if (row.kind!=='GRANT' || row.action_key!==key ||
+          (row.principal_id!==target.person && row.membership_id!==member.id) ||
+          ['REVOKED','EXPIRED'].includes(row.state)) continue;
+      if (row.state!=='CURRENT' || row.principal_id!==target.person || row.membership_id!==member.id ||
+          row.scope_id!==target.scope || row.effect!=='ALLOW' || !current(row) || row.parent_grant_id!==null ||
+          !receiptId.test(row.id) || held.has(key) || terms.has(row.id)) return null;
+      held.set(key,row.id);
+      terms.set(row.id,{valid_from:row.valid_from,valid_to:row.valid_to,delegable:row.delegable});
+    }
+  }
+  if (!held.has('OpenEvidenceIntent')) return null;
+  return {member:member.id,held,terms,missing:methodRights.filter(key=>!held.has(key))};
+}
+
+export async function checkedValuation(target,member,body,{reload,active,send,attempts}) {
+  const {subject_id,action_key,effect,delegable,valid_to}=body.input;
+  if (!active() || body.tenant_id!==target.tenant || body.scope_id!==target.scope || subject_id!==target.person ||
+      action_key!==target.missing[0] || effect!=='ALLOW' || delegable!==false || 'valid_from' in body.input) return null;
+  const before=await reload();
+  const matches=snapshot=>snapshot?.facts?.member===member && snapshot.home?.business_id===target.business &&
+    snapshot.ws?.tenant_id===target.tenant && snapshot.ws.scope_id===target.scope && snapshot.ws.scope_kind==='TENANT';
+  if (!matches(before) || JSON.stringify(valuationTarget(before.ws,target.business,before.home))!==JSON.stringify(target) ||
+      JSON.stringify(before.facts.missing)!==JSON.stringify(target.missing) || !active() ||
+      !(Date.parse(valid_to)>Date.parse(before.home.as_of))) return null;
+  // Only a verified send acquires an idempotency key and a start time. Keep
+  // both for an uncertain delivery, retire them on an explicit interval
+  // rejection, and never use the normal automatic clock retry here.
+  let submittedStart;
+  const reply=await sendAttempt({},(_,request)=>{
+    if (!active()) return null;
+    // An explicitly reconfirmed uncertain request retains its original start.
+    submittedStart=request.input.valid_from;
+    return send(request);
+  },'grant_authority',before.ws,body.input,attempts,()=>new Date(before.home.as_of).toISOString(),true);
+  if (!active()) return null;
+  const after=await reload();
+  const receipt=reply?.body?.receipt;
+  if (!active() || !matches(after) || actionResult('grant_authority',reply)!=='ws.value.COMMITTED' ||
+      receipt.state!=='COMMITTED' || !receiptId.test(receipt.command_id) || !receiptId.test(receipt.grant_id) ||
+      after.facts.held.get(action_key)!==receipt.grant_id ||
+      [...before.facts.held].some(([key,id])=>after.facts.held.get(key)!==id)) return null;
+  const grant=after.facts.terms.get(receipt.grant_id);
+  if (!grant || grant.delegable!==delegable || !sameInstant(grant.valid_from,submittedStart) ||
+      !sameInstant(grant.valid_to,valid_to)) return null;
+  const next=after.home.steps?.filter(x=>x.key==='price_rule');
+  if (next?.length!==1) return null;
+  if (after.facts.missing.length) {
+    const fresh=valuationTarget(after.ws,target.business,after.home);
+    if (!fresh || fresh.person!==target.person || JSON.stringify(fresh.missing)!==JSON.stringify(after.facts.missing)) return null;
+  } else {
+    const step=next[0];
+    if (step.give || step.state!=='WAITING' || step.task!=='PROOF' || step.op!=='record_release_evidence' ||
+        !Array.isArray(step.waits_on) || !step.waits_on.includes('CLERK')) return null;
+  }
+  return {...reply,verifiedUntil:grant.valid_to};
+}
+
 export function actionResult(op, reply) {
   if (reply?.status !== 200 || !['COMMITTED','REPLAYED'].includes(reply.body?.status) ||
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
@@ -576,6 +683,10 @@ export function actionSheet(ctx) {
     },true);
     form.addEventListener('input',()=>{ if (!message.hidden) explain(); });
   }
+  if (state.guide) {
+    for (const {name,control} of fields) if (['subject_id','action_key','effect','delegable'].includes(name)) control.disabled=true;
+    if (now) now.disabled=true;
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     connectivity();
@@ -622,7 +733,15 @@ export function actionSheet(ctx) {
     submit.disabled = true;
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
-    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    let reply;
+    if (state.guide) {
+      state.busy=true;
+      try {
+        reply=await ctx.confirmValuation({tenant_id:ws.tenant_id,scope_id:ws.scope_id,input});
+        state.result=actionResult(op,reply);
+        state.done=!!state.result;
+      } finally { state.busy=false; }
+    } else reply=await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
     if (state.result==='ap.saved' && op==='b04_publish_chart_of_accounts' && reply.body.receipt.account_plan_id)
       state.bookReceipt = {op,id:reply.body.receipt.account_plan_id,receipt:reply.body.receipt.command_receipt_id,approval:route.record};
     if (state.result==='ap.saved' && op==='b04_request_period_approval' && reply.body.receipt.request_id)
@@ -694,7 +813,7 @@ export function actionSheet(ctx) {
     }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
-        until:input.valid_to,person:input.subject_id,place:input.place_id};
+        until:state.guide ? reply.verifiedUntil : input.valid_to,person:input.subject_id,place:input.place_id};
     }
     finished(form.isConnected);
     if (!active()) return;
@@ -750,45 +869,70 @@ export function jobSheet(ctx) {
   const {data,route,ws,catalog,el,t,info,num,label,rowTitle,rightName,active,post,readAt,serverNow,attempts,state,redraw,changed}=ctx, job=state.job;
   const can=op=>catalog.ops?.[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED';
   const sites=(data.grant_places ?? []).filter(x=>x.scope_kind==='SITE' && (!route.site || x.site_id===route.site) && (!route.business || x.business_id===route.business) && (!job?.business || x.business_id===job.business));
-  if (!serverNow || !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
+  // Opened from a step of the home that needs several rights of no one job: the server named the person, each right and its place, and just those are given.
+  const named=job?.rights;
+  if (named) {
+    // A stale named list must not turn into a generic grant or cross business boundaries.
+    const valid=x=>x && !isMethodRight(x.action_key) && x.action_key && x.place_id &&
+      (x.kind==='TENANT' ? x.place_id===ws.scope_id : ['SITE','BUSINESS'].includes(x.kind) &&
+        data.grant_places?.some(p=>p.scope_id===x.place_id && p.scope_kind===x.kind && p.business_id===job.business));
+    const target=data.staff?.filter(x=>x.kind==='MEMBER' && x.principal_id===job.who);
+    if (!Array.isArray(named) || !named.length || !named.every(valid) ||
+        new Set(named.map(x=>x.place_id+' '+x.action_key)).size!==named.length ||
+        target?.length!==1 || target[0].state!=='ACTIVE' || target[0].part==='APPROVER' ||
+        data.staff.length>=500 || data.grant_places?.length>=500)
+      return el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')});
+  }
+  if (!serverNow || !named && !sites.length || !can('grant_authority') || !can('grant_authority_below_root')) return null;
   if (!job) return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),el('p',{className:'ap-card-note',text:t('ap.job.lead')}),
     el('button',{type:'button',className:'ap-button',text:t('ap.job.open'),onclick:()=>{ state.job={site:sites.length===1 ? sites[0].scope_id : ''}; redraw(); }}));
   const approves=x=>x.part==='APPROVER', members=(data.staff ?? []).filter(x=>x.kind==='MEMBER' && x.state==='ACTIVE'), site=sites.find(x=>x.scope_id===job.site), person=members.find(x=>x.principal_id===job.who);
   // Another person is chosen after the job: a job that is not for this one is taken off again.
-  if (person && job.kind && !mayHaveJob(person.part,job.kind)) job.kind='';
+  if (!named && person && job.kind && !mayHaveJob(person.part,job.kind)) job.kind='';
   const shown=jobsOf(data), closed=person ? shown.filter(k=>!mayHaveJob(person.part,k)) : [];
-  const rights=person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : [];
+  const rights=named ?? (person && site && job.kind ? jobRights(job.kind,site,data,ws.scope_id) : []);
   job.until ??= new Date(Date.parse(serverNow())+365*864e5+6*36e5).toISOString().slice(0,16);
   // What this person holds there already is not given twice, unless it ends before the day that is chosen: then it is given for longer. The last day may differ by hours.
   // A right that is barred stays barred whatever is given (051), so it is said and not given. A list that does not open leaves the question to the server.
-  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(x.kind+' '+x.action_key);
+  const key=x=>x.place_id+' '+x.action_key, ends=x=>job.held?.get(key(x)), barred=x=>!!job.barred?.has(key(x));
   const has=x=>!barred(x) && ends(x)>=(+(ctx.dhakaInstant(job.until) ?? 0))-864e5, toGive=()=>rights.filter(x=>!has(x) && !barred(x)), left=toGive(), stopped=rights.filter(barred);
   async function look() {
     const mine=job.serial=(job.serial ?? 0)+1;
     Object.assign(job,{held:null,barred:null,error:null});
     if (!rightsNow().length) return redraw();
     job.loading=true; redraw();
-    const held=new Map(), bars=new Set(), here=sites.find(x=>x.scope_id===job.site), place=(kind,id)=>data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+    const held=new Map(), bars=new Set(), lists=new Map();
     // A bar higher up counts below it too: the shop stands under its business, its company and the whole workspace.
-    const chain=[['SITE',here.scope_id],['BUSINESS',place('BUSINESS','business_id')],['ENTITY',place('ENTITY','entity_id')],['TENANT',ws.scope_id]].filter(x=>x[1]);
-    await Promise.all(chain.map(async([kind,id],depth)=>{
-      const rows=kind==='TENANT' ? data.staff : await readAt(id).catch(()=>[]);
+    const chainOf=start=>{
+      const here=(data.grant_places ?? []).find(x=>x.scope_id===start), above=(kind,id)=>here?.[id] && data.grant_places.find(x=>x.scope_kind===kind && x[id]===here[id])?.scope_id;
+      return [...new Set([start,above('BUSINESS','business_id'),above('ENTITY','entity_id'),ws.scope_id].filter(Boolean))];
+    };
+    const starts=named ? [...new Set(named.map(x=>x.place_id))] : [job.site];
+    await Promise.all(starts.map(chainOf).flatMap(chain=>chain.map(async(id,depth)=>{
+      if (!lists.has(id)) lists.set(id,id===ws.scope_id ? data.staff : readAt(id).catch(()=>null));
+      const rows=await lists.get(id);
+      if (!Array.isArray(rows) || rows.length>=500) {
+        if (named) for (const x of named) bars.add(key(x));
+        return;
+      }
       for (const x of rows) if (x.kind==='GRANT' && x.principal_id===job.who && x.state==='CURRENT') {
         if (x.effect==='ALLOW') held.set(id+' '+x.action_key,Math.max(held.get(id+' '+x.action_key) ?? 0,x.valid_to ? Date.parse(x.valid_to) : Infinity));
-        else for (const [below] of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
+        else for (const below of chain.slice(0,depth+1)) bars.add(below+' '+x.action_key);
       }
-    }));
+    })));
     if (job.serial!==mine || state.job!==job) return;
     Object.assign(job,{held,barred:bars,loading:false}); if (active()) redraw();
   }
   // Opened from a step of the home: person, job and shop are filled in, and what is held already is looked up at once.
-  if (job.fresh) { delete job.fresh; job.site ??= sites[0].scope_id; job.loading=true; queueMicrotask(()=>void look()); }
-  const rightsNow=()=>job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : [];
+  if (job.fresh) { delete job.fresh; if (!named) job.site ??= sites[0].scope_id; job.loading=true; queueMicrotask(()=>void look()); }
+  const rightsNow=()=>named ?? (job.who && job.kind && mayHaveJob(members.find(x=>x.principal_id===job.who)?.part,job.kind) && sites.some(x=>x.scope_id===job.site) ? jobRights(job.kind,sites.find(x=>x.scope_id===job.site),data,ws.scope_id) : []);
   async function give() {
+    if (!active() || job.busy || job.loading || state.job!==job) return;
     const until=ctx.dhakaInstant(job.until);
     if (!until || +until<=Date.parse(serverNow())) { job.error={word:'ap.job.untilRule'}; return redraw(); }
     Object.assign(job,{busy:true,error:null}); redraw();
     for (const x of left) {
+      if (!active() || state.job!==job) break;
       const op=x.kind==='TENANT' ? 'grant_authority' : 'grant_authority_below_root';
       const attempt={}, reply=await sendAttempt(attempt,post,op,ws,{subject_id:job.who,action_key:x.action_key,...(x.kind==='TENANT' ? {} : {place_id:x.place_id}),
         effect:'ALLOW',valid_to:until.toISOString(),delegable:false},attempts,serverNow);
@@ -801,12 +945,12 @@ export function jobSheet(ctx) {
   }
   const pick=(id,word,list,value,change)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:t(word)})),
     el('select',{id,required:true,disabled:!!job.busy,onchange:e=>{ change(e.target.value); void look(); }},el('option',{value:'',text:t('ap.choose')}),list.map(([v,text,disabled])=>el('option',{value:v,text,disabled:!!disabled,selected:v===value}))));
-  const where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
-  return el('section',{className:'ap-card ap-job'},el('strong',{text:t('ap.job.title')}),
+  const whole=rights.length>0 && rights.every(has) && !job.busy, where={SITE:'ap.job.here',BUSINESS:'ap.job.business',TENANT:'ap.job.company'}, given=rights.filter(has).length;
+  return el('section',{className:'ap-card ap-desk ap-job'},named ? [el('strong',{text:job.title}),el('p',{text:t('ap.job.who')+' · '+job.name})] : [el('strong',{text:t('ap.job.title')}),
     pick('job-who','ap.job.who',members.map((x,i)=>[x.principal_id,rowTitle(x,i)+(approves(x) ? ' · '+t('ap.job.approves') : ''),approves(x)]),job.who,v=>{ job.who=v; }),
     pick('job-kind','ap.job.kind',shown.map(k=>[k,t('ap.job.'+k)+(closed.includes(k) ? ' · '+t('ap.job.notDemo') : ''),closed.includes(k)]),job.kind,v=>{ job.kind=v; }),
     closed.length ? el('p',{className:'ap-card-note ap-job-closed',text:t('ap.job.notDemoWhy',{jobs:closed.map(k=>t('ap.job.'+k)).join(', ')})}) : null,
-    sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])}),
+    sites.length>1 ? pick('job-site','ap.site',sites.map(x=>[x.scope_id,ctx.publicName(x.label.split(' · ')[0])]),job.site,v=>{ job.site=v; }) : el('p',{text:t('ap.site')+' · '+ctx.publicName(site?.label.split(' · ')[0])})],
     el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:'job-until',text:t('ap.job.until')+' · '+t('ap.dhaka')})),
       el('input',{id:'job-until',type:'datetime-local',required:true,disabled:!!job.busy,value:job.until,oninput:e=>{ job.until=e.target.value; },
         // Drawn again only when another day changes what there is to give, so a press on the button is not lost.
@@ -818,12 +962,12 @@ export function jobSheet(ctx) {
       job.error.reason ? el('p',{text:label('ws.reason.'+job.error.reason,label('ws.hold.'+job.error.reason,job.error.status===403 ? t('ap.denied') : t('ws.err.unavailable')))}) : job.error.right ? el('p',{text:t('ws.err.unavailable')}) : null,
       job.error.reason ? info(String(job.error.reason)) : null) : null,
     !job.loading && stopped.length ? el('p',{className:'ap-note',role:'status',text:t('ap.job.barredWhy',{n:num(stopped.length)})}) : null,
-    rights.length && given===rights.length && !job.busy ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
+    whole ? el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t('ap.job.finished')})) : null,
     left.length && !job.loading ? el('button',{type:'button',className:'ap-button ap-buy-send',disabled:!!job.busy,text:t(given ? 'ap.job.giveRest' : 'ap.job.giveAll',{n:num(left.length)}),onclick:()=>void give()}) : null,
     rights.length ? [el('h3',{className:'ap-h',text:t('ap.job.can')}),el('ul',{className:'ap-rows'},rights.map(x=>el('li',{className:'ap-report-row','data-right':x.action_key+' '+x.kind},
-      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
+      el('div',{},el('strong',{text:rightName(x.action_key)}),el('small',{className:'ap-card-note',text:ctx.publicName(x.place_label) || t(where[x.kind])})),barred(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.barred')}) : has(x) ? el('span',{className:'ap-chip',text:t('ap.job.has')})
         : ends(x) ? el('span',{className:'ap-chip warn',text:t('ap.job.untilDay',{time:ctx.localTime(ends(x))})}) : null)))] : null,
-    el('button',{type:'button',className:'ap-button',disabled:!!job.busy,text:t('ap.back'),onclick:()=>{
+    el('button',{type:'button',className:'ap-button'+(whole && job.business ? ' ap-buy-send' : ''),disabled:!!job.busy,text:t(whole && job.business ? 'ap.open.home' : 'ap.back'),onclick:()=>{
       // Opened from the home of a business: back there, not to the form for one right.
       if (job.business) return ctx.home(job.business);
       delete state.job; (job.gave ? ctx.reload : redraw)(); }}));

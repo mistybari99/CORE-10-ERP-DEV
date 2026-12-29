@@ -108,7 +108,7 @@ def journey(browser,info,again):
     sheet.locator('.ap-buy-send').click()
     expect(sheet).to_contain_text(w('ap.job.finished'),timeout=60000)
     # Back is the home it was opened from, read again.
-    sheet.get_by_role('button',name=w('ap.back'),exact=True).click()
+    sheet.get_by_role('button',name=w('ap.open.home'),exact=True).click()
     expect(owner.locator('.ap-path')).to_be_visible(); assert owner.url.endswith('/#/b/'+business),owner.url
     owner.close()
     # This tab read the list of the people before that.
@@ -165,6 +165,27 @@ def journey(browser,info,again):
     clerk.get_by_role('button',name=w('ap.again'),exact=True).click()
     expect(clerk.locator('#walkIn')).to_contain_text('খুচরা খদ্দের')
     clerk.close()
+    # Rights that no one job holds, at three kinds of place: the server's names are given, each at its own place, and nothing else.
+    b=next(x for x in info['places'] if x['scope_kind']=='BUSINESS')['scope_id']
+    owner=person('owner'); wanted=[('ConfirmReceipt',site,'SITE'),('RegisterParty',next(x for x in info['places'] if x['scope_kind']=='TENANT')['scope_id'],'TENANT'),('SetBusinessItemProfile',b,'BUSINESS')]; calls=[]
+    def several(route):
+        reply=route.fetch(); home=reply.json()
+        home['steps'][-1]=dict(no=len(home['steps']),key=home['steps'][-1]['key'],state='YOURS',task='GIVE_RIGHT',op='grant_authority_below_root',then='commit_order',waits_on=[],
+            give=dict(to='REGISTRAR',to_id=info['people']['REGISTRAR'],rights=[dict(action_key=a,place_id=p,place_kind=k,place_label='শাখা ১' if k=='SITE' else None) for a,p,k in wanted]))
+        route.fulfill(response=reply,json=home)
+    owner.route('**/api/v1/workspace/business_home*',several)
+    # The third right is refused once by a broken line: what was given stays, and the rest goes on.
+    owner.on('request',lambda r:calls.append(r.post_data_json['input']) if '/grant_authority' in r.url else None)
+    cut=[]
+    owner.route('**/api/v1/workspace/grant_authority*',lambda route:(cut.append(1),route.abort()) if route.request.post_data_json['input']['action_key']=='SetBusinessItemProfile' and not cut else route.continue_())
+    owner.goto(origin+'/#/b/'+business); step=owner.locator('.ap-path li').last
+    step.get_by_role('button',name=w('ap.home.giveAll',n='৩'),exact=True).click(); sheet=owner.locator('.ap-job')
+    expect(sheet.locator('[data-right]')).to_have_count(3); expect(sheet.locator('[data-right]').first).to_contain_text('শাখা ১'); expect(sheet.locator('[data-right]').nth(1)).to_contain_text(w('ap.job.company'))
+    expect(sheet.locator('.ap-chip')).to_have_count(0); sheet.locator('.ap-buy-send').click(); expect(sheet.locator('[role=alert]')).to_be_visible(timeout=60000); expect(sheet.locator('.ap-chip')).to_have_count(2)
+    sheet.locator('.ap-buy-send').click(); expect(sheet).to_contain_text(w('ap.job.finished'),timeout=60000)
+    assert calls[-1]==calls[-2] and [(x['action_key'],x.get('place_id')) for x in calls[:-1]]==[(a,None if k=='TENANT' else p) for a,p,k in wanted],calls
+    # Opened once more, the page knows that all three are held.
+    sheet.locator('.ap-buy-send').click(); step.get_by_role('button',name=w('ap.home.giveAll',n='৩'),exact=True).click(); expect(sheet).to_contain_text(w('ap.job.finished')); expect(sheet.locator('.ap-chip')).to_have_count(3); owner.close()
     page.close()
     assert not errors,errors
 

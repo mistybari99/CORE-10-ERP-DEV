@@ -407,16 +407,89 @@ export function salesPage(ctx) {
     if (!body.complete || !(body.lists===null || Array.isArray(body.lists))) throw Error();
     state.setup=body;
   }
+  // A replacement is a whole list. The product picker can be paged independently
+  // of its prices, so prove every pair against the list's own count and the picker.
+  const sourceList=(lists,replaces)=>{
+    const today=lists.find(x=>x.state==='IN_FORCE'), waiting=lists.find(x=>x.state==='SCHEDULED');
+    return replaces ? today ?? waiting : waiting ?? today;
+  };
+  // api.price_lists returns at most 200 headers. At the boundary we cannot
+  // prove the active and waiting versions are both visible.
+  function priceBase(setup,replaces) {
+    const {business_id,price_scope_id,lists,items,lines,shown,currency}=setup;
+    if (setup.complete!==true || !business_id || business_id!==r.business || !price_scope_id || price_scope_id!==state.scope ||
+        !currency || !Array.isArray(lists) || lists.length>=200 || !Array.isArray(items) ||
+        !Number.isSafeInteger(setup.items_more) || setup.items_more<0) return null;
+    if (lists.some(x=>!x?.price_rule_id || !['IN_FORCE','SCHEDULED','DRAFT','STALE','PAST','REPLACED'].includes(x.state)) ||
+        new Set(lists.map(x=>x.price_rule_id)).size!==lists.length) return null;
+    const waiting=lists.filter(x=>x.state==='SCHEDULED'), source=sourceList(lists,replaces);
+    if (waiting.length>1 || lists.filter(x=>x.state==='IN_FORCE').length>1 || (replaces && !waiting.length) ||
+        lists.some(x=>!['DRAFT','STALE'].includes(x.state) && (!Number.isSafeInteger(x.revision) || x.revision<1))) return null;
+    const revision=Math.max(0,...lists.map(x=>x.revision ?? 0));
+    const latest=sourceList(lists,false);
+    if (source ? !source.revision || latest.revision!==revision || shown!==source.price_rule_id ||
+        !Array.isArray(lines) || !lines.length || lines.length!==source.line_count : revision || setup.items_more || (!lists.length && (shown || lines?.length))) return null;
+    const pairs=new Set();
+    for (const item of items) {
+      if (!item.item_id || !Array.isArray(item.units)) return null;
+      for (const u of item.units) {
+        const k=item.item_id+'/'+u.uom_id;
+        if (!u.uom_id || pairs.has(k)) return null;
+        pairs.add(k);
+      }
+    }
+    const original=new Map();
+    for (const line of source ? lines : []) {
+      const k=lineKey(line);
+      if (!pairs.has(k) || original.has(k) || !validMoney(line.unit_price)) return null;
+      original.set(k,line.unit_price);
+    }
+    const placeKey=JSON.stringify([ws.tenant_id,ws.scope_id,r.business,r.site,price_scope_id,currency]);
+    const identity=JSON.stringify([placeKey,
+      source?.price_rule_id,source?.revision,source?.state,latest?.price_rule_id,revision,replaces,
+      [...original].sort(([a],[b])=>a.localeCompare(b))]);
+    return {identity,placeKey,revision,price_scope_id,original,pairs};
+  }
+  function priceEdit(base,replaces) {
+    const {identity,placeKey,revision,price_scope_id,original}=base;
+    return {identity,placeKey,revision,price_scope_id,original,replaces,rows:Object.fromEntries(original)};
+  }
+  async function readPriceSource(edit) {
+    await setupRead();
+    const source=state.setup.lists && sourceList(state.setup.lists,edit.replaces);
+    if (source && source.price_rule_id!==state.setup.shown) await setupRead(source.price_rule_id);
+  }
+  const pricePairsPresent=(edit,base)=>Object.keys(edit.rows).every(k=>!edit.rows[k] || base.pairs.has(k));
+  const matchesPriceEdit=(edit,base)=>base && edit.identity===base.identity && pricePairsPresent(edit,base);
+  async function savePrices(edit,input) {
+    if (draft.edit!==edit || !on('prepare_price_list')) return;
+    await readPriceSource(edit);
+    if (!active() || ctx.signal?.aborted || draft.edit!==edit) return;
+    const base=priceBase(state.setup,edit.replaces);
+    if (!matchesPriceEdit(edit,base)) {
+      if (draft.pending) draft.pending.inspect=true;
+      state.error={word:'ap.sale.no.price'};
+      return;
+    }
+    await step('prepare_price_list',input,edit.price_scope_id);
+  }
   const listState=x=>has('ap.sale.list.'+x) ? t('ap.sale.list.'+x) : '';
   const prices={
-    load:()=>setupRead(draft.shown),
-    view() {
+    async load() {
+      if (!draft.edit) return setupRead(draft.shown);
+      await readPriceSource(draft.edit);
+      if (draft.pending) draft.pending.inspect=!matchesPriceEdit(draft.edit,priceBase(state.setup,draft.edit.replaces));
+      state.inspect=false;
+    },
+    view(inspect=false) {
       const {lists,lines,items,shown,currency,settings}=state.setup;
       if (!lists) return wrap(t('ap.denied'),again());
+      if (inspect && ((shown && !Array.isArray(lines)) || state.setup.business_id!==r.business || state.setup.price_scope_id!==draft.edit.price_scope_id ||
+          state.scope!==draft.edit.price_scope_id)) return wrap(t('ap.sale.no.price'),again());
+      if (draft.edit && !inspect) return prices.form();
       const top=Math.max(0,...lists.map(x=>Number(x.revision ?? 0)));
-      if (draft.edit) return prices.form(top);
       const now=lists.find(x=>x.price_rule_id===shown), second=settings?.price_needs_second_person;
-      const start=now?.state==='DRAFT' && on('approve_price') ? second && now.prepared_by_me ? el('p',{className:'ap-note',text:t('ap.sale.secondPerson')})
+      const start=!inspect && now?.state==='DRAFT' && on('approve_price') ? second && now.prepared_by_me ? el('p',{className:'ap-note',text:t('ap.sale.secondPerson')})
         : [field('from',t('ap.sale.startAt')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',min:wall(state.seen.at),oninput:e=>{ draft.from=e.target.value; }}),t('ap.sale.startHint')),
           submit(t('ap.sale.publish'),()=>{
             // The first list may start at once. A later one starts after the list before it, so a minute is left for this step itself.
@@ -428,16 +501,21 @@ export function salesPage(ctx) {
       // The next list is made from the last published one, so that one's lines are the ones to change. A list that takes the place of a waiting one is made
       // from the prices of today.
       const writer=(word,replaces)=>button(word,()=>{
-        const today=lists.find(x=>x.state==='IN_FORCE'), from=replaces ? today ?? waiting : waiting ?? today;
+        const from=sourceList(lists,replaces);
         void work(async()=>{
           if (from && from.price_rule_id!==shown) await setupRead(from.price_rule_id);
-          draft.edit={rows:Object.fromEntries((from ? state.setup.lines : []).map(x=>[lineKey(x),x.unit_price])),replaces};
+          const base=priceBase(state.setup,replaces);
+          if (!base || from?.price_rule_id!==sourceList(state.setup.lists,replaces)?.price_rule_id) {
+            state.error={word:'ap.sale.no.price'};
+            return;
+          }
+          draft.edit=priceEdit(base,replaces);
           state.done=null;
         });
       });
-      const write=on('prepare_price_list') ? [writer(lists.length?'ap.sale.newList':'ap.sale.firstList',false),waiting ? writer('ap.sale.replaceList',true) : null] : null;
+      const write=!inspect && on('prepare_price_list') ? [writer(lists.length?'ap.sale.newList':'ap.sale.firstList',false),waiting ? writer('ap.sale.replaceList',true) : null] : null;
       const instead=now?.state==='DRAFT' && now.replaces_waiting && waiting ? el('p',{className:'ap-note',text:t('ap.sale.replaceNote',{date:stamp(waiting.effective_from)})}) : null;
-      return wrap(state.done ? good('ap.sale.'+state.done) : null,again(),write,
+      return wrap(inspect ? el('p',{className:'ap-note',text:t('ap.sale.no.price')}) : state.done ? good('ap.sale.'+state.done) : null,again(),write,
         !lists.length ? el('p',{className:'ap-lead',text:t('ap.sale.noList')}) : null,
         now ? el('section',{className:'ap-card'},el('strong',{text:listState(now.state)}),facts([['ap.sale.startAt',now.effective_from?stamp(now.effective_from)+' · '+t('ap.dhaka'):''],
           ['ap.sale.preparedAt',stamp(now.prepared_at)],['ap.sale.note',now.note]]),
@@ -450,11 +528,36 @@ export function salesPage(ctx) {
             el('span',{className:'ap-row-name'},el('strong',{text:t('ap.desk.rows',{n:num(x.line_count)})}),el('small',{className:'ap-card-note',text:stamp(x.effective_from ?? x.prepared_at)})),
             el('span',{className:'ap-chip',text:listState(x.state)}))))].flat() : null);
     },
-    form(top) {
-      const {items,items_more,lists,currency}=state.setup, edit=draft.edit;
+    form() {
+      const setup=state.setup, {items,items_more,lists,currency}=setup, edit=draft.edit;
+      const back=button('ap.back',()=>{ delete draft.edit; delete draft.shown; state.error=null; void work(()=>setupRead()); });
+      const base=priceBase(state.setup,edit.replaces);
+      const warning=()=>el('p',{className:'ap-note',text:t('ap.sale.no.price')});
+      const more=items_more ? el('p',{className:'ap-note',text:t('ap.sale.moreItems',{n:num(items_more)})}) : null;
+      if (!base || base.placeKey!==edit.placeKey || !pricePairsPresent(edit,base))
+        return wrap(warning(),more,again(),button('ap.back',()=>{ state.inspect=true; draw(); }));
       const every=items.flatMap(i=>i.units.map(u=>({item_id:i.item_id,uom_id:u.uom_id,name:displayName(i.item_label),unit:unitName(u.unit),usual:u.usual})));
+      if (edit.identity!==base.identity) {
+        // Show only intentional changes against today's prices. A separate
+        // click opens the new list with those edits; Save still has to follow.
+        const changes=every.filter(x=>{
+          const k=lineKey(x);
+          return Object.hasOwn(edit.rows,k) && edit.rows[k]!==edit.original.get(k);
+        });
+        return wrap(warning(),more,changes.map(x=>{
+          const k=lineKey(x);
+          return el('p',{text:x.name+' · '+x.unit+' · '+digits(base.original.get(k) ?? '—')+' → '+digits(edit.rows[k] || '—')});
+        }),button('ap.sale.newList',()=>{
+          if (!active() || state.loading || draft.edit!==edit || state.setup!==setup) return;
+          const next=priceEdit(base,edit.replaces);
+          for (const x of changes) next.rows[lineKey(x)]=edit.rows[lineKey(x)];
+          next.note=edit.note;
+          draft.edit=next;
+          state.error=null;
+          draw();
+        }),again(),button('ap.back',()=>{ state.inspect=true; draw(); }));
+      }
       const shownRow=x=>x.usual || edit.rows[lineKey(x)]!==undefined;
-      const lost=Object.keys(edit.rows).filter(k=>edit.rows[k] && !every.some(x=>lineKey(x)===k)).length;
       const box=el('div',{className:'ap-rows'});
       const drawRows=()=>{
         const query=latinDigits((edit.find ?? '').trim().toLowerCase());
@@ -466,23 +569,25 @@ export function salesPage(ctx) {
       };
       drawRows();
       const others=every.filter(x=>!shownRow(x));
-      const back=button('ap.back',()=>{ delete draft.edit; state.error=null; void work(()=>setupRead(draft.shown)); });
       if (!items.length) return wrap(t('ap.sale.nothing'),ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')),back);
       const waiting=edit.replaces && lists.find(x=>x.state==='SCHEDULED');
       return wrap(el('p',{className:'ap-lead',text:t('ap.sale.listLead',{currency})}),waiting?el('p',{className:'ap-note',text:t('ap.sale.replaceNote',{date:stamp(waiting.effective_from)})}):null,
-        items_more?el('p',{className:'ap-note',text:t('ap.sale.moreItems',{n:num(items_more)})}):null,lost?el('p',{className:'ap-note',text:t('ap.sale.lost',{n:num(lost)})}):null,
+        more,
         el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),'aria-label':t('ap.screen.O28'),value:edit.find ?? '',oninput:e=>{ edit.find=e.target.value; drawRows(); }}),box,
         others.length ? field('other',t('ap.sale.otherUnit'),select('other',others.map(x=>[lineKey(x),x.name+' · '+x.unit]),'',k=>{ if (k) { edit.rows[k]=''; draw(); } })) : null,
         field('note',t('ap.sale.note'),el('input',{id:'note',type:'text',maxlength:500,value:edit.note ?? '',oninput:e=>{ edit.note=e.target.value; }})),
         submit(t('ap.sale.saveList'),()=>{
+          if (draft.edit!==edit || draft.pending || state.loading || state.setup!==setup) return;
+          const cleared=every.find(x=>base.original.has(lineKey(x)) && !edit.rows[lineKey(x)]);
+          if (cleared) return say('ap.sale.badPrice',{name:cleared.name});
           const rows=every.filter(x=>edit.rows[lineKey(x)]);
           if (!rows.length) return say('ap.sale.oneprice');
           if (rows.length>1000) return say('ap.sale.tooMany');
           const bad=rows.find(x=>!validMoney(edit.rows[lineKey(x)]));
           if (bad) return say('ap.sale.badPrice',{name:bad.name});
           const note=edit.note?.trim();
-          go('prepare_price_list',{scope_id:state.setup.price_scope_id,expected_revision:top,lines:rows.map(x=>({item_id:x.item_id,uom_id:x.uom_id,unit_price:edit.rows[lineKey(x)]})),
-            ...(note?{note}:{}),...(edit.replaces?{replaces_waiting:true}:{})},state.scope);
+          void work(()=>savePrices(edit,{scope_id:edit.price_scope_id,expected_revision:edit.revision,lines:rows.map(x=>({item_id:x.item_id,uom_id:x.uom_id,unit_price:edit.rows[lineKey(x)]})),
+            ...(note?{note}:{}),...(edit.replaces?{replaces_waiting:true}:{})}));
         }),back);
     }};
 
@@ -859,11 +964,23 @@ export function salesPage(ctx) {
   if (draft.unsure && !state.error) alert.append(el('p',{className:'ap-note',text:t('ap.sale.handUnsure')}));
   if (draft.pending) {
     const {op,input,scope}=draft.pending;
-    return wrap(state.error?null:el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>go(op,input,scope)));
+    // An unknown result is never permission to prepare or publish another list.
+    // Let the editor inspect current lists and refresh without discarding the attempt.
+    if (op==='prepare_price_list' && draft.pending.inspect) {
+      if (!state.setup || state.error?.read) return wrap(t('ap.sale.no.price'),
+        button('ap.again',()=>void work(()=>prices.load())));
+      return prices.view(true);
+    }
+    return wrap(state.error?null:el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>{
+      if (op==='prepare_price_list') {
+        if (draft.pending?.input===input && draft.edit) void work(()=>savePrices(draft.edit,input));
+      } else go(op,input,scope);
+    }));
   }
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));
   }
+  if (page==='prices' && state.inspect && draft.edit) return prices.view(true);
   return PAGES[page].view();
 }
