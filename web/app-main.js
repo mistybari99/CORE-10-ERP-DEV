@@ -2011,7 +2011,9 @@ export function mountApp(root, options = {}) {
             const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+ledgerName(row.reversal_of_label)
               : row.reversed_by_label ? t('ap.ledger.reversed')+' '+ledgerName(row.reversed_by_label)
               : row.is_reversal ? t('ap.ledger.reversal') : '';
-            const details=plain ? documentFacts(reading,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+            const entity=money && publicName(row.entity_label);
+            const details=plain ? documentFacts(reading,row) : [entity && t('ap.evScope')+' · '+entity,
+              money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
               relation,nameOf(row.site_label),nameOf(row.lot_label),
               row.cost_basis==='BUSINESS_AVERAGE' ? t('ap.avgCost') : '',
               op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof()) : ''].filter(Boolean).join(' · ');
