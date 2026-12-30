@@ -2556,11 +2556,17 @@ export function deskPage(ctx) {
 
       const slip=state.buyer && draft.slip ? slips.find(x=>x.slip_id===draft.slip) : null;
       if (slip) {
-        const stores=places.filter(x=>x.site_id===slip.site_id), lines=draft.lines ??= [{}], lotted=(state.book.lot_goods ?? []).filter(g=>g.business_id===slip.business_id).map(g=>({...g,by_lot:true})), byItem=x=>lotted.find(g=>g.item_id===x.item);
+        const stores=places.filter(x=>x.site_id===slip.site_id && x.location_kind==='STORE' && uuid.test(x.location_id));
+        const storeIds=new Set(stores.map(x=>x.location_id));
+        const lines=draft.lines ??= [{}], lotted=(state.book.lot_goods ?? []).filter(g=>g.business_id===slip.business_id).map(g=>({...g,by_lot:true})), byItem=x=>lotted.find(g=>g.item_id===x.item);
+        // Only a new line can take the sole store by default. Keep a lost choice blank across redraws.
+        for (const x of lines) {
+          if (x.place===undefined && stores.length===1) x.place=stores[0].location_id;
+          else if (x.place && !storeIds.has(x.place)) x.place='';
+        }
         const head=el('div',{className:'ap-card'},facts(slipFacts(slip)));
         if (!stores.length) return wrap(head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
         if (!state.goods.length) return wrap(head,t('ap.desk.noGoods'),ctx.open({...r,hub:'ITEMS',screen:'B06',op:undefined},t('ap.screen.B06')),back);
-        if (stores.length===1) for (const x of lines) x.place=stores[0].location_id;
         // The paper says what was paid. What is typed has to come to the same sum, so a wrong price or a forgotten line shows here.
         const sumText=()=>{
           const sum=linesTotal(lines);
@@ -2571,14 +2577,14 @@ export function deskPage(ctx) {
         const sum=el('strong',{className:'ap-desk-total','aria-live':'polite',text:sumText()});
         // Said before others are asked: what they agree to can only be recorded by somebody who may also receive goods there.
         return wrap(head,stores.some(x=>x.can_receive===false) ? el('p',{className:'ap-note',text:t('ap.desk.marketWho')}) : null,field('bought',t('ap.desk.boughtAt')+' · '+t('ap.dhaka'),moment('bought',0)),
-          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>[lotFields(byItem(x),x,id),stores.length===1 ? null
+          lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>[lotFields(byItem(x),x,id),stores.length===1 && storeIds.has(x.place) ? null
             : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))].flat()),
           sum,until(),
           submit('ap.desk.ask',()=>{
             if (!linesFit(lines)) return;
             if (lines.some(x=>byItem(x) && !LOT_CODE.test(x.lot ?? ''))) return say('ap.make.lotRule');
             if (lines.some(x=>byItem(x)?.expiry_required===true && !x.expiry)) return say('ap.make.expiryRule');
-            if (lines.some(x=>!x.place)) return say('ap.desk.storeRule');
+            if (lines.some(x=>!storeIds.has(x.place))) return say('ap.desk.storeRule');
             const total=linesTotal(lines);
             if (!total) return say('ap.no.rounding');
             if (whole(total)!==whole(slip.total)) return say('ap.no.slipTotal');

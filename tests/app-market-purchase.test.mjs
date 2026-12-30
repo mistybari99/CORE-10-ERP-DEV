@@ -63,9 +63,11 @@ SCRIPT=r"""async(before)=>{
       if (scope===T && world.siteOnly) return no(403,'forbidden');
       const site={[SS]:S,[SS2]:S2}[scope], root=scope===T, mine=x=>root||x.site_id===site;
       if (!root && !site) return no(403,'forbidden');
+      if (world.marketPlaces) world.marketReads=(world.marketReads??0)+1;
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>({...x,...(root?{total,currency}:{}),can_withdraw:!!world.mayOut?.includes(x.site_id)})),
         withdrawn:(world.gone??[]).filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[{...place('99999999-0000-4000-8000-00000000009f','SAFE-1',S,'North WH-1'),location_kind:'SAFE'},place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
+        ...(world.marketPlaces ? {places:world.marketPlaces.filter(mine)} : {}),
         more_slips:!!world.many,...(world.kept ? {lot_goods:world.kept} : {}),suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED','ASK_AGAIN'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
@@ -511,6 +513,184 @@ with sync_playwright() as p:
     reopen()
     warns('ws.err.unavailable')
     assert w('ap.desk.noSlip') not in page.inner_text('#app')
+    assert not errors,errors
+
+    # B17: use the real desk across hash navigation. Only the scripted store read changes.
+    def store(key,name,site='S',kind='STORE'):
+        return dict(location_id=ids[key],location_code=name,location_kind=kind,site_id=ids[site],
+                    site_label='North WH-1' if site=='S' else 'South WH-2',can_receive=True)
+    shelf,room=store('SHELF','SHELF-1'),store('ROOM','ROOM-2')
+    other,foreign=store('OLD','RACK-3'),store('FAR','ROOM-2','S2')
+    choose=page.locator('#line-0-place')
+    market=page.locator('#app a[href*="direct_purchases"]').first
+    def start_goods():
+        page.goto(root+'/buying/B17')
+        page.reload()
+        page.evaluate(SCRIPT)
+        page.evaluate("places=>Object.assign(world,{marketPlaces:places,kept:[{business_id:ids.B,item_id:ids.SUGAR,expiry_required:true}],slips:[{..."+slip('M-41','S','SLIP')+",business_id:ids.B}]})",[shelf,room,foreign])
+        market.click()
+        page.locator('.ap-order').click()
+        page.locator('#line-0-item').select_option(ids['SUGAR'])
+        for field,value in [('qty','3'),('price','30'),('lot','PACK-7'),('expiry','2027-04-30')]:
+            page.locator('#line-0-'+field).fill(value)
+        choose.select_option(ids['ROOM'])
+        expect(choose).to_have_value(ids['ROOM'])
+    def revisit(places,qty='৩'):
+        page.goto(root+'/buying/B17')
+        expect(market).to_be_visible()
+        reads=page.evaluate('places=>{world.marketPlaces=places; return world.marketReads}',places)
+        market.click()
+        expect(page.locator('#line-0-item')).to_have_value(ids['SUGAR'])
+        assert page.evaluate('world.marketReads')>reads
+        for field,value in [('qty',qty),('price','৩০'),('lot','PACK-7'),('expiry','2027-04-30')]:
+            expect(page.locator('#line-0-'+field)).to_have_value(value)
+
+    # A placeholder alone is insufficient: the actual approval command must also be blocked.
+    stale=[]
+    for name,remaining in [('one',[shelf]),('multiple',[shelf,other]),('other site, same name',[shelf,foreign])]:
+        start_goods()
+        revisit(remaining)
+        tap('ap.desk.ask')
+        if page.evaluate('sent.length'):
+            stale.append((name,page.evaluate('sent.map(x=>x.input.lines[0].location_id)')))
+        else:
+            warns('ap.desk.storeRule')
+            expect(choose).to_have_value('')
+            assert ids['FAR'] not in choose.inner_html()
+            tap('ap.back')
+            expect(page.locator('.ap-order')).to_be_visible()
+            assert not page.evaluate('sent')
+    assert not stale,('Approval after the selected store disappeared',stale)
+
+    def verify_request(place):
+        says('ap.desk.waitingWhy')
+        requests=page.evaluate('sent')
+        assert len(requests)==1
+        request=requests[0]
+        assert request['op']=='request_direct_purchase_approval' and request['scope_id']==ids['T'] and request['key']
+        assert request['input']['slip_id']==ids['SLIP'] and request['input']['supplier_id']==ids['SUP']
+        assert request['input']['lines']==[dict(line_key='1',item_id=ids['SUGAR'],uom_id=ids['KG'],
+            qty='3',unit_price='30',location_id=place,lot_code='PACK-7',expiry_date='2027-04-30')]
+        fresh()
+        says('ap.desk.askedMarket')
+        page.locator('.ap-desk-asked button').click()
+        tap('ap.buy.change')
+        expect(page.locator('#line-0-lot')).to_have_value('PACK-7')
+        expect(page.locator('#line-0-expiry')).to_have_value('2027-04-30')
+        assert page.evaluate('sent')==requests
+
+    # A new order of the same IDs must not change the chosen destination.
+    start_goods()
+    revisit([room,foreign,shelf])
+    expect(choose).to_have_value(ids['ROOM'])
+    tap('ap.desk.ask')
+    verify_request(ids['ROOM'])
+    expect(choose).to_have_value(ids['ROOM'])
+
+    # A temporarily empty list must invalidate the choice even if that ID comes back.
+    start_goods()
+    page.goto(root+'/buying/B17')
+    expect(market).to_be_visible()
+    page.evaluate('places=>world.marketPlaces=places',[foreign,store('ROOM','ROOM-2',kind='SAFE')])
+    market.click()
+    says('ap.desk.noStore')
+    expect(page.locator('.ap-buy-send')).to_have_count(0)
+    revisit([room,shelf])
+    expect(choose).to_have_value('')
+    assert not page.evaluate('sent')
+
+    # Even a late change event for another site's option must not authorize that ID.
+    choose.evaluate("""select=>{
+        select.add(new Option('ROOM-2',ids.FAR,true,true));
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+    }""")
+    tap('ap.desk.ask')
+    warns('ap.desk.storeRule')
+    assert not page.evaluate('sent')
+    choose.select_option(ids['SHELF'])
+    tap('ap.desk.ask')
+    verify_request(ids['SHELF'])
+    expect(choose).to_have_value(ids['SHELF'])
+
+    # After a read refusal the old form cannot send anything.
+    start_goods()
+    page.goto(root+'/buying/B17')
+    expect(market).to_be_visible()
+    page.evaluate('world.siteOnly=true')
+    market.click()
+    expect(page.locator('.ap-desk #site')).to_be_visible()
+    expect(page.locator('#line-0-item')).to_have_count(0)
+    expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_have_count(0)
+    assert not page.evaluate('sent')
+
+    # A location which is no longer a STORE cannot survive by ID. Keep the second
+    # line and its valid selection even though the first needs a decision.
+    start_goods()
+    page.locator('#line-0-qty').fill('2')
+    tap('ap.addItem')
+    page.locator('#line-1-item').select_option(ids['FLOUR'])
+    page.locator('#line-1-qty').fill('1')
+    page.locator('#line-1-price').fill('30')
+    page.locator('#line-1-place').select_option(ids['SHELF'])
+    revisit([dict(room,location_kind='BIN'),shelf,other,foreign],qty='২')
+    expect(choose).to_have_value('')
+    assert choose.locator('option').evaluate_all('opts=>opts.map(x=>x.value)')==['',ids['SHELF'],ids['OLD']]
+    expect(page.locator('#line-1-place')).to_have_value(ids['SHELF'])
+    tap('ap.desk.ask')
+    warns('ap.desk.storeRule')
+    assert not page.evaluate('sent')
+    choose.select_option(ids['OLD'])
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    both=page.evaluate('sent')
+    assert len(both)==1 and both[0]['op']=='request_direct_purchase_approval'
+    assert both[0]['input']['lines']==[
+        dict(line_key='1',item_id=ids['SUGAR'],uom_id=ids['KG'],qty='2',unit_price='30',
+             location_id=ids['OLD'],lot_code='PACK-7',expiry_date='2027-04-30'),
+        dict(line_key='2',item_id=ids['FLOUR'],uom_id=ids['KG'],qty='1',unit_price='30',location_id=ids['SHELF'])]
+
+    # Only a fresh line can take a sole store automatically. Redraw and a second
+    # return must keep the existing line blank until a person picks the new store.
+    start_goods()
+    revisit([shelf,foreign])
+    expect(choose).to_have_value('')
+    tap('ap.addItem')
+    expect(page.locator('#line-1-place')).to_have_count(0)
+    page.get_by_role('button',name=w('ap.removeItem'),exact=True).last.click()
+    expect(choose).to_have_value('')
+    look('reselect')
+    page.set_viewport_size(dict(width=411,height=844))
+    for lang in ('EN','ENG_BNG','BN'):
+        page.evaluate('l=>front.setProfile(l)',lang)
+        expect(choose).to_have_value('')
+        assert choose.evaluate('e=>e.offsetWidth>=44 && e.offsetHeight>=44 && document.documentElement.scrollWidth<=innerWidth')
+    page.set_viewport_size(dict(width=390,height=844))
+    revisit([shelf,foreign])
+    expect(choose).to_have_value('')
+    expect(choose.locator('option')).to_have_count(2)
+    tap('ap.desk.ask')
+    warns('ap.desk.storeRule')
+    assert not page.evaluate('sent')
+    choose.select_option(ids['SHELF'])
+    tap('ap.desk.ask')
+    verify_request(ids['SHELF'])
+
+    # Lost approval reply: no automatic send, then the same purchase and key on retry.
+    start_goods()
+    revisit([shelf,other,foreign])
+    choose.select_option(ids['OLD'])
+    page.evaluate("world.drop='request_direct_purchase_approval'")
+    tap('ap.desk.ask')
+    warns('ap.desk.unknown')
+    first=page.evaluate('sent')
+    assert len(first)==1 and first[0]['key'] and first[0]['input']['lines'][0]['location_id']==ids['OLD']
+    expect(choose).to_have_value(ids['OLD'])
+    tap('ap.desk.ask')
+    says('ap.desk.waitingWhy')
+    assert page.evaluate('sent')==first*2
+    fresh()
+    expect(page.locator('.ap-desk-asked button')).to_have_count(1)
+    assert page.evaluate('sent')==first*2
     assert not errors,errors
     browser.close()
 `],{stdio:['ignore','inherit','inherit']});
