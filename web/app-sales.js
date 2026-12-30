@@ -917,14 +917,79 @@ export function salesPage(ctx) {
   }
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
   // The customer had paid for what came back: the server names the next payment it goes back from, and how much of it.
+  // B31 reads its own refund obligation and drawer rules, not the counter book.
+  function refundChoices(due) {
+    const book={drawers:due.drawers,settings:{cash_only_into_own_drawer:due.cash_only_from_own_drawer}};
+    const tills=openTills(book), rows=tills.map(d=>[d.cash_shift_id,tillName(d)]);
+    // Names are only for display. Exclude choices a person cannot distinguish.
+    const ids=new Set(), labels=new Set(), ambiguous=new Set();
+    for (const [id,label] of rows) {
+      if (ids.has(id)) ambiguous.add(id);
+      if (labels.has(label)) ambiguous.add(label);
+      ids.add(id);
+      labels.add(label);
+    }
+    return {book,tills,choices:rows.filter(([id,label])=>id && !ambiguous.has(id) && !ambiguous.has(label))};
+  }
+
+  function refundDrawer(due) {
+    const {book,tills,choices}=refundChoices(due);
+    const sale=state.sale, scope=state.scope;
+    const pays=scope && on('b04_record_verified_refund') && sale.id===r.record &&
+      sale.business_id===r.business && (!r.site || sale.site_id===r.site);
+    const previous=draft.refundDrawer;
+    // Only a fresh voucher with one eligible drawer gets a default. An invalid
+    // selection stays blank even if the next read has only one surviving shift.
+    let shift='';
+    if (pays) {
+      if (!previous && tills.length===1 && choices.length===1) shift=choices[0][0];
+      else if (previous && previous.site===sale.site_id && previous.scope===scope &&
+               choices.some(([id])=>id===previous.shift)) shift=previous.shift;
+    }
+    const choice=draft.refundDrawer={scope,site:sale.site_id,shift};
+    state.book=book;
+    const picker=!pays ? null : !tills.length ? noTill() : shift && tills.length===1 ? null :
+      field('till',t('ap.sale.drawer'),select('till',choices,shift,id=>{ choice.shift=id; }));
+    return {picker,canPay:pays && tills.length>0,choice};
+  }
+
+  function confirmRefund(choice,due,p) {
+    if (draft.pending || draft.refundDrawer!==choice || state.loading) return;
+    const {scope,site,shift}=choice;
+    if (!shift) return say('ap.choose');
+    const part=due===state.sale.refund, refundId=part ? due.return_id : due.id;
+    const {tender_id,amount,currency}=p;
+    const tenant=ws.tenant_id, business=r.business, order=r.record;
+    // Only a new command goes through this check. Lost responses stay on the
+    // existing pending path with the original input, scope and idempotency key.
+    void work(async()=>{
+      await voucher.load();
+      if (!active() || ctx.signal.aborted || draft.pending || draft.refundDrawer!==choice) return;
+      const sale=state.sale;
+      const fresh=part ? sale.refund : sale.cancellation;
+      const sameObligation=fresh && (part
+        ? !sale.cancellation && fresh.return_id===refundId && fresh.all===due.all
+        : fresh.id===refundId && fresh.paid===due.paid);
+      const payments=part ? [fresh] : fresh?.give_back;
+      const matches=payments?.filter(x=>x?.tender_id===tender_id);
+      if (tenant!==ws.tenant_id || business!==sale.business_id || order!==sale.id ||
+          site!==sale.site_id || scope!==state.scope || !on('b04_record_verified_refund') ||
+          !sameObligation || !refundId || !tender_id ||
+          matches?.length!==1 || matches[0].amount!==amount || !validMoney(amount) ||
+          matches[0].currency!==currency || sale.currency!==currency || choice.shift!==shift ||
+          !refundChoices(fresh).choices.some(([id])=>id===shift)) {
+        choice.shift='';
+        return;
+      }
+      await step('b04_record_verified_refund',{refund_id:refundId,original_tender_id:tender_id,cash_shift_id:shift,amount,currency},scope);
+    });
+  }
+
   function giveBackPart(p) {
-    const pays=state.scope && on('b04_record_verified_refund');
-    state.book={drawers:p.drawers,settings:{cash_only_into_own_drawer:p.cash_only_from_own_drawer}};
-    const tills=openTills(state.book);
+    const {picker,canPay,choice}=refundDrawer(p);
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.giveBack')}),el('p',{className:'ap-desk-total ap-kpi-n',text:money(p.all,p.currency)}),
       whole(p.all)>whole(p.amount) ? el('p',{className:'ap-card-note',text:t('ap.sale.giveSteps')}) : null,
-      !pays ? null : !tills.length ? noTill() : [tillField(),
-        submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope))]);
+      picker,canPay ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>confirmRefund(choice,p,p)) : null);
   }
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
   function takeBack(x) {
@@ -948,13 +1013,11 @@ export function salesPage(ctx) {
   }
   // What the customer had paid goes out of an open drawer, each payment whole.
   function giveBack(x) {
-    const c=x.cancellation, book={drawers:c.drawers,settings:{cash_only_into_own_drawer:c.cash_only_from_own_drawer}}, tills=openTills(book);
-    const pays=state.scope && on('b04_record_verified_refund');
-    state.book=book;
+    const c=x.cancellation, {picker,canPay,choice}=refundDrawer(c);
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takenBack')}),facts([['ap.sale.takenBackAt',stamp(c.cancelled_at)+' · '+t('ap.dhaka')],['ws.field.reason',c.reason],['ap.sale.slipNo',code(c.paper_no)]]),
-      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),pays && !tills.length ? noTill() : pays ? tillField() : null,
+      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),picker,
         ...c.give_back.map(p=>el('div',{className:'ap-report-row'},el('div',{},el('strong',{text:money(p.amount,p.currency)}),el('small',{className:'ap-card-note',text:stamp(p.paid_at)})),
-          pays && tills.length ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:c.id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope)) : null))]);
+          canPay ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>confirmRefund(choice,c,p)) : null))]);
   }
 
   const after={

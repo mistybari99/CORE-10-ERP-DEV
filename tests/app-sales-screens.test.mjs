@@ -360,6 +360,133 @@ async function start(words) {
     same(last(tender),first,'unknown outcome keeps the same request and key');
     same([count('commit_order'),count(tender),world.sales.length,world.sales[0].paid,world.sales[0].owed],[1,2,1,'24','0']);
   };
+  // Independent scripted B31 voucher. Reuse the native route, renderer and command recorder.
+  window.refundCase=async part=>{
+    const op='b04_record_verified_refund', link=b+'/sales/B31/f/sale/'+SALE(1);
+    const mine={cash_shift_id:TILL,custodian_id:ME,state:'OPEN'}, other={cash_shift_id:LINE(4),custodian_id:OTHER,state:'OPEN'};
+    const replacement={...mine,cash_shift_id:LINE(5)};
+    const sale={id:SALE(1),order_code:'BK-1',customer_id:WALK,on_credit:false,gross:'24',net:'24',paid:'24',owed:'0',
+      lines:[{item_id:CAKE,qty:'2'},{item_id:BUN,qty:'1'}]};
+    if (part) Object.assign(sale,{returned:'24',refund:{all:'24',amount:'20'}});
+    else sale.back={left:'24',reason:'Synthetic return'};
+    world.sales.push(sale);
+    const source=answers.sale, secondTender=CASH(2);
+    let own=false;
+    const project=input=>{
+      const x=source(input), due=x.cancellation ?? x.refund;
+      if (part) {
+        x.payments=[{id:LINE(6),tender_id:RECEIPT,amount:'20',paid_at:at},{id:LINE(7),tender_id:secondTender,amount:'4',paid_at:at}];
+        if (due?.amount==='4') due.tender_id=secondTender;
+      }
+      if (due) due.cash_only_from_own_drawer=own;
+      return x;
+    };
+    answers.sale=project;
+    const caption=w('ap.sale.giveNow',{n:part?'৳২০':'৳২৪'});
+    const button=()=>[...root.querySelectorAll('button')].find(x=>x.innerText.trim()===caption);
+    const enter=async()=>{ await go(link); await sees('ap.sale.giveBack'); };
+    const chosen=()=>root.querySelector('#till')?.value;
+    world.drawers=[mine,other];
+    await enter();
+    const choose=async id=>{ await fill('till',id); same(chosen(),id); };
+    const invalid=async(label,change)=>{
+      const confirm=button(), reads=asked.length;
+      if (!confirm) throw Error('no refund button before '+label);
+      change();
+      confirm.click();
+      await until(()=>!confirm.isConnected && (root.querySelector('#till') || named('ap.retry') || !text().includes(w('ap.loading'))),label);
+      same(sent.length,0,label);
+      if (!asked.slice(reads).some(x=>x.op==='sale')) throw Error('no fresh sale read for '+label);
+    };
+    const multiple=async()=>{
+      answers.sale=project; own=false; world.drawers=[mine,other];
+      await enter(); await choose(TILL);
+    };
+    same(chosen(),'','fresh multiple');
+    button().click(); await pause(0); same(sent.length,0);
+    await choose(TILL);
+    world.drawers=[other,mine]; await enter(); same(chosen(),TILL,'still eligible after reorder');
+    world.drawers=[replacement]; await enter();
+    same(chosen(),'','replacement on reentry');
+    button().click(); await pause(0); same(sent.length,0);
+    await choose(replacement.cash_shift_id);
+    await go(b+'/sales/B31'); same(sent.length,0,'leave without refund');
+    await multiple();
+    await invalid('removed before confirmation',()=>{world.drawers=[replacement];});
+    same(chosen(),'','must choose replacement');
+    for (const state of ['CLOSED','HELD']) {
+      await multiple();
+      await invalid(state,()=>{world.drawers=[{...mine,state},other];});
+      same(chosen(),'',state);
+    }
+    await multiple(); await choose(other.cash_shift_id);
+    await invalid('own only',()=>{own=true;});
+    same(chosen(),'','no implicit swap to own drawer');
+    await multiple();
+    await invalid('same label and minute',()=>{world.drawers=[mine,replacement];});
+    same([...root.querySelectorAll('#till option')].filter(x=>x.value).length,0);
+    const places=answers.grant_places;
+    await multiple();
+    await invalid('different site scope',()=>{answers.grant_places=()=>{const d=places(); d.rows[1].scope_id=PROOF; return d;};});
+    answers.grant_places=places;
+    for (const [name,change] of [
+      ['sale',x=>{x.id=SALE(2);}],['business',x=>{x.business_id=E;}],['site',x=>{x.site_id=E;}],
+      ['return or cancellation',(_,d)=>{d[part?'return_id':'id']=PROOF;}],
+      ['original tender',(_,d,p)=>{p.tender_id=PROOF;}],['amount',(_,d,p)=>{p.amount='1';}],
+      ['currency',(_,d,p)=>{p.currency='XTS';}],
+      ['no longer owed',(x,d)=>{if (part) x.refund=null; else d.give_back=[];}]
+    ]) {
+      await multiple();
+      await invalid(name,()=>{answers.sale=input=>{
+        const x=project(input), d=x.cancellation ?? x.refund;
+        change(x,d,part?d:d.give_back[0]); return x;
+      };});
+    }
+    for (const status of [403,503]) {
+      await multiple();
+      await invalid('read '+status,()=>{answers.sale=()=>no(status,status===403?'not_authorized':'unavailable');});
+      await until(()=>named('ap.retry'),'failed read'); same(sent.length,0);
+    }
+    await multiple();
+    await invalid('changed total obligation',()=>{answers.sale=input=>{
+      const x=project(input);
+      if (part) x.refund.all='21'; else x.cancellation.paid='25';
+      return x;
+    };});
+    await multiple(); await choose(other.cash_shift_id);
+    window.finishRefund=async()=>{
+      const original=answers[op], effects=[];
+      answers[op]=input=>{ effects.push(input); return original(input); };
+      world.drop=op;
+      const confirm=button();
+      confirm.click(); confirm.click();
+      await sees('ap.desk.unknown');
+      const first=structuredClone(last(op));
+      same([first.scope_id,first.input],[SS,{refund_id:part?SHELF:BACK,original_tender_id:RECEIPT,
+        cash_shift_id:other.cash_shift_id,amount:part?'20':'24',currency:'BDT'}]);
+      if (!first.key) throw Error('missing key');
+      same([sent.length,effects.length],[1,1],'one double tap');
+      world.drawers=[replacement];
+      await go(link); await sees('ap.desk.unknown');
+      same(sent.length,1,'no automatic retry');
+      answers[op]=()=>({status:200,body:{status:'REPLAYED',receipt:{command_receipt_id:RECEIPT}}});
+      await tap('ap.sale.sendAgain'); await sees('ap.sale.did.GIVEN');
+      same(last(op),first,'retry is identical'); same([sent.length,effects.length],[2,1]);
+      same(last0('sale').input,{order_id:sale.id});
+      if (part) {
+        await sees('ap.sale.giveNow',{n:'৳৪'}); same(chosen(),'','new drawer still requires a choice');
+        await choose(replacement.cash_shift_id);
+        answers[op]=input=>{ effects.push(input); return original(input); };
+        await tap2('ap.sale.giveNow',{n:'৳৪'});
+        await until(()=>!text().includes(w('ap.sale.giveBack')),'no remaining refund');
+        same(effects.map(x=>[x.original_tender_id,x.amount,x.cash_shift_id]),
+          [[RECEIPT,'20',other.cash_shift_id],[secondTender,'4',replacement.cash_shift_id]]);
+        if (first.key===last(op).key) throw Error('next allocation reused a key');
+      } else hides('ap.sale.giveBack');
+      await go(link); await sees('ap.sale.got'); hides('ap.sale.giveBack');
+      same([sent.length,effects.length],part?[3,2]:[2,1]);
+    };
+  };
   window.steps=[
     // Nothing is set up: the counter says what is missing and where to do it, and sells nothing.
     async()=>{ world.noRole=true; await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.lack.title'); await sees('ap.sale.lack.settings'); await sees('ap.sale.lack.price');
@@ -637,4 +764,37 @@ with sync_playwright() as p:
     assert not errors,errors
     browser.close()
 `],{input:start.toString(),stdio:['pipe','ignore','inherit']});
+});
+
+for (const part of [false,true]) test('B31 voucher drawer binding and retry: '+(part?'partial':'whole'),()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html','<html data-theme="light"',1))   # the real shell always sets a theme
+    if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844))
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    page.goto('https://screen.invalid/#/o')
+    start,partial=json.load(sys.stdin)
+    page.evaluate(start,json.loads(Path('web/app-locales.json').read_text())['messages'])
+    page.evaluate('part=>refundCase(part)',partial)
+    for lang in ('EN','ENG_BNG','BN'):
+        page.evaluate('l=>front.setProfile(l)',lang)
+        page.wait_for_selector('#till')
+        for width in (320,360,390,411,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            fault=page.evaluate("check('voucher drawer')")
+            assert not fault,(lang,width,fault)
+    page.evaluate('finishRefund()')
+    assert not errors,errors
+    browser.close()
+`],{input:JSON.stringify([start.toString(),part]),stdio:['pipe','ignore','inherit']});
 });
