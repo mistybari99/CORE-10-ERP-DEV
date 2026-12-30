@@ -817,3 +817,221 @@ with sync_playwright() as engine:
     browser.close()
 `,scenario],{stdio:['ignore','inherit','inherit']});
 });
+
+// R1: after an approved receipt commits, the scoped read no longer lists that request.
+// Dropping its final reply must not turn the approved contents into an editable delivery.
+test('B18 consumed approval: retain the sent receipt until explicit reconciliation',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,re
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+words=json.loads(Path('web/app-locales.json').read_text())['messages']
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as engine:
+    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
+    page.set_default_timeout(6000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    home='https://receipt.invalid/#/o'
+    page.goto(home)
+    ids=page.evaluate(r'''async()=>{
+      const {mountApp}=await import('/app-main.js');
+      const id=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0');
+      const [T,E,B,S,U,SS,UU,PO,LINE,KG,ITEM,A,Z,REQ,NOTE,USER,B2,S2,SS2]=Array.from({length:19},(_,i)=>id(i+1));
+      const at='2026-12-24T10:00:00Z', line={po_line_id:LINE,uom_id:KG};
+      const receipt={po_id:PO,note_id:NOTE,actual_at:at,receipt_lines:[
+        {...line,location_id:A,qty_received:'11',condition:'ACCEPTED',lot_code:'FLOUR-23',expiry_date:'2030-01-01'},
+        {...line,location_id:Z,qty_received:'1',condition:'DAMAGED'}]};
+      const approval={request_id:REQ,state:'APPROVED',mine:true,site_id:S,asked_at:at,valid_until:'2032-01-01T00:00:00Z',receipt};
+      const order={po_id:PO,order_code:'PO-2',state:'ORDERED',ordered_at:at,supplier_label:'Mill'};
+      const op='b04_record_receipt_evidence',writes={[op]:'RecordReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',
+        open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence'};
+      const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','receipts'];
+      const app=window.front=mountApp(document.querySelector('#app'));
+      const data=window.data={requests:[approval],sent:[],effects:[],losses:1,allowed:true,scope:SS};
+      const sites=()=>[[S,data.scope,'North'],[U,UU,'South']];
+      const connect=window.signIn=async(subject=USER,tenant_id=T)=>app.connect({subject,
+        workspaces:[{tenant_id,scope_id:tenant_id,scope_kind:'TENANT',name:'Demo'}],post:async(name,body)=>{
+          const {input,scope_id}=body,ok=body=>({status:200,body:structuredClone(body)});
+          if (name==='catalog') return ok({ops:Object.fromEntries([...reads,...Object.keys(writes)].map(x=>
+            [x,{kind:writes[x]?'command':'read',outcome:'SUPPORTED',action:writes[x]}])),
+            screens:{b04_purchase:{ops:Object.keys(writes),authority:Object.values(writes)}},explore:{ops:{}}});
+          if (name==='hierarchy') return ok({rows:[{kind:'ENTITY',id:E,label:'Company',state:'ACTIVE',currency:'BDT'},
+            ...[B,B2].map(id=>({kind:'BUSINESS',id,parent_id:E,label:id===B?'Bakery':'Other',state:'ACTIVE',subkind:'T01'})),
+            ...sites().map(([id,,label])=>({kind:'SITE',id,parent_id:B,label,state:'ACTIVE'})),
+            {kind:'SITE',id:S2,parent_id:B2,label:'North',state:'ACTIVE'}]});
+          if (name==='grant_places') return ok({rows:[...sites(),[S2,SS2,'North']].map(([site_id,scope_id,label])=>
+            ({kind:'PLACE',scope_kind:'SITE',site_id,scope_id,label,business_id:site_id===S2?B2:B,entity_id:E}))});
+          if (name==='status') return ok({rows:[{tenant_id,scope_id:tenant_id,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]});
+          if (name==='my_authority') {
+            if (scope_id===SS) data.checked=structuredClone(input.actions);
+            return ok({rows:input.actions.map(action_key=>({action_key,allowed:data.allowed,scope_id,tenant_id,fact:'SCOPED_ALLOW_FACT'}))});
+          }
+          if (name==='purchase_orders') {
+            if (data.denied) return {status:403,body:{code:'not_authorized'}};
+            if (!input.po_id) return ok({rows:[order],next_after:null,requests:[]});
+            return ok({...order,rows:[{...line,line_no:1,item_id:ITEM,item_label:'Flour',unit:'kg',ordered:'10',remaining:'10',received:'0',by_lot:true,expiry_required:true}],
+              places:[{location_id:A,location_kind:'STORE',location_code:'ROOM'},{location_id:Z,location_kind:'STORE',location_code:'SHELF'}],
+              notes:[],requests:scope_id===SS?data.requests:[]});
+          }
+          if (!writes[name]) return ok({rows:[]});
+          data.sent.push(structuredClone({name,...body}));
+          if (name!==op) throw Error('unexpected write');
+          const prior=data.effects.find(x=>x.key===body.idempotency_key);
+          const result=prior??{key:body.idempotency_key,receipt:{command_receipt_id:id(50),result_id:id(51)}};
+          if (!prior) data.effects.push(result);
+          data.requests=[];
+          if (data.losses>0) { data.losses--; throw Error('reply lost after commit'); }
+          if (data.incomplete) return ok({status:'REPLAYED',receipt:{}});
+          return ok({status:prior?'REPLAYED':'COMMITTED',receipt:result.receipt});
+        }});
+      await app.setProfile('EN');
+      await connect();
+      return {T,B,S,U,SS,UU,PO,REQ,NOTE,USER,receipt,op,approval,B2,S2};
+    }''')
+    loc=page.locator
+    btn=lambda word: page.get_by_role('button',name=words[word]['EN'],exact=True)
+    sent=lambda:page.evaluate('data.sent')
+    url=home[:-1]+'b/'+ids['B']+'/s/'+ids['S']+'/stock/S07/f/'+ids['op']
+    page.goto(url)
+    loc('.ap-order').click()
+    loc('.ap-desk-asked button').click()
+    expect(loc('.ap-buy-summary')).to_have_count(2)
+    btn('ap.desk.saveReceipt').click()
+    expect(loc('.ap-desk')).to_contain_text(words['ap.desk.unknown']['EN'])
+    assert len(sent())==1 and page.evaluate('!data.requests.length && data.effects.length===1')
+    page.goto(home)
+    expect(loc('.ap-desk')).to_have_count(0)
+    page.goto(url)
+    expect(loc('.ap-buy-summary,#got-0-qty').first).to_be_visible()
+    actual=(len(sent()),loc('.ap-buy-summary').count(),btn('ap.retry').count(),loc('#got-0-qty:enabled').count())
+    assert actual==(1,2,1,0),('sends, review lines, retry, editable qty',actual)
+    original=sent()[0]
+    assert original['idempotency_key'] and original==dict(name=ids['op'],input=ids['receipt'],tenant_id=ids['T'],
+        scope_id=ids['SS'],idempotency_key=original['idempotency_key'])
+    def leave():
+        page.goto(home)
+        expect(loc('.ap-desk')).to_have_count(0)
+    def locked():
+        expect(loc('.ap-buy-summary')).to_have_count(2)
+        expect(loc('.ap-buy-summary').first).to_contain_text('FLOUR-23')
+        expect(btn('ap.retry')).to_be_visible()
+        assert not loc('.ap-desk :is(input,select)').count() and not btn('ap.desk.saveReceipt').count()
+        assert not btn('ap.buy.change').count() and not btn('ap.desk.ask').count()
+    def closed():
+        expect(loc('.ap-desk [role=alert]').first).not_to_be_empty()
+        assert not loc('.ap-buy-summary,#got-0-qty').count()
+        assert 'FLOUR-23' not in loc('#app').inner_text()
+    locked()
+    for profile in ('BN','ENG_BNG','EN'):
+        page.evaluate('l=>front.setProfile(l)',profile)
+        expect(page.get_by_role('button',name=words['ap.retry'][profile],exact=True)).to_be_visible()
+        for width in (320,360,390,411,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(profile,width)
+            rects=loc('.ap-desk :is(button,a,select,input):visible').evaluate_all(
+                'els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height]})')
+            assert rects and min(min(pair) for pair in rects)>=44,(profile,width,rects)
+            assert not re.search(r'[a-f0-9]{8}-[a-f0-9]{4}-|undefined|NaN|ap\.',loc('#app').inner_text())
+    page.set_viewport_size(dict(width=390,height=844))
+    # Changes between display and explicit retry must stop before the command.
+    page.evaluate('data.allowed=false')
+    btn('ap.retry').click()
+    closed()
+    assert sent()==[original]
+    page.evaluate('data.allowed=true')
+    btn('ap.retry').click()  # reread only
+    locked()
+    for change in ['data.denied=true','data.allowed=false','data.allowed=null','data.scope=ids.UU',
+                   'data.requests=[{...ids.approval,request_id:ids.NOTE}]']:
+        leave()
+        page.evaluate('ids=>{'+change+'}',ids)
+        page.goto(url)
+        closed()
+        assert sent()==[original]
+        page.evaluate('ids=>{data.scope=ids.SS;data.denied=false;data.allowed=true;data.requests=[]}',ids)
+    for other in (url.replace(ids['S'],ids['U']),url.replace(ids['B'],ids['B2']).replace(ids['S'],ids['S2'])):
+        leave()
+        page.goto(other)
+        loc('.ap-order').click()
+        expect(loc('#got-0-qty')).to_have_value('')
+        assert 'FLOUR-23' not in loc('#app').inner_text() and not btn('ap.retry').count()
+    # The business and site links to the original PO must share its lock.
+    leave()
+    page.goto(home[:-1]+'b/'+ids['B']+'/buying/B18/f/'+ids['op'])
+    loc('#site').select_option(ids['S'])
+    loc('.ap-order').click()
+    expect(loc('.ap-buy-summary')).to_have_count(2)
+    assert not loc('#got-0-qty').count() and not btn('ap.desk.saveReceipt').count()
+    leave()
+    page.goto(url)
+    locked()
+    assert sent()==[original]
+    page.evaluate('data.losses=1;data.checked=null')
+    btn('ap.retry').evaluate('b=>{b.click();b.click()}')
+    locked()
+    assert sent()==[original]*2 and page.evaluate('data.checked')==['RecordReceiptEvidence']
+    leave()
+    page.goto(url)
+    locked()
+    assert sent()==[original]*2
+    btn('ap.retry').click()
+    expect(loc('.ap-desk-done')).to_contain_text(words['ap.desk.receiptPart']['EN'])
+    assert sent()==[original]*3 and page.evaluate('data.effects.length')==1
+    # An approval that goes missing BEFORE the send is never eligible for recovery.
+    def reopen():
+        leave()
+        page.evaluate('''async ids=>{
+          await front.connect(null);
+          Object.assign(data,{requests:[ids.approval],sent:[],effects:[],losses:1,allowed:true,incomplete:false});
+          await signIn();
+        }''',ids)
+        page.goto(url)
+        loc('.ap-order').first.click()
+        loc('.ap-desk-asked button').click()
+        expect(loc('.ap-buy-summary')).to_have_count(2)
+    reopen()
+    page.evaluate('data.requests=[]')
+    btn('ap.desk.saveReceipt').click()
+    expect(loc('#got-0-qty')).to_be_visible()
+    assert not sent() and not btn('ap.retry').count()
+    reopen()
+    page.evaluate('data.allowed=false')
+    btn('ap.desk.saveReceipt').click()
+    closed()
+    assert not sent()
+    # A malformed 200 can retire sendAttempt's key without proving a receipt.
+    # No later click may manufacture a replacement.
+    reopen()
+    btn('ap.desk.saveReceipt').click()
+    locked()
+    page.evaluate('data.incomplete=true')
+    btn('ap.retry').click()
+    closed()
+    leave()
+    page.goto(url)
+    closed()
+    btn('ap.retry').click()
+    closed()
+    assert len(sent())==2 and sent()[0]==sent()[1]
+    # A different sign-in cannot inherit the review, even with the same route IDs.
+    for switch in ['signIn(ids.REQ)','signIn(ids.USER,ids.REQ)','(front.connect(null),signIn())']:
+        reopen()
+        btn('ap.desk.saveReceipt').click()
+        locked()
+        leave()
+        page.evaluate('async ids=>'+switch,ids)
+        page.goto(url)
+        loc('.ap-order').first.click()
+        expect(loc('#got-0-qty')).to_have_value('')
+        assert len(sent())==1 and 'FLOUR-23' not in loc('#app').inner_text() and not btn('ap.retry').count()
+    assert not errors,errors
+    browser.close()
+`],{stdio:['ignore','inherit','inherit']});
+});
