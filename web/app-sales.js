@@ -74,6 +74,8 @@ export const validPercent=value=>validMoney(value,true) && whole(value)<=100n*PO
 export const openTills=book=>book.drawers.filter(d=>d.state==='OPEN' && (d.mine || book.settings?.cash_only_into_own_drawer===false));
 const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
 
+const refundSessions=new WeakMap();
+
 export function salesPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -842,10 +844,18 @@ export function salesPage(ctx) {
       state.sale=saw(sale);
       if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests) || !Array.isArray(state.sale.returns) || !Array.isArray(state.sale.return_requests)) throw Error();
       state.scope=await scopeOf('SITE',state.sale.site_id);
+      // Ask for the refund fact only at the resolved shop, in the same
+      // read that already checks the separate return and cancellation rights.
+      state.refundAllowed=false;
       // Whoever asks for a return needs the right in the workspace, where it is asked for, and in the shop, where it is written. A button that the server would refuse is not shown.
       state.may=null;
       if (state.scope && catalog.ops.my_authority?.outcome==='SUPPORTED') {
-        const actions=['CancelOrder','AcceptReturn'], both=await Promise.all([ws.scope_id,state.scope].map(at=>ask('my_authority',{actions},at)));
+        const actions=['CancelOrder','AcceptReturn'], refund='RecordVerifiedRefund';
+        const needsRefund=(sale.refund || sale.cancellation?.give_back?.length) && on('b04_record_verified_refund');
+        const both=await Promise.all([ws.scope_id,state.scope].map((at,i)=>
+          ask('my_authority',{actions:i===1 && needsRefund ? [...actions,refund] : actions},at)));
+        const facts=both[1].rows.filter(row=>row.action_key===refund);
+        state.refundAllowed=!!needsRefund && facts.length===1 && facts[0].allowed===true;
         state.may=new Set(actions.filter(a=>both.every(x=>x.rows.some(y=>y.action_key===a && y.allowed===true))));
       }
     },
@@ -932,56 +942,120 @@ export function salesPage(ctx) {
     return {book,tills,choices:rows.filter(([id,label])=>id && !ambiguous.has(id) && !ambiguous.has(label))};
   }
 
+  // The shell discards desk reads on suspension. Its attempt map survives only
+  // for the same signed subject and workspace set. Never retain a session or DOM.
+  function voucherMemory() {
+    let vouchers=refundSessions.get(attempts);
+    if (!vouchers) refundSessions.set(attempts,vouchers=new Map());
+    // A different route or shop must not sidestep an unresolved sale.
+    const id=JSON.stringify([ws.tenant_id,r.record]);
+    if (!vouchers.has(id)) vouchers.set(id,{});
+    return vouchers.get(id);
+  }
+  function obligation(sale,due) {
+    const wholeSale=due===sale.cancellation;
+    const lines=wholeSale ? due.give_back : [due];
+    return JSON.stringify([ws.tenant_id,ws.scope_id,sale.business_id,sale.site_id,state.scope,sale.id,
+      wholeSale ? 'whole' : 'part',wholeSale ? due.id : due.return_id,wholeSale ? due.paid : due.all,
+      sale.currency,lines.map(p=>[p.tender_id,p.amount,p.currency]).sort()]);
+  }
   function refundDrawer(due) {
     const {book,tills,choices}=refundChoices(due);
     const sale=state.sale, scope=state.scope;
-    const pays=scope && on('b04_record_verified_refund') && sale.id===r.record &&
+    const pays=scope && state.refundAllowed && on('b04_record_verified_refund') && sale.id===r.record &&
       sale.business_id===r.business && (!r.site || sale.site_id===r.site);
-    const previous=draft.refundDrawer;
-    // Only a fresh voucher with one eligible drawer gets a default. An invalid
-    // selection stays blank even if the next read has only one surviving shift.
+    const memory=voucherMemory(), previous=memory.choice, binding=obligation(sale,due);
+    // Never default after an invalidation. Only the identical obligation may
+    // inherit a prior choice, including across a fresh authorized tab read.
     let shift='';
     if (pays) {
-      if (!previous && tills.length===1 && choices.length===1) shift=choices[0][0];
-      else if (previous && previous.site===sale.site_id && previous.scope===scope &&
-               choices.some(([id])=>id===previous.shift)) shift=previous.shift;
+      if (tills.length===1 && choices.length===1 && (!previous || previous.settledDrawer===choices[0][0])) shift=choices[0][0];
+      else if (previous?.binding===binding && choices.some(([id])=>id===previous.shift)) shift=previous.shift;
     }
-    const choice=draft.refundDrawer={scope,site:sale.site_id,shift};
+    const choice=memory.choice={binding,shift};
     state.book=book;
     const picker=!pays ? null : !tills.length ? noTill() : shift && tills.length===1 ? null :
       field('till',t('ap.sale.drawer'),select('till',choices,shift,id=>{ choice.shift=id; }));
     return {picker,canPay:pays && tills.length>0,choice};
   }
 
+  function stillDue(request) {
+    const sale=state.sale, {input,scope,binding,part}=request;
+    if (!sale || !state.refundAllowed || !scope || scope!==state.scope ||
+        sale.id!==r.record || sale.business_id!==r.business || (r.site && sale.site_id!==r.site) ||
+        !on('b04_record_verified_refund')) return false;
+    const due=part ? !sale.cancellation && sale.refund : sale.cancellation;
+    if (!due || obligation(sale,due)!==binding || !input.refund_id || !input.original_tender_id ||
+        input.refund_id!==(part ? due.return_id : due.id)) return false;
+    const lines=(part ? [due] : due.give_back).filter(p=>p.tender_id===input.original_tender_id);
+    return lines.length===1 && validMoney(input.amount) && lines[0].amount===input.amount &&
+      lines[0].currency===input.currency && input.currency===sale.currency &&
+      refundChoices(due).choices.some(([id])=>id===input.cash_shift_id);
+  }
+  function hasRefundKey(request) {
+    return !!request.key && attempts.get(request.signature)?.key===request.key;
+  }
+  async function sendRefund(memory,request,retry) {
+    if (memory.busy || (retry ? memory.pending!==request || !hasRefundKey(request) : memory.pending)) return;
+    if (offline()) throw {failure:{failed:0}};
+    const {op,input,scope}=request;
+    memory.busy=true;
+    memory.pending=request;
+    try {
+      const result={};
+      const reply=await sendAttempt(result,(name,body)=>{
+        // Capture the actual key assigned by sendAttempt before crossing the
+        // transport boundary. Never create a replacement for a lost key.
+        const k=body.idempotency_key;
+        if (!active() || ctx.signal.aborted || offline() || !k || name!==op || body.input!==input ||
+            body.scope_id!==scope || body.tenant_id!==request.tenant || memory.pending!==request) return null;
+        if (retry) {
+          if (k!==request.key || !hasRefundKey(request)) return null;
+        } else {
+          const signature=[...attempts].find(([,a])=>a.key===k)?.[0];
+          if (!signature) return null;
+          memory.pending=Object.freeze({...request,key:k,signature});
+        }
+        return ctx.post(name,body);
+      },op,{...ws,scope_id:scope},input,attempts);
+      if (result.result==='ap.saved' && uuid.test(reply?.body?.receipt?.command_receipt_id)) {
+        delete memory.pending;
+        // A confirmed step ends the old selection. The next step can default
+        // only from a fresh singleton, never to a replacement drawer.
+        memory.choice={settledDrawer:input.cash_shift_id};
+        if (active() && !ctx.signal.aborted) await after[op](reply.body.receipt,input,scope);
+      } else if (!retry && [400,401,403,409,422].includes(reply?.status)) {
+        delete memory.pending;
+        throw {sent:true,reply};
+      }
+    } finally { memory.busy=false; }
+  }
+  function recoverRefund(memory) {
+    const request=memory.pending;
+    const eligible=()=>!memory.busy && request===memory.pending && hasRefundKey(request) && stillDue(request);
+    const refresh=()=>void work(()=>voucher.load());
+    if (!eligible()) return wrap(el('p',{className:'ap-note',text:t('ap.proj.UNKNOWN')}),button('ap.again',refresh));
+    return wrap(el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>{
+      if (!eligible()) return;
+      void work(async()=>{
+        await voucher.load();
+        if (active() && !ctx.signal.aborted && eligible()) await sendRefund(memory,request,true);
+      });
+    }));
+  }
   function confirmRefund(choice,due,p) {
-    if (draft.pending || draft.refundDrawer!==choice || state.loading) return;
-    const {scope,site,shift}=choice;
+    const memory=voucherMemory();
+    if (draft.pending || memory.pending || memory.choice!==choice || state.loading) return;
+    const {shift,binding}=choice, part=due===state.sale.refund;
     if (!shift) return say('ap.choose');
-    const part=due===state.sale.refund, refundId=part ? due.return_id : due.id;
-    const {tender_id,amount,currency}=p;
-    const tenant=ws.tenant_id, business=r.business, order=r.record;
-    // Only a new command goes through this check. Lost responses stay on the
-    // existing pending path with the original input, scope and idempotency key.
+    const input=Object.freeze({refund_id:part ? due.return_id : due.id,original_tender_id:p.tender_id,
+      cash_shift_id:shift,amount:p.amount,currency:p.currency});
+    const request=Object.freeze({op:'b04_record_verified_refund',tenant:ws.tenant_id,scope:state.scope,binding,part,input});
     void work(async()=>{
       await voucher.load();
-      if (!active() || ctx.signal.aborted || draft.pending || draft.refundDrawer!==choice) return;
-      const sale=state.sale;
-      const fresh=part ? sale.refund : sale.cancellation;
-      const sameObligation=fresh && (part
-        ? !sale.cancellation && fresh.return_id===refundId && fresh.all===due.all
-        : fresh.id===refundId && fresh.paid===due.paid);
-      const payments=part ? [fresh] : fresh?.give_back;
-      const matches=payments?.filter(x=>x?.tender_id===tender_id);
-      if (tenant!==ws.tenant_id || business!==sale.business_id || order!==sale.id ||
-          site!==sale.site_id || scope!==state.scope || !on('b04_record_verified_refund') ||
-          !sameObligation || !refundId || !tender_id ||
-          matches?.length!==1 || matches[0].amount!==amount || !validMoney(amount) ||
-          matches[0].currency!==currency || sale.currency!==currency || choice.shift!==shift ||
-          !refundChoices(fresh).choices.some(([id])=>id===shift)) {
-        choice.shift='';
-        return;
-      }
-      await step('b04_record_verified_refund',{refund_id:refundId,original_tender_id:tender_id,cash_shift_id:shift,amount,currency},scope);
+      if (!active() || ctx.signal.aborted || draft.pending || memory.pending || memory.choice!==choice) return;
+      if (!stillDue(request) || choice.shift!==shift) { choice.shift=''; return; }
+      await sendRefund(memory,request,false);
     });
   }
 
@@ -1068,6 +1142,7 @@ export function salesPage(ctx) {
     if (state.error.read && !draft.pending) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
   }
   if (draft.unsure && !state.error) alert.append(el('p',{className:'ap-note',text:t('ap.sale.handUnsure')}));
+  if (page==='voucher' && r.record && state.ready && voucherMemory().pending) return recoverRefund(voucherMemory());
   if (draft.pending) {
     const {op,input,scope}=draft.pending;
     // An unknown result is never permission to prepare or publish another list.
