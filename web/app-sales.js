@@ -199,6 +199,47 @@ export function salesPage(ctx) {
     list.some(x=>['PRICE_LIST_MISSING','SALES_SETTINGS_MISSING','SELL_FROM_MISSING'].includes(x))
       ? ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B32'},t('ap.screen.B32')) : null) : null;
   const tillName=d=>t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')+' · '+stamp(d.opened_at);
+  // A shift ID is the only binding. Labels determine whether a person can
+  // distinguish the choices, never which drawer replaces a previous choice.
+  const counterChoices=tills=>{
+    if (state.book.site_id!==state.site || state.book.business_id!==r.business) return [];
+    const ids=new Set(), labels=new Set(), duplicates=new Set();
+    const rows=tills.map(d=>[d.cash_shift_id,tillName(d)]);
+    for (const [id,label] of rows) {
+      if (ids.has(id)) duplicates.add(id);
+      if (labels.has(label)) duplicates.add(label);
+      ids.add(id);
+      labels.add(label);
+    }
+    return rows.filter(([id,label])=>id && !duplicates.has(id) && !duplicates.has(label));
+  };
+  const counterField=tills=>{
+    const choices=counterChoices(tills);
+    // undefined is a fresh visit. An empty choice must stay empty across reads.
+    if (draft.till===undefined && tills.length===1 && choices.length===1) draft.till=choices[0][0];
+    if (!choices.some(([id])=>id===draft.till)) {
+      if (draft.till!==undefined || tills.length) draft.till='';
+      delete draft.keep;
+    }
+    if (!tills.length || (draft.till && tills.length===1)) return null;
+    return field('till',t('ap.sale.drawer'),select('till',choices,draft.till,id=>{ draft.till=id; }));
+  };
+  // Recheck before a new command, including confirmation of retained change.
+  // Unknown outcomes use the existing pending step with its original key.
+  const counterSend=(op,input)=>{
+    const {site,scope}=state, shift=input.cash_shift_id;
+    if (!shift) return say('ap.choose');
+    void work(async()=>{
+      await counter.load();
+      if (!active() || scope!==state.scope || site!==state.site || !state.book ||
+          shift!==draft.till || !counterChoices(openTills(state.book)).some(([id])=>id===shift)) {
+        draft.till='';
+        delete draft.keep;
+        return;
+      }
+      await step(op,input,scope);
+    });
+  };
   const tillField=()=>{
     const tills=openTills(state.book);
     if (!tills.some(d=>d.cash_shift_id===draft.till)) draft.till=tills[0]?.cash_shift_id;
@@ -219,19 +260,20 @@ export function salesPage(ctx) {
         draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,used:true};
         go('use_customer_advance',{open_item_id:bill.open_item_id,tender_id:x.tender_id,amount:less(x.left,bill.owed),currency:x.currency},state.scope);
       })));
-  function payForm(bill) {
+  function payForm(bill,till) {
     if (draft.keep) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.keepAsk',{n:money(draft.keep,bill.currency)})}),el('p',{text:t('ap.sale.keepWhy')}),
       submit(t('ap.sale.keepYes'),()=>{ const keep=draft.keep; delete draft.keep; pay(bill,draft.amount,keep); }),button('ap.back',()=>{ delete draft.keep; draw(); }));
     const amount=draft.amount ??= bill.owed;
     const back=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'});
     const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
     reckon();
-    return [tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
+    return [page==='counter' ? till : tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
       field('given',t('ap.sale.given'),numeric('given',draft.given,value=>{ draft.given=value; reckon(); }),t('ap.sale.givenHint')),back,
       submit(t('ap.sale.take'),()=>{
         if (!validMoney(draft.amount)) return say('ap.sale.amountRule');
         if (draft.given && changeDue(draft.given,draft.amount)===null) return say('ap.sale.givenRule');
         if (whole(draft.amount)<=whole(bill.owed)) return pay(bill,draft.amount);
+        if (page==='counter' && !draft.till) return say('ap.choose');
         if (!keeps(bill)) return say('ap.sale.no.more');
         draft.keep=changeDue(draft.amount,bill.owed);
         draw();
@@ -239,7 +281,8 @@ export function salesPage(ctx) {
   }
   const pay=(bill,amount,keep)=>{
     draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,keep,change:draft.given ? changeDue(draft.given,amount) : null};
-    go('b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,...(keep?{advance_amount:keep}:{})},state.scope);
+    const send=page==='counter' ? counterSend : go;
+    send('b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,...(keep?{advance_amount:keep}:{})},state.scope);
   };
   const billFacts=bill=>facts([['ap.sale.voucher',code(bill.order_code)],['ap.sale.customer',displayName(bill.customer_label,'ap.sale.customer')],
     ['ap.sale.soldAt',stamp(bill.sold_at)+' · '+t('ap.dhaka')],['ap.desk.total',money(bill.net,bill.currency)],['ap.desk.open',money(bill.owed,bill.currency)]]);
@@ -262,8 +305,9 @@ export function salesPage(ctx) {
       if (stop) return stop;
       const book=state.book, list=(book.price_list?.lines ?? []).filter(x=>x.on_sale), currency=book.price_list?.currency;
       const byKey=new Map(list.map(x=>[lineKey(x),x]));
+      const till=counterField(openTills(book));
       const sold=draft.sold && book.unpaid.find(x=>x.order_id===draft.sold);
-      if (sold) return wrap(el('h3',{className:'ap-h',text:t('ap.sale.payNow')}),paidNote(),again(),billFacts(sold),useAdvance(sold),noTill() ?? payForm(sold),
+      if (sold) return wrap(el('h3',{className:'ap-h',text:t('ap.sale.payNow')}),paidNote(),again(),billFacts(sold),useAdvance(sold),noTill() ?? payForm(sold,till),
         sold.on_credit || !book.settings?.walk_in_unpaid_stops_next_sale ? button('ap.sale.payLater',()=>{ state.done=null; for (const k of ['sold','amount','given','keep']) delete draft[k]; draw(); }) : null);
       const basket=draft.basket ??= [];
       // A product that left the price list leaves the basket too, and the person is told.
@@ -320,12 +364,11 @@ export function salesPage(ctx) {
           if (x.price && !validMoney(x.price,true)) return say('ap.sale.amountRule');
         }
         draft.cash=cash;
-        go('commit_order',{customer_id:buyer,price_version_id:book.price_list.id,cash_shift_id:draft.till,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
+        counterSend('commit_order',{customer_id:buyer,price_version_id:book.price_list.id,cash_shift_id:draft.till,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
           order_lines:basket.map((x,i)=>{ const line=byKey.get(x.key); return {line_key:String(i+1),item_id:line.item_id,uom_id:line.uom_id,qty:x.qty,
-            ...(x.price && whole(x.price)!==whole(line.unit_price) ? {requested_price:x.price} : {})}; })},state.scope);
+            ...(x.price && whole(x.price)!==whole(line.unit_price) ? {requested_price:x.price} : {})}; })});
       };
       const tills=openTills(book).length;
-      const till=tills ? tillField() : null;
       drawGoods(); drawBasket();
       return wrap(...head,el('div',{className:'ap-till'},
         el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.itemFlow.goods')}),

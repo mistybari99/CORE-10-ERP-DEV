@@ -293,6 +293,73 @@ async function start(words) {
     const bad=[...Object.values(ids),'UTC','undefined','null','NaN','ap.','CLOSE_COUNT','IN_FORCE','HELD'].filter(x=>text().includes(x));
     return bad.length ? name+' shows '+bad+': '+text() : null;
   };
+  // Separate counter journey on the same scripted route. Only the list returned by
+  // the server changes. A drawer can disappear even while an order is in flight.
+  window.shiftChoice=async()=>{
+    const mine={cash_shift_id:TILL,custodian_id:ME,state:'OPEN'}, other={cash_shift_id:SHELF,custodian_id:OTHER,state:'OPEN'};
+    const replacement={...mine,cash_shift_id:BACK}, cash='ap.sale.cash', take='ap.sale.take';
+    const order='commit_order';
+    const enter=async()=>{ await go(s+'/sales/S12/f/commit_order'); await sees(cash); };
+    const refresh=async()=>{ await tap('ap.again'); await sees(cash); };
+    const chosen=()=>root.querySelector('#till')?.value;
+    const silent=async action=>{
+      const n=sent.length;
+      await tap(action);
+      await until(()=>named(cash)||named(take)||sent.length!==n,'selection check');
+      same(sent.length,n,'no command on '+action);
+    };
+    answers.set_sales_settings({walk_in_customer_id:WALK,cash_only_into_own_drawer:false});
+    world.lists=[{state:'IN_FORCE',lines:[{item_id:CAKE,uom_id:PCS,unit_price:'24'}]}];
+    world.drawers=[mine,other];
+    await enter(); await goods('Synthetic cake');
+    same(chosen(),'','multiple eligible drawers require a choice'); await silent(cash);
+    await fill('till',TILL);
+    world.drawers=[other,mine]; await refresh(); same(chosen(),TILL,'same ID after reorder');
+    world.drawers=[other]; await enter();
+    await silent(cash);
+    same(chosen(),'','no silent replacement on reentry');
+    await fill('till',SHELF);
+    world.settings.cash_only_into_own_drawer=true;
+    world.drawers=[mine,other]; await silent(cash); same(chosen(),'','own only');
+    await fill('till',TILL);
+    world.drawers=[{...mine,state:'HELD'}]; await tap('ap.again'); await sees('ap.sale.drawerHeld'); hides(cash);
+    world.drawers=[{...mine,state:'CLOSED'},replacement]; await refresh();
+    same(chosen(),'','reopened, same keeper and minute'); await silent(cash);
+    world.settings.cash_only_into_own_drawer=false;
+    world.drawers=[other,{...other,cash_shift_id:BACK}]; await refresh();
+    await silent(cash);
+    same([...root.querySelectorAll('#till option')].filter(o=>o.value && !o.disabled).length,0,'indistinguishable');
+    world.drawers=[other,mine]; await refresh(); same(chosen(),'');
+    await fill('customer',RAHIM); await fill('till',TILL);
+    const commit=answers[order];
+    answers[order]=input=>{ world.drawers=[other]; return commit(input); };
+    await tap(cash); await sees(take);
+    same([count(order),last(order).scope_id,last(order).input.cash_shift_id],[1,SS,TILL]);
+    same(chosen(),'','selected shift disappeared before collection'); await silent(take);
+    return 'counter-choice';
+  };
+  window.shiftPayment=async()=>{
+    const tender='b04_record_cash_tender';
+    const take='ap.sale.take', askKeep=async()=>{ await fill('amount','25'); await tap(take); await sees('ap.sale.keepWhy'); };
+    await fill('till',SHELF); await askKeep(); await tap('ap.back'); await sees(take);
+    same(count(tender),0,'cancel confirmation');
+    world.drawers=[{cash_shift_id:BACK,custodian_id:OTHER,state:'OPEN'}];
+    await fill('amount','24'); await tap(take); await until(()=>root.querySelector('#till')?.value==='','payment invalidated');
+    same(count(tender),0,'shift changed just before payment');
+    await fill('till',BACK); await askKeep();
+    world.drawers=[{cash_shift_id:SHELF,custodian_id:OTHER,state:'OPEN'}];
+    await tap('ap.sale.keepYes'); await sees('ap.sale.take');
+    same([count(tender),root.querySelector('#till')?.value],[0,''],'stale keep confirmation');
+    await fill('till',SHELF); await fill('amount','24');
+    world.drop=tender; await tap('ap.sale.take'); await sees('ap.desk.unknown');
+    const first=structuredClone(last(tender));
+    same([first.scope_id,first.input],[SS,{cash_shift_id:SHELF,order_id:SALE(1),amount:'24',currency:'BDT'}]);
+    if (!first.key) throw Error('missing retry key');
+    world.drawers=[]; answers[tender]=()=>ok({});
+    await tap('ap.sale.sendAgain'); await sees('ap.sale.noDrawer');
+    same(last(tender),first,'unknown outcome keeps the same request and key');
+    same([count('commit_order'),count(tender),world.sales.length,world.sales[0].paid,world.sales[0].owed],[1,2,1,'24','0']);
+  };
   window.steps=[
     // Nothing is set up: the counter says what is missing and where to do it, and sells nothing.
     async()=>{ world.noRole=true; await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.lack.title'); await sees('ap.sale.lack.settings'); await sees('ap.sale.lack.price');
@@ -538,3 +605,36 @@ async function start(words) {
   ];
   return window.steps.length;
 }
+
+test('S12 keeps an eligible shift and refuses a replacement before sale and collection',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html','<html data-theme="light"',1))   # the real shell always sets a theme
+    if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844))
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    page.goto('https://screen.invalid/#/o')
+    count=page.evaluate(sys.stdin.read(),json.loads(Path('web/app-locales.json').read_text())['messages'])
+    name=page.evaluate('shiftChoice()')
+    for lang in ('EN','ENG_BNG','BN'):
+        page.evaluate('l=>front.setProfile(l)',lang)
+        page.wait_for_selector('#till')
+        for width in (320,360,390,411,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            fault=page.evaluate('n=>check(n)',name)
+            assert not fault,(lang,width,fault)
+            assert page.locator('#till').input_value()==''
+    page.evaluate('shiftPayment()')
+    assert not errors,errors
+    browser.close()
+`],{input:start.toString(),stdio:['pipe','ignore','inherit']});
+});
