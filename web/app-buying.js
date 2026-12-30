@@ -891,6 +891,7 @@ export const UNITS=Object.freeze({pc:['COUNT',0],dozen:['COUNT',0],packet:['COUN
 // What is the same everywhere needs no counting. A maund is left out: it is not the same weight in every market.
 const PACKS={dozen:{pc:'12'},hali:{pc:'4'},kg:{g:'1000'},litre:{ml:'1000'}};
 
+const pendingReceipts = new WeakMap();
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -1585,26 +1586,38 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B18, S07: goods arrive at one site
   const CONDITIONS=['ACCEPTED','DAMAGED','REJECTED','HOLD'];
   const recordReceipt='b04_record_receipt_evidence';
+  // A trusted tab return replaces the desk, but keeps the attempts of the same
+  // signed subject and workspaces. Keep only sent operations under that identity.
+  if (page==='receive' && !pendingReceipts.has(attempts)) pendingReceipts.set(attempts,new Map());
+  const receipts=pendingReceipts.get(attempts);
   const receive={
-    // Both links to this order share one lock. The desk cache belongs to this signed-in
-    // workspace, and the attempt map changes when the subject or workspaces change.
     slot(po) {
-      return ['approved-receipt',ws.tenant_id,ws.scope_id,ctx.business,state.site,po].join('/');
+      return JSON.stringify([ws.tenant_id,ws.scope_id,ctx.business,state.site,state.scope,po]);
+    },
+    here() {
+      return [...receipts.values()].filter(x=>x.tenant===ws.tenant_id && x.workspace===ws.scope_id &&
+        x.business===ctx.business && x.site===state.site);
+    },
+    pending(po) {
+      // A remapped site must not turn the same PO into a fresh editable delivery.
+      return receive.here().find(x=>x.po===po);
     },
     async authorized(site,scope) {
-      if (!active() || offline() || !on(recordReceipt) || !ctx.sites.some(s=>s.id===site) ||
+      if (!active() || offline() || !on(recordReceipt) || !uuid.test(scope) || !ctx.sites.some(s=>s.id===site) ||
+          catalog.ops[recordReceipt].action!=='RecordReceiptEvidence' || catalog.ops.my_authority?.kind!=='read' ||
           catalog.ops.my_authority?.outcome!=='SUPPORTED' || await scopeOf('SITE',site)!==scope) return false;
       const {rows}=await ask('my_authority',{actions:['RecordReceiptEvidence']},scope);
       const row=rows?.[0];
-      return active() && state.site===site && state.scope===scope && rows?.length===1 &&
+      return active() && !offline() && state.site===site && state.scope===scope && rows?.length===1 &&
         row.action_key==='RecordReceiptEvidence' && row.allowed===true &&
         ['ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'].includes(row.fact) &&
         (row.valid_to==null || Date.parse(row.valid_to)>clock());
     },
     async approved(input,request,pending) {
-      const {site,scope}=state,slot=receive.slot(input.po_id);
+      const {site,scope}=state,slot=receive.slot(input.po_id),retry=!!pending;
       // Recovery just checked authority in pick, before showing the saved details.
-      if ((!pending && !await receive.authorized(site,scope)) || cache.get(slot)!==pending || offline() || !active()) {
+      if ((!pending && !await receive.authorized(site,scope)) || receive.pending(input.po_id)!==pending ||
+          slot!==receive.slot(input.po_id) || offline() || !active()) {
         state.error={word:'ap.desk.noRight',read:true};
         return null;
       }
@@ -1616,25 +1629,28 @@ export function deskPage(ctx) {
       }
       const step={};
       const reply=await sendAttempt(step,(op,body)=>{
-        if (!active() || cache.get(slot)!==pending) return null;
+        if (!active() || offline() || slot!==receive.slot(input.po_id) || receive.pending(input.po_id)!==pending) return null;
         const wire=JSON.stringify(body);
         if (pending) {
           if (wire!==pending.wire || op!==pending.op) return null;
         } else {
           const signature=[...attempts].find(([,a])=>a.key===body.idempotency_key)?.[0];
-          pending=Object.freeze({op,wire,signature,session:attempts,site,business:ctx.business,request:JSON.stringify(request)});
-          cache.set(slot,pending);
+          if (!signature || !uuid.test(request.request_id) || !uuid.test(input.note_id)) return null;
+          pending=Object.freeze({op,wire,signature,tenant:ws.tenant_id,workspace:ws.scope_id,site,business:ctx.business,
+            po:input.po_id,request:JSON.stringify({request_id:request.request_id,state:request.state,
+              note_no:request.note_no,receipt:request.receipt})});
+          receipts.set(slot,pending);
         }
         return ctx.post(op,body);
       },recordReceipt,{...ws,scope_id:scope},input,attempts);
       const result=reply?.body?.receipt;
       if (step.result==='ap.saved' && uuid.test(result?.command_receipt_id) && uuid.test(result?.result_id)) {
-        if (cache.get(slot)===pending) cache.delete(slot);
+        if (receipts.get(slot)===pending) receipts.delete(slot);
         return result;
       }
       // An authoritative refusal of the first send differs from a refusal after a lost reply.
-      if (!state.recovery && [400,401,403,409,422].includes(reply?.status)) {
-        if (cache.get(slot)===pending) cache.delete(slot);
+      if (!retry && [400,401,403,409,422].includes(reply?.status)) {
+        if (receipts.get(slot)===pending) receipts.delete(slot);
         throw {sent:true,reply};
       }
       if (reply?.status===403 || reply?.status===401) {
@@ -1647,9 +1663,10 @@ export function deskPage(ctx) {
     },
     bound(pending) {
       const body=JSON.parse(pending.wire);
-      return pending.session===attempts && pending.business===ctx.business && pending.site===state.site &&
+      const attempt=attempts.get(pending.signature);
+      return receipts.get(receive.slot(pending.po))===pending && !attempt?.pending &&
         pending.op===recordReceipt && body.tenant_id===ws.tenant_id && body.scope_id===state.scope &&
-        !!body.idempotency_key && attempts.get(pending.signature)?.key===body.idempotency_key;
+        !!body.idempotency_key && attempt?.key===body.idempotency_key;
     },
     reset(site) {
       Object.assign(state,{draft:{site},order:null,review:null,request:null,recovery:null,once:{},error:null});
@@ -1663,19 +1680,39 @@ export function deskPage(ctx) {
       return openRequests(order.requests,'receipt').filter(x=>x.receipt.po_id===order.po_id &&
         (!x.site_id || x.site_id===state.site) && receive.fits(order,x.receipt));
     },
-    async load() {
+    async load(listOnly=false) {
       const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
       Object.assign(state,{ready:true,site,scope:null,orders:[]});
       if (!site || !ctx.sites.some(s=>s.id===site)) return;
       state.scope=await scopeOf('SITE',site);
       if (!state.scope) return;
+      // A completed order may be absent from every open page. Revalidate by
+      // exact ID before showing anything, even if the approval has been consumed.
+      const pending=receive.here();
+      if (!listOnly && pending.length && (!state.draft.po || receive.pending(state.draft.po))) {
+        await receive.pick(state.draft.po ?? pending[0].po);
+        return;
+      }
       await orderList(state.scope);
+      state.recoverable=[];
+      for (const {po} of pending) {
+        const order=await receive.pick(po,true);
+        if (order) state.recoverable.push(order);
+      }
       if (state.draft.po) await receive.pick(state.draft.po);
     },
-    async pick(po) {
-      const pending=cache.get(receive.slot(po));
+    async pick(po,listOnly=false) {
+      const pending=receive.pending(po);
+      if (((listOnly || state.recovery) && !pending) || (pending && !receive.bound(pending))) {
+        state.error={word:'ap.no.changed',read:true};
+        return false;
+      }
       const {site,scope}=state,body=await ask('purchase_orders',{po_id:po},scope);
       if (!active() || state.site!==site || state.scope!==scope) return false;
+      if (receive.pending(po)!==pending || (pending && !receive.bound(pending))) {
+        state.error={word:'ap.no.changed',read:true};
+        return false;
+      }
       if (body.po_id!==po || (body.site_id && body.site_id!==site) || !Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places) ||
           !body.rows.every(x=>uuid.test(x.po_line_id) && uuid.test(x.uom_id)) || new Set(body.rows.map(x=>x.po_line_id)).size!==body.rows.length) {
         if (!pending) receive.reset(site);
@@ -1689,11 +1726,22 @@ export function deskPage(ctx) {
         // A conflicting visible approval, missing store or uncertain authority stays locked.
         const {input}=JSON.parse(pending.wire),request=JSON.parse(pending.request);
         const related=body.requests?.filter(x=>x.request_id===request.request_id || x.receipt?.note_id===input.note_id);
-        if (!receive.bound(pending) || input.po_id!==po || !receive.fits(body,input) || !related ||
+        const notes=body.notes.filter(x=>x.note_id===input.note_id);
+        if (input.po_id!==po || !receive.fits(body,input) || !related ||
+            !['ORDERED','PART_RECEIVED','RECEIVED'].includes(body.state) ||
+            (body.tenant_id!==undefined && body.tenant_id!==ws.tenant_id) ||
+            (body.scope_id!==undefined && body.scope_id!==scope) ||
+            (body.business_id!==undefined && body.business_id!==ctx.business) ||
+            notes.length>1 || notes.some(x=>(x.site_id && x.site_id!==site) || (x.po_id && x.po_id!==po) ||
+              (request.note_no && x.note_no!==request.note_no)) ||
             related.length && (related.length!==1 || !receive.matches(related[0],request)) ||
-            !await receive.authorized(site,scope) || cache.get(receive.slot(po))!==pending) {
+            !await receive.authorized(site,scope) || !receive.bound(pending)) {
           state.error={word:'ap.no.changed',read:true};
           return false;
+        }
+        if (listOnly) {
+          const {po_id,order_code,supplier_label,ordered_at}=body;
+          return {po_id,order_code,supplier_label,ordered_at,state:body.state};
         }
         Object.assign(state,{order:body,recovery:pending,request,review:input,
           draft:{site,scope,po,note:input.note_id,noteNo:request.note_no,asked:true}});
@@ -1740,20 +1788,26 @@ export function deskPage(ctx) {
     },
     view() {
       const siteField=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
-        id=>{ receive.reset(id); void work(()=>receive.load()); }));
+        id=>{ receive.reset(id); void work(()=>receive.load(true)); }));
       if (state.done) return done(state.doneWord,state.done,ctx.open({...r,op:undefined,record:undefined},t('ap.report.receipts')),
         button('ap.desk.another',()=>{ cache.delete(key); draw(); }));
       if (!state.site) return wrap(ctx.sites.length ? siteField : t('ap.sitesNone'));
       if (!state.scope) return wrap(siteField,el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),button('ap.again',()=>void work(()=>receive.load())));
       if (!state.order) {
-        const open=state.orders.filter(x=>['ORDERED','PART_RECEIVED'].includes(x.state));
+        const open=[...(state.recoverable ?? []),...state.orders.filter(x=>
+          ['ORDERED','PART_RECEIVED'].includes(x.state) && !receive.pending(x.po_id))];
         return wrap(siteField,el('p',{className:'ap-lead',text:t('ap.desk.pickOrder')}),
           open.length ? orderCards(open,x=>void work(()=>receive.pick(x.po_id))) : t('ap.desk.noOpenOrder'),moreOrders(state.scope),
-          button('ap.again',()=>void work(()=>orderList(state.scope))));
+          button('ap.again',()=>void work(()=>receive.load(true))));
       }
       const {rows,notes,places}=state.order;
       const byLine=id=>rows.find(x=>x.po_line_id===id);
-      const back=button('ap.back',()=>{ receive.reset(state.site); draw(); });
+      const back=button('ap.back',()=>{
+        if (!active() || state.loading || state.draft!==draft) return;
+        const recovery=state.recovery;
+        receive.reset(state.site);
+        if (recovery) void work(()=>receive.load(true)); else draw();
+      });
       const above=receive.requests(state.order);
       const goods=x=>x.receipt.receipt_lines.map(z=>displayName(byLine(z.po_line_id)?.item_label)+' '+digits(z.qty_received)+' '+unitName(byLine(z.po_line_id)?.unit)).join(', ');
       const head=[siteField,el('h3',{className:'ap-h',text:code(state.order.order_code)+' · '+displayName(state.order.supplier_label,'ap.desk.supplier')})];
@@ -1810,7 +1864,8 @@ export function deskPage(ctx) {
         const save=()=>void work(async()=>{
           try {
             if (recovery) {
-              if (cache.get(receive.slot(draft.po))!==recovery || !await receive.pick(draft.po) || state.recovery!==recovery) return;
+              if (state.draft!==draft || state.recovery!==recovery || receive.pending(draft.po)!==recovery ||
+                  !await receive.pick(draft.po) || state.recovery!==recovery) return;
               state.done=await receive.approved(JSON.parse(recovery.wire).input,state.request,recovery);
             } else {
               const note_id=await noteId();
@@ -1852,7 +1907,7 @@ export function deskPage(ctx) {
                 draft.asked=true;
               });
             })] : el('p',{text:t(state.request?.state==='APPROVED' ? 'ap.desk.approved' : 'ap.desk.waitingWhy')})) : null,
-          recovery ? submit('ap.retry',save) : draft.retry?.op==='request_receipt_approval' ? null :
+          recovery ? [submit('ap.retry',save),back] : draft.retry?.op==='request_receipt_approval' ? null :
             draft.above && state.request?.state!=='APPROVED' ? button('ap.desk.saveReceipt',save,{disabled:offline()}) : submit('ap.desk.saveReceipt',save),
           draft.asked || draft.retry ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; state.once={}; Object.assign(draft,{above:false,counted:false}); draw(); }));
       }

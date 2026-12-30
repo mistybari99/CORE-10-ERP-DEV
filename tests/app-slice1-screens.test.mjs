@@ -1035,3 +1035,231 @@ with sync_playwright() as engine:
     browser.close()
 `],{stdio:['ignore','inherit','inherit']});
 });
+
+// R3 · Real shell and native visibility changes. Only the network is synthetic.
+for (const [stage,first] of [['PART_RECEIVED','1'],['PART_RECEIVED','2'],['RECEIVED','1'],['RECEIVED','2'],['ORDERED','1'],['ORDERED','late']]) {
+  test('B18 trusted tab recovery · '+stage+(first==='late'?' late reply':' after loss '+first),()=>{
+    execFileSync('python3',['-B','-c',String.raw`
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+import os,sys,json
+# P-119's disposable Chromium profile. Playwright's default focus emulation
+# suppresses visibilitychange. Only attach to the browser just launched here.
+from contextlib import contextmanager
+import subprocess,tempfile,time,re
+
+@contextmanager
+def isolated(w):
+    with tempfile.TemporaryDirectory(prefix='receipt-tab-') as d:
+        args=[os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),'--headless','--user-data-dir='+d,'--no-first-run','--no-default-browser-check',
+              '--disable-background-networking','--disable-default-apps','--disable-component-update','--disable-sync',
+              '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--remote-debugging-address=127.0.0.1',
+              '--remote-debugging-port=0','about:blank']
+        child=subprocess.Popen(args,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+        try:
+            for msg in child.stderr:
+                match=re.search(r'DevTools listening on ws://127[.]0[.]0[.]1:(\d+)/',msg)
+                if match:break
+                if 'FATAL' in msg or 'sandbox' in msg: print(msg.strip()[:230],flush=True)
+            else:raise RuntimeError('Disposable test browser unavailable')
+            b=w.chromium.connect_over_cdp('http://127.0.0.1:'+match[1],no_defaults=True)
+            ctx=b.contexts[0]
+            assert len(ctx.pages)==1 and ctx.pages[0].url=='about:blank'
+            try:yield ctx
+            finally:
+                b.new_browser_cdp_session().send('Browser.close')
+        finally:
+            try:child.wait(timeout=3)
+            except subprocess.TimeoutExpired:child.terminate();child.wait(timeout=3)
+def switch(p):
+    c=p.context.browser.new_browser_cdp_session()
+    other=c.send('Target.createTarget',dict(url='about:blank',newWindow=False,background=False))
+    c.send('Target.activateTarget',other)
+    p.wait_for_function('document.hidden',polling=25)
+    hidden=p.evaluate('document.hidden')
+    p.bring_to_front()
+    p.wait_for_function('!document.hidden',polling=25)
+    c.send('Target.closeTarget',other)
+    return hidden
+def listen(p):
+    p.evaluate("""()=>{
+      window.returnProof=[];
+      for(const k of ['pagehide','pageshow','visibilitychange']){
+        const at=k==='visibilitychange'?document:window;
+        at.addEventListener(k,e=>window.returnProof.push([e.type,e.isTrusted,document.visibilityState,e.persisted??null]))
+      }
+    }""")
+
+origin='https://screen.invalid/'
+key=lambda n:'11111111-1111-4111-8111-'+str(n).zfill(12)
+T,E,B,S,SS,PO,LINE,KG,ITEM,A,REQ,NOTE,OTHER=map(key,range(1,14))
+at='2026-12-24T10:00:00Z'
+op='b04_record_receipt_evidence'
+commands={op:'RecordReceiptEvidence','request_receipt_approval':'RecordReceiptEvidence',
+          'open_delivery_note':'OpenEvidenceIntent','register_delivery_note':'RegisterGoodsReceiptEvidence'}
+reads=['hierarchy','status','my_authority','grant_places','purchase_orders','receipts']
+ops={k:dict(kind='command',outcome='SUPPORTED',action=a) for k,a in commands.items()}
+ops.update({k:dict(kind='read',outcome='SUPPORTED') for k in reads})
+workspace=dict(tenant_id=T,scope_id=T,scope_kind='TENANT',name='Demo')
+order=dict(po_id=PO,order_code='PO-2',state='ORDERED',ordered_at=at,supplier_label='Mill')
+line=dict(po_line_id=LINE,uom_id=KG)
+receipt=dict(po_id=PO,note_id=NOTE,actual_at=at,receipt_lines=[
+    dict(line,location_id=A,condition='ACCEPTED',qty_received='12',lot_code='FLOUR-23',expiry_date='2030-01-01')])
+approval=dict(request_id=REQ,state='APPROVED',mine=True,site_id=S,asked_at=at,valid_until='2032-01-01T00:00:00Z',receipt=receipt)
+words=json.loads(Path('web/app-locales.json').read_text())['messages']
+writes=[];details=[];checks=[];errors=[]
+stage,first=sys.argv[1:]
+blocked=None;late=[]
+def serve(r):
+    q=r.request
+    path=q.url.removeprefix(origin)
+    if not q.url.startswith(origin):return r.abort()
+    if q.method=='GET':
+        if not path:
+            html=Path('web/index.html').read_text().replace('<head>','<head><meta name="core10-auth" content="/test-provider">')
+            return r.fulfill(content_type='text/html',body=html)
+        if path=='api/v1/session':
+            return r.fulfill(json=dict(authenticated=True,workspace=None,workspaces=[workspace],admitted_actions=[]))
+        if '/' not in path and path.endswith(('.js','.css','.json')):return r.fulfill(path='web/'+path)
+        return r.abort()
+    name=path.split('/')[-1]
+    body=q.post_data_json
+    data=body.get('input',{})
+    scope=body['scope_id']
+    def ok(**values):return r.fulfill(json=values)
+    if name=='catalog':return ok(ops=ops,screens=dict(b04_purchase=dict(ops=list(commands),authority=list(commands.values()))),explore=dict(ops={}))
+    if name=='hierarchy':return ok(rows=[
+        dict(kind='ENTITY',id=E,label='Company',state='ACTIVE',currency='BDT'),
+        dict(kind='BUSINESS',id=B,parent_id=E,label='Bakery',state='ACTIVE',subkind='T01'),
+        dict(kind='SITE',id=S,parent_id=B,label='North',state='ACTIVE')])
+    if name=='status':return ok(rows=[dict(tenant_id=T,scope_id=T,synthetic=True,environment_kind='DEMO',
+        synthetic_scope=True,production_allowed=False,outbound_allowed=False,operational_activation=False)])
+    if name=='grant_places':return ok(rows=[dict(kind='PLACE',scope_kind='SITE',site_id=S,scope_id=SS,label='North',business_id=B,entity_id=E)])
+    if name=='my_authority':
+        if scope==SS:checks.append(data['actions'])
+        return ok(rows=[dict(action_key=a,allowed=not (scope==SS and blocked=='denied'),fact='SCOPED_ALLOW_FACT',
+            valid_to=at if scope==SS and blocked=='expired' else None,tenant_id=T,scope_id=scope) for a in data['actions']])
+    if name=='purchase_orders':
+        current=dict(order,state=stage) if writes else order
+        other=dict(order,po_id=OTHER,order_code='PO-3')
+        if not data.get('po_id'):
+            return ok(rows=([current] if current['state']!='RECEIVED' else [])+[other],requests=[],next_after=None)
+        details.append((scope,data['po_id']))
+        target=data['po_id']==PO
+        received='12' if target and writes and stage!='ORDERED' else '0'
+        requests=[approval] if target and (not writes or stage=='ORDERED') else []
+        if blocked=='conflict':requests=[dict(approval,request_id=key(77))]
+        if blocked=='scope':current.update(scope_id=key(88))
+        total=12 if stage=='RECEIVED' else 20
+        return ok(**(current if target else other),rows=[dict(line,line_no=1,item_id=ITEM,item_label='Flour',unit='kg',
+            ordered=str(total),received=received,remaining=str(total-int(received)),by_lot=True,expiry_required=True)],
+            places=[dict(location_id=A,location_kind='STORE',location_code='ROOM')],notes=[],requests=requests)
+    if name in commands or 'idempotency_key' in body:
+        writes.append((name,q.post_data))
+        if first=='late':return late.append(r)
+        if len(writes)<=2:return r.abort()
+        # An ORDERED PO still has its approval. Only a deliberate retry can record it.
+        return ok(status='COMMITTED' if stage=='ORDERED' else 'REPLAYED',receipt=dict(command_receipt_id=key(50),result_id=key(51)))
+    return ok(rows=[])
+with sync_playwright() as pw, isolated(pw) as ctx:
+    p=ctx.pages[0]
+    p.set_default_timeout(5000)
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.route('**/*',serve)
+    p.add_init_script("""window.actor='invented-A';window.supabase={AuthClient:class {
+       onAuthStateChange(callback){window.authEvent=callback}
+       async getSession(){return {data:{session:{user:{id:actor},access_token:'isolated-synthetic'}}}}
+    }}""")
+    p.goto(origin+'#/o')
+    p.bring_to_front()
+    p.select_option('#language','EN')
+    p.goto(origin+'#/b/'+B+'/s/'+S+'/stock/S07/f/'+op)
+    btn=lambda k:p.get_by_role('button',name=words[k]['EN'],exact=True)
+    p.locator('.ap-order').filter(has_text='PO-2').click()
+    p.locator('.ap-desk-asked button').click()
+    listen(p)
+    def tab():
+        with p.expect_response(origin+'api/v1/session') as session:
+            assert switch(p)
+        assert session.value.status==200
+        assert p.evaluate('returnProof.slice(-2)')==[['visibilitychange',True,'hidden',None],['visibilitychange',True,'visible',None]]
+    def private():
+        assert not p.locator('.ap-buy-summary,#got-0-qty').count()
+        assert 'FLOUR-23' not in p.locator('#app').inner_text()
+        assert not btn('ap.desk.saveReceipt').count()
+    if first=='late':
+        # An in-flight command and even its eventual reply must not cross a session change.
+        with p.expect_request(origin+'api/v1/workspace/'+op):
+            btn('ap.desk.saveReceipt').click()
+        tab()
+        expect(p.locator('.ap-desk [role=alert]').first).not_to_be_empty()
+        private()
+        p.evaluate("window.actor='different-user'")
+        tab()
+        expect(p.locator('#retry')).to_be_visible()
+        private()
+        p.locator('#retry').click()
+        expect(p.locator('.ap-order')).to_have_count(2)
+        private()
+        assert len(late)==1
+        with p.expect_response(origin+'api/v1/workspace/'+op):
+            late[0].fulfill(json=dict(status='COMMITTED',receipt=dict(command_receipt_id=key(50),result_id=key(51))))
+        p.locator('.ap-order').filter(has_text='PO-3').click()
+        expect(p.locator('#got-0-qty')).to_have_value('')
+        assert not p.locator('.ap-desk-done,.ap-buy-summary').count() and len(writes)==1 and not errors
+        sys.exit(0)
+    for n in (1,2):
+        btn('ap.desk.saveReceipt' if n==1 else 'ap.retry').click()
+        expect(p.locator('.ap-desk')).to_contain_text(words['ap.desk.unknown']['EN'])
+        assert len(writes)==n and writes==[writes[0]]*n
+        if n<int(first):continue
+        before=len(details),len(checks)
+        tab()
+        expect(p.locator('.ap-buy-summary,.ap-order,#got-0-qty').first).to_be_visible()
+        found=(len(writes),p.locator('.ap-buy-summary').count(),btn('ap.retry').count(),p.locator('#got-0-qty').count())
+        assert found==(n,1,1,0),(stage,n,'writes, review, retry, edit',found)
+        assert (SS,PO) in details[before[0]:] and ['RecordReceiptEvidence'] in checks[before[1]:]
+        assert not btn('ap.desk.saveReceipt').count() and not btn('ap.buy.change').count()
+        expect(p.locator('.ap-buy-summary')).to_contain_text('FLOUR-23')
+    name,body=writes[0]
+    sent=json.loads(body)
+    assert name==op and sent['idempotency_key'] and sent==dict(tenant_id=T,scope_id=SS,input=receipt,idempotency_key=sent['idempotency_key'])
+    assert all(v not in p.evaluate('JSON.stringify([localStorage,sessionStorage,document.cookie,location.href])')
+               for v in ['FLOUR-23',NOTE,REQ,sent['idempotency_key']])
+    if first=='1':
+        # A fulfilled PO is not in the open list, but can still be reached after other work.
+        btn('ap.back').click()
+        expect(p.locator('.ap-order')).to_have_count(2)
+        p.locator('.ap-order').filter(has_text='PO-3').click()
+        expect(p.locator('#got-0-qty')).to_have_value('')
+        assert 'FLOUR-23' not in p.locator('#app').inner_text()
+        btn('ap.back').click()
+        p.locator('.ap-order').filter(has_text='PO-2').click()
+        expect(p.locator('.ap-buy-summary')).to_contain_text('FLOUR-23')
+        assert len(writes)==2
+    if stage=='RECEIVED' and first=='2':
+        for blocked in ['denied','expired','scope','conflict']:
+            tab()
+            expect(p.locator('.ap-desk [role=alert]').first).not_to_be_empty()
+            private()
+            assert len(writes)==2
+        blocked=None
+        tab()
+        expect(p.locator('.ap-buy-summary')).to_have_count(1)
+        dev=ctx.new_cdp_session(p)
+        for profile in ['BN','ENG_BNG','EN']:
+            p.select_option('#ap-form-language',profile)
+            expect(p.get_by_role('button',name=words['ap.retry'][profile],exact=True)).to_be_visible()
+            for width in (320,360,390,411,1280):
+                dev.send('Emulation.setDeviceMetricsOverride',dict(width=width,height=844,deviceScaleFactor=1,mobile=width<768))
+                assert p.evaluate('innerWidth')==width and p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                rects=p.locator('.ap-desk :is(button,a,input,select):visible').evaluate_all(
+                    'els=>els.map(e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height])')
+                assert rects and min(min(pair) for pair in rects)>=44,(profile,width,rects)
+        assert len(writes)==2
+    btn('ap.retry').click()
+    expect(p.locator('.ap-desk-done')).to_be_visible()
+    assert writes==[writes[0]]*3 and not errors,errors
+`,stage,first],{stdio:['ignore','inherit','inherit']});
+  });
+}
