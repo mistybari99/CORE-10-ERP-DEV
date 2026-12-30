@@ -4105,7 +4105,8 @@
         "264": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
         "265": "UI-SUPPLIER-PAYMENT-BACK",
         "266": "B05-SHOP-DAY-SUPPLIER-BACK",
-        "267": "B04-DEMO-PAYMENT-BACK-RIGHT"
+        "267": "B04-DEMO-PAYMENT-BACK-RIGHT",
+        "268": "UI-DRAWER-WHOSE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -5085,6 +5086,11 @@
             "from": "UI-ACCOUNT-NAMES",
             "to": "UI-EXPENSE-MOVED",
             "reason": "C-326, K-193 (5), K-198 (8), K-199 (7): a running cost put right, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-EXPENSE-MOVED",
+            "to": "UI-DRAWER-WHOSE",
+            "reason": "#562, C10-REVIEW-2 8120216652: whose drawer it is ('mine' and 'part', no name and no amount); continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
           }
         ],
         "api.manage_cash_shift": {
@@ -5438,11 +5444,18 @@
           "to": "B04-K213-REVERSE-SUPPLIER-PAYMENT",
           "reason": "C-329: a bank reference that a payment written wrong used is free again (C-329, K-213)"
         },
-        "api.ui_supplier_cash": {
-          "from": "UI-HOME-SUPPLIER-CASH",
-          "to": "UI-SUPPLIER-PAYMENT-BACK",
-          "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
-        }
+        "api.ui_supplier_cash": [
+          {
+            "from": "UI-HOME-SUPPLIER-CASH",
+            "to": "UI-SUPPLIER-PAYMENT-BACK",
+            "reason": "C-329, K-213, on the console; continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-SUPPLIER-PAYMENT-BACK",
+            "to": "UI-DRAWER-WHOSE",
+            "reason": "#562, C10-REVIEW-2 8120216652: whose drawer it is ('mine' and 'part', no name and no amount); continues the newest body in number order, every other branch unchanged; the prior body is checked by its hash first"
+          }
+        ]
       },
       "may_replace": {
         "D": [
@@ -6224,6 +6237,12 @@
         ],
         "B04-DEMO-PAYMENT-BACK-RIGHT": [
           "api._switch_demo_members"
+        ],
+        "UI-DRAWER-WHOSE": [
+          "api._ui_parts",
+          "api.ui_operating_expenses",
+          "api.ui_payments_back",
+          "api.ui_supplier_cash"
         ]
       },
       "lane_number_map": {

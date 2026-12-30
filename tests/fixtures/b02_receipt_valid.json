@@ -1886,7 +1886,8 @@
    "264_b04_pay_reverse_supplier_payment.sql",
    "265_ui_supplier_payment_back.sql",
    "266_b05_shop_day_supplier_back.sql",
-   "267_b04_demo_payment_back_right.sql"
+   "267_b04_demo_payment_back_right.sql",
+   "268_ui_drawer_whose.sql"
   ],
   "violations": [],
   "changed": {
@@ -2722,6 +2723,12 @@
    ],
    "267_b04_demo_payment_back_right.sql": [
     "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
+   ],
+   "268_ui_drawer_whose.sql": [
+    "api._ui_parts(p_tenant uuid, p_people uuid[])",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)",
+    "api.ui_payments_back(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid, p_tender uuid)",
+    "api.ui_supplier_cash(p_subject text, p_tenant uuid, p_scope uuid, p_site uuid, p_supplier uuid)"
    ]
   }
  },
