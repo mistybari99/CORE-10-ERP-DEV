@@ -63,6 +63,10 @@ export function evidencePage(ctx) {
         state.partial=!directoryBody.complete;
         return;
       }
+      // History can include sites that must never become choices in the entity picker.
+      // Keep only labels supplied for this read, keyed by scope, before digit localization.
+      const origins=r.op===intentRead ? new Map([[ws.scope_id,{label:ws.name}]]) : null;
+      if (origins) state.origins=origins;
       if (!state.places || state.retryPlaces || (scoped && !state.done)) {
         state.retryPlaces=false;
         const places=new Map([[ws.scope_id,place]]);
@@ -72,6 +76,10 @@ export function evidencePage(ctx) {
             if (e?.failure?.failed!==403) state.retryPlaces=true;
             return null;
           });
+          if (origins) for (const p of body?.rows ?? []) {
+            if (p?.kind==='PLACE' && uuid.test(p.scope_id))
+              origins.set(p.scope_id,{label:p.label,kind:p.scope_kind});
+          }
           for (const p of body?.rows ?? []) if (p?.kind==='PLACE' && p.scope_kind==='ENTITY' && uuid.test(p.scope_id) &&
             (!staging || !r.business || (uuid.test(ctx.entity) && ctx.entity===p.entity_id)))
             places.set(p.scope_id,displayName(p.label));
@@ -85,7 +93,10 @@ export function evidencePage(ctx) {
           if (writing) {
             for (const id of places.keys()) if (id!==ws.scope_id) places.delete(id);
           }
-          for (const p of allowed?.rows ?? []) if (p.ops.includes(operation)) places.set(p.scope_id,displayName(p.label));
+          for (const p of allowed?.rows ?? []) if (p.ops.includes(operation)) {
+            places.set(p.scope_id,displayName(p.label));
+            origins?.set(p.scope_id,{label:p.label});
+          }
         }
         if (!places.has(state.scope) && state.retryPlaces) throw Error();
         if (!places.has(state.scope)) throw {failure:{failed:403}};
@@ -174,13 +185,28 @@ export function evidencePage(ctx) {
     row.intent_kind===state.input.intent_kind && row.intent_key===state.input.intent_key &&
     row.target_key===state.input.target_key && row.version_key===state.input.version_key &&
     Date.parse(row.expires_at)===Date.parse(state.input.expires_at)):state.rows;
+  const labels=new Map(), counts=new Map();
+  if (!writing) for (const [id,{label,kind}] of state.origins ?? []) {
+    const name=displayName(label,'ap.sc.unknown').normalize().trim().replace(/\s+/g,' ');
+    const type=kind==='SITE'?'ap.site':kind==='BUSINESS'?'ws.value.BUSINESS':kind==='LOCATION'?'ws.value.LOCATION':'ap.evScope';
+    const folded=name.toLowerCase();
+    labels.set(id,{name,type,folded});
+    counts.set(folded,(counts.get(folded) ?? 0)+1);
+  }
   const cards=rows.map(row=>{
     const target=targets.find(([kind,key])=>kind===row.intent_kind && (!key || key===row.target_key));
+    const origin=labels.get(row.scope_id);
+    const known=origin && origin.name!==t('ap.sc.unknown') && counts.get(origin.folded)===1;
+    const title=displayName(row.intent_key,'ap.evidence');
     return el('article',{className:'ap-card ap-intent-result'},
-      el('strong',{text:displayName(row.intent_key,'ap.evidence')+' · '+(target?t('ap.ev.'+target[2]):t('ap.evidence'))}),
+      !writing && el('span',{className:'ap-chip '+(known?'ap-chip-open':'ap-chip-built'),
+        text:t(origin?.type ?? 'ap.evScope')+' · '+(known?origin.name:t('ap.sc.unknown'))}),
+      el('strong',{text:!writing && !target && title===t('ap.evidence') ? title :
+        title+' · '+(target?t('ap.ev.'+target[2]):t('ap.evidence'))}),
       el('span',{text:t('ws.field.version')+' '+displayName(row.version_key,'ap.info')}),
       el('span',{text:t('ap.evRecorded')+' · '+stamp(row.recorded_at)}),
-      el('span',{text:t(row.expired?'ap.evExpired':'ap.evUntil')+' · '+stamp(row.expires_at)+' · '+t('ap.dhaka')}),
+      el('span',{className:!writing && row.expired?'ap-chip ap-chip-built':null,
+        text:t(row.expired?'ap.evExpired':'ap.evUntil')+' · '+stamp(row.expires_at)+' · '+t('ap.dhaka')}),
       info([row.intent_key,row.intent_id,row.scope_id,row.target_key,row.version_key].join(' · ')));
   });
   if (state.done) return sheet(...head,...cards,proof,cards.length?button('ap.read.open_evidence_intent',()=>{
