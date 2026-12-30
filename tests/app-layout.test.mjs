@@ -362,7 +362,7 @@ with sync_playwright() as p:
       window.waitPicker=false;
       const old=demoSession.post;
       demoSession.post=(op,body)=>op==='items'?
-        Promise.resolve({status:200,body:{rows:[{kind:'UNIT',id:'55555555-5555-4555-8555-555555555555',label:'Kilogram'}]}}):
+        Promise.resolve({status:200,body:{rows:[{kind:'UNIT',id:'55555555-5555-4555-8555-555555555555',code:'kg',label:'kg',state:null}]}}):
         old(op,body);
     }""")
     for profile in ('BN','ENG_BNG','EN'):
@@ -395,7 +395,7 @@ with sync_playwright() as p:
             {key:'quantity',kind:'INTEGER',sensitive:false,required:false},{key:'price',kind:'DECIMAL',sensitive:false,required:false}]
         }))}};
         if(op==='capture_occurrence'){writes.push([op,body]);return {status:200,body:{status:'REPLAYED',receipt:{state:'CONFLICT'}}}}
-        if(op==='duplicates')return {status:200,body:{rows:[{id:'case',state:'OPEN',can_resolve:true,
+        if(op==='duplicates')return {status:200,body:{rows:[{id:'66666666-6666-4666-8666-666666666666',state:'OPEN',can_resolve:true,
           first_at:'2026-06-15T01:00:00Z',second_at:'2026-06-16T03:00:00Z',first_origin:'ORIGIN_CODE'}]}};
         return old(op,body);
       }

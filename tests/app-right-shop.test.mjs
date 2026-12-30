@@ -32,7 +32,7 @@ SCRIPT=r"""async()=>{
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
     grant_places:()=>({rows:[[SS,'SITE','site_id',S],[SS2,'SITE','site_id',S2],[ES,'ENTITY','entity_id',E],[ES2,'ENTITY','entity_id',E2]].map(([scope_id,scope_kind,field,id])=>({kind:'PLACE',scope_id,scope_kind,label:'x',entity_id:null,business_id:null,site_id:null,[field]:id}))}),
     purchase_orders:(input,scope)=>!shop[scope]?no(403,'forbidden'):input.po_id
-      ? input.po_id!==shop[scope].po ? no(403,'forbidden') : {...order(shop[scope]),as_of:at,notes:[],places:[{location_id:SHELF,location_code:'SHELF-1',site_id:shop[scope].site}],requests:[],
+      ? input.po_id!==shop[scope].po ? no(403,'forbidden') : {...order(shop[scope]),as_of:at,notes:[],places:[{location_id:SHELF,location_code:'SHELF-1',location_kind:'STORE',site_id:shop[scope].site}],requests:[],
           rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Wheat flour',uom_id:KG,unit:'kg',qty:'10',received:'0',on_hold:'0',refused:'0'}]}
       : {rows:[order(shop[scope])],next_after:null},
     sales_counter:({site_id},scope)=>shop[scope]?.site!==site_id?no(403,'forbidden'):{...till(site_id),settings:{revision:1,max_discount_percent:'0',walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true},walk_in:{id:ACC,label:'Walk-in'},
