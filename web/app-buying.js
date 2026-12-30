@@ -1669,12 +1669,41 @@ export function deskPage(ctx) {
         !!body.idempotency_key && attempt?.key===body.idempotency_key;
     },
     reset(site) {
+      if (site!==state.site) state.scope=null;
       Object.assign(state,{draft:{site},order:null,review:null,request:null,recovery:null,once:{},error:null});
     },
     fits(order,input) {
       return Array.isArray(input.receipt_lines) && input.receipt_lines.length>0 && input.receipt_lines.every(x=>
         order.rows.some(y=>y.po_line_id===x.po_line_id && y.uom_id===x.uom_id) &&
         order.places.some(p=>p.location_id===x.location_id));
+    },
+    // Compare the actual values, including every ordered split. JSON object member
+    // order can change on a PostgreSQL round trip, but array order is significant.
+    sameReceipt(a,b) {
+      if (!a || !b || a.po_id!==b.po_id || a.note_id!==b.note_id || a.actual_at!==b.actual_at ||
+          !Array.isArray(a.receipt_lines) || !Array.isArray(b.receipt_lines) ||
+          a.receipt_lines.length!==b.receipt_lines.length) return false;
+      return a.receipt_lines.every((x,i)=>{
+        const y=b.receipt_lines[i];
+        return x && y && Object.keys(x).length===Object.keys(y).length &&
+          Object.keys(x).every(k=>Object.hasOwn(y,k) && x[k]===y[k]);
+      });
+    },
+    candidate(order,request) {
+      const {po,note,site,scope}=state.draft;
+      const local=x=>(x.tenant_id===undefined || x.tenant_id===ws.tenant_id) &&
+        (x.business_id===undefined || x.business_id===ctx.business) &&
+        (x.scope_id===undefined || x.scope_id===scope) && (x.site_id===undefined || x.site_id===site) &&
+        (x.po_id===undefined || x.po_id===po);
+      if (!uuid.test(note) || request.receipt?.note_id!==note || request.receipt.po_id!==po ||
+          !local(order) || !local(request) || !Array.isArray(order.requests) ||
+          !['ORDERED','PART_RECEIVED','RECEIVED'].includes(order.state)) return null;
+      const related=order.requests.filter(x=>x.request_id===request.request_id || x.receipt?.note_id===note);
+      const match=related[0],notes=order.notes.filter(x=>x.note_id===note);
+      if (related.length!==1 || !local(match) || !receive.matches(match,request) || !receive.fits(order,match.receipt) ||
+          notes.length>1 || notes.some(x=>!local(x))) return null;
+      const numbers=[request.note_no,match.note_no,notes[0]?.note_no].filter(Boolean);
+      return new Set(numbers).size<=1 ? match : null;
     },
     requests(order) {
       return openRequests(order.requests,'receipt').filter(x=>x.receipt.po_id===order.po_id &&
@@ -1773,7 +1802,11 @@ export function deskPage(ctx) {
       if (d.retry) Object.assign(state,{review:d.retry.review,request:d.retry.request});
       else if (!state.review && d.above) Object.assign(d,{above:false,asked:false,counted:false});
       const request=state.request;
-      if (state.review && (kept.size || !receive.fits(body,state.review) || request && !receive.requests(body).some(x=>receive.matches(x,request)))) {
+      if (state.review && (kept.size || !receive.fits(body,state.review) || request && !receive.candidate(body,request))) {
+        if (request?.state==='SUBMITTED') {
+          state.error={word:'ap.no.changed',read:true};
+          return false;
+        }
         if (request) d.note='';
         Object.assign(state,{review:null,request:null,once:{},error:{word:'ap.no.changed'}});
         Object.assign(d,{retry:null,above:false,asked:false,counted:false});
@@ -1782,9 +1815,10 @@ export function deskPage(ctx) {
       return true;
     },
     matches(x,request) {
-      return x.request_id===request.request_id && (!x.site_id || x.site_id===state.site) &&
-        (request.state!=='APPROVED' || x.state==='APPROVED') && !ended(x) &&
-        (x.mine || x.state==='APPROVED' && x.can_finish===true) && JSON.stringify(x.receipt)===JSON.stringify(request.receipt);
+      return uuid.test(request.request_id) && x.request_id===request.request_id && (!x.site_id || x.site_id===state.site) &&
+        (x.state==='APPROVED' || x.state==='SUBMITTED' && request.state==='SUBMITTED') &&
+        Date.parse(x.valid_until)>clock() && (x.mine===true || x.state==='APPROVED' && x.can_finish===true) &&
+        receive.sameReceipt(x.receipt,request.receipt);
     },
     view() {
       const siteField=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
@@ -1831,14 +1865,20 @@ export function deskPage(ctx) {
           ...(byLine(x.line).by_lot===true && x.lot ? {lot_code:x.lot,...(x.expiry ? {expiry_date:x.expiry} : {})} : {})}))};
       };
       if (state.review) {
-        const input=state.review,recovery=state.recovery;
+        const input=state.review,recovery=state.recovery,binding=state.request;
         // Each step may outlive the list it started with. Check again before writing, without
         // rebuilding the reviewed lines or arrival time (both belong to the approval/retry).
+        const currentReview=()=>active() && state.draft===draft && state.review===input && state.request===binding &&
+          draft.site===state.site && draft.scope===state.scope;
         const checked=async(op,body,scope)=>{
-          if (state.draft!==draft || state.review!==input || draft.site!==state.site || draft.scope!==state.scope ||
-              (draft.retry && draft.retry.op!==op) ||
-              !await receive.pick(draft.po) || state.review!==input) return null;
-          if (op===recordReceipt && state.request?.state==='APPROVED') return receive.approved(body,state.request);
+          if (!currentReview() || (draft.retry && draft.retry.op!==op) ||
+              !await receive.pick(draft.po) || !currentReview()) return null;
+          if (binding || draft.asked) {
+            if (op!==recordReceipt || !binding || !draft.asked || !receive.sameReceipt(body,binding.receipt)) return null;
+            const approved=receive.candidate(state.order,binding);
+            if (approved?.state!=='APPROVED') return null;
+            return receive.approved(body,approved);
+          }
           try {
             const result=await send(op,body,scope);
             draft.retry=null;
@@ -1868,6 +1908,13 @@ export function deskPage(ctx) {
                   !await receive.pick(draft.po) || state.recovery!==recovery) return;
               state.done=await receive.approved(JSON.parse(recovery.wire).input,state.request,recovery);
             } else {
+              if (state.draft!==draft || state.review!==input || state.request!==binding) return;
+              // A waiting or stale approval cannot start another note or an ordinary delivery.
+              if ((draft.above || draft.asked || binding) && (!draft.asked || !binding || !uuid.test(binding.request_id) ||
+                  draft.note!==binding.receipt.note_id)) {
+                state.error={word:'ap.no.changed'};
+                return;
+              }
               const note_id=await noteId();
               if (!note_id) return;
               state.done=await checked(recordReceipt,{po_id:draft.po,note_id,...input},draft.scope);
@@ -1878,7 +1925,11 @@ export function deskPage(ctx) {
             const reason=error?.reply?.body?.reason;
             if (reason==='RECEIPT_ABOVE_ORDER_HELD') draft.above=true;
             // Counted since, or the one who agreed no longer may: the approval of before is of no use, another one is asked for.
-            if (['RECEIPT_BEFORE_COUNT_HELD','approval_reviewer_no_longer_authorized'].includes(reason)) { Object.assign(draft,{above:true,asked:false}); state.request=null; }
+            if (['RECEIPT_BEFORE_COUNT_HELD','approval_reviewer_no_longer_authorized'].includes(reason)) {
+              Object.assign(draft,{above:true,asked:false,retry:null});
+              state.request=null;
+              state.once={};
+            }
             if (reason==='RECEIPT_BEFORE_COUNT_HELD') draft.counted=true;
             throw error;
           }
@@ -1895,28 +1946,45 @@ export function deskPage(ctx) {
           draft.above ? el('section',{className:'ap-card'},el('strong',{text:t(draft.counted ? 'ap.desk.countedTitle' : 'ap.desk.aboveTitle')}),
             draft.counted ? el('p',{text:t('ap.desk.countedWhy')}) : null,
             on('request_receipt_approval') && !draft.asked && (!draft.retry || draft.retry.op==='request_receipt_approval') ? [until(),submit('ap.desk.ask',()=>{
+              if (!active() || state.loading || state.draft!==draft || state.review!==input || draft.asked || state.request) return;
               if (!later('until')) return say('ap.desk.untilRule');
               const body=once('ask',()=>({po_id:draft.po,note_id:draft.note,...input,valid_until:later('until')}));
               void work(async()=>{
-                try { if (!await checked('request_receipt_approval',body)) return; }
+                let result;
+                try {
+                  result=await checked('request_receipt_approval',body);
+                  if (!result) return;
+                }
                 catch (error) {
                   if (error?.reply?.status===403) error.word='ap.desk.aboveWho';   // a grant for one site does not ask for the company
                   throw error;
                 }
+                // SUBMITTED identifies the request. Only a fresh order read can authorize the receipt.
+                if (!active() || state.draft!==draft || state.review!==input) return;
+                const {po_id,note_id,actual_at,receipt_lines}=body;
+                const valid=(result.state===undefined || result.state==='SUBMITTED') &&
+                  (result.action_key===undefined || result.action_key==='RecordReceiptEvidence');
+                state.request={request_id:valid ? result.approval_request_id : null,state:'SUBMITTED',site_id:draft.site,
+                  note_no:notes.find(x=>x.note_id===note_id)?.note_no ?? draft.noteNo,
+                  receipt:structuredClone({po_id,note_id,actual_at,receipt_lines})};
                 state.once={};
                 draft.asked=true;
               });
             })] : el('p',{text:t(state.request?.state==='APPROVED' ? 'ap.desk.approved' : 'ap.desk.waitingWhy')})) : null,
           recovery ? [submit('ap.retry',save),back] : draft.retry?.op==='request_receipt_approval' ? null :
             draft.above && state.request?.state!=='APPROVED' ? button('ap.desk.saveReceipt',save,{disabled:offline()}) : submit('ap.desk.saveReceipt',save),
-          draft.asked || draft.retry ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; state.once={}; Object.assign(draft,{above:false,counted:false}); draw(); }));
+          draft.asked || draft.retry ? null : button('ap.buy.change',()=>{
+            if (state.loading || !currentReview() || draft.asked || draft.retry) return;
+            state.review=null; state.error=null; state.once={}; Object.assign(draft,{above:false,counted:false}); draw();
+          }));
       }
       return wrap(...head,askedCards('ap.desk.receiptAsked',above,x=>[el('strong',{text:goods(x)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})],x=>{
           // Exactly what was asked, to the second: another moment of arrival would be another receipt.
+          if (!active() || state.loading || state.draft!==draft || state.review) return;
           const {receipt_lines,actual_at,note_id}=x.receipt;
           Object.assign(draft,{note:note_id,above:true,asked:true});
           state.review={actual_at,receipt_lines};
-          state.request=x;
+          state.request=structuredClone({...x,note_no:x.note_no ?? notes.find(n=>n.note_id===note_id)?.note_no});
           state.error=null;
           draw();
         }),

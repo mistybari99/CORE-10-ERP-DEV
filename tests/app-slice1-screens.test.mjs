@@ -1263,3 +1263,153 @@ with sync_playwright() as pw, isolated(pw) as ctx:
 `,stage,first],{stdio:['ignore','inherit','inherit']});
   });
 }
+
+// A submitted request is a reference, never proof of approval. Stay on the same
+// receipt and change only what the next scoped read reports.
+test('B18 same-form approval binds the submitted ID, note and ordered splits before delivery',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+words=json.loads(Path('web/app-locales.json').read_text())['messages']
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as engine:
+    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
+    page.set_default_timeout(6000)
+    errors=[]
+    page.on('pageerror',lambda error:errors.append(str(error)))
+    page.route('**/*',serve)
+    def begin(mode):
+      page.goto('about:blank')
+      page.goto('https://receipt.invalid/#/o')
+      return page.evaluate(r'''async mode=>{
+      const {mountApp}=await import('/app-main.js');
+      const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+      const [T,E,B,S,U,SS,UU,PO,LINE,KG,ITEM,A,Z,SAFE,NOTE,INTENT,OTHER]=Array.from({length:17},(_,i)=>id(i+1));
+      const sites=[[S,SS,'North'],[U,UU,'South']],at='2026-12-24T10:00:00Z';
+      const store=(location_id,location_code)=>({location_id,location_code,location_kind:'STORE'});
+      const a=store(A,'ROOM'),z=store(Z,'SHELF'),safe={...store(SAFE,'SAFE'),location_kind:'SAFE'};
+      const line={po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Flour',unit:'kg',uom_id:KG,ordered:'10',remaining:'10',received:'0',by_lot:true,expiry_required:true};
+      const po={po_id:PO,order_code:'PO-1',state:'ORDERED',ordered_at:at,supplier_label:'Mill'};
+      const data=window.data={sent:[],reads:0,allow:true,requests:[],notes:[],checks:0};
+      const record='b04_record_receipt_evidence',req=id(18);
+      const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','receipts'];
+      const writes={open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',
+        b04_record_receipt_evidence:'RecordReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence'};
+      const app=window.front=mountApp(document.querySelector('#app'));
+      await app.setProfile('EN');
+      await app.connect({subject:id(19),workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,body)=>{
+        const {scope_id,input}=body,ok=body=>({status:200,body});
+        if (op==='catalog') return ok({ops:Object.fromEntries([...reads,...Object.keys(writes)].map(x=>[x,{kind:writes[x]?'command':'read',outcome:'SUPPORTED',action:writes[x]}])),
+          screens:{b04_purchase:{ops:Object.keys(writes),authority:Object.values(writes)}},explore:{ops:{}}});
+        if (op==='hierarchy') return ok({rows:[{kind:'ENTITY',id:E,label:'Company',state:'ACTIVE',currency:'BDT'},
+          {kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},...sites.map(([id,,label])=>({kind:'SITE',id,parent_id:B,label,state:'ACTIVE'}))]});
+        if (op==='grant_places') return ok({rows:sites.map(([site_id,scope_id,label])=>({kind:'PLACE',scope_kind:'SITE',site_id,scope_id,label,business_id:B,entity_id:E}))});
+        if (op==='status') return ok({rows:[{tenant_id:T,scope_id:T,synthetic:true,environment_kind:'DEMO',
+          synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]});
+        if (op==='my_authority') {
+          if (scope_id===SS) data.checks++;
+          return ok({rows:input.actions.map(action_key=>({action_key,allowed:data.allow,fact:'SCOPED_ALLOW_FACT',scope_id,tenant_id:T}))});
+        }
+        if (op==='purchase_orders') {
+          if (!input.po_id) return ok({rows:[po],next_after:null,requests:[]});
+          data.reads++;
+          return ok(structuredClone({...po,scope_id,rows:[line],places:[a,z],notes:data.notes,requests:data.requests,...data.changed}));
+        }
+        if (!writes[op]) return ok({rows:[]});
+        data.sent.push(structuredClone({op,...body}));
+        const done=receipt=>ok({status:'COMMITTED',receipt:{command_receipt_id:id(20),result_id:id(21),...receipt}});
+        if (op==='open_delivery_note') return done({intent_id:INTENT});
+        if (op==='register_delivery_note') return done({artifact_id:NOTE});
+        if (op===record && data.sent.length===3) return {status:409,body:{reason:'RECEIPT_ABOVE_ORDER_HELD'}};
+        if (op==='request_receipt_approval') {
+          const {valid_until,...receipt}=structuredClone(input);
+          data.notes=[{note_id:NOTE,note_no:'DN-6',site_id:S}];
+          data.requests=[{request_id:req,site_id:S,note_no:'DN-6',mine:true,state:'SUBMITTED',valid_until,receipt}];
+          // Even an exact match to a different returned ID must not be used.
+          if (mode==='missing ID') data.requests[0].request_id=id(20);
+          if (mode==='result ID') data.requests[0].request_id=id(21);
+          return done({state:'SUBMITTED',action_key:'RecordReceiptEvidence',
+            ...(['missing ID','result ID'].includes(mode)?{}:{approval_request_id:req})});
+        }
+        if (mode==='loss' && data.sent.length===5) {
+          data.requests=[]; data.notes=[];
+          throw Error('reply lost');
+        }
+        return done({});
+      }});
+      return {B,S,U,SS,UU,PO,NOTE,A,Z,OTHER,KG,record};
+    }''',mode)
+    loc=page.locator
+    btn=lambda k:page.get_by_role('button',name=words[k]['EN'],exact=True)
+    def review(mode):
+        ids=begin(mode)
+        page.goto('https://receipt.invalid/#/b/'+ids['B']+'/s/'+ids['S']+'/stock/S07/f/'+ids['record'])
+        loc('.ap-order').click()
+        loc('#noteNo').fill('DN-6')
+        loc('#got-0-qty').fill('11')
+        loc('#got-0-place').select_option(ids['A'])
+        loc('#got-0-lot').fill('LOT-6')
+        loc('#got-0-expiry').fill('2030-01-01')
+        btn('ap.lot.another').click()
+        loc('#got-1-condition').select_option('DAMAGED')
+        loc('#got-1-place').select_option(ids['Z'])
+        loc('#got-1-qty').fill('1')
+        btn('ap.desk.reviewReceipt').click()
+        btn('ap.desk.saveReceipt').click()
+        btn('ap.desk.ask').click()
+        expect(loc('.ap-desk')).to_contain_text(words['ap.desk.waitingWhy']['EN'])
+        return ids
+    def save():
+        btn('ap.desk.saveReceipt').click()
+        expect(loc('.ap-desk [role=status]:not(.ap-desk-done)')).to_have_count(0)
+    conflicts={
+        'missing ID':'', 'result ID':'', 'absent':'data.requests=[]', 'pending':"x.state='SUBMITTED'",
+        'replaced':'x.request_id=i.OTHER', 'ambiguous':'data.requests.push(structuredClone(x))',
+        'same note':'data.requests.push({...x,request_id:i.OTHER})', 'no authority':'data.allow=false',
+        'expired':"x.valid_until='2000-01-01T00:00:00Z'", 'wrong receiver':'x.mine=false',
+        'scope':'data.changed={scope_id:i.UU}', 'site':'x.site_id=i.U', 'PO':'r.po_id=i.OTHER',
+        'note':'r.note_id=i.OTHER', 'note provenance':'data.notes[0].site_id=i.U',
+        'note number':"data.notes[0].note_no='DN-7'", 'time':"r.actual_at='2026-01-01T00:00:00Z'",
+        'line':'z.po_line_id=i.OTHER','unit':'z.uom_id=i.OTHER', 'store':'z.location_id=i.Z',
+        'quantity':"z.qty_received='12'", 'split':'r.receipt_lines.pop()', 'order':'r.receipt_lines.reverse()',
+        'condition':"z.condition='DAMAGED'",'lot':"z.lot_code='LOT-7'",'expiry':"z.expiry_date='2031-01-01'"}
+    for mode,change in conflicts.items():
+        ids=review(mode)
+        page.evaluate("i=>{const x=data.requests[0],r=x.receipt,z=r.receipt_lines[0];x.state='APPROVED';"+change+"}",ids)
+        before=page.evaluate('data.sent')
+        assert [x['op'] for x in before]==['open_delivery_note','register_delivery_note',ids['record'],'request_receipt_approval']
+        save()
+        assert page.evaluate('data.sent')==before,mode
+        assert not loc('.ap-desk-done').count(),mode
+    ids=review('loss')
+    save()
+    assert len(page.evaluate('data.sent'))==4
+    expect(loc('.ap-desk')).to_contain_text(words['ap.desk.waitingWhy']['EN'])
+    page.evaluate("""()=>{
+      const x=data.requests[0], reverse=o=>Object.fromEntries(Object.entries(o).reverse());
+      x.state='APPROVED';
+      x.receipt=reverse(x.receipt);
+      x.receipt.receipt_lines=x.receipt.receipt_lines.map(reverse);
+      data.checks=0; data.reads=0;
+    }""")
+    save()
+    expect(btn('ap.retry')).to_be_visible()
+    assert page.evaluate('data.checks>0 && data.reads>0 && data.sent.length===5')
+    assert not loc('#got-0-qty').count() and not btn('ap.desk.saveReceipt').count()
+    btn('ap.retry').click()
+    expect(loc('.ap-desk-done')).to_be_visible()
+    commands=page.evaluate('data.sent')
+    assert len(commands)==6 and commands[4]==commands[5] and commands[4]['idempotency_key']
+    assert commands[4]['op']==ids['record'] and commands[4]['scope_id']==ids['SS']
+    asked=commands[3]['input']
+    assert asked.pop('valid_until') and commands[4]['input']==commands[2]['input']==asked
+    assert len(asked['receipt_lines'])==2 and not errors,errors
+    browser.close()
+`],{stdio:['ignore','inherit','inherit']});
+});
