@@ -1,0 +1,210 @@
+"""#595, source review only. No driver, database connection, command or entry point.
+
+Offline specification of the disposable boundary and its write ceiling. Inputs
+would have to come from an independent local supervisor, never an app request.
+There is no admitted supervisor, shop profile, quorum or setup decision in v1.
+Even a perfect isolation report cannot release this plan.
+"""
+from dataclasses import dataclass
+from base64 import b64decode, urlsafe_b64encode
+from hashlib import sha256
+from re import fullmatch
+from uuid import UUID
+
+IMAGE = "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+MIGRATIONS = "9e32feb7ebdfb0fb7b5c4915fe5e6ba5611d52935bc331cdf4ac967ed0da53be"
+MAX_WINDOW = 90 * 60  # includes final absence checks
+# Hard upper bound for this candidate only. No reviewer is assigned by default.
+PEOPLE = ("U", "A", "P", "B", "C1", "D", "E")
+
+
+class Held(Exception):
+    pass
+
+
+def require(condition, reason):
+    if not condition:
+        raise Held(reason)
+
+
+def fresh_id(value):
+    u = UUID(value)
+    require(u.version == 4 and str(u) == value, "fresh canonical v4 ID required")
+    return value
+
+
+def migration_pin(rows):
+    """Ordered relative source names and raw bytes. No discovery or rendering."""
+    require(len(rows) == 267, "migration length")
+    h = sha256()
+    for index, (name, raw) in enumerate(rows, 1):
+        require(fullmatch(f"migrations/{index:03d}_[a-z0-9_]+[.]sql", name), "migration order")
+        h.update((sha256(raw).hexdigest() + "  " + name + "\n").encode("ascii"))
+    require(h.hexdigest() == MIGRATIONS, "migration source drift")
+
+
+def verify_ledger(rows, ledger):
+    migration_pin(rows)
+    expected = tuple((n, name.removeprefix("migrations/"), sha256(raw).hexdigest())
+                     for n, (name, raw) in enumerate(rows, 1))
+    require(tuple(ledger) == expected, "foundation.migration mismatch")
+
+
+@dataclass(frozen=True)
+class Run:
+    # Reserved *before* allocation. Never recover a previous run by name.
+    uid: str
+    start: int
+    remove_by: int
+    stop_work: int
+
+    def check(self, now):
+        fresh_id(self.uid)
+        require(all(type(x) is int for x in (self.start, now, self.stop_work, self.remove_by))
+                and self.start <= now < self.stop_work < self.remove_by <= self.start + MAX_WINDOW,
+                "outside one-shot window or no cleanup margin")
+
+    @property
+    def database(self):
+        return "shop_" + UUID(self.uid).hex
+
+    @property
+    def root(self):
+        return "/run/one-shop/" + fresh_id(self.uid)
+
+
+def isolation(run, observed, now):
+    # Check the immutable launch description *before* allocation, then compare
+    # the runtime inspect result before init, before setup and at each binding.
+    # ui/tests/run_pg.py:16,35-48 provides the image precedent only.
+    run.check(now)
+    expected = {
+        "image": IMAGE, "local_digest": IMAGE, "pull": "never", "cost": 0,
+        "approved_local": True, "network": "none", "published": (), "tcp": False,
+        "listen_addresses": "", "tmpfs": ("data", "run"), "external_volumes": (),
+        "privileged": False, "inherited_env": (), "restore": False, "demo_seed": False,
+        "owner_label": run.uid, "database": run.database, "socket_dir": run.root + "/pg",
+        "private_parent_mode": 0o700, "socket_exclusive": True, "peer_only": True,
+        "fresh_cluster": True, "unshared_namespaces": True, "server_version_num": 170012,
+    }
+    require(observed == expected and all(type(observed[k]) is type(v) for k, v in expected.items()),
+            "isolation unproved")
+
+
+@dataclass(frozen=True)
+class Seal:
+    run_id: str
+    container_id: str
+    system_identifier: str
+    db_oid: int
+    socket_inode: int
+    marker: str
+    provisioner_oid: int
+
+    def verify(self, run, current, purpose, live_marker):
+        require(self == current and self.run_id == run.uid, "receiver changed")
+        require(fullmatch("[0-9a-f]{64}", self.container_id), "no short container ID")
+        require(fullmatch("[1-9][0-9]*", self.system_identifier), "no cluster identity")
+        require(min(self.db_oid, self.socket_inode, self.provisioner_oid) > 0, "missing identity")
+        expected = sha256(("CORE10/B02/S1/synthetic-isolation/v1/" + run.database).encode())
+        require(purpose == expected.hexdigest() and live_marker == fresh_id(self.marker),
+                "039/107 local marker required")
+
+
+def coordinate(value):
+    raw = b64decode(value + "=", altchars=b"-_", validate=True)
+    require(len(raw) == 32 and urlsafe_b64encode(raw).decode("ascii")[:-1] == value,
+            "noncanonical public coordinate")
+    return raw
+
+
+# Ordered offline write specification. None of these tuples executes a write.
+# Reject extra rows/privileges, no pre-existing tenant or marker, one transaction
+# for the identity rows. Never inherit the platform, grants or data from a demo.
+def identity_rows(run, now, ids, plan_bytes, bootstrap_bytes, key):
+    # Structural subset of tests/lib-settings-flow.mjs:10-29 and
+    # ui/tests/lib-ui.mjs:17-34,45-50. Each digest must be rederived from
+    # canonical bytes by the supervisor, never a placeholder accepted as proof.
+    run.check(now)
+    names = {"plan", "tenant", "T"} | {
+        name + "." + field for name in PEOPLE for field in ("principal", "subject", "member")
+    }
+    require(set(ids) == names and len({fresh_id(x) for x in ids.values()}) == len(names),
+            "unexpected or reused identity")
+    require(set(key) == {"kty", "crv", "x", "y"} and key["kty"] == "EC" and key["crv"] == "P-256"
+            and all(fullmatch("[A-Za-z0-9_-]{43}", key[a]) for a in ("x", "y")), "public key only")
+    require(plan_bytes and bootstrap_bytes and plan_bytes != bootstrap_bytes, "missing input bytes")
+    plan_digest, bootstrap_digest = (sha256(b).hexdigest() for b in (plan_bytes, bootstrap_bytes))
+    tenant, root = ids["tenant"], ids["T"]
+    rows = [
+        ("sas.plan_version", ids["plan"], "synthetic", 0, "BDT", plan_digest),
+        ("iam.subject_trust_key", "https://synthetic-idp.invalid/auth/v1", "authenticated",
+         run.uid, "ES256", coordinate(key["x"]), coordinate(key["y"])),
+    ]
+    for name in PEOPLE:
+        rows.append(("iam.principal", ids[name + ".principal"], ids[name + ".subject"], "ACTIVE"))
+    rows.extend([
+        ("sas.tenant", tenant, ids["plan"], "RESERVED", ids["E.principal"], bootstrap_digest),
+        ("iam.scope_registry", root, tenant, "TENANT", now),
+        ("sas.tenant.state", tenant, "RESERVED", "ACTIVE"),
+    ])
+    for name in PEOPLE:
+        rows.append(("iam.membership", ids[name + ".member"], tenant, ids[name + ".principal"],
+                     root, now, run.stop_work, "ACTIVE"))
+    # No grant emitter. Only exact positive facts in the manifest could be
+    # proposed, with validity [now, stop_work), no delegation, no implicit
+    # descendants. Newly generated leaf IDs cannot be seeded in this snapshot.
+    return tuple(rows)
+
+
+def check_fact_ceiling(actors, facts, start, stop_work):
+    # Compare symbolic subjects and scopes *after* checking the one-to-one
+    # mapping with live IDs. Never expand roles or synthesize facts from ops.
+    require(tuple(a["alias"] for a in actors) == PEOPLE, "roster changed")
+    bounded = [(a["alias"], scope, action, start, stop_work, "ALLOW", None)
+               for a in actors for scope, action in a["facts"]]
+    require(len(set(bounded)) == len(bounded) == len(facts) and set(facts) == set(bounded),
+            "missing, duplicate, extended, delegated or extra authority")
+
+
+def before_binding(run, now, host, sealed, observed, purpose, live_marker, writer, rows, ledger):
+    isolation(run, host, now)
+    sealed.verify(run, observed, purpose, live_marker)
+    verify_ledger(rows, ledger)
+    require(writer == {
+        "membership": ("c10_app_writer",), "login": True, "elevated_attributes": (),
+        "direct_table_access": (), "ceremony": False, "setup_access": False,
+        "setup_sessions": 0, "trust_key_count": 1, "binding_required": True,
+    }, "restricted writer handover missing")
+
+
+def admission():
+    # Static stop before allocating even an empty receiver. No runtime flag,
+    # role or operator assertion can supply the missing catalog provenance.
+    raise Held("ProvisionBusiness requires an admitted profile, 050:475-476")
+
+
+def disposal_plan(run, recorded, inspector):
+    # Separate from work admission. Expiry must never prevent cleanup.
+    # Install the finalizer before allocation. Record the full local runtime ID
+    # atomically on create. No name search, prefix match or shared cleanup.
+    require(fresh_id(run.uid) == inspector["owner_label"] == recorded["owner_label"],
+            "quarantine on ownership mismatch")
+    cid = recorded["container_id"]
+    require(fullmatch("[0-9a-f]{64}", cid) and cid == inspector["container_id"],
+            "quarantine on container mismatch")
+    require(inspector["private_root"] == recorded["private_root"] == run.root,
+            "foreign path")
+    return (("revoke all sessions and stop signing", run.uid),
+            ("close browser, both connection pools and local worker", run.uid),
+            ("destroy only sealed instance and tmpfs", cid),
+            ("verify container, data, socket, profiles, key process absent", run.uid))
+
+
+def check_disposal(run, receipt, now):
+    # Also required after partial allocation, denial, drift, cancellation or
+    # deadline. If allocation never started, require positive absence evidence.
+    require(run.start <= now <= run.remove_by, "cleanup deadline missed")
+    require(receipt == {"owner_label": fresh_id(run.uid), "container": "absent",
+                        "cluster": "absent", "socket": "absent", "profiles": "absent",
+                        "key_process": "absent", "sessions": "absent"}, "cleanup unproved")

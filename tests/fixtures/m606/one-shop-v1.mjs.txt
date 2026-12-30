@@ -1,0 +1,210 @@
+// #595. Inert design source. No imports, exports, invocation, route registration,
+// network or database handle. All IDs below are future transient bindings.
+// No grant, catalog proof or completed step can be derived from this file.
+function requireFact(ok, reason) {
+  if (!ok) throw new Error(reason);
+}
+function uuid(value) {
+  requireFact(typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value),
+    'missing identity');
+  return value;
+}
+function only(rows) {
+  requireFact(Array.isArray(rows) && rows.length === 1, 'absent or ambiguous');
+  return rows[0];
+}
+
+// Proposed parts.auth for src/runtime.ts:58-88. No default remote client.
+// Same isolated process only. Pin one ephemeral P-256 public point in both
+// iam.subject_trust_key and the app's local key set. Neither key is an input
+// from the caller. Use the repository's jose + native WebCrypto, no discovery.
+// The one-shot issuer must hold a non-exportable signing key only in memory.
+// Issuance would supply a closed digest roster directly, never from a request.
+// src/verified-subject.ts:20-76 must ALSO verify each raw bearer independently.
+function localDirectory({runId, publicKey, issued, stopAt, jwtVerify, subtle}) {
+  const issuer = 'https://synthetic-idp.invalid/auth/v1', audience = 'authenticated';
+  const names = ['U', 'A', 'P', 'B', 'C1', 'D', 'E'];
+  const live = new Map(), seen = new Set();
+  requireFact(publicKey.type === 'public' && publicKey.algorithm.name === 'ECDSA' &&
+    publicKey.algorithm.namedCurve === 'P-256' && Number.isSafeInteger(stopAt), 'trust');
+  requireFact(issued.length === names.length && uuid(runId), 'roster');
+  for (const name of names) {
+    const {sub, sid, digest, iat, exp} = only(issued.filter(row => row.name === name));
+    requireFact(Number.isSafeInteger(iat) && Number.isSafeInteger(exp) &&
+      iat < exp && exp <= Math.min(iat + 1800, stopAt) && /^[0-9a-f]{64}$/.test(digest), 'window');
+    for (const v of [uuid(sub), uuid(sid), digest]) {
+      requireFact(!seen.has(v), 'reused binding');
+      seen.add(v);
+    }
+    live.set(sid, Object.freeze({name, sub, sid, digest, iat, exp}));
+  }
+  // Only live issued bytes can represent this session. No issuer-only,
+  // decoded-token, expired or revoked fallback. Check again after the awaits.
+  async function lookup(raw, signal) {
+    const {payload: p, protectedHeader: h} = await jwtVerify(raw, publicKey, {
+      algorithms: ['ES256'], issuer, audience, clockTolerance: 0,
+      requiredClaims: ['iat', 'exp', 'sub', 'session_id'],
+    });
+    const bytes = await subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+    const row = live.get(uuid(p.session_id)), now = Math.floor(Date.now() / 1000);
+    requireFact(!signal.aborted && h.kid === runId && h.alg === 'ES256' &&
+      Object.keys(h).every(k => ['alg', 'kid', 'typ'].includes(k)) && p.aud === audience &&
+      (p.role === undefined || p.role === 'authenticated') &&
+      row && row.sub === uuid(p.sub) && row.digest === hash && p.is_anonymous === false &&
+      row.iat === p.iat && p.exp === row.exp && row.iat <= now && now < row.exp, 'inactive session');
+    return row;
+  }
+  return Object.freeze({
+    // These two controls stay with the supervisor, never in parts.auth.
+    revoke: sid => live.delete(sid),
+    destroy: () => live.clear(),
+    async session(raw, signal) {
+      const {name, sid, sub, exp} = await lookup(raw, signal);
+      return Object.freeze({name, sid, sub, exp});
+    },
+    auth: Object.freeze({
+      async getUser(raw, signal) {
+        try {
+          const row = await lookup(raw, signal);
+          return {data: {user: {id: row.sub, is_anonymous: false}}, error: null};
+        } catch {
+          return {data: {user: null}, error: {status: 401}};
+        }
+      },
+    }),
+  });
+}
+
+// Describe a request only. The immutable manifest, scope IDs, catalog and
+// alias must come from the sealed run and fresh bound reads. No caller-supplied
+// authority, direct function dispatch, dynamic operation names or elevated SQL.
+function envelope(manifest, run, session, op, scope, input, key) {
+  const person = only(manifest.actors.filter(a => a.alias === session.name));
+  requireFact(run.subjects[person.alias] === uuid(session.sub) &&
+    run.sessions[person.alias] === uuid(session.sid) && Date.now() < session.exp * 1000,
+    'wrong actor or expired');
+  const write = key !== undefined;
+  const allowed = write ? person.commands : person.reads;
+  const action = only(allowed.filter(row => row[0] === scope && row[1] === op))[2];
+  const spec = run.catalog.ops[op];
+  requireFact(spec?.outcome === 'SUPPORTED' && spec.kind === (write ? 'command' : 'read') &&
+    (!write || action === spec.action), 'unavailable operation');
+  if (write) {
+    requireFact(person.facts.some(([s, a]) => s === scope && a === action), 'missing fact');
+    if (op === 'b04_record_direct_purchase') {
+      requireFact(person.facts.some(([s, a]) => s === 'S' && a === 'RecordReceiptEvidence'),
+        'nested receipt action');
+    }
+    if (op === 'cancel_order') {
+      requireFact(person.facts.some(([s, a]) => s === 'T' && a === 'CancelOrder'), 'root recheck');
+    }
+  }
+  const body = {tenant_id: uuid(run.tenant), scope_id: uuid(run.scopes[scope]), input};
+  if (write) body.idempotency_key = uuid(key);
+  return Object.freeze({method: 'POST', path: '/api/v1/workspace/' + op,
+    actor: person.alias, session: session.sid, scope, body: JSON.stringify(body)});
+}
+
+// No transport in this version. Future admission must prove a live local
+// marker, one matching trust pin and api.bind_subject for the SAME token in
+// the work transaction. Reject not_configured, even for reads. See
+// src/subject-assertion.ts:16-51 and src/workspace-console-postgres.ts:719-730.
+// Never enable a path by replacing an unavailable operation with direct SQL.
+function dispatch() {
+  throw new Error('BLOCKED before bootstrap: no admitted profile source');
+}
+
+// Conditional review preimage, not a vote. One specific candidate stage only.
+// Missing signed route or disjointness evidence blocks the entire proposal.
+function voteInput(queue, stage, requestId, now) {
+  uuid(requestId);
+  const row = only(queue.filter(r => (r.request_id ?? r.id) === requestId));
+  requireFact(stage.request_id === requestId && stage.scope === 'T' &&
+    stage.route === 'approval.default.one-reviewer.v1' && stage.required === 1 &&
+    stage.expiry_minutes === 1440 && stage.key === 'review.1' && stage.state === 'PENDING' &&
+    stage.adopted === false && stage.eligible === true && stage.predecessorsSatisfied === true &&
+    Array.isArray(stage.voters) && stage.voters.length === 0 &&
+    stage.independent === true && stage.exclusionsVerified === true &&
+    stage.reviewer === 'C1' && now < stage.validUntil && now < stage.stopAt, 'quorum unproved');
+  requireFact(row.route_version_id === uuid(stage.routeId) && row.stage_assignment_id === uuid(stage.id) &&
+    row.stage_key === stage.key && row.request_payload_hash === stage.digest &&
+    /^[0-9a-f]{64}$/.test(stage.digest) && Number.isSafeInteger(stage.version) &&
+    stage.version > 0 && Number(row.request_version) === stage.version, 'stale request');
+  return {request_id: requestId, expected_request_version: stage.version,
+    review_stage_key: stage.key, request_payload_hash: stage.digest,
+    route_version_id: stage.routeId, stage_assignment_id: stage.id, reason: 'Synthetic one-shop review'};
+}
+
+// 193:161-177. Payment id is the allocation, tender_id is the tender.
+// Never derive the customer or the item from names on the printed receipt.
+function originalPayment(original, voucher) {
+  const line = only(voucher.lines);
+  requireFact(voucher.id === uuid(original.order) && voucher.site_id === uuid(original.site) &&
+    voucher.business_id === uuid(original.business) && voucher.customer_id === uuid(original.customer) &&
+    voucher.net === '300' && voucher.currency === 'XTS' && voucher.owed === '0' &&
+    line.item_id === uuid(original.item) && line.uom_id === uuid(original.unit) &&
+    line.qty === '1' && line.unit_price === '300' && line.discount === '0' &&
+    Array.isArray(voucher.returns) && voucher.returns.length === 0 &&
+    voucher.cancellation.id === uuid(original.cancellation),
+    'different sale');
+  const paid = only(voucher.payments.filter(p => p.id === uuid(original.allocation)));
+  requireFact(paid.tender_id === uuid(original.tender) && paid.amount === '300' &&
+    paid.from_advance === false, 'different payment');
+}
+
+// Only for the single, whole, fully paid example in the manifest. Fresh projections of
+// signed observations must carry the original scope and linkage independently.
+// No joining by label, latest row, total alone or ordinal.
+function refundInput(original, current) {
+  for (const field of ['tenant','site','business','seller','shift','tender','allocation',
+                        'order','cancellation','approval','item','unit','location']) {
+    requireFact(uuid(original[field]) === current[field], 'changed ' + field);
+  }
+  originalPayment(original, current.voucher);
+  const cancellation = current.voucher.cancellation;
+  const due = only(cancellation.give_back);
+  const drawer = only(cancellation.drawers);
+  requireFact(current.voucher.payments.length === 1 && cancellation.paid === '300' &&
+    due.tender_id === original.tender && due.currency === original.currency && due.from_advance === false &&
+    drawer.cash_shift_id === original.shift && drawer.mine === true && drawer.state === 'OPEN' &&
+    drawer.currency === original.currency &&
+    current.cashier === original.seller && current.openOwnDrawer === drawer.cash_shift_id &&
+    current.eligible === true && current.independentApproval === true && current.refundCount === 0 &&
+    current.currency === original.currency && current.currency === 'XTS' &&
+    current.allocated === original.paid && original.paid === '300' && due.amount === original.paid,
+    'no exact outstanding tender');
+  return Object.freeze({refund_id: original.cancellation, original_tender_id: original.tender,
+    cash_shift_id: original.shift, amount: original.paid, currency: original.currency});
+}
+
+function refundReadback(original, receipt, voucher) {
+  originalPayment(original, voucher);
+  requireFact(voucher.cancellation.give_back.length === 0 && voucher.payments.length === 2 &&
+    uuid(receipt.result_id) !== original.tender, 'unsettled refund');
+  const reversal = only(voucher.payments.filter(p => p.tender_id === receipt.result_id));
+  requireFact(uuid(reversal.id) !== original.allocation && reversal.amount === '-300',
+    'missing reversing allocation');
+  // 193 projects neither the reversal's original_allocation_id nor journal IDs.
+  // This is a necessary check only. No certification from equal totals alone.
+}
+
+// Freeze one envelope BEFORE handing it to a future transport. Unknown outcome
+// locks all successors for this obligation. No retry on inconclusive evidence.
+// This returns only a disposition, never an instruction to send automatically.
+function reconcile(saved, proposed, observation) {
+  requireFact(saved.actor === proposed.actor && uuid(saved.session) === proposed.session &&
+    saved.scope === proposed.scope &&
+    saved.method === proposed.method && saved.path === proposed.path &&
+    saved.body === proposed.body && uuid(JSON.parse(saved.body).idempotency_key), 'intent drift');
+  requireFact(observation.sameBindings === true && observation.signed === true &&
+    observation.fullHistory === true && observation.exactIntent === true, 'unknown outcome');
+  if (observation.effects === 1 && observation.receipts === 1 &&
+      observation.linked === true) return 'ALREADY_RECORDED_DO_NOT_SEND';
+  if (observation.effects === 0 && observation.receipts === 0 &&
+      observation.stillEligible === true && observation.sameOpenObligation === true) {
+    return 'REQUIRES_SEPARATE_DECISION_SAME_BYTES_ONLY';
+  }
+  throw new Error('hold for reconciliation');
+}

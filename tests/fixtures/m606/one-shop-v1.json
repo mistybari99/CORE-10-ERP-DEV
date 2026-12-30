@@ -1,0 +1,254 @@
+{
+  "method": "one-shop-v1",
+  "card": 595,
+  "mode": "INERT_SOURCE_ONLY",
+  "status": "BLOCKED",
+  "operator_candidate": "Builder02",
+  "approvals": {"owner": null, "control": null, "setup_match": null, "run_match": null},
+  "operations_authorized": [],
+  "observations": [],
+  "pins": {
+    "parent": "11846e42d8efd9b805b529333f878c30f005be7e",
+    "tree": "10ad08c1d5986932c32c72aaa481b0d85845afce",
+    "migration_tree": "ee05a025db31b3fcd26bfeee41fd5a1e70aaed3d",
+    "migration_count": 267,
+    "migration_sha256": "9e32feb7ebdfb0fb7b5c4915fe5e6ba5611d52935bc331cdf4ac967ed0da53be",
+    "format": "SHA256 of ordered lines: lowercase SHA256 of raw bytes, two spaces, migrations/NNN_name.sql, LF. NNN:line references identify the unique file with that prefix under this tree.",
+    "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+    "server_version_num": 170012,
+    "source_sha256": {
+      "one-shop-v1.py.txt": "0d3770b728e24045aa317f1b2ab5b1c6348b242ac60aafb016eacfa48938fcfe",
+      "one-shop-v1.mjs.txt": "9686347ecd190638518dde7fe328474b02631afa06689b0ec5f7d73ded85ea6f"
+    }
+  },
+  "first_unsupported_edge": {
+    "from": "Prospective empty migrated cluster plus the bounded identity exception only. No such exception has been granted.",
+    "to": "U at T must supply profile_version_id to provision_business after provision_legal_entity.",
+    "missing": "Admitted producer and proof of a specific immutable READY or PUBLISHED pro.profile_version for this fresh receiver.",
+    "profile_version_id": null,
+    "proof": [
+      "migrations/012_business_scope.sql:1-12,44-62 declares a private platform fact. No producer inserting pro.profile_version in 001-267.",
+      "migrations/207_ui_places_and_parts.sql:47-61,97-98 hierarchy only reads eligible PROFILE rows. No implicit default.",
+      "src/ops-organization.ts:8 requires the UUID. src/workspace-console-postgres.ts:358-360 passes it to api.provision_business.",
+      "migrations/050_business_hierarchy.sql:664-667,675,698 and 475-476 require both authority and an eligible row. Missing UUID fails validation. Unknown or ineligible reference reaches 23503 business_profile_not_ready if prior checks pass.",
+      "migrations/043_pack_catalog_and_profile_activation.sql:451-476 consumes a business and profile. ComposeProfile cannot bootstrap either.",
+      "ui/tests/lib-ui-money.mjs:244-250 inserts READY with synthetic definition and proof directly inside platformStaff. Excluded. No such row is among the permitted bootstrap facts."
+    ],
+    "disposition": "Stop before allocation or any write, including the legal entity. No extra grant resolves catalog provenance. No decision request. The remainder specifies necessary conditions only."
+  },
+  "boundary": {
+    "basis": ["tests/app-new-workspaces.test.mjs:85-105@4f00c6f0859274919283355ed096b129efeef0b9", "ui/tests/run_pg.py:16,35-48", "tools/migrate.py:8-37"],
+    "window": "One use. Maximum 5400 seconds from setup admission through verified disposal. Reserve cleanup time. Stop earlier at any binding, membership, session, fact, approval, evidence or decision expiry. No renewal.",
+    "before_first_write": "Independent review of exact source bytes, separate Owner decision and Control admission, then SETUP MATCH required. Pin local authorized zero-cost runtime, local image digest and binary version before initialization. No pull. Verify an empty exclusive instance and private socket reservation, random run ID and exact launch constraints in one-shop-v1.py.txt. Reject any existing database, mount, profile, inherited connection or exposed network.",
+    "ledger": "Only the contiguous numbered migration bytes above. Verify foundation.migration sequence, basename and raw SHA256 at each position before setup and binding. No extra UI, demo, seed or role options.",
+    "marker": "Fresh cluster only. Match tests/lib-synthetic-root.mjs:16-36. c10_synthetic_provisioner NOLOGIN, no elevated attributes and no memberships either way. Only foundation USAGE, marker INSERT and matching insert policy, synthetic_provisioner_oid EXECUTE. One insertion under that local role. Require server-stamped DB and provisioner OIDs, purpose digest, exact active marker UUID, matching cluster identifier and socket inode. Never use hosted binding.",
+    "marker_sources": ["039:16-32", "107:234-244,270-289", "044:39-43", "072:8-15"],
+    "bootstrap": [
+      "Only if separately approved. Fresh random, pairwise disjoint tenant, T, plan, synthetic principals, subject identifiers and membership IDs. One zero-cost synthetic plan with true canonical digest. Immutable E bootstrap owner, RESERVED tenant, one TENANT scope, ACTIVE tenant. One finite ACTIVE root membership per alias. No workspace_owner override.",
+      "One run-local ES256 public point in iam.subject_trust_key. One matching restricted LOGIN, c10_app_writer membership only, no administrative attributes, no table access, no ceremony connection. Close and invalidate setup access before app use. Never restore it.",
+      "Facts below bound the proposal only. No initial business data, reviews, platform root, release, synthetic catalog bridge, promotion, direct business rows or policy change. No replica mode, calendar manipulation or opening.",
+      "BLOCKED also at leaf binding. Entity, business and site scope IDs are only produced by signed operations. A closed bootstrap cannot preassign grants to unknown IDs. No second setup pass or implicit ancestor rights."
+    ],
+    "identity_sources": ["tests/lib-settings-flow.mjs:10-29", "ui/tests/lib-ui.mjs:17-34,45-50", "src/runtime.ts:58-88", "src/verified-subject.ts:20-76", "src/subject-assertion.ts:16-51", "040:236-287", "src/workspace-console-postgres.ts:719-730,838-839"],
+    "identity": "Synthetic issuer https://synthetic-idp.invalid/auth/v1 only, audience authenticated, kid = run UUID. Nonexportable fresh P-256 signing key in memory. One short-lived signed JWT per alias, unique nonanonymous UUID sub and session_id, iat and exp, 1800 seconds maximum capped by setup cutoff. Pin token digest, alias and lifetime at issuance. Fail on cancellation, revoked or absent session. Exact same signed bytes for local getUser verification, application and api.bind_subject. No decode-only verifier, external provider or unbound compatibility path.",
+    "before_each_call": "Recheck sealed instance, time, marker and trust. Require current signed catalog and bounded scope. api.bind_subject must succeed inside each native restricted transaction. Commands retain api.ui_require_demo_environment. Missing positive binding evidence is a stop, including not_configured. No admin evidence.",
+    "teardown": "Arm independent finalizer before allocation, including partial failures. On completion, refusal, uncertainty, expiry, abort or drift revoke local sessions, stop signing, close clients and destroy the exact run's isolated container, tmpfs and profiles. Check owner label, full container ID and private root before destruction. Mismatch means quarantine and escalate, never delete by prefix. Verify absence of cluster, socket, profiles, key process and access even after early failure. Retain only redacted digests, sequence and counts."
+  },
+  "scope": {
+    "T": "Root scope ID of the one tenant, distinct from tenant_id",
+    "ENTITY": "Current entity_scope_id of the sole active legal entity",
+    "BIZ": "Current business_scope_id of that entity's one business",
+    "S": "Current site scope of that business's sole shop with one STORE",
+    "grammar": "facts = [holding scope, action]. commands = [envelope scope, native operation, action]. reads = [envelope scope, native operation]. No wildcards. Each alias must be a distinct bound principal and current member. Catalog availability alone confers nothing.",
+    "authority": "Require current ROOT_ALLOW_FACT on T and exact current leaf ALLOW where specified, no applicable DENY, delegation or cap bypass. Every candidate fact limited to the one membership, one action and exact scope for [activation, stop_work). Prove effective fact at request and again at execution. No proof of existing grants.",
+    "sources": ["009:102-124", "040:308-317", "051:110-145", "164:225-237", "src/workspace-console-route.ts:351-367,382-409"]
+  },
+  "actors": [
+    {
+      "alias": "U",
+      "duty": "Setup only. Required T checks beyond the entity ceiling remain blocked.",
+      "facts": [
+        ["T","ProvisionLegalEntity"], ["T","ProvisionBusiness"], ["T","CreateSite"],
+        ["T","ConfigureLocation"], ["T","PublishUnit"], ["T","RegisterItem"], ["T","RegisterParty"],
+        ["ENTITY","DefineFiscalPeriod"], ["ENTITY","PublishChartOfAccounts"], ["ENTITY","SetAccountRole"]
+      ],
+      "reads": [["T","hierarchy"], ["T","units"], ["T","items"], ["T","parties"], ["ENTITY","account_roles"]],
+      "commands": [
+        ["T","provision_legal_entity","ProvisionLegalEntity"],
+        ["T","provision_business","ProvisionBusiness"],
+        ["T","create_site","CreateSite"], ["T","configure_location","ConfigureLocation"],
+        ["T","publish_unit","PublishUnit"], ["T","register_item","RegisterItem"],
+        ["T","register_party","RegisterParty"], ["ENTITY","set_account_role","SetAccountRole"]
+      ],
+      "sources": ["050:595-619,652-698,729", "051:721-734", "057:92", "254:45-52", "062:253", "060:227-230", "224:105-129", "src/workspace-console-postgres.ts:355-368,415-421,488"]
+    },
+    {
+      "alias": "A",
+      "duty": "Configure only the one business item, walk-in and one complete price list. No approval.",
+      "facts": [["BIZ","SetBusinessItemProfile"], ["BIZ","SetSalesSettings"], ["BIZ","PreparePriceList"]],
+      "reads": [["BIZ","item_settings"], ["BIZ","sales_setup"]],
+      "commands": [["BIZ","set_item_settings","SetBusinessItemProfile"], ["BIZ","set_sales_settings","SetSalesSettings"], ["BIZ","prepare_price_list","PreparePriceList"]],
+      "sources": ["196:255-267", "232:28", "238:21-30,61", "176:329-335", "src/ops-master.ts:18-20", "src/ops-sales.ts:32-39"]
+    },
+    {
+      "alias": "P",
+      "duty": "Second person only. Actual price_scope_id must equal BIZ.",
+      "facts": [["BIZ","ApprovePrice"]],
+      "reads": [["BIZ","sales_setup"]],
+      "commands": [["BIZ","approve_price","ApprovePrice"]],
+      "sources": ["176:424-458", "tests/app-sales.test.mjs:113-126"]
+    },
+    {
+      "alias": "B",
+      "duty": "Same buyer and receiver. RecordReceiptEvidence is nested in K138, never sent separately.",
+      "facts": [["T","RecordDirectPurchase"], ["S","OpenEvidenceIntent"], ["S","RegisterGoodsReceiptEvidence"], ["S","RecordReceiptEvidence"]],
+      "reads": [["S","direct_purchases"], ["T","direct_purchases"]],
+      "commands": [["S","open_purchase_slip","OpenEvidenceIntent"], ["S","register_purchase_slip","RegisterGoodsReceiptEvidence"], ["T","request_direct_purchase_approval","RecordDirectPurchase"], ["T","b04_record_direct_purchase","RecordDirectPurchase"]],
+      "sources": ["tests/app-direct-purchase.test.mjs:120-129,146-168,177-205", "src/workspace-console-postgres.ts:507-515", "233:142-174,195-205", "231:574-579,603-623"]
+    },
+    {
+      "alias": "C1",
+      "duty": "Only possible reviewer in this bounded candidate. No actual stage, quorum or voter assigned.",
+      "facts": [["T","ReviewAction"]],
+      "reads": [["T","reviews"], ["T","review_subject"]],
+      "commands": [["T","review_approve","ReviewAction"]],
+      "sources": ["src/ops-review.ts:6", "132:552-604,835-866", "218:34-61", "242:728-747"]
+    },
+    {
+      "alias": "D",
+      "duty": "Original custodian, seller, cashier, whole cancellation requester, executor and refund actor. No advance, split or substitute drawer.",
+      "facts": [["S","OpenEvidenceIntent"], ["S","RegisterCashCountEvidence"], ["S","ManageCashShift"], ["S","CommitOrder"], ["S","RecordCashTender"], ["T","CancelOrder"], ["S","CancelOrder"], ["S","RecordVerifiedRefund"]],
+      "reads": [["S","cash_drawers"], ["S","sales_counter"], ["S","sale"]],
+      "commands": [
+        ["S","open_cash_sheet","OpenEvidenceIntent"], ["S","register_cash_sheet","RegisterCashCountEvidence"],
+        ["S","b04_manage_cash_shift","ManageCashShift"], ["S","commit_order","CommitOrder"],
+        ["S","b04_record_cash_tender","RecordCashTender"], ["T","request_sale_return_approval","CancelOrder"],
+        ["S","cancel_order","CancelOrder"], ["S","b04_record_verified_refund","RecordVerifiedRefund"]
+      ],
+      "sources": ["src/ops-payments.ts:35,86-89,103", "src/ops-sales.ts:41-53", "src/workspace-console-postgres.ts:552-560,569-573", "265:189-191"]
+    },
+    {
+      "alias": "E",
+      "duty": "Read duty only. Require current workspace Owner and active T membership, bootstrap fallback only in absence of supersession. Exclude E from every setup, vote and trading action. Do not infer absence of other rights from Owner status.",
+      "facts": [],
+      "reads": [["T","stock_on_hand"], ["T","stock_valuation"], ["T","shop_day"], ["T","journals"], ["T","trial_balance"]],
+      "commands": [],
+      "sources": ["131:48-52,76-84", "125:37-80,101-131", "266:22-54,128-142", "241:322-360,389-418,433-461"]
+    }
+  ],
+  "outside_actor_ceiling": {
+    "meaning": "Required contracts for review only. No alias may call these in v1. No expanded setup or activation proposed.",
+    "columns": ["holding_scope", "operation", "required_action", "preimage_or_limit"],
+    "missing": [
+      ["T","b04_request_period_approval","DefineFiscalPeriod","entity_id, starts_on, ends_on, reason, valid_until. New nonmonetary request at T."],
+      ["ENTITY","b04_define_fiscal_period","DefineFiscalPeriod","Same entity and dates plus exact review_id. Checks T request and current ENTITY for same member. Entity alone insufficient."],
+      ["T","open_evidence_intent","OpenEvidenceIntent","Separate RULE_DEFINITION intent for each family, exact intent_key, target_key, version_key, target_digest and expires_at."],
+      ["T","register_rule_definition_evidence","RegisterRuleDefinitionEvidence","intent_id, quarantine_id, expected_content_hash, captured_at, source_description and content_base64 of those exact bytes."],
+      ["T","request_chart_definition","RegisterRuleDefinition","charts read, chart_key, version_key, artifact_id, artifact_hash, intent_id, valid_until. Separate independent review."],
+      ["T","register_chart_definition","RegisterRuleDefinition","Current approval_id linked to that request, effective_from, same requester. No direct account publisher."],
+      ["T","b04_request_chart_approval","PublishChartOfAccounts","New request, entity_id, revision 0, account_definition_ref, effective_from, reason, valid_until."],
+      ["T","b04_publish_chart_of_accounts","PublishChartOfAccounts","Same reviewed entity, revision, definition and date, review_id. Mints at request scope T. Require definition at T, bytes unchanged and current. ENTITY fact alone cannot satisfy T."],
+      ["T","record_release_evidence","RecordEvidence","Current release and genuine release PASS evidence required. No writer or release in this proposal."],
+      ["PLATFORM","review_capability_registration","ReviewCapabilityRegistration","Independent current platform checker, exact request digest, decision, reason, valid_until. Not C1."],
+      ["PLATFORM","register_capability","RegisterCapability","Distinct current platform registrar. Exact schema, action, handler, proof_id and unspent review_id tied to same live marker."],
+      ["T","request_method_definition","RegisterRuleDefinition","Exact schema and version from method_definitions plus action_key, artifact_id, artifact_hash, intent_id, valid_until."],
+      ["T","register_method_definition","RegisterRuleDefinition","Same requester, exact approval_id and effective_from. Verify current registered definition independently."]
+    ],
+    "sources": ["src/ops-evidence.ts:6-20", "src/ops-ledger.ts:50-53,76-80", "src/ops-methods.ts:9-16", "src/workspace-console-postgres.ts:435-449,477-486", "164:81-129", "099:7-25,61-85", "223:72-121,151-161", "084:1230-1266", "049:647", "053:233-247,263-291,316-338"]
+  },
+  "native_valuation": {
+    "status": "BLOCKED independently of the catalog edge",
+    "source": ["ui/tests/lib-ui-money.mjs:196-236,244-267", "133:57-90,247-279,328-365", "242:457-517", "053:316-338", "162:309"],
+    "schema_selector": {"family_key":"method_version_ref","action_key":"ApproveOpening","handler_key":"api.approve_opening","schema_version":"c10.stock-valuation-method.r1","method":"MOVING_AVERAGE"},
+    "version_key": null,
+    "rule": "Only the one signed method_definitions SCHEMA row supplies version_key. Hash exact UTF-8 JSON of those six fields, no extras. Bind an unexpired paper and artifact to that version and digest. Reject another schema, method, marker or tenant. ApproveOpening identifies the capability, never an opening transaction.",
+    "capability": "133 selects a handler schema only. 242 derives RELEASE, PROOF and REVIEW from actual facts. 053 requires a real PASS of the current release and a matching independent synthetic review. 162 demo release insertion and platformStaff are excluded. No pre-existing database, invented PASS, platform activation or capability=false shortcut.",
+    "stop": "Without a RECONCILED capability, 133:266-267 holds a fresh request with SQLSTATE 55000 after earlier checks. No selected method, proof, approver or effect is claimed.",
+    "proof_required": "If separately resolved, bind a distinct O06 request to the paper, then its signed approved REQUEST to registration. Require exactly one active registered valuation definition for this tenant and event instant, effective_from inclusive and effective_to exclusive. Item flags alone never qualify."
+  },
+  "review": {
+    "candidate_only": {"route":"approval.default.one-reviewer.v1","stage":"review.1","required":1,"expiry_minutes":1440,"distinct_voters":["C1"]},
+    "actual_route_version_id": null,
+    "actual_quorum": null,
+    "actual_valid_until": null,
+    "separate_requests": ["DefineFiscalPeriod","RegisterRuleDefinition/account_definition_ref","PublishChartOfAccounts","RegisterRuleDefinition/method_version_ref","RecordDirectPurchase","CancelOrder"],
+    "selector": "Recheck each action at DB time. One default stage only when proved applicable. For monetary actions require eligible never-adopted action and active entity currency. For these nonmonetary requests require the exact admitted family at T and no adoption per 253. For an adopted route pin latest effective policy, current publisher and adopter, withdrawal, suspension, stage order and required count 1..20. Unknown, lapsed or different route or n blocks v1. Never downgrade to one.",
+    "preimage": "reviews and review_subject must bind the same request at T. Match request_id, expected_request_version, request_payload_hash, route_version_id, review_stage_key, stage_assignment_id, reason and current independent actor. Purchase and cancellation each require the server effect digest, amount and currency via request_effect_review. No generic RequestAction substitute.",
+    "exclusions": "Require prior stages complete, current pending stage and distinct still-authorized voters. Exclude requester, executor and previous stage voter on this stage. For cancellation exclude seller, custodian, original tender and allocation actors and refund actor. C1 cannot double as U, A, P, B, D or E. P independently approves only the price.",
+    "window": "Record actual route, assignment, principal set and validity before consent or block. Vote only before valid_until. Enforce unchanged rule, amount, digest, stage and current quorum again at execution. Last approval plus expiry must strictly exceed execution time. Earlier local cutoff always wins.",
+    "sources": ["041:39-45", "132:68-80,116-121,431-446,552-604,635-644", "253:25-37", "218:34-61", "134:69-101", "180:205-214", "190:291-297", "242:74-98", "265:189-191,438-442,521-526"]
+  },
+  "conditional_setup": {
+    "kind": "Necessary signed inputs and readbacks only, unreachable in v1",
+    "structure": "U binds one new legal_name, XTS base_currency, jurisdiction_key and current effective_from. Match entity_id and scope from receipt and hierarchy. Require one verified profile before business_name, entity_id, profile_version_id, locale, timezone, same base and current effective_from. One site_name, kind, code under that business, one STORE location_code under that site. Freeze IDs, chain and business-local day.",
+    "data_shape": {
+      "legal_entity": {"legal_name":"Synthetic one-shop entity","base_currency":"XTS","jurisdiction_key":"BD"},
+      "business": {"business_name":"Synthetic one-shop business","base_currency":"XTS","locale":"EN","timezone":"Asia/Dhaka"},
+      "site": {"site_code":"S-1","site_kind":"SHOP","site_name":"Synthetic shop"},
+      "location": {"location_code":"RACK","location_kind":"STORE"},
+      "unit": {"unit_code":"kg","dimension":"MASS","precision":3},
+      "item": {"item_kind":"GOODS","item_name":"Synthetic bulk item"},
+      "parties": [{"party_name":"Synthetic seller","role_key":"supplier"},{"party_name":"Synthetic walk-in","role_key":"customer"}],
+      "openings": []
+    },
+    "masters": "U publishes one unit. Bind base_uom_id to that unit_id and two separate ORGANIZATION parties to the root. Use only real effective instants and scoped receipt IDs. Verify items, units and parties independently. No conversion, second SKU, manual stock or opening.",
+    "accounts": [["INVENTORY","ASSET"],["GOODS_RECEIVED_NOT_INVOICED","LIABILITY"],["COST_OF_GOODS","EXPENSE"],["SALES_REVENUE","INCOME"],["CASH_ON_HAND","ASSET"],["CUSTOMER_RECEIVABLE","ASSET"]],
+    "books": "Require exact native chart account_definition_ref b04.chart_of_accounts.r1, reviewed and published for this entity, one open period covering every event and unique signed account IDs. U first assignment only, entity_id, role_key, account_id, expected_revision 0, effective_from. No override, discount, liability to a supplier, payment or manual journal.",
+    "item": "A reads item_settings for the exact business_id and item_id. Require can_set and first revision. One new plain BULK product only. Never downgrade an existing tracking requirement. All three unit IDs equal the new kg ID. Require live reread, same profile and independent valuation provenance.",
+    "item_input": {"expected_revision":0,"roles":["SELLABLE"],"can_buy":true,"can_sell":true,"can_stock":true,"can_manufacture":false,"can_rent":false,"can_maintain":false,"accounting_class":"INVENTORY","tracking_mode":"BULK","expiry_required":false,"stock_cost_per_site":true},
+    "item_bind": ["business_id","item_id","effective_from","stock_uom_id","purchase_uom_id","sales_uom_id"],
+    "adapter_required": {"valuation_method":"MOVING_AVERAGE","negative_stock_allowed":false},
+    "selling": "A only if absent sets walk_in_customer_id at business_id revision 0. Reject additional fields. Prepare one complete list at actual BIZ price_scope_id revision 0, one item_id/uom_id line unit_price 300. P uses the same scope_id, price_rule_id, proof_id and actual effective_from. Reread sales_setup IN_FORCE and sales_counter price ID, location and unit. No options, credit or review changes.",
+    "drawer": "D cash_drawers must identify self, same site and currency, no active drawer or missing requirement. open_cash_sheet and register_cash_sheet bind site_id, custodian_id, OPEN, actual_at, counted_amount 0, XTS, expiry then captured_at and intent_id. Finish with same facts and unused sheet_id. Reread one eligible own OPEN result_id. Never close, release, replace or assume a concealed count.",
+    "sources": ["tests/app-new-workspaces.test.mjs:55-64", "ui/tests/lib-ui-money.mjs:300-316,323-337,345-351,357-375", "tests/app-sales.test.mjs:113-126,132-147", "src/workspace-console-postgres.ts:493,552-560", "152:529-541", "199:191-193,220-234", "257:139-182,339,371-372", "230:322-370"],
+    "baseline": "Signed before and after setup at the first observable matching scope and again before any run. Count setup-only receipts, configuration, paper, votes and zero-count OPEN separately. Require unchanged zero orders, goods receipts, movements, quantity, stock value, commercial allocations, tenders, invoices, payable, payment, returns, refunds and trading journals. Unreadable baseline is UNKNOWN, never zero."
+  },
+  "run_contract": {
+    "admission": "Separate RUN MATCH only after independent source review, Owner and Control decisions, prior failure disposition, SETUP MATCH and verified baseline. No execution under this card.",
+    "vector_only": {"currency":"XTS","unit":"kg","purchase_qty":"10","purchase_unit_price":"180","sale_qty":"1","sale_price":"300","return":"WHOLE","refund":"300"},
+    "purchase": "B direct_purchases at S then T. Bind supplier_id, unique slip_no and total 1800 to a GOODS_RECEIPT_NOTE intent and actual registered artifact, matching captured_at, digest, unspent site provenance. Require can_receive at STORE. At T submit supplier_id, slip_id, bought_at and one line (line_key, item_id, uom_id, qty, unit_price, location_id) plus valid_until. C1 only if quorum proven. Re-read exact approved purchase for B. Execute unchanged purchase once. Nested C025 in same transaction at S uses B and same key. Bind direct result_id to PO RECEIVED, receipt_id, command_receipt_id, audit_seq, accepted line, movement and journal. No counted variance, invoice or supplier payment.",
+    "sale": "D at S verifies sales_counter price, stock, walk-in, own cash_shift_id and no holds. Require active root effect rule for CommitOrder, RecordCashTender and RecordVerifiedRefund separately. Commit only COUNTER HAND_OVER with customer_id, price_version_id, original shift, currency and one order_lines entry line_key/item_id/uom_id/qty. Reread sale by order_id, exact owed 300. Record cash once with order_id, same shift, amount and currency, no advance. Bind result_id to tender, actual allocation and open item, reread owed zero.",
+    "return": "D requests CancelOrder at T for order_id, exact reason and valid_until inside return window. Whole unreturned sale only. Pin return_paper_required=false by signed read. If true or indeterminate stop. A paper would require S open_return_slip/OpenEvidenceIntent and register_return_slip/RegisterSaleReturnEvidence for same order, reason, unique paper_no and digest. No conditional extra fact granted. With distinct current approval bind the exact reviewed payload and review_id, D executes cancel_order at S with T recheck.",
+    "refund": "Read sale.cancellation.id and its sole give_back tender_id and amount. Require original allocation, original own eligible OPEN shift, sufficient cash, currency and chronology. RecordVerifiedRefund at S once with refund_id = cancellation.id, original_tender_id, cash_shift_id, amount 300 and currency XTS. Require actual refund result tied to original allocation, no remaining give_back, no second disbursement. No substitute tender or advance.",
+    "receipt_chain": [
+      "B result_id -> direct PO. receipt_id -> C025. Verify original slip, movement and journal separately.",
+      "D commit_order.order_id -> sale.id. RecordCashTender.result_id -> sale.payments[].tender_id. The payment id itself identifies the original allocation.",
+      "D cancel_order.cancellation_id -> sale.cancellation.id. Match the reviewed order, paid amount and sole outstanding give_back tender.",
+      "D RecordVerifiedRefund.result_id -> negative payments row tender_id, distinct reversing allocation id. 193 does not project original_allocation_id. Require independent signed linkage or withhold proof."
+    ],
+    "sources": ["245:18-33,95-96", "233:70-108,142-174,185-205", "231:421-464,574-579", "175:159-175", "260:60-108", "190:162-216", "188:58-61", "193:76-93,147-177", "180:160-161,177-214,225-235", "191:118-162,177-195", "tests/app-sales.test.mjs:164-186"]
+  },
+  "independent_proof": {
+    "scope": "E at T, same business_id and site_id, aligned business-local day, unit, SKU and interval. Complete every page at a consistent cut with the original snapshot for each report. No combined snapshots or label matching.",
+    "columns": ["after","quantity_kg","stock_value","net_sales","net_cash","cost_of_sales","customer_due","refund_due"],
+    "expected_only": [
+      ["setup",0,0,0,0,0,0,0],
+      ["receipt",10,1800,0,0,0,0,0],
+      ["sale",9,1620,300,0,180,300,0],
+      ["tender",9,1620,300,300,180,0,0],
+      ["whole cancellation",10,1800,0,300,0,0,300],
+      ["refund",10,1800,0,0,0,0,0]
+    ],
+    "books": "B22 stock_on_hand and stock_valuation, shop_day flows and cash_agrees, B42 journals and B46 trial_balance. Require balanced debits and credits, receipt Dr INVENTORY Cr GOODS_RECEIVED_NOT_INVOICED 1800. Sale Dr CUSTOMER_RECEIVABLE Cr SALES_REVENUE 300 and Dr COST_OF_GOODS Cr INVENTORY 180. Tender Dr CASH_ON_HAND Cr CUSTOMER_RECEIVABLE 300. Whole reversal and refund must offset the sale and original tender respectively. Verify actual native journal IDs and lines. No opening or direct posting.",
+    "missing_link_rule": "Exact signed receipt, movement, order, tender, original allocation, approval, cancellation, reversal, refund and journal identities must form one chain. Compare command receipts and audit sequences where returned. B22 totals, book labels, concealed open drawer counts and route effect_refs=[] cannot establish these identities. If native reads cannot supply even one link, BLOCKED. No admin census.",
+    "sources": ["src/ops-reports.ts:3-11", "src/workspace-console-postgres.ts:224-227,256,285-290", "src/workspace-console-route.ts:316-325,408", "125:37-80", "266:22-54,128-142", "241:322-360,389-461"]
+  },
+  "refusals": {
+    "status": "SOURCE EXPECTATIONS ONLY",
+    "vectors": [
+      ["missing, expired, forged or revoked session","unauthenticated, no command"],
+      ["missing trust key, binding mismatch, missing or expired isolation evidence","abort before call, no compatibility fallback"],
+      ["no live marker at native command","55000 ENVIRONMENT_NOT_DEMO, no effect"],
+      ["foreign scope or expired grant","reject before send or 42501, no cross-site data"],
+      ["self vote, reused voter, changed stage or missing independent quorum","no approval or execution"],
+      ["wrong slip digest, substituted supplier, partial or changed purchase","no receipt, movement or journal"],
+      ["missing, held, closed, foreign or replaced drawer","stop before sale, tender or refund"],
+      ["changed or absent return obligation, amount, currency or tender","stop, no replacement payment"],
+      ["repeat after full refund","no new attempt, exhausted native obligation rejects fresh reuse with 23505"],
+      ["same key with changed actor or payload","refuse, no key rotation"]
+    ],
+    "uncertainty": "Pin exact actor, issued session, operation, tenant, scope, event, immutable input and idempotency key before send. Freeze successors after loss. Reconcile only from authorized linked history. Confirmed effect ends the attempt. Inconclusive evidence stops it. Only a separately authorized deliberate identical retry after proven absence and revalidated obligation could proceed. No automatic retry. Replay must preserve original identifiers and effect count.",
+    "comparison": "For each refusal compare ordered pre/post signed IDs and values for orders, receipt lines, stock, costs, tenders, allocation, approval, refund, journal lines and corresponding successful command receipts. No new business effect. Isolate any native denial audit from successful receipts. Do not infer rollback or unseen rows. Unavailable comparison blocks acceptance.",
+    "sources": ["src/workspace-console-route.ts:328-334", "072:8-15", "164:225-237", "132:552-604", "191:131-162", "233:153-160"]
+  }
+}
