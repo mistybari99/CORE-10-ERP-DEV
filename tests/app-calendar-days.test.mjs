@@ -5,6 +5,7 @@ import test from 'node:test';
 test('Books and journal days survive New York and Dhaka browser clocks in all languages',()=>{
   execFileSync('python3',['-c',String.raw`
 import os
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -33,6 +34,12 @@ with sync_playwright() as engine:
                 status:[],
                 hierarchy:[{kind:'BUSINESS',id,label:'Synthetic shop',state:'ACTIVE',subkind:'T01'}],
                 b04_books:[
+                  ...[{}, {accounts:null}, {accounts:0}, {accounts:3}].map((counts,i)=>({
+                    kind:'CHART',id:id.replace(/^1/,String(i+4)),label:'Synthetic chart '+i,state:'CURRENT',...counts})),
+                  {kind:'ENTITY',id:id.replace(/^1/,'8'),label:'Sample entity',revision:'0'},
+                  {kind:'PLAN',id:id.replace(/^1/,'9'),label:'Sample plan',revision:null},
+                  {kind:'APPROVAL',id:id.replace(/^1/,'a'),label:'New chart',action_key:'PublishChartOfAccounts',revision:'12'},
+                  {kind:'APPROVAL',id:id.replace(/^1/,'b'),label:'New period',action_key:'DefineFiscalPeriod',revision:null},
                   {kind:'PERIOD',id:id.replace(/^1/,'2'),label:'January',starts_on:'2027-01-01',ends_on:'2027-01-31',state:'OPEN'},
                   {kind:'APPROVAL',id:id.replace(/^1/,'3'),label:'Chart approval',effective_from:'2027-02-01',state:'APPROVED'}
                 ],
@@ -41,8 +48,11 @@ with sync_playwright() as engine:
               };
               const ops=Object.fromEntries(Object.keys(rows).map(key=>[key,{kind:'read',outcome:'SUPPORTED'}]));
               front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Synthetic books'}],
-                post:async op=>({status:200,body:op==='catalog'?{ops}:op==='journals'?
-                  {rows:rows.journals,complete:true,as_of:'2027-01-01T19:15:00Z'}:{rows:rows[op]}})});
+                post:async (op,body)=>{
+                  if (body?.idempotency_key) window.wrote=true;
+                  return {status:200,body:op==='catalog'?{ops}:op==='journals'?
+                  {rows:rows.journals,complete:true,as_of:'2027-01-01T19:15:00Z'}:{rows:rows[op]}};
+                }});
               await front.setProfile(lang);
             }""",[tenant,lang])
             # Fixed expected calendar labels, independent of the formatter under test.
@@ -62,6 +72,19 @@ with sync_playwright() as engine:
                     page.screenshot(path=f"{os.environ['APP_SHOTS']}/days-{lang}-{width}.png")
             page.goto(books+'3'+tenant[1:])
             expect(page.get_by_text(effective,exact=True).first).to_be_visible()
+            words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+            unknown=words['ws.value.UNKNOWN'][lang]
+            for digit,field,value in [('4','accounts',unknown),('5','accounts',unknown),('6','accounts','০' if lang=='BN' else '0'),
+                                       ('7','accounts','৩' if lang=='BN' else '3'),('8','revision','০' if lang=='BN' else '0'),('9','revision',unknown),
+                                       ('a','revision','১২' if lang=='BN' else '12')]:
+                page.goto(books+digit+tenant[1:])
+                expect(page.locator('#app p[role=note]').first).to_contain_text(words['ws.provisionalMark'][lang])
+                expect(page.get_by_text(words['ws.field.'+field][lang],exact=True).locator('..').locator('dd')).to_have_text(value,timeout=2000)
+                other='revision' if field=='accounts' else 'accounts'
+                expect(page.get_by_text(words['ws.field.'+other][lang],exact=True)).to_have_count(0)
+            page.goto(books+'b'+tenant[1:])
+            expect(page.get_by_text(words['ws.field.revision'][lang],exact=True)).to_have_count(0)
+            assert not page.evaluate('window.wrote')
             page.goto(origin+'#/b/'+tenant+'/money/B42')
             expect(page.locator('.ap-report-row')).to_contain_text(first)
             for value in [next_day,clock]:

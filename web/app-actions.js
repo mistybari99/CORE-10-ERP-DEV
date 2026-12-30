@@ -317,6 +317,20 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
       if (!again) { state.busy=false; return await sendAttempt(state,post,op,ws,input,attempts,startNow,true); }
     }
     state.result = actionResult(op,reply);
+    if (op==='resolve_duplicate' && state.result &&
+        (reply.body.receipt.dedup_case_id!==input.dedup_case_id || reply.body.receipt.state!=='RESOLVED'))
+      state.result=null;
+    // A stale decision lost the race. This closes only this attempt, never a receipt.
+    const denial=reply?.body;
+    if (op==='resolve_duplicate' && reply?.status===422 && denial?.code==='refused_invalid' &&
+        denial.reason==='dedup_case_not_open' && receiptId.test(input.dedup_case_id) &&
+        (denial.dedup_case_id===undefined || denial.dedup_case_id===input.dedup_case_id) &&
+        (denial.tenant_id===undefined || denial.tenant_id===ws.tenant_id) &&
+        (denial.scope_id===undefined || denial.scope_id===ws.scope_id)) {
+      state.closedCase=input.dedup_case_id;
+      state.done=true;
+      attempts.delete(signature);
+    }
     if ((state.jobGrant || state.home) && state.result==='ws.value.COMMITTED' && !grantCommitted(reply))
       state.result=null;
     if (state.result) {
@@ -426,10 +440,10 @@ export function actionSheet(ctx) {
     multiple ? null : el('option', { value:'', text:t(entries.length ? 'ap.choose' : 'ap.noPicker') }),
     entries.map(([v,name]) => el('option', { value:v, text:name })));
   const target = picker(targets.map((row,i) => [String(i),rowTitle(row,i)]),false,false,t('ap.selectRecord'));
-  const selectedInfo = (control, rows) => {
+  const selectedInfo = (control, rows, key) => {
     const details = el('div');
     control.addEventListener('change', () => {
-      const row = rows[control.selectedIndex-1];
+      const row = key ? rows.find(row=>row[key]===control.value) : rows[control.selectedIndex-1];
       const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.kind==='PLACE' && label('ws.value.'+row.scope_kind,''),row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
       details.replaceChildren(...(refs?.length ? [info(refs.join(' · '))] : []));
     });
@@ -488,11 +502,11 @@ export function actionSheet(ctx) {
       const title = (asking ? t('ap.askUntil') : fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
         : label('ws.field.' + name,t('ap.task'))) + (['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
-      let control, extra;
+      let control, extra, choicesById;
       const source = sourceFor(name,op);
       if (['select','multi','uuid'].includes(type)) {
         const [read,kind,key='id'] = source ?? [];
-        const entries = (data[read] ?? []).filter(row => (!kind || row.kind === kind) && row[key] &&
+        let entries = (data[read] ?? []).filter(row => (!kind || row.kind === kind) && row[key] &&
           !(read === 'parties' && row.state !== 'ACTIVE') &&
           !(roleAction && kind==='MEMBER' && (data.roles ?? []).some(previous =>
             previous.kind==='ASSIGNMENT' && previous.reviewer_role===selected?.reviewer_role && previous.principal_id===row.principal_id)) &&
@@ -504,12 +518,17 @@ export function actionSheet(ctx) {
           !(kind === 'LOCATION' && row.parent_id !== selected?.id) &&
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
         // Nothing to choose and nothing that must be chosen: the question is left out.
-        if (optional && !entries.length && !(source && ctx.limited(read,data[read] ?? [],{},kind))) continue;
+        if (kind==='ITEM' || kind==='UNIT') {
+          entries=ctx.masterChoices(entries);
+          choicesById=new Set(entries.map(row=>row[key]));
+        }
+        if (optional && !entries.length && !(choicesById && state.draft?.values?.[name]!==undefined) &&
+            !(source && ctx.limited(read,data[read] ?? [],{},kind))) continue;
         const options = entries.map((row,i) => [row[key],rowTitle(row,i)]);
         // A hundred rights in the order of their codes cannot be searched by eye. They stand by their names.
         if (kind==='ACTION') options.sort((a,b) => a[1].localeCompare(b[1],['bn','en']));
         control = picker(options,type === 'multi',optional,title);
-        if (type !== 'multi') extra = selectedInfo(control,entries);
+        if (type !== 'multi') extra = selectedInfo(control,entries,choicesById && key);
         // No screen writes such a record yet, so without one the work cannot be done here. Said at once, not after the rest is filled in.
         if (kind==='EVIDENCE' && !optional && !entries.length) {
           incomplete=true;
@@ -608,7 +627,7 @@ export function actionSheet(ctx) {
       }
       // Somebody has to say yes first. A day is what the other pages give, and it can be changed.
       if (asking && ctx.serverNow) control.value = new Date(Date.parse(ctx.serverNow())+864e5+6*36e5).toISOString().slice(0,16);
-      fields.push({ name, type, control, fact });
+      fields.push({ name, type, control, fact, choicesById });
       groups[group].append(box);
     }
     for (const {name,control} of fields) if (control.fillCode) {
@@ -642,7 +661,7 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed || pinnedReview || party || paper || item || barcode) {
+  if (timed || pinnedReview || party || paper || item || barcode || op==='publish_conversion') {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (paper && state.draft?.formId) {
       const {formId,hash} = state.draft;
@@ -654,17 +673,32 @@ export function actionSheet(ctx) {
       }
     }
     if (state.draft) {
-      for (const {name,control,type} of fields) {
+      for (const {name,control,type,choicesById} of fields) {
         if (type==='confirm' || (barcode && route.record && name==='item_id')) continue;
-        control.value = state.draft.values[name] ?? '';
+        const saved=state.draft.values[name];
+        control.value = saved ?? '';
         control.dispatchEvent(new Event('change'));
+        if (choicesById && (saved===null || (saved && !choicesById.has(saved)))) {
+          // Even an optional identity needs an explicit new decision.
+          state.draft.values[name]=null;
+          control.value='';
+          control.required=true;
+          const warning=el('p',{role:'alert',text:t('ap.none.gone')+' · '+t('ap.choose')});
+          control.after(warning);
+          control.setCustomValidity(warning.textContent);
+          control.addEventListener('change',()=>{
+            control.setCustomValidity('');
+            warning.remove();
+          },{once:true});
+        }
       }
       if (now) { now.checked = state.draft.now; now.dispatchEvent(new Event('change')); }
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
         ...(paper ? {formId:bound.form_version_id,hash:bound.form_hash} : {}),
-        values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
+        values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,
+          f.choicesById && f.control.validity.customError ? null : f.control.value])) };
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
@@ -698,7 +732,8 @@ export function actionSheet(ctx) {
     connectivity();
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
-    for (const { name, type, control, fact } of fields) {
+    for (const { name, type, control, fact, choicesById } of fields) {
+      if (choicesById && control.value && !choicesById.has(control.value)) return;
       if (barcode && route.record && name==='item_id' && control.value!==route.record) return;
       if (type==='customKey') continue;
       if ((['role_key','rounding','scheme','item_kind'].includes(name) || namedFor(name,op)) && control.value==='*') {
@@ -822,7 +857,7 @@ export function actionSheet(ctx) {
         delegable:input.delegable,until:state.guide ? reply.verifiedUntil : input.valid_to,person:input.subject_id,place:input.place_id};
     }
     finished(form.isConnected);
-    if (!active()) return;
+    if (!active() || state.closedCase) return;
     output.hidden = false;
     if (!state.done) for (const control of controls) control.disabled = false;
     connectivity();
