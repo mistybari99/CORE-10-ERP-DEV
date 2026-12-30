@@ -174,7 +174,7 @@ async function exercise(socketDir,database) {
     // ---- the credit sale comes back: asked with a reason, approved, the goods and the bill first, then what was paid out of the drawer
     const back={order_id:two.order_id,reason:'Synthetic: the wrong cake'},owed2=v2=>v2.cancellation.give_back,voucher=()=>read('kash','sale',{order_id:two.order_id},S1.scope);
     assert.equal((await send('kash','cancel_order',back,S1.scope)).status,403);for(const scope of [S1.scope,A.R])await F.grantAt(A,'kash','CancelOrder',scope);await F.grantAt(A,'kash','RecordVerifiedRefund',S1.scope);await sleep(300);
-    await quiet(async()=>refused(send('kash','cancel_order',back,S1.scope),409,'APPROVAL_INVALID','nobody has approved it'));
+    await quiet(async()=>refused(send('kash','cancel_order',back,S1.scope),409,'APPROVAL_INVALID','nobody has approved it [cancel_order]'));
     const asked=await send('kash','request_sale_return_approval',{...back,valid_until:now(86400000)},A.R);assert.equal(asked.status,200,JSON.stringify(asked.body));const {amount,currency,approval_request_id}=asked.body.receipt;assert.deepEqual([amount,currency],['42','XTS']);
     for(const r of ['rev1','rev2'])await F.vote(r,A,approval_request_id);
     await quiet(async()=>refused(send('kash','cancel_order',{...back,reason:'Another reason'},S1.scope),409,'APPROVAL_INVALID','another reason than the approved one'));
@@ -200,7 +200,7 @@ async function exercise(socketDir,database) {
     const first=()=>read('kash','sale',{order_id:one.order_id},S1.scope),bought=await first(),comes=(l,qty,ok)=>({original_line_id:l.id,qty,uom_id:l.uom_id,...(ok?{condition:'GOOD',disposition:'RESTOCK'}:{condition:'DAMAGED',disposition:'DISCARD'})});
     const [la,lb]=bought.lines,part={order_id:one.order_id,reason:'Synthetic: too many',return_lines:[comes(la,'1',true),comes(lb,'1',false)]};assert.deepEqual([bought.returns,bought.return_requests,bought.refund],[[],[],null]);
     {const x=await send('kash','accept_return',part,S1.scope);assert.equal(x.status,403,JSON.stringify(x.body));}for(const scope of [S1.scope,A.R])await F.grantAt(A,'kash','AcceptReturn',scope);await sleep(300);
-    await quiet(async()=>{refused(send('kash','accept_return',part,S1.scope),409,'APPROVAL_INVALID','nobody has approved it');
+    await quiet(async()=>{await refused(send('kash','accept_return',part,S1.scope),409,'APPROVAL_INVALID','nobody has approved it [accept_return]');
       await refused(send('kash','accept_return',{...part,return_lines:[comes(la,'99',true)]},S1.scope),422,'return_more_than_sold','more than was sold');});
     assert.equal((await send('kash','accept_return',{...part,return_lines:[{...comes(la,'1',true),condition:'DAMAGED'}]},S1.scope)).status,400,'what is spoiled does not go back to stock');
     const wants=await send('kash','request_part_return_approval',{...part,valid_until:now(86400000)},A.R);assert.equal(wants.status,200,JSON.stringify(wants.body));for(const r of ['rev1','rev2'])await F.vote(r,A,wants.body.receipt.approval_request_id);
@@ -223,7 +223,7 @@ async function exercise(socketDir,database) {
     const takes={open_item_id:owes.open_item_id,tender_id:kept.tender_id,amount:'3',currency:'XTS'};assert.equal((await send('kash','use_customer_advance',takes,S1.scope)).status,403);await F.grantAt(A,'kash','AllocateOpenItem',S1.scope);await sleep(300);
     await quiet(async()=>refused(send('kash','use_customer_advance',{...takes,amount:'2'},S1.scope),422,'customer_advance_amount_mismatch','as much as the bill takes'));await done('kash','use_customer_advance',takes,S1.scope);
     const used=await read('kash','sale',{order_id:bill3.order_id},S1.scope);assert.deepEqual([used.owed,used.payments.map(x=>[x.amount,x.from_advance])],['0',[['3',true]]]);
-    const rest={refund_id:kept.id,original_tender_id:kept.tender_id,amount:'2.5',currency:'XTS'};await quiet(async()=>refused(send('kash','b04_record_verified_refund',{...rest,cash_shift_id:next},S1.scope),409,'APPROVAL_INVALID','nobody has approved it'));
+    const rest={refund_id:kept.id,original_tender_id:kept.tender_id,amount:'2.5',currency:'XTS'};await quiet(async()=>refused(send('kash','b04_record_verified_refund',{...rest,cash_shift_id:next},S1.scope),409,'APPROVAL_INVALID','nobody has approved it [b04_record_verified_refund]'));
     await F.grantAt(A,'kash','RecordVerifiedRefund',A.R);await sleep(300);const askA=await send('kash','request_advance_refund_approval',{...rest,valid_until:now(86400000)},A.R);assert.equal(askA.status,200,JSON.stringify(askA.body));for(const v of ['rev1','rev2'])await F.vote(v,A,askA.body.receipt.approval_request_id);
     const [q]=(await counter()).advances[0].requests;assert.deepEqual([q.mine,q.can_finish,q.outdated,q.approver_involved,q.refund],[true,true,false,false,rest]);await done('kash','b04_record_verified_refund',{...q.refund,cash_shift_id:next},S1.scope);
     assert.deepEqual([(await counter()).advances_count,await F.balance(acc.CUSTOMER_ADVANCE)],[0,'0']);const d3=(await rep('daily_sales')).rows[0];assert.deepEqual([d3.advance_in,d3.from_advance,d3.advance_back],['5.5','3','2.5']);
