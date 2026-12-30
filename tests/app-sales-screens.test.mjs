@@ -293,6 +293,261 @@ async function start(words) {
     const bad=[...Object.values(ids),'UTC','undefined','null','NaN','ap.','CLOSE_COUNT','IN_FORCE','HELD'].filter(x=>text().includes(x));
     return bad.length ? name+' shows '+bad+': '+text() : null;
   };
+  // Separate counter journey on the same scripted route. Only the list returned by
+  // the server changes. A drawer can disappear even while an order is in flight.
+  window.shiftChoice=async()=>{
+    const mine={cash_shift_id:TILL,custodian_id:ME,state:'OPEN'}, other={cash_shift_id:SHELF,custodian_id:OTHER,state:'OPEN'};
+    const replacement={...mine,cash_shift_id:BACK}, cash='ap.sale.cash', take='ap.sale.take';
+    const order='commit_order';
+    const enter=async()=>{ await go(s+'/sales/S12/f/commit_order'); await sees(cash); };
+    const refresh=async()=>{ await tap('ap.again'); await sees(cash); };
+    const chosen=()=>root.querySelector('#till')?.value;
+    const silent=async action=>{
+      const n=sent.length;
+      await tap(action);
+      await until(()=>named(cash)||named(take)||sent.length!==n,'selection check');
+      same(sent.length,n,'no command on '+action);
+    };
+    answers.set_sales_settings({walk_in_customer_id:WALK,cash_only_into_own_drawer:false});
+    world.lists=[{state:'IN_FORCE',lines:[{item_id:CAKE,uom_id:PCS,unit_price:'24'}]}];
+    world.drawers=[mine,other];
+    await enter(); await goods('Synthetic cake');
+    same(chosen(),'','multiple eligible drawers require a choice'); await silent(cash);
+    await fill('till',TILL);
+    world.drawers=[other,mine]; await refresh(); same(chosen(),TILL,'same ID after reorder');
+    world.drawers=[other]; await enter();
+    await silent(cash);
+    same(chosen(),'','no silent replacement on reentry');
+    await fill('till',SHELF);
+    world.settings.cash_only_into_own_drawer=true;
+    world.drawers=[mine,other]; await silent(cash); same(chosen(),'','own only');
+    await fill('till',TILL);
+    world.drawers=[{...mine,state:'HELD'}]; await tap('ap.again'); await sees('ap.sale.drawerHeld'); hides(cash);
+    world.drawers=[{...mine,state:'CLOSED'},replacement]; await refresh();
+    same(chosen(),'','reopened, same keeper and minute'); await silent(cash);
+    world.settings.cash_only_into_own_drawer=false;
+    world.drawers=[other,{...other,cash_shift_id:BACK}]; await refresh();
+    await silent(cash);
+    same([...root.querySelectorAll('#till option')].filter(o=>o.value && !o.disabled).length,0,'indistinguishable');
+    world.drawers=[other,mine]; await refresh(); same(chosen(),'');
+    await fill('customer',RAHIM); await fill('till',TILL);
+    const commit=answers[order];
+    answers[order]=input=>{ world.drawers=[other]; return commit(input); };
+    await tap(cash); await sees(take);
+    same([count(order),last(order).scope_id,last(order).input.cash_shift_id],[1,SS,TILL]);
+    same(chosen(),'','selected shift disappeared before collection'); await silent(take);
+    return 'counter-choice';
+  };
+  window.shiftPayment=async()=>{
+    const tender='b04_record_cash_tender';
+    const take='ap.sale.take', askKeep=async()=>{ await fill('amount','25'); await tap(take); await sees('ap.sale.keepWhy'); };
+    await fill('till',SHELF); await askKeep(); await tap('ap.back'); await sees(take);
+    same(count(tender),0,'cancel confirmation');
+    world.drawers=[{cash_shift_id:BACK,custodian_id:OTHER,state:'OPEN'}];
+    await fill('amount','24'); await tap(take); await until(()=>root.querySelector('#till')?.value==='','payment invalidated');
+    same(count(tender),0,'shift changed just before payment');
+    await fill('till',BACK); await askKeep();
+    world.drawers=[{cash_shift_id:SHELF,custodian_id:OTHER,state:'OPEN'}];
+    await tap('ap.sale.keepYes'); await sees('ap.sale.take');
+    same([count(tender),root.querySelector('#till')?.value],[0,''],'stale keep confirmation');
+    await fill('till',SHELF); await fill('amount','24');
+    world.drop=tender; await tap('ap.sale.take'); await sees('ap.desk.unknown');
+    const first=structuredClone(last(tender));
+    same([first.scope_id,first.input],[SS,{cash_shift_id:SHELF,order_id:SALE(1),amount:'24',currency:'BDT'}]);
+    if (!first.key) throw Error('missing retry key');
+    world.drawers=[]; answers[tender]=()=>ok({});
+    await tap('ap.sale.sendAgain'); await sees('ap.sale.noDrawer');
+    same(last(tender),first,'unknown outcome keeps the same request and key');
+    same([count('commit_order'),count(tender),world.sales.length,world.sales[0].paid,world.sales[0].owed],[1,2,1,'24','0']);
+  };
+  // Independent scripted B31 voucher. Reuse the native route, renderer and command recorder.
+  window.refundCase=async part=>{
+    const op='b04_record_verified_refund', link=b+'/sales/B31/f/sale/'+SALE(1);
+    const mine={cash_shift_id:TILL,custodian_id:ME,state:'OPEN'}, other={cash_shift_id:LINE(4),custodian_id:OTHER,state:'OPEN'};
+    const replacement={...mine,cash_shift_id:LINE(5)};
+    const sale={id:SALE(1),order_code:'BK-1',customer_id:WALK,on_credit:false,gross:'24',net:'24',paid:'24',owed:'0',
+      lines:[{item_id:CAKE,qty:'2'},{item_id:BUN,qty:'1'}]};
+    if (part) Object.assign(sale,{returned:'24',refund:{all:'24',amount:'20'}});
+    else sale.back={left:'24',reason:'Synthetic return'};
+    world.sales.push(sale);
+    const source=answers.sale, secondTender=CASH(2);
+    let own=false;
+    const project=input=>{
+      const x=source(input), due=x.cancellation ?? x.refund;
+      if (part) {
+        x.payments=[{id:LINE(6),tender_id:RECEIPT,amount:'20',paid_at:at},{id:LINE(7),tender_id:secondTender,amount:'4',paid_at:at}];
+        if (due?.amount==='4') due.tender_id=secondTender;
+      }
+      if (due) due.cash_only_from_own_drawer=own;
+      return x;
+    };
+    answers.sale=project;
+    const caption=w('ap.sale.giveNow',{n:part?'৳২০':'৳২৪'});
+    const button=()=>[...root.querySelectorAll('button')].find(x=>x.innerText.trim()===caption);
+    const enter=async()=>{ await go(link); await sees('ap.sale.giveBack'); };
+    const chosen=()=>root.querySelector('#till')?.value;
+    world.drawers=[mine,other];
+    await enter();
+    const choose=async id=>{ await fill('till',id); same(chosen(),id); };
+    const invalid=async(label,change)=>{
+      const confirm=button(), reads=asked.length;
+      if (!confirm) throw Error('no refund button before '+label);
+      change();
+      confirm.click();
+      await until(()=>!confirm.isConnected && (root.querySelector('#till') || named('ap.retry') || !text().includes(w('ap.loading'))),label);
+      same(sent.length,0,label);
+      if (!asked.slice(reads).some(x=>x.op==='sale')) throw Error('no fresh sale read for '+label);
+    };
+    const multiple=async()=>{
+      answers.sale=project; own=false; world.drawers=[mine,other];
+      await enter(); await choose(TILL);
+    };
+    same(chosen(),'','fresh multiple');
+    button().click(); await pause(0); same(sent.length,0);
+    await choose(TILL);
+    world.drawers=[other,mine]; await enter(); same(chosen(),TILL,'still eligible after reorder');
+    world.drawers=[replacement]; await enter();
+    same(chosen(),'','replacement on reentry');
+    button().click(); await pause(0); same(sent.length,0);
+    await choose(replacement.cash_shift_id);
+    await go(b+'/sales/B31'); same(sent.length,0,'leave without refund');
+    await multiple();
+    await invalid('removed before confirmation',()=>{world.drawers=[replacement];});
+    same(chosen(),'','must choose replacement');
+    for (const state of ['CLOSED','HELD']) {
+      await multiple();
+      await invalid(state,()=>{world.drawers=[{...mine,state},other];});
+      same(chosen(),'',state);
+    }
+    await multiple(); await choose(other.cash_shift_id);
+    await invalid('own only',()=>{own=true;});
+    same(chosen(),'','no implicit swap to own drawer');
+    await multiple();
+    await invalid('same label and minute',()=>{world.drawers=[mine,replacement];});
+    same([...root.querySelectorAll('#till option')].filter(x=>x.value).length,0);
+    const places=answers.grant_places;
+    await multiple();
+    await invalid('different site scope',()=>{answers.grant_places=()=>{const d=places(); d.rows[1].scope_id=PROOF; return d;};});
+    answers.grant_places=places;
+    for (const [name,change] of [
+      ['sale',x=>{x.id=SALE(2);}],['business',x=>{x.business_id=E;}],['site',x=>{x.site_id=E;}],
+      ['return or cancellation',(_,d)=>{d[part?'return_id':'id']=PROOF;}],
+      ['original tender',(_,d,p)=>{p.tender_id=PROOF;}],['amount',(_,d,p)=>{p.amount='1';}],
+      ['currency',(_,d,p)=>{p.currency='XTS';}],
+      ['no longer owed',(x,d)=>{if (part) x.refund=null; else d.give_back=[];}]
+    ]) {
+      await multiple();
+      await invalid(name,()=>{answers.sale=input=>{
+        const x=project(input), d=x.cancellation ?? x.refund;
+        change(x,d,part?d:d.give_back[0]); return x;
+      };});
+    }
+    for (const status of [403,503]) {
+      await multiple();
+      await invalid('read '+status,()=>{answers.sale=()=>no(status,status===403?'not_authorized':'unavailable');});
+      await until(()=>named('ap.retry'),'failed read'); same(sent.length,0);
+    }
+    await multiple();
+    await invalid('changed total obligation',()=>{answers.sale=input=>{
+      const x=project(input);
+      if (part) x.refund.all='21'; else x.cancellation.paid='25';
+      return x;
+    };});
+    await multiple(); await choose(other.cash_shift_id);
+    window.finishRefund=async mode=>{
+      const original=answers[op], effects=[], receipts=new Map();
+      const applied=mode==='applied-removed' || mode==='applied-retained';
+      const locked=applied || mode==='lost-removed';
+      const verifyRead=(from,to,refundDue=true)=>{
+        const reads=asked.slice(from,to);
+        const voucher=reads.find(x=>x.op==='sale');
+        same([voucher?.scope_id,voucher?.input],[BS,{order_id:sale.id}],'fresh voucher');
+        if (!reads.some(x=>x.op==='my_authority' && x.scope_id===SS &&
+            x.input.actions.includes(refundDue?'RecordVerifiedRefund':'AcceptReturn'))) throw Error('no current refund authority read');
+      };
+      // Only an actual invocation of the existing handler can create a receipt.
+      const settle=request=>{
+        const hit=receipts.get(request.key);
+        if (hit) {
+          if (JSON.stringify(request)!==JSON.stringify(hit.request)) throw Error('changed replay envelope');
+          return {status:200,body:{status:'REPLAYED',receipt:hit.receipt}};
+        }
+        const reply=original(request.input);
+        effects.push(request.input);
+        receipts.set(request.key,{request:structuredClone(request),receipt:reply.body.receipt});
+        return reply;
+      };
+      // world.drop loses the reply. In the before-effect cases the handler
+      // has not run when the caller observes that loss.
+      answers[op]=()=>applied ? settle(last(op)) : undefined;
+      world.drop=op;
+      const confirm=button();
+      confirm.click(); confirm.click();
+      await sees('ap.desk.unknown');
+      const first=structuredClone(last(op));
+      same([first.op,first.scope_id,first.input],[op,SS,{refund_id:part?SHELF:BACK,original_tender_id:RECEIPT,
+        cash_shift_id:other.cash_shift_id,amount:part?'20':'24',currency:'BDT'}]);
+      if (!first.key) throw Error('missing key');
+      same([sent.length,effects.length],[1,applied?1:0],'one double tap');
+      answers[op]=()=>settle(last(op));
+      const leaving=asked.length;
+      if (locked) {
+        if (mode!=='applied-retained') world.drawers=[replacement];
+        const held=async from=>{
+          await sees('ap.proj.UNKNOWN'); await sees('ap.again');
+          verifyRead(from,undefined,!applied || part);
+          hides('ap.sale.did.GIVEN'); hides('ap.sale.sendAgain'); hides('ap.sale.giveBack');
+          if (button() || root.querySelector('#till')) throw Error('new allocation offered');
+          same([...root.querySelectorAll('.ap-desk button')].map(x=>x.innerText.trim()),[w('ap.again')],'only a read');
+          same([sent.length,effects.length,receipts.size],[1,applied?1:0,applied?1:0],'read only');
+          if (last(op).key!==first.key) throw Error('key changed while locked');
+        };
+        await go(link); await held(leaving);
+        const before=asked.length;
+        await tap('ap.again'); await held(before);
+        return;
+      }
+
+      await go(link); await sees('ap.desk.unknown');
+      verifyRead(leaving);
+      same([sent.length,effects.length],[1,0],'no automatic retry');
+      const beforeRetry=asked.length;
+      let outcome,atSend;
+      answers[op]=()=>{
+        atSend=asked.length;
+        // In the race the delayed first delivery wins after the fresh read
+        // and before the retry is handled. A miss instead commits the retry.
+        if (mode==='race') settle(first);
+        const reply=settle(last(op));
+        outcome=reply.body.status;
+        if (part) world.drawers=[replacement];
+        return reply;
+      };
+      await tap('ap.sale.sendAgain'); await sees('ap.sale.did.GIVEN');
+      same(last(op),first,'retry is identical'); same([sent.length,effects.length],[2,1]);
+      same(outcome,mode==='race'?'REPLAYED':'COMMITTED');
+      same(receipts.size,1);
+      same(effects[0],first.input,'original allocation');
+      verifyRead(beforeRetry,atSend);
+      verifyRead(atSend,undefined,part);
+      same(last0('sale').input,{order_id:sale.id});
+      if (part) {
+        await sees('ap.sale.giveNow',{n:'৳৪'}); same(chosen(),'','new drawer still requires a choice');
+        await choose(replacement.cash_shift_id);
+        answers[op]=()=>settle(last(op));
+        await tap2('ap.sale.giveNow',{n:'৳৪'});
+        await until(()=>!text().includes(w('ap.sale.giveBack')),'no remaining refund');
+        same(effects.map(x=>[x.original_tender_id,x.amount,x.cash_shift_id]),
+          [[RECEIPT,'20',other.cash_shift_id],[secondTender,'4',replacement.cash_shift_id]]);
+        if (!last(op).key || first.key===last(op).key) throw Error('next allocation needs a distinct key');
+        same([last(op).scope_id,last(op).input.refund_id,receipts.size],[SS,SHELF,2]);
+      } else hides('ap.sale.giveBack');
+      const beforeClose=asked.length;
+      await go(link); await sees('ap.sale.got'); hides('ap.sale.giveBack');
+      verifyRead(beforeClose,undefined,false);
+      same([sent.length,effects.length],part?[3,2]:[2,1]);
+    };
+  };
   window.steps=[
     // Nothing is set up: the counter says what is missing and where to do it, and sells nothing.
     async()=>{ world.noRole=true; await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.lack.title'); await sees('ap.sale.lack.settings'); await sees('ap.sale.lack.price');
@@ -538,3 +793,307 @@ async function start(words) {
   ];
   return window.steps.length;
 }
+
+test('S12 keeps an eligible shift and refuses a replacement before sale and collection',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html','<html data-theme="light"',1))   # the real shell always sets a theme
+    if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844))
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    page.goto('https://screen.invalid/#/o')
+    count=page.evaluate(sys.stdin.read(),json.loads(Path('web/app-locales.json').read_text())['messages'])
+    name=page.evaluate('shiftChoice()')
+    for lang in ('EN','ENG_BNG','BN'):
+        page.evaluate('l=>front.setProfile(l)',lang)
+        page.wait_for_selector('#till')
+        for width in (320,360,390,411,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            fault=page.evaluate('n=>check(n)',name)
+            assert not fault,(lang,width,fault)
+            assert page.locator('#till').input_value()==''
+    page.evaluate('shiftPayment()')
+    assert not errors,errors
+    browser.close()
+`],{input:start.toString(),stdio:['pipe','ignore','inherit']});
+});
+
+for (const part of [false,true]) test('B31 voucher drawer binding and retry: '+(part?'partial':'whole'),()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html','<html data-theme="light"',1))   # the real shell always sets a theme
+    if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    start,partial=json.load(sys.stdin)
+    for mode in ('applied-removed','lost-removed','applied-retained','miss','race'):
+        page=browser.new_page(viewport=dict(width=390,height=844))
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o')
+        page.evaluate(start,json.loads(Path('web/app-locales.json').read_text())['messages'])
+        page.evaluate('part=>refundCase(part)',partial)
+        for lang in ('EN','ENG_BNG','BN'):
+            page.evaluate('l=>front.setProfile(l)',lang)
+            page.wait_for_selector('#till')
+            for width in (320,360,390,411,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                fault=page.evaluate("check('voucher drawer')")
+                assert not fault,(lang,width,fault)
+        page.evaluate('mode=>finishRefund(mode)',mode)
+        assert not errors,errors
+        page.close()
+    browser.close()
+`],{input:JSON.stringify([start.toString(),part]),stdio:['pipe','ignore','inherit']});
+});
+
+// B31 trusted tab transitions with the actual shell and controlled, synthetic replies.
+// The handler counts effects separately from attempted requests, without logging keys.
+test('B31 voucher tab return preserves choices and contains unknown refunds',()=>{
+  execFileSync('python3',['-B','-c',String.raw`
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os,sys,json
+
+# P-119's disposable Chromium profile. Playwright's default focus emulation
+# suppresses visibilitychange. Only attach to the browser just launched here.
+from contextlib import contextmanager
+import subprocess,tempfile,re
+
+@contextmanager
+def isolated(w):
+    with tempfile.TemporaryDirectory(prefix='s01-refund-profile-') as d:
+        args=[os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),'--headless','--user-data-dir='+d,'--no-first-run','--no-default-browser-check',
+              '--disable-background-networking','--disable-default-apps','--disable-component-update','--disable-sync',
+              '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--remote-debugging-address=127.0.0.1',
+              '--remote-debugging-port=0','about:blank']
+        child=subprocess.Popen(args,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+        try:
+            for msg in child.stderr:
+                match=re.search(r'DevTools listening on ws://127[.]0[.]0[.]1:(\d+)/',msg)
+                if match:break
+                if 'FATAL' in msg or 'sandbox' in msg: print(msg.strip()[:230],flush=True)
+            else:raise RuntimeError('Disposable test browser unavailable')
+            b=w.chromium.connect_over_cdp('http://127.0.0.1:'+match[1],no_defaults=True)
+            ctx=b.contexts[0]
+            assert len(ctx.pages)==1 and ctx.pages[0].url=='about:blank'
+            try:yield ctx
+            finally:
+                b.new_browser_cdp_session().send('Browser.close')
+        finally:
+            try:child.wait(timeout=3)
+            except subprocess.TimeoutExpired:child.terminate();child.wait(timeout=3)
+def switch(p):
+    c=p.context.browser.new_browser_cdp_session()
+    other=c.send('Target.createTarget',dict(url='about:blank',newWindow=False,background=False))
+    c.send('Target.activateTarget',other)
+    p.wait_for_function('document.hidden',polling=25)
+    hidden=p.evaluate('document.hidden')
+    p.bring_to_front()
+    p.wait_for_function('!document.hidden',polling=25)
+    c.send('Target.closeTarget',other)
+    return hidden
+def listen(p):
+    p.evaluate("""()=>{
+      window.returnProof=[];
+      for(const k of ['pagehide','pageshow','visibilitychange']){
+        const at=k==='visibilitychange'?document:window;
+        at.addEventListener(k,e=>window.returnProof.push([e.type,e.isTrusted,document.visibilityState,e.persisted??null]))
+      }
+    }""")
+key=lambda n:'11111111-1111-4111-8111-'+str(n).zfill(12)
+origin='https://screen.invalid/'
+workspace=dict(tenant_id=key(21),scope_id=key(31),scope_kind='TENANT',name='Demo')
+headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+ 'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
+T,BS,B,S,SS,A,D,order,refund,tender=[key(i) for i in range(21,31)]
+workspace.update(tenant_id=T,scope_id=T)
+op='b04_record_verified_refund'
+def serve(r):
+    global sessions,amount,original
+    q=r.request
+    path=q.url.removeprefix(origin)
+    def reply(data,status=200):r.fulfill(status=status,json=data,headers=headers)
+    if not q.url.startswith(origin):return r.abort()
+    if q.method=='GET':
+        if not path:
+            html=Path('web/index.html').read_text().replace('<head>','<head><meta name="core10-auth" content="/test-provider">')
+            return r.fulfill(content_type='text/html',body=html,headers=headers)
+        if path=='api/v1/session':
+            sessions+=1
+            return reply(dict(authenticated=True,subject=principal,workspace=None,workspaces=[workspace],admitted_actions=[]))
+        if '/' not in path and path.endswith(('.js','.css','.json')):return r.fulfill(path='web/'+path,headers=headers)
+        return r.abort()
+    name=path.split('/')[-1]
+    body=q.post_data_json
+    if name=='catalog':
+        ops={k:dict(kind='read',outcome='SUPPORTED') for k in ['status','hierarchy','my_authority','grant_places','sale']}
+        ops[op]=dict(kind='command',outcome='SUPPORTED',action='RecordVerifiedRefund')
+        return reply(dict(ops=ops,screens={'b04_bank':dict(ops=[op],authority=['RecordVerifiedRefund']),'sale_return':dict(ops=[],authority=[])}))
+    if name=='status':return reply(dict(rows=[dict(tenant_id=T,scope_id=T,tenant_name='Demo',synthetic=True,environment_kind='DEMO',synthetic_scope=True,production_allowed=False,outbound_allowed=False,operational_activation=False)]))
+    if name=='hierarchy':return reply(dict(rows=[dict(kind='BUSINESS',id=B,label='Bakery',state='ACTIVE',subkind='T01'),dict(kind='SITE',id=S,parent_id=B,label='Shop',state='ACTIVE')]))
+    if name=='my_authority':return reply(dict(rows=[dict(action_key=a,allowed=allowed,fact='ROOT_ALLOW_FACT' if allowed else 'NO_ALLOW_FACT',valid_to=None) for a in body['input']['actions']]))
+    if name=='grant_places':return reply(dict(rows=[dict(kind='PLACE',scope_id=BS,scope_kind='BUSINESS',business_id=B),dict(kind='PLACE',scope_id=scope,scope_kind='SITE',business_id=B,site_id=S)]))
+    if name=='sale':
+        at='2026-12-24T10:00:00.000Z'
+        sale=dict(id=order,order_code='BK-1',customer_label='Demo',business_id=B,business_label='Bakery',site_id=S,site_label='Shop',as_of=at,complete=True,sold_at=at,currency='BDT',gross='24',discount='0',paid='24',net='24',owed='0',returned='24',lines=[],payments=[dict(id=tender,amount='24',paid_at=at)],requests=[],returns=[],return_requests=[],return_rules=dict(paper_required=False,too_late=False),cancellation=None,refund=None)
+        due=dict(cash_only_from_own_drawer=False,drawers=[dict(cash_shift_id=i,state='OPEN',mine=i==A,opened_at=at,currency='BDT') for i in drawers])
+        line=dict(tender_id=original,amount=amount,currency='BDT',paid_at=at)
+        if part:
+            sale['payments']=[dict(id=key(85),tender_id=tender,amount='20',paid_at=at),
+                              dict(id=key(86),tender_id=key(88),amount='4',paid_at=at)]
+            sale['refund']=dict(**due,**line,all='4' if amount=='4' else '24',return_id=refund) if amount else None
+        else:sale['cancellation']=dict(**due,id=refund,reason='Demo return',paid='24',cancelled_at=at,give_back=[line] if amount else [])
+        return reply(sale)
+    if name==op:
+        writes.append(body)
+        if loss=='before':return r.abort()
+        effects.append((body['input']['cash_shift_id'],body['input']['amount']))
+        amount='4' if amount=='20' else None
+        original=key(88)
+        if loss=='after':return r.abort()
+        return reply(dict(status='COMMITTED',receipt=dict(command_receipt_id=key(90+len(effects)))))
+    return reply(dict(rows=[]))
+with sync_playwright() as pw, isolated(pw) as ctx:
+    p=ctx.pages[0]
+    p.set_default_timeout(5000)
+    p.route('**/*',serve)
+    errors=[]; p.on('pageerror',lambda e:errors.append(e))
+    p.add_init_script("""window.actor='invented-A';window.supabase={AuthClient:class {
+       onAuthStateChange(callback){window.authEvent=callback}
+       async getSession(){return {data:{session:{user:{id:actor},access_token:'isolated-synthetic'}}}}
+    }}""")
+    give=p.get_by_role('button',name=re.compile('Give back'))
+    again=p.get_by_role('button',name='Send again')
+    check=p.get_by_role('button',name='Check again')
+    till=p.locator('#till')
+    messages=json.loads(Path('web/app-locales.json').read_text())['messages']
+    def matrix(message):
+        n=len(writes)
+        for lang in ('BN','ENG_BNG','EN'):
+            p.locator('#ap-form-language').select_option(lang)
+            button=p.get_by_role('button',name=messages[message][lang],exact=True)
+            button.wait_for()
+            for width in (320,360,390,411,1280):
+                p.set_viewport_size(dict(width=width,height=844))
+                assert button.evaluate("""e=>e.getBoundingClientRect().height>=44 &&
+                    document.documentElement.scrollWidth<=innerWidth"""),(message,lang,width)
+        assert len(writes)==n
+    def resume(ready):
+        before=(sessions,len(writes),len(effects))
+        p.evaluate('returnProof.length=0')
+        assert switch(p)
+        ready.wait_for()
+        assert sessions>before[0] and (len(writes),len(effects))==before[1:]
+        assert p.evaluate("returnProof.filter(e=>e[0]==='visibilitychange' && e[1]).map(e=>e[2])")==['hidden','visible']
+    def double(btn):
+        btn.evaluate('e=>{e.click();e.click()}')
+    for part in (False,True):
+      for case in ('keep','replace','retry','removed','after','after-removed','denied','scope','principal','missing','tender','amount','late'):
+        print('part' if part else 'whole',case,flush=True,file=sys.stderr)
+        sessions=0; writes=[]; effects=[]; drawers=[A,D]; scope=SS; allowed=True
+        principal='invented-A'; original=tender; first='20' if part else '24'; amount=first
+        loss='after' if case.startswith('after') else 'before'
+        p.set_viewport_size(dict(width=390,height=844))
+        p.goto('about:blank')
+        p.goto(origin+'#/b/'+B+'/sales/B31/f/sale/'+order)
+        p.bring_to_front()
+        p.locator('#language').evaluate("e=>{e.value='EN';e.dispatchEvent(new Event('change'))}")
+        till.select_option(A)
+        listen(p)
+        if case in ('keep','replace'):
+            drawers=[D,A] if case=='keep' else [D]
+            resume(till)
+            if case=='keep':
+                assert till.input_value()==A
+                continue
+            assert till.input_value()==''
+            give.click()
+            assert not writes
+            till.select_option(D)
+            loss=None
+            double(give)
+            p.get_by_text('BK-1',exact=True).wait_for()
+            assert effects==[(D,first)] and len(writes)==1
+            continue
+        if case=='missing':
+            # Remove just the live refund key after loss. No payload or key leaves the page.
+            p.evaluate("""()=>{
+              const set=Map.prototype.set;
+              Map.prototype.set=function(k,v){
+                if(typeof k==='string' && k.startsWith('["b04_record_verified_refund",')){
+                  Map.prototype.set=set;
+                  window.forgetRefund=()=>this.delete(k);
+                }
+                return set.call(this,k,v);
+              }
+            }""")
+        double(give)
+        again.wait_for()
+        assert len(writes)==1 and writes[0]['idempotency_key']
+        assert writes[0]['scope_id']==SS and writes[0]['tenant_id']==T
+        assert writes[0]['input']==dict(cash_shift_id=A,refund_id=refund,original_tender_id=tender,amount=first,currency='BDT')
+        if case=='missing':assert p.evaluate('forgetRefund()')
+        if case in ('removed','after-removed'):drawers=[D]
+        if case=='denied':allowed=False
+        if case=='scope':scope=key(75)
+        if case=='tender':original=key(76)
+        if case=='amount':amount='19'
+        if case=='principal':
+            principal='invented-B'
+            p.evaluate("actor='invented-B'")
+            resume(p.locator('#retry'))
+            assert not till.count() and not again.count() and not check.count() and 'BK-1' not in p.locator('body').inner_text()
+        elif case in ('retry','late'):
+            resume(again)
+            if case=='retry':matrix('ap.sale.sendAgain')
+            if case=='late':
+                drawers=[D]
+                again.click()
+                check.wait_for()
+                assert len(writes)==1 and not effects
+                continue
+            double(again)
+            again.wait_for()
+            assert len(writes)==2 and writes[1]==writes[0] and not effects
+            resume(again)
+            loss=None
+            double(again)
+            p.get_by_text('BK-1',exact=True).wait_for()
+            assert len(writes)==3 and writes[2]==writes[0] and effects==[(A,first)]
+            if part:
+                assert till.input_value()==''
+                till.select_option(D)
+                double(give)
+                p.get_by_text('BK-1',exact=True).wait_for()
+                assert effects==[(A,'20'),(D,'4')] and len(writes)==4
+                assert writes[-1]['idempotency_key']!=writes[0]['idempotency_key']
+                assert writes[-1]['input']['original_tender_id']==key(88)
+            assert not give.count()
+            continue
+        else:
+            resume(check)
+            if case=='after':matrix('ap.again')
+            assert not give.count() and not again.count()
+            check.click()
+            check.wait_for()
+            assert not give.count() and not again.count()
+        assert len(writes)==1 and effects==([(A,first)] if loss=='after' else [])
+    assert not errors
+`],{stdio:['ignore','ignore','inherit']});
+});

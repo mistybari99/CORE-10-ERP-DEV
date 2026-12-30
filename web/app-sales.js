@@ -74,6 +74,8 @@ export const validPercent=value=>validMoney(value,true) && whole(value)<=100n*PO
 export const openTills=book=>book.drawers.filter(d=>d.state==='OPEN' && (d.mine || book.settings?.cash_only_into_own_drawer===false));
 const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
 
+const refundSessions=new WeakMap();
+
 export function salesPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -199,6 +201,47 @@ export function salesPage(ctx) {
     list.some(x=>['PRICE_LIST_MISSING','SALES_SETTINGS_MISSING','SELL_FROM_MISSING'].includes(x))
       ? ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B32'},t('ap.screen.B32')) : null) : null;
   const tillName=d=>t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')+' · '+stamp(d.opened_at);
+  // A shift ID is the only binding. Labels determine whether a person can
+  // distinguish the choices, never which drawer replaces a previous choice.
+  const counterChoices=tills=>{
+    if (state.book.site_id!==state.site || state.book.business_id!==r.business) return [];
+    const ids=new Set(), labels=new Set(), duplicates=new Set();
+    const rows=tills.map(d=>[d.cash_shift_id,tillName(d)]);
+    for (const [id,label] of rows) {
+      if (ids.has(id)) duplicates.add(id);
+      if (labels.has(label)) duplicates.add(label);
+      ids.add(id);
+      labels.add(label);
+    }
+    return rows.filter(([id,label])=>id && !duplicates.has(id) && !duplicates.has(label));
+  };
+  const counterField=tills=>{
+    const choices=counterChoices(tills);
+    // undefined is a fresh visit. An empty choice must stay empty across reads.
+    if (draft.till===undefined && tills.length===1 && choices.length===1) draft.till=choices[0][0];
+    if (!choices.some(([id])=>id===draft.till)) {
+      if (draft.till!==undefined || tills.length) draft.till='';
+      delete draft.keep;
+    }
+    if (!tills.length || (draft.till && tills.length===1)) return null;
+    return field('till',t('ap.sale.drawer'),select('till',choices,draft.till,id=>{ draft.till=id; }));
+  };
+  // Recheck before a new command, including confirmation of retained change.
+  // Unknown outcomes use the existing pending step with its original key.
+  const counterSend=(op,input)=>{
+    const {site,scope}=state, shift=input.cash_shift_id;
+    if (!shift) return say('ap.choose');
+    void work(async()=>{
+      await counter.load();
+      if (!active() || scope!==state.scope || site!==state.site || !state.book ||
+          shift!==draft.till || !counterChoices(openTills(state.book)).some(([id])=>id===shift)) {
+        draft.till='';
+        delete draft.keep;
+        return;
+      }
+      await step(op,input,scope);
+    });
+  };
   const tillField=()=>{
     const tills=openTills(state.book);
     if (!tills.some(d=>d.cash_shift_id===draft.till)) draft.till=tills[0]?.cash_shift_id;
@@ -219,19 +262,20 @@ export function salesPage(ctx) {
         draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,used:true};
         go('use_customer_advance',{open_item_id:bill.open_item_id,tender_id:x.tender_id,amount:less(x.left,bill.owed),currency:x.currency},state.scope);
       })));
-  function payForm(bill) {
+  function payForm(bill,till) {
     if (draft.keep) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.keepAsk',{n:money(draft.keep,bill.currency)})}),el('p',{text:t('ap.sale.keepWhy')}),
       submit(t('ap.sale.keepYes'),()=>{ const keep=draft.keep; delete draft.keep; pay(bill,draft.amount,keep); }),button('ap.back',()=>{ delete draft.keep; draw(); }));
     const amount=draft.amount ??= bill.owed;
     const back=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'});
     const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
     reckon();
-    return [tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
+    return [page==='counter' ? till : tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
       field('given',t('ap.sale.given'),numeric('given',draft.given,value=>{ draft.given=value; reckon(); }),t('ap.sale.givenHint')),back,
       submit(t('ap.sale.take'),()=>{
         if (!validMoney(draft.amount)) return say('ap.sale.amountRule');
         if (draft.given && changeDue(draft.given,draft.amount)===null) return say('ap.sale.givenRule');
         if (whole(draft.amount)<=whole(bill.owed)) return pay(bill,draft.amount);
+        if (page==='counter' && !draft.till) return say('ap.choose');
         if (!keeps(bill)) return say('ap.sale.no.more');
         draft.keep=changeDue(draft.amount,bill.owed);
         draw();
@@ -239,7 +283,8 @@ export function salesPage(ctx) {
   }
   const pay=(bill,amount,keep)=>{
     draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,keep,change:draft.given ? changeDue(draft.given,amount) : null};
-    go('b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,...(keep?{advance_amount:keep}:{})},state.scope);
+    const send=page==='counter' ? counterSend : go;
+    send('b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,...(keep?{advance_amount:keep}:{})},state.scope);
   };
   const billFacts=bill=>facts([['ap.sale.voucher',code(bill.order_code)],['ap.sale.customer',displayName(bill.customer_label,'ap.sale.customer')],
     ['ap.sale.soldAt',stamp(bill.sold_at)+' · '+t('ap.dhaka')],['ap.desk.total',money(bill.net,bill.currency)],['ap.desk.open',money(bill.owed,bill.currency)]]);
@@ -262,8 +307,9 @@ export function salesPage(ctx) {
       if (stop) return stop;
       const book=state.book, list=(book.price_list?.lines ?? []).filter(x=>x.on_sale), currency=book.price_list?.currency;
       const byKey=new Map(list.map(x=>[lineKey(x),x]));
+      const till=counterField(openTills(book));
       const sold=draft.sold && book.unpaid.find(x=>x.order_id===draft.sold);
-      if (sold) return wrap(el('h3',{className:'ap-h',text:t('ap.sale.payNow')}),paidNote(),again(),billFacts(sold),useAdvance(sold),noTill() ?? payForm(sold),
+      if (sold) return wrap(el('h3',{className:'ap-h',text:t('ap.sale.payNow')}),paidNote(),again(),billFacts(sold),useAdvance(sold),noTill() ?? payForm(sold,till),
         sold.on_credit || !book.settings?.walk_in_unpaid_stops_next_sale ? button('ap.sale.payLater',()=>{ state.done=null; for (const k of ['sold','amount','given','keep']) delete draft[k]; draw(); }) : null);
       const basket=draft.basket ??= [];
       // A product that left the price list leaves the basket too, and the person is told.
@@ -320,12 +366,11 @@ export function salesPage(ctx) {
           if (x.price && !validMoney(x.price,true)) return say('ap.sale.amountRule');
         }
         draft.cash=cash;
-        go('commit_order',{customer_id:buyer,price_version_id:book.price_list.id,cash_shift_id:draft.till,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
+        counterSend('commit_order',{customer_id:buyer,price_version_id:book.price_list.id,cash_shift_id:draft.till,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
           order_lines:basket.map((x,i)=>{ const line=byKey.get(x.key); return {line_key:String(i+1),item_id:line.item_id,uom_id:line.uom_id,qty:x.qty,
-            ...(x.price && whole(x.price)!==whole(line.unit_price) ? {requested_price:x.price} : {})}; })},state.scope);
+            ...(x.price && whole(x.price)!==whole(line.unit_price) ? {requested_price:x.price} : {})}; })});
       };
       const tills=openTills(book).length;
-      const till=tills ? tillField() : null;
       drawGoods(); drawBasket();
       return wrap(...head,el('div',{className:'ap-till'},
         el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.itemFlow.goods')}),
@@ -799,10 +844,18 @@ export function salesPage(ctx) {
       state.sale=saw(sale);
       if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests) || !Array.isArray(state.sale.returns) || !Array.isArray(state.sale.return_requests)) throw Error();
       state.scope=await scopeOf('SITE',state.sale.site_id);
+      // Ask for the refund fact only at the resolved shop, in the same
+      // read that already checks the separate return and cancellation rights.
+      state.refundAllowed=false;
       // Whoever asks for a return needs the right in the workspace, where it is asked for, and in the shop, where it is written. A button that the server would refuse is not shown.
       state.may=null;
       if (state.scope && catalog.ops.my_authority?.outcome==='SUPPORTED') {
-        const actions=['CancelOrder','AcceptReturn'], both=await Promise.all([ws.scope_id,state.scope].map(at=>ask('my_authority',{actions},at)));
+        const actions=['CancelOrder','AcceptReturn'], refund='RecordVerifiedRefund';
+        const needsRefund=(sale.refund || sale.cancellation?.give_back?.length) && on('b04_record_verified_refund');
+        const both=await Promise.all([ws.scope_id,state.scope].map((at,i)=>
+          ask('my_authority',{actions:i===1 && needsRefund ? [...actions,refund] : actions},at)));
+        const facts=both[1].rows.filter(row=>row.action_key===refund);
+        state.refundAllowed=!!needsRefund && facts.length===1 && facts[0].allowed===true;
         state.may=new Set(actions.filter(a=>both.every(x=>x.rows.some(y=>y.action_key===a && y.allowed===true))));
       }
     },
@@ -874,14 +927,143 @@ export function salesPage(ctx) {
   }
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
   // The customer had paid for what came back: the server names the next payment it goes back from, and how much of it.
+  // B31 reads its own refund obligation and drawer rules, not the counter book.
+  function refundChoices(due) {
+    const book={drawers:due.drawers,settings:{cash_only_into_own_drawer:due.cash_only_from_own_drawer}};
+    const tills=openTills(book), rows=tills.map(d=>[d.cash_shift_id,tillName(d)]);
+    // Names are only for display. Exclude choices a person cannot distinguish.
+    const ids=new Set(), labels=new Set(), ambiguous=new Set();
+    for (const [id,label] of rows) {
+      if (ids.has(id)) ambiguous.add(id);
+      if (labels.has(label)) ambiguous.add(label);
+      ids.add(id);
+      labels.add(label);
+    }
+    return {book,tills,choices:rows.filter(([id,label])=>id && !ambiguous.has(id) && !ambiguous.has(label))};
+  }
+
+  // The shell discards desk reads on suspension. Its attempt map survives only
+  // for the same signed subject and workspace set. Never retain a session or DOM.
+  function voucherMemory() {
+    let vouchers=refundSessions.get(attempts);
+    if (!vouchers) refundSessions.set(attempts,vouchers=new Map());
+    // A different route or shop must not sidestep an unresolved sale.
+    const id=JSON.stringify([ws.tenant_id,r.record]);
+    if (!vouchers.has(id)) vouchers.set(id,{});
+    return vouchers.get(id);
+  }
+  function obligation(sale,due) {
+    const wholeSale=due===sale.cancellation;
+    const lines=wholeSale ? due.give_back : [due];
+    return JSON.stringify([ws.tenant_id,ws.scope_id,sale.business_id,sale.site_id,state.scope,sale.id,
+      wholeSale ? 'whole' : 'part',wholeSale ? due.id : due.return_id,wholeSale ? due.paid : due.all,
+      sale.currency,lines.map(p=>[p.tender_id,p.amount,p.currency]).sort()]);
+  }
+  function refundDrawer(due) {
+    const {book,tills,choices}=refundChoices(due);
+    const sale=state.sale, scope=state.scope;
+    const pays=scope && state.refundAllowed && on('b04_record_verified_refund') && sale.id===r.record &&
+      sale.business_id===r.business && (!r.site || sale.site_id===r.site);
+    const memory=voucherMemory(), previous=memory.choice, binding=obligation(sale,due);
+    // Never default after an invalidation. Only the identical obligation may
+    // inherit a prior choice, including across a fresh authorized tab read.
+    let shift='';
+    if (pays) {
+      if (tills.length===1 && choices.length===1 && (!previous || previous.settledDrawer===choices[0][0])) shift=choices[0][0];
+      else if (previous?.binding===binding && choices.some(([id])=>id===previous.shift)) shift=previous.shift;
+    }
+    const choice=memory.choice={binding,shift};
+    state.book=book;
+    const picker=!pays ? null : !tills.length ? noTill() : shift && tills.length===1 ? null :
+      field('till',t('ap.sale.drawer'),select('till',choices,shift,id=>{ choice.shift=id; }));
+    return {picker,canPay:pays && tills.length>0,choice};
+  }
+
+  function stillDue(request) {
+    const sale=state.sale, {input,scope,binding,part}=request;
+    if (!sale || !state.refundAllowed || !scope || scope!==state.scope ||
+        sale.id!==r.record || sale.business_id!==r.business || (r.site && sale.site_id!==r.site) ||
+        !on('b04_record_verified_refund')) return false;
+    const due=part ? !sale.cancellation && sale.refund : sale.cancellation;
+    if (!due || obligation(sale,due)!==binding || !input.refund_id || !input.original_tender_id ||
+        input.refund_id!==(part ? due.return_id : due.id)) return false;
+    const lines=(part ? [due] : due.give_back).filter(p=>p.tender_id===input.original_tender_id);
+    return lines.length===1 && validMoney(input.amount) && lines[0].amount===input.amount &&
+      lines[0].currency===input.currency && input.currency===sale.currency &&
+      refundChoices(due).choices.some(([id])=>id===input.cash_shift_id);
+  }
+  function hasRefundKey(request) {
+    return !!request.key && attempts.get(request.signature)?.key===request.key;
+  }
+  async function sendRefund(memory,request,retry) {
+    if (memory.busy || (retry ? memory.pending!==request || !hasRefundKey(request) : memory.pending)) return;
+    if (offline()) throw {failure:{failed:0}};
+    const {op,input,scope}=request;
+    memory.busy=true;
+    memory.pending=request;
+    try {
+      const result={};
+      const reply=await sendAttempt(result,(name,body)=>{
+        // Capture the actual key assigned by sendAttempt before crossing the
+        // transport boundary. Never create a replacement for a lost key.
+        const k=body.idempotency_key;
+        if (!active() || ctx.signal.aborted || offline() || !k || name!==op || body.input!==input ||
+            body.scope_id!==scope || body.tenant_id!==request.tenant || memory.pending!==request) return null;
+        if (retry) {
+          if (k!==request.key || !hasRefundKey(request)) return null;
+        } else {
+          const signature=[...attempts].find(([,a])=>a.key===k)?.[0];
+          if (!signature) return null;
+          memory.pending=Object.freeze({...request,key:k,signature});
+        }
+        return ctx.post(name,body);
+      },op,{...ws,scope_id:scope},input,attempts);
+      if (result.result==='ap.saved' && uuid.test(reply?.body?.receipt?.command_receipt_id)) {
+        delete memory.pending;
+        // A confirmed step ends the old selection. The next step can default
+        // only from a fresh singleton, never to a replacement drawer.
+        memory.choice={settledDrawer:input.cash_shift_id};
+        if (active() && !ctx.signal.aborted) await after[op](reply.body.receipt,input,scope);
+      } else if (!retry && [400,401,403,409,422].includes(reply?.status)) {
+        delete memory.pending;
+        throw {sent:true,reply};
+      }
+    } finally { memory.busy=false; }
+  }
+  function recoverRefund(memory) {
+    const request=memory.pending;
+    const eligible=()=>!memory.busy && request===memory.pending && hasRefundKey(request) && stillDue(request);
+    const refresh=()=>void work(()=>voucher.load());
+    if (!eligible()) return wrap(el('p',{className:'ap-note',text:t('ap.proj.UNKNOWN')}),button('ap.again',refresh));
+    return wrap(el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>{
+      if (!eligible()) return;
+      void work(async()=>{
+        await voucher.load();
+        if (active() && !ctx.signal.aborted && eligible()) await sendRefund(memory,request,true);
+      });
+    }));
+  }
+  function confirmRefund(choice,due,p) {
+    const memory=voucherMemory();
+    if (draft.pending || memory.pending || memory.choice!==choice || state.loading) return;
+    const {shift,binding}=choice, part=due===state.sale.refund;
+    if (!shift) return say('ap.choose');
+    const input=Object.freeze({refund_id:part ? due.return_id : due.id,original_tender_id:p.tender_id,
+      cash_shift_id:shift,amount:p.amount,currency:p.currency});
+    const request=Object.freeze({op:'b04_record_verified_refund',tenant:ws.tenant_id,scope:state.scope,binding,part,input});
+    void work(async()=>{
+      await voucher.load();
+      if (!active() || ctx.signal.aborted || draft.pending || memory.pending || memory.choice!==choice) return;
+      if (!stillDue(request) || choice.shift!==shift) { choice.shift=''; return; }
+      await sendRefund(memory,request,false);
+    });
+  }
+
   function giveBackPart(p) {
-    const pays=state.scope && on('b04_record_verified_refund');
-    state.book={drawers:p.drawers,settings:{cash_only_into_own_drawer:p.cash_only_from_own_drawer}};
-    const tills=openTills(state.book);
+    const {picker,canPay,choice}=refundDrawer(p);
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.giveBack')}),el('p',{className:'ap-desk-total ap-kpi-n',text:money(p.all,p.currency)}),
       whole(p.all)>whole(p.amount) ? el('p',{className:'ap-card-note',text:t('ap.sale.giveSteps')}) : null,
-      !pays ? null : !tills.length ? noTill() : [tillField(),
-        submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope))]);
+      picker,canPay ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>confirmRefund(choice,p,p)) : null);
   }
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
   function takeBack(x) {
@@ -905,13 +1087,11 @@ export function salesPage(ctx) {
   }
   // What the customer had paid goes out of an open drawer, each payment whole.
   function giveBack(x) {
-    const c=x.cancellation, book={drawers:c.drawers,settings:{cash_only_into_own_drawer:c.cash_only_from_own_drawer}}, tills=openTills(book);
-    const pays=state.scope && on('b04_record_verified_refund');
-    state.book=book;
+    const c=x.cancellation, {picker,canPay,choice}=refundDrawer(c);
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takenBack')}),facts([['ap.sale.takenBackAt',stamp(c.cancelled_at)+' · '+t('ap.dhaka')],['ws.field.reason',c.reason],['ap.sale.slipNo',code(c.paper_no)]]),
-      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),pays && !tills.length ? noTill() : pays ? tillField() : null,
+      ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),picker,
         ...c.give_back.map(p=>el('div',{className:'ap-report-row'},el('div',{},el('strong',{text:money(p.amount,p.currency)}),el('small',{className:'ap-card-note',text:stamp(p.paid_at)})),
-          pays && tills.length ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:c.id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope)) : null))]);
+          canPay ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>confirmRefund(choice,c,p)) : null))]);
   }
 
   const after={
@@ -962,6 +1142,7 @@ export function salesPage(ctx) {
     if (state.error.read && !draft.pending) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
   }
   if (draft.unsure && !state.error) alert.append(el('p',{className:'ap-note',text:t('ap.sale.handUnsure')}));
+  if (page==='voucher' && r.record && state.ready && voucherMemory().pending) return recoverRefund(voucherMemory());
   if (draft.pending) {
     const {op,input,scope}=draft.pending;
     // An unknown result is never permission to prepare or publish another list.
