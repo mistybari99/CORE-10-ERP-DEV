@@ -262,6 +262,63 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await list('lead',A.R)).sheets.map(s=>s.sheet_no),['ST-1'],'a paper that was used is gone');
     assert.deepEqual([(await list('clerk',one)).sheets.length,(await list('clerk',three)).sheets,(await list('clerk',three)).requests],[1,[],[]],'another shop of the same business has nothing of it');
 
+    // M597: retry the original partial receipt after return, late arrival and loss closed the transfer.
+    {
+      const {isDeepStrictEqual}=await import('node:util');
+      const events=await admin`SELECT id, occurrence_id FROM inv.transfer_event
+        WHERE tenant_id=${A.T} AND transfer_id=${id} AND kind='RECEIVED' AND site_id=${two.id}
+          AND evidence_id=${s2} AND sheet_no='IN-1'`;
+      assert.equal(events.length,1);
+      const event=events[0];
+      assert.ok(isDeepStrictEqual(end.events[0],part.events[0]),'settlement retains the original IN-1 read');
+      const receipts=await admin`SELECT c.id, c.idempotency_key, c.result_projection->>'transfer_event_id' AS result_id
+        FROM ops.command_receipt c JOIN ops.occurrence o ON o.tenant_id=c.tenant_id AND o.id=c.occurrence_id
+        WHERE c.tenant_id=${A.T} AND c.actor_id=${P.taker} AND c.scope_id=${two.scope}
+          AND c.action_key='ConfirmReceipt' AND c.state='RECORDED' AND c.occurrence_id=${event.occurrence_id}
+          AND o.actor_id=c.actor_id AND o.origin_namespace='inv.transfer_event' AND o.origin_id=${event.id}::text`;
+      assert.equal(receipts.length,1);
+      const original=receipts[0];
+      assert.ok(original.idempotency_key && original.result_id===event.id,'original receipt binds this event');
+      const audits=await admin`SELECT seq FROM aud.audit_record WHERE tenant_id=${A.T}
+        AND subject_table='inv.transfer_event' AND subject_id=${event.id} AND occurrence_id=${event.occurrence_id}
+        AND action_key='ConfirmReceipt' AND actor_id=${P.taker} AND scope_id=${two.scope}`;
+      assert.equal(audits.length,1);
+
+      // Compare full ordered rows in both fixture tenants. Keep keys and row contents out of diagnostics.
+      const tables=['inv.transfer','inv.transfer_line','inv.transfer_event','inv.transfer_event_line',
+        'ops.evidence_intent','ops.evidence_artifact','aud.evidence_receipt','inv.stock_lot','inv.stock_account',
+        'inv.movement','inv.movement_reversal','fin.cost_layer','fin.cost_allocation_line','fin.cost_allocation_source_line',
+        'fin.journal','fin.journal_line','pol.action_request','pol.review_decision','pol.review_intent_binding',
+        'pol.review_intent_consumption','pol.effect_enforcement','ops.command_receipt','ops.occurrence','aud.audit_record'];
+      const snapshot=async()=>Promise.all(tables.map(async table=>{
+        const [schema,name]=table.split('.');
+        const [r]=await admin`SELECT jsonb_agg(to_jsonb(t) ORDER BY t.tenant_id,t.id)::text AS contents
+          FROM ${admin(schema)}.${admin(name)} t WHERE t.tenant_id IN (${A.T},${B.T})`;
+        return r.contents;
+      }));
+      const changed={...came,lines:[arrived(flour,'7'),arrived(sugar,'3')]};
+      assert.notEqual(P.both,P.taker);
+      for(const [label,who,input,status,body] of [
+        ['late replay','taker',came,200,{status:'REPLAYED',receipt:{result_id:event.id,command_receipt_id:original.id,
+          audit_seq:audits[0].seq},effect_refs:[]}],
+        ['changed quantity','taker',changed,409,{code:'conflict',reason:'idempotency_key_reused_with_different_payload',effect_refs:[]}],
+        ['other receiver','both',came,409,{code:'conflict',reason:'idempotency_key_reused_by_another_actor',effect_refs:[]}],
+        ['outside tenant','outsider',came,403,{code:'not_authorized',effect_refs:[]}]
+      ]){
+        const before=await snapshot();
+        const reply=await send(who,'b04_confirm_receipt',input,two.scope,original.idempotency_key);
+        const after=await snapshot();
+        const touched=tables.filter((_,i)=>before[i]!==after[i]);
+        const settled=await row(id);
+        const balances=[await balance('1350'),await balance('5200')];
+        assert.deepEqual(touched,[],label+' changed stored rows');
+        assert.ok(isDeepStrictEqual(settled,end),label+' changed the settled read');
+        assert.deepEqual(balances,['0','25'],label);
+        assert.equal(reply.status,status,label);
+        assert.ok(isDeepStrictEqual(reply.body,body),label+' unexpected response body');
+      }
+    }
+
     // ======================================================================== the sender does not receive; nothing came at all; a unit of twenty-five
     const s7=await sheet('both','TRANSFER_OUT','OUT-2',one),own=(await done('both','b04_dispatch_stock',{...load,lines:[goods(F,'1',bag)],sheet_id:s7,dispatched_at:now(-50)},one.scope)).result_id,bags=(await row(own)).lines[0];
     assert.deepEqual([bags.sent,await view('both',two,own),await view('taker',two,own)],['25',['IN',false,[],'transfer_received_by_its_sender'],['IN',true,[],null]]);
