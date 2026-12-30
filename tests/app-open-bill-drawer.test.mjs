@@ -222,7 +222,9 @@ with sync_playwright() as pw:
     choose()
     p.evaluate('sim.refuse=true')
     click(button('ap.sale.take'))
-    p.locator('.ap-desk [role=alert] p').wait_for()
+    notice=p.locator('.ap-desk [role=alert] > p.ap-note')
+    notice.wait_for()
+    assert words['ap.denied'][lang] in notice.inner_text()
     assert p.evaluate('[sim.sent.length,sim.effects.length,sim.bill.owed]')==[1,0,'19']
     p.close()
 
