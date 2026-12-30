@@ -454,36 +454,97 @@ async function start(words) {
       return x;
     };});
     await multiple(); await choose(other.cash_shift_id);
-    window.finishRefund=async()=>{
-      const original=answers[op], effects=[];
-      answers[op]=input=>{ effects.push(input); return original(input); };
+    window.finishRefund=async mode=>{
+      const original=answers[op], effects=[], receipts=new Map();
+      const applied=mode==='applied-removed' || mode==='applied-retained';
+      const locked=applied || mode==='lost-removed';
+      const verifyRead=(from,to,refundDue=true)=>{
+        const reads=asked.slice(from,to);
+        const voucher=reads.find(x=>x.op==='sale');
+        same([voucher?.scope_id,voucher?.input],[BS,{order_id:sale.id}],'fresh voucher');
+        if (!reads.some(x=>x.op==='my_authority' && x.scope_id===SS &&
+            x.input.actions.includes(refundDue?'RecordVerifiedRefund':'AcceptReturn'))) throw Error('no current refund authority read');
+      };
+      // Only an actual invocation of the existing handler can create a receipt.
+      const settle=request=>{
+        const hit=receipts.get(request.key);
+        if (hit) {
+          if (JSON.stringify(request)!==JSON.stringify(hit.request)) throw Error('changed replay envelope');
+          return {status:200,body:{status:'REPLAYED',receipt:hit.receipt}};
+        }
+        const reply=original(request.input);
+        effects.push(request.input);
+        receipts.set(request.key,{request:structuredClone(request),receipt:reply.body.receipt});
+        return reply;
+      };
+      // world.drop loses the reply. In the before-effect cases the handler
+      // has not run when the caller observes that loss.
+      answers[op]=()=>applied ? settle(last(op)) : undefined;
       world.drop=op;
       const confirm=button();
       confirm.click(); confirm.click();
       await sees('ap.desk.unknown');
       const first=structuredClone(last(op));
-      same([first.scope_id,first.input],[SS,{refund_id:part?SHELF:BACK,original_tender_id:RECEIPT,
+      same([first.op,first.scope_id,first.input],[op,SS,{refund_id:part?SHELF:BACK,original_tender_id:RECEIPT,
         cash_shift_id:other.cash_shift_id,amount:part?'20':'24',currency:'BDT'}]);
       if (!first.key) throw Error('missing key');
-      same([sent.length,effects.length],[1,1],'one double tap');
-      world.drawers=[replacement];
+      same([sent.length,effects.length],[1,applied?1:0],'one double tap');
+      answers[op]=()=>settle(last(op));
+      const leaving=asked.length;
+      if (locked) {
+        if (mode!=='applied-retained') world.drawers=[replacement];
+        const held=async from=>{
+          await sees('ap.proj.UNKNOWN'); await sees('ap.again');
+          verifyRead(from,undefined,!applied || part);
+          hides('ap.sale.did.GIVEN'); hides('ap.sale.sendAgain'); hides('ap.sale.giveBack');
+          if (button() || root.querySelector('#till')) throw Error('new allocation offered');
+          same([...root.querySelectorAll('.ap-desk button')].map(x=>x.innerText.trim()),[w('ap.again')],'only a read');
+          same([sent.length,effects.length,receipts.size],[1,applied?1:0,applied?1:0],'read only');
+          if (last(op).key!==first.key) throw Error('key changed while locked');
+        };
+        await go(link); await held(leaving);
+        const before=asked.length;
+        await tap('ap.again'); await held(before);
+        return;
+      }
+
       await go(link); await sees('ap.desk.unknown');
-      same(sent.length,1,'no automatic retry');
-      answers[op]=()=>({status:200,body:{status:'REPLAYED',receipt:{command_receipt_id:RECEIPT}}});
+      verifyRead(leaving);
+      same([sent.length,effects.length],[1,0],'no automatic retry');
+      const beforeRetry=asked.length;
+      let outcome,atSend;
+      answers[op]=()=>{
+        atSend=asked.length;
+        // In the race the delayed first delivery wins after the fresh read
+        // and before the retry is handled. A miss instead commits the retry.
+        if (mode==='race') settle(first);
+        const reply=settle(last(op));
+        outcome=reply.body.status;
+        if (part) world.drawers=[replacement];
+        return reply;
+      };
       await tap('ap.sale.sendAgain'); await sees('ap.sale.did.GIVEN');
       same(last(op),first,'retry is identical'); same([sent.length,effects.length],[2,1]);
+      same(outcome,mode==='race'?'REPLAYED':'COMMITTED');
+      same(receipts.size,1);
+      same(effects[0],first.input,'original allocation');
+      verifyRead(beforeRetry,atSend);
+      verifyRead(atSend,undefined,part);
       same(last0('sale').input,{order_id:sale.id});
       if (part) {
         await sees('ap.sale.giveNow',{n:'৳৪'}); same(chosen(),'','new drawer still requires a choice');
         await choose(replacement.cash_shift_id);
-        answers[op]=input=>{ effects.push(input); return original(input); };
+        answers[op]=()=>settle(last(op));
         await tap2('ap.sale.giveNow',{n:'৳৪'});
         await until(()=>!text().includes(w('ap.sale.giveBack')),'no remaining refund');
         same(effects.map(x=>[x.original_tender_id,x.amount,x.cash_shift_id]),
           [[RECEIPT,'20',other.cash_shift_id],[secondTender,'4',replacement.cash_shift_id]]);
-        if (first.key===last(op).key) throw Error('next allocation reused a key');
+        if (!last(op).key || first.key===last(op).key) throw Error('next allocation needs a distinct key');
+        same([last(op).scope_id,last(op).input.refund_id,receipts.size],[SS,SHELF,2]);
       } else hides('ap.sale.giveBack');
+      const beforeClose=asked.length;
       await go(link); await sees('ap.sale.got'); hides('ap.sale.giveBack');
+      verifyRead(beforeClose,undefined,false);
       same([sent.length,effects.length],part?[3,2]:[2,1]);
     };
   };
@@ -778,23 +839,25 @@ def serve(route):
     route.abort()
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport=dict(width=390,height=844))
-    errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('**/*',serve)
-    page.goto('https://screen.invalid/#/o')
     start,partial=json.load(sys.stdin)
-    page.evaluate(start,json.loads(Path('web/app-locales.json').read_text())['messages'])
-    page.evaluate('part=>refundCase(part)',partial)
-    for lang in ('EN','ENG_BNG','BN'):
-        page.evaluate('l=>front.setProfile(l)',lang)
-        page.wait_for_selector('#till')
-        for width in (320,360,390,411,1280):
-            page.set_viewport_size(dict(width=width,height=844))
-            fault=page.evaluate("check('voucher drawer')")
-            assert not fault,(lang,width,fault)
-    page.evaluate('finishRefund()')
-    assert not errors,errors
+    for mode in ('applied-removed','lost-removed','applied-retained','miss','race'):
+        page=browser.new_page(viewport=dict(width=390,height=844))
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o')
+        page.evaluate(start,json.loads(Path('web/app-locales.json').read_text())['messages'])
+        page.evaluate('part=>refundCase(part)',partial)
+        for lang in ('EN','ENG_BNG','BN'):
+            page.evaluate('l=>front.setProfile(l)',lang)
+            page.wait_for_selector('#till')
+            for width in (320,360,390,411,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                fault=page.evaluate("check('voucher drawer')")
+                assert not fault,(lang,width,fault)
+        page.evaluate('mode=>finishRefund(mode)',mode)
+        assert not errors,errors
+        page.close()
     browser.close()
 `],{input:JSON.stringify([start.toString(),part]),stdio:['pipe','ignore','inherit']});
 });
