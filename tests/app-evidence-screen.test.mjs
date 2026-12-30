@@ -353,3 +353,185 @@ async function serve(socketDir) {
     await Promise.all([admin.end(),w.end()]);
   }
 }
+
+if (process.argv.length===2) test('O25 keeps distinct signed origins and fails safely when history labels or reads are unavailable',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json, os, subprocess, sys, tempfile, uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, 'ui/tests')
+import run_pg
+
+words = json.loads(Path('web/app-locales.json').read_text())['messages']
+
+
+def journey(browser, info):
+    origin = info['origin']
+    api = origin + '/api/v1/workspace/'
+    url = origin + '/#/o/audit/O25/' + info['tenant'] + '/f/evidence_intents'
+    user = info['users']['maker']
+    session = json.dumps(dict(access_token=user['token'], token_type='bearer', expires_in=3600,
+        expires_at=4102444800, refresh_token='synthetic-not-used', user=dict(id=user['subject'],
+        aud='authenticated', app_metadata={}, user_metadata={}, is_anonymous=False)))
+    requests = []
+    def visit(theme):
+        page = browser.new_page(locale='en-US', viewport=dict(width=390, height=844),
+                                has_touch=True, color_scheme='dark')
+        page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
+        page.add_init_script(f"localStorage.setItem('core10.theme', '{theme}')")
+        page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        page.on('request', lambda r: requests.append(r) if r.url.startswith(api) else None)
+        with page.expect_response(api+'grant_places') as places, page.expect_response(api+'evidence_intents') as history:
+            page.goto(url)
+        assert places.value.status == history.value.status == 200
+        return page, places.value.json()['rows'], history.value.json()
+
+    # The existing signed transfer harness gives the lead two sites and the owner a root read.
+    # Prepare two intents only, outside the reader's browser. Neither registers nor posts stock.
+    page, places, initial = visit('system')
+    page.close()
+    sites = {p['site_id']: p for p in places if p['scope_kind']=='SITE'}
+    one, two = (sites[info[k]] for k in ('one','two'))
+    assert one['scope_id'] != two['scope_id'] and one['label'] != two['label']
+    lead = browser.new_context()
+    until = (datetime.now(timezone.utc)+timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:00Z')
+    for site in (one,two):
+        result = lead.request.post(api+'open_stock_sheet', headers={'Authorization':'Bearer '+info['users']['lead']['token']},
+            data=dict(tenant_id=info['tenant'], scope_id=site['scope_id'], idempotency_key=str(uuid.uuid4()),
+                      input=dict(sheet_kind='COUNT', sheet_no='COUNT-1', expires_at=until)))
+        assert result.status == 200 and result.json()['status']=='COMMITTED'
+    lead.close()
+
+    # Unintercepted owner history. Exercise real language changes, Tab and touch.
+    for theme in ('light','dark','system'):
+        page, places, history = visit(theme)
+        assert page.locator('html').get_attribute('data-theme') == theme
+        rows = history['rows']
+        assert len(rows) == len(initial['rows'])+2
+        assert [r['scope_id'] for r in rows[:2]] == [two['scope_id'],one['scope_id']]
+        assert rows[0]['intent_id'] != rows[1]['intent_id']
+        sheet = page.locator('.ap-sheet')
+        cards = sheet.locator('.ap-intent-result')
+        expect(cards).to_have_count(len(rows))
+        assert cards.nth(0).locator('strong').inner_text() == cards.nth(1).locator('strong').inner_text()
+        for lang in ('BN','ENG_BNG','EN'):
+            page.select_option('#ap-form-language',lang)
+            expect(cards.first).to_contain_text(words['ap.evRecorded'][lang])
+            for i,site in enumerate((two,one)):
+                card = cards.nth(i)
+                expect(card).to_contain_text(words['ap.site'][lang]+' · '+site['label'])
+                assert [one,two][i]['label'] not in card.inner_text()
+                assert all(rows[i][key] not in card.inner_text() for key in ('intent_key','intent_id','scope_id'))
+                assert words['ap.evUntil'][lang] in card.inner_text() and words['ap.dhaka'][lang] in card.inner_text()
+            for width in (320,360,390,411,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert sheet.evaluate('s=>[s,...s.querySelectorAll("article,.ap-chip")].every(x=>x.scrollWidth<=x.clientWidth)')
+                assert sheet.locator('button:visible,select:visible').evaluate_all(
+                    'xs=>xs.length>3 && xs.every(x=>x.offsetWidth>=44 && x.offsetHeight>=44)')
+        detail = cards.first.locator('button.ap-info')
+        for _ in range(10):
+            if detail.evaluate('e=>e===document.activeElement'): break
+            page.keyboard.press('Tab')
+        expect(detail).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(cards.first.locator('.ap-infotext')).to_contain_text(rows[0]['intent_id'])
+        detail.tap()
+        expect(cards.first.locator('.ap-infotext')).to_be_hidden()
+        if theme!='system': page.close()
+
+    # Controlled replies only from this point. Keep the native selector and refresh path.
+    entity = next(p for p in places if p['scope_kind']=='ENTITY')
+    root = page.input_value('#scope_id')
+    options = page.locator('#scope_id option')
+    assert options.count()==2 and all(site['scope_id'] not in options.evaluate_all('xs=>xs.map(x=>x.value)') for site in (one,two))
+    names = [entity,dict(two,label='Same place'),dict(one,label='Same place')]
+    report = dict(history,complete=False,as_of='2026-05-02T19:37:00Z',
+                  rows=[dict(rows[0],expired=True,expires_at='2026-05-01T19:01:00Z'),
+                        dict(rows[1],expired=False,expires_at='2026-05-03T19:01:00Z')])
+    replies = {'work_context':dict(rows=[]),'grant_places':dict(rows=names),
+               'evidence_places':dict(as_of=history['as_of'],complete=True,rows=[],opening_intents=[]),
+               'evidence_intents':report}
+    def respond(route):
+        reply = replies[route.request.url.split('/')[-1]]
+        if isinstance(reply,int): route.fulfill(status=reply,json={})
+        else: route.fulfill(json=reply)
+    for op in replies: page.route(api+op,respond)
+    def refresh(scope=None, retry=False):
+        with page.expect_response(api+'evidence_intents') as result:
+            if scope: page.select_option('#scope_id',scope)
+            elif retry: sheet.get_by_role('button',name=words['ap.retry']['EN'],exact=True).tap()
+            else: sheet.locator('.ap-again').click()
+        assert result.value.request.post_data_json['scope_id']==(scope or root)
+        expect(sheet.locator('.ap-evidence > [role=status]')).to_have_count(0)
+
+    refresh()
+    expect(cards).to_have_count(2)
+    for i in (0,1): expect(cards.nth(i)).to_contain_text('Unknown')
+    expect(cards.first).to_contain_text('Expired')
+    expect(cards.first).to_contain_text('May 2, 2026, 1:01 AM')
+    expect(cards.last).to_contain_text('Expires')
+    expect(sheet.locator('.ap-asof')).to_contain_text('1:37 AM')
+    expect(sheet).to_contain_text(words['ap.list.bound']['EN'])
+    names[2] = dict(one,label=' Same   place ')
+    refresh()
+    for i in (0,1): expect(cards.nth(i)).to_contain_text('Unknown')
+    names[1:] = [dict(two,label=None),dict(one,label=one['scope_id'])]
+    refresh()
+    for i in (0,1):
+        expect(cards.nth(i)).to_contain_text('Unknown')
+        assert root not in cards.nth(i).inner_text() and one['scope_id'] not in cards.nth(i).inner_text()
+    replies['grant_places'] = 403
+    refresh()
+    expect(cards).to_have_count(2)
+    for i in (0,1): expect(cards.nth(i)).to_contain_text('Organization · Unknown')
+    replies['grant_places'] = dict(rows=[entity,two,one])
+    report['rows'] = []
+    report['complete'] = True
+    refresh()
+    expect(cards).to_have_count(0)
+    expect(sheet).to_contain_text(words['ap.empty']['EN'])
+    replies['evidence_intents'] = 503
+    refresh()
+    expect(sheet.locator('[role=alert]')).to_be_visible()
+    expect(cards).to_have_count(0)
+    report['rows'] = [rows[0],dict(rows[1],scope_id=entity['scope_id'],intent_key='Entity paper')]
+    replies['evidence_intents'] = report
+    refresh(retry=True)
+    expect(cards).to_have_count(2)
+    expect(cards.first).to_contain_text(two['label'])
+    refresh(entity['scope_id'])
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_contain_text('Entity paper')
+    expect(cards.first).to_contain_text(entity['label'])
+    expect(sheet).not_to_contain_text(two['label'])
+    replies['evidence_intents'] = 403
+    refresh(root)
+    expect(sheet.locator('[role=alert]')).to_have_text(words['ap.denied']['EN'])
+    expect(cards).to_have_count(0)
+    expect(sheet).not_to_contain_text('Entity paper')
+    page.close()
+    assert all(r.url.split('/')[-1] in {'catalog',*replies} and 'idempotency_key' not in r.post_data_json for r in requests)
+
+with tempfile.TemporaryDirectory(prefix='core10-o25-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_way')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_way')
+        with subprocess.Popen(['node','tests/app-transfer-live.test.mjs',str(sock),'app_way'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server:
+            try:
+                info=json.loads(server.stdout.readline())
+                with sync_playwright() as engine:
+                    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+                    journey(browser,info)
+                    browser.close()
+            finally:
+                server.stdin.close()
+        assert server.returncode==0
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{stdio:['ignore','pipe','inherit']});
+});
