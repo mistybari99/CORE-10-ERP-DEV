@@ -247,6 +247,118 @@ await test('PMC-13',async(o,ok)=>{
   const mix=await settle(jobs);o.mix=mix.map(x=>x.e??'OK');ok(mix.every(x=>x.v),'six bills and six receipts on three orders at once: all take effect | '+[...new Set(o.mix)]);
 });
 
+// PMC-18: the same tenant authority barrier protects both a new bill and access to a prior result.
+await test('PMC-18',async(o,ok)=>{
+  // As in b04-s7md, the fixture supplies the owner's administrative rights only.
+  // The scoped right under test is issued and withdrawn through the bound writer.
+  await A.grant('owner','GrantAuthority');
+  await A.grant('owner','RevokeAuthority');
+  const who='chief2';
+  const issue=async()=>{
+    const q={subject_id:P[who],action_key:MATCH,scope_id:F.EA.L,effect:'ALLOW',valid_from:iso(),valid_to:iso(3600000),
+      delegable:false,record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'};
+    const g=await as('owner',tx=>tx`SELECT * FROM api.grant_authority(${S('owner')},${A.T},${tx.json(q)},${key('grant')})`.then(one));
+    if(g.state!=='COMMITTED'||!g.grant_id||g.replayed)throw Error('native matcher grant unavailable');
+    return g.grant_id;
+  };
+
+  // Compare whole rows, including identities, to catch in-place changes and count-neutral replacements.
+  const tables=['inv.stock_account','inv.movement','inv.stock_lot','fin.cost_layer','fin.journal','fin.journal_line','fin.open_item',
+    'pur.receipt_evidence','pur.receipt_line','pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation',
+    'pur.invoice_match_resolution','ops.command_receipt','ops.occurrence','aud.audit_record','iam.authority_command'];
+  const snapshot=async()=>{
+    const rows={};
+    for(const t of tables)rows[t]=(await admin`SELECT encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') digest
+      FROM ${admin(t)} r ORDER BY 1`).map(r=>r.digest);
+    return rows;
+  };
+  const check=async(label,action,expected={},revocation=null)=>{
+    const before=await snapshot(),answer=await action(),after=await snapshot(),added={};
+    for(const t of tables){
+      const prior=new Set(before[t]),current=new Set(after[t]);
+      ok(before[t].every(h=>current.has(h)),label+': unchanged prior rows in '+t);
+      const n=after[t].filter(h=>!prior.has(h)).length;
+      if(n)added[t]=n;
+    }
+    o[label]={added};
+    if(revocation){
+      const r=revocation();
+      const [proof]=await admin`SELECT c.state,c.actor_id,c.grant_id,g.revoked_at IS NOT NULL revoked
+        FROM iam.authority_command c JOIN iam.authority_grant g ON g.id=c.grant_id
+        JOIN ops.occurrence x ON x.id=c.occurrence_id AND x.origin_id=c.id::text AND x.origin_namespace='iam.authority_command'
+        WHERE c.id=${r.command_id} AND c.action_key='RevokeAuthority' AND c.tenant_id=${A.T}`;
+      ok(proof?.state==='COMMITTED'&&proof.actor_id===P.owner&&proof.grant_id===r.grant_id&&proof.revoked,label+': committed owner revocation');
+      expected={...expected,'iam.authority_command':1,'ops.occurrence':(expected['ops.occurrence']??0)+1};
+    }
+    ok(same(added,expected),label+': exact changes '+JSON.stringify(added));
+    return answer;
+  };
+
+  const race=async(first,grant,q,k)=>{
+    const matcher=first==='matchFirst';
+    const post=tx=>tx`SELECT * FROM api.match_supplier_invoice(${S(who)},${A.T},${tx.json(q)},${k})`.then(one);
+    const revoke=tx=>tx`SELECT * FROM api.revoke_authority(${S('owner')},${A.T},${grant},'Synthetic invoice barrier',${key('revoke')})`.then(one);
+    const pid=tx=>tx`SELECT pg_backend_pid() pid`.then(r=>r[0].pid);
+    let pending,revoked;
+    const action=async()=>{
+      // Keep the first real command uncommitted until the second backend is blocked on this tenant's key (036).
+      let held;
+      try{
+        held=await as(matcher?who:'owner',async tx=>{
+          const holder=await pid(tx),result=await (matcher?post:revoke)(tx);
+          const ready=Promise.withResolvers();
+          pending=as(matcher?'owner':who,async other=>{
+            ready.resolve(await pid(other));
+            return (matcher?revoke:post)(other);
+          }).then(value=>({value}),error=>{ready.reject(error);return {error};});
+          const waiter=await ready.promise;
+          for(let i=0;i<1000;i++){
+            const [lock]=await admin`SELECT l.mode FROM pg_locks l
+              WHERE l.pid=${waiter} AND NOT l.granted AND l.locktype='advisory' AND l.objsubid=1
+                AND (l.classid::bigint<<32 | l.objid::bigint)=hashtextextended('authority|'||lower(${A.T}::text),0)
+                AND ${holder}::int=ANY(pg_blocking_pids(l.pid))`;
+            if(lock){
+              o[first+'Wait']=lock.mode;
+              ok(lock.mode===(matcher?'ExclusiveLock':'ShareLock'),first+': expected waiter mode');
+              return result;
+            }
+          }
+          throw Error(first+': no tenant barrier observed');
+        });
+      }finally{
+        if(pending)await pending;
+      }
+      const second=await pending;
+      if(matcher&&second.error)throw second.error;
+      revoked=matcher?second.value:held;
+      ok(revoked.state==='COMMITTED'&&!revoked.replayed&&revoked.grant_id===grant,first+': exact grant revoked once');
+      if(!matcher)ok(second.error&&fmt(second.error)===AUTH,'blocked matcher must recheck and refuse authority');
+      return matcher?held:fmt(second.error);
+    };
+    return check(first,action,matcher?POSTED:{},()=>revoked);
+  };
+
+  const q=(await F.delivered()).bill(),k=key('barrier');
+  const v=await race('matchFirst',await issue(),q,k);
+  const [link]=await admin`SELECT m.state FROM pur.invoice_match m JOIN ops.command_receipt c ON c.occurrence_id=m.occurrence_id
+    JOIN aud.audit_record a ON a.occurrence_id=m.occurrence_id
+    WHERE m.id=${v.result_id} AND c.id=${v.command_receipt_id} AND a.seq=${v.audit_seq} AND c.actor_id=${P[who]}
+      AND a.actor_id=c.actor_id AND c.action_key=${MATCH} AND a.action_key=${MATCH} AND c.idempotency_key=${k}`;
+  ok(!v.replayed&&link?.state==='MATCHED','match won: one linked bill, receipt and audit for the matcher');
+  const retry=()=>match(q,who,A,k);
+  o.revokedRetry=await check('revokedRead',()=>refusal(retry));
+  ok(o.revokedRetry===AUTH,'a revoked matcher cannot retrieve even the committed result');
+  const next=await issue();
+  const replay=await check('restoredRead',retry);
+  ok(replay.replayed&&replay.result_id===v.result_id&&replay.command_receipt_id===v.command_receipt_id&&
+    String(replay.audit_seq)===String(v.audit_seq),'fresh authority for the same actor returns the original receipt');
+  o.otherActor=await check('changedActor',()=>refusal(()=>match(q,'clerk',A,k)));
+  ok(o.otherActor==='23505:idempotency_key_reused_by_another_actor','another authorized matcher cannot take the result');
+  const fresh=(await F.delivered()).bill(),fk=key('withdrawn');
+  o.denied=await race('revokeFirst',next,fresh,fk);
+  ok(await check('deniedRetry',()=>refusal(()=>match(fresh,who,A,fk)))===AUTH,'retry after a lost race is still refused');
+});
+
 // ======================================================================== the books at the end
 await test('PMC-14',async(o,ok)=>{
   const [b]=await admin`SELECT (SELECT count(*)::int FROM pur.invoice_match WHERE state='MATCHED') matched, (SELECT count(*)::int FROM pur.invoice_match WHERE state='HELD') held, (SELECT count(*)::int FROM pur.invoice_match_resolution) resolved,
