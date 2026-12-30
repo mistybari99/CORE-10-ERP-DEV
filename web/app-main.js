@@ -3895,6 +3895,15 @@ export function mountApp(root, options = {}) {
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
       el('p',{'aria-live':'polite',text:t('ap.loading')}),
       el('button',{type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op)})));
+    // A → B → A: only the pinned form still waiting on this exact entry
+    // can take over the refusal. Its own visit expires on the next navigation.
+    if (r.op==='resolve_duplicate' && r.record && entry?.attempt?.busy) {
+      const pending=entry.pendingCase;
+      if (pending?.client!==session || pending.id!==r.record) return wrap(
+        el('p',{role:'alert',text:t('ap.mstate.VERIFICATION_FAILED')}),
+        link({...r,op:'duplicates',record:undefined},'ap-button',opLabel('duplicates')));
+      pending.here=active;
+    }
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) {
       if ([401,403].includes(entry.error.failed)) delete current.restore;
@@ -4071,7 +4080,11 @@ export function mountApp(root, options = {}) {
       delete current.restore;
       if (saved.revision===revisions(entry.rows)) entry.attempt.draft=saved.draft;
     }
-    const post=(op,body)=>!active() || cache.get(key)!==entry || (masterOps.has(op) && masterState()!=='OPERATIONAL') ? null : session.post(op,body);
+    const post=(op,body)=>{
+      if (!active() || cache.get(key)!==entry || (masterOps.has(op) && masterState()!=='OPERATIONAL')) return null;
+      if (op==='resolve_duplicate') entry.pendingCase={client:session,id:body.input.dedup_case_id};
+      return session.post(op,body);
+    };
     const signal=routeReads.signal;
     async function confirmValuation(body) {
       const here=()=>active() && !signal.aborted && cache.get(key)===entry;
@@ -4120,11 +4133,14 @@ export function mountApp(root, options = {}) {
       localTime:(v,year) => formatAsOf(new Date(v),prof(),year), active, post, state:entry.attempt, place, groups:registry.groups,
       attempts, confirmValuation, finished:attached => {
         if (current !== data) return;
+        const pending=entry.pendingCase;
+        if (pending) delete entry.pendingCase;
         if (entry.attempt.closedCase) {
           const id=entry.attempt.closedCase;
           if (cache.get(key)!==entry) return;
           cache.delete(key);
-          if (!active() || (r.record && r.record!==id)) return;
+          if (pending?.client!==session || pending.id!==id || (r.record && r.record!==id)) return;
+          if (!active() && !(r.record===id && pending.here?.())) return;
           resolutions.set(caseList+'/'+id,{closed:true,dedup_case_id:id});
           current.lists.delete(caseList);
           go({...r,op:'duplicates',record:undefined});

@@ -206,3 +206,152 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
         subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
 `],{stdio:['ignore','inherit','inherit']});
 });
+
+// A deterministic late response on the native screen. The signed test above
+// separately proves the server's refusal, winning receipt and audit counts.
+for (const scenario of ['return','stay','site','leave-again','other-site','other-business',
+    'other-tenant','new-subject','new-session','denied']) {
+  test('B14 delayed terminal refusal • '+scenario,()=>{
+    execFileSync('python3',['-c',String.raw`
+import os, sys, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+mode=sys.argv[1]
+origin='https://screen.invalid/'
+words={**json.loads(Path('web/app-locales.json').read_text())['messages'],
+       **json.loads(Path('web/workspace-locales.json').read_text())['messages']}
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if route.request.method!='GET': return route.abort()
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    p=browser.new_page(viewport=dict(width=390,height=844))
+    p.set_default_timeout(5000)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.route('**/*',serve)
+    p.goto(origin+'#/o')
+    ids=p.evaluate("""async ()=>{
+      const {mountApp}=await import('/app-main.js');
+      const [tenant,scope,one,two,shop,store,a,b]=Array.from({length:8},(_,i)=>String(i+1)+'0000000-0000-4000-8000-000000000000');
+      const front=mountApp(document.querySelector('#app'));
+      const workspace={tenant_id:tenant,scope_id:scope,scope_kind:'TENANT',name:'Synthetic books'};
+      const at='2026-12-27T04:00:00Z';
+      const rows=[a,b].map((id,i)=>({id,state:'OPEN',can_resolve:true,first_at:at,second_at:at,
+        first_origin:'Paper '+(i+1),second_origin:'Phone '+(i+1),identity:{}}));
+      const answers={
+        hierarchy:[{id:one,kind:'BUSINESS',state:'ACTIVE',label:'Shop one',subkind:'T01'},
+          {id:two,kind:'BUSINESS',state:'ACTIVE',label:'Shop two',subkind:'T01'},
+          {id:shop,parent_id:one,kind:'SITE',state:'ACTIVE',label:'Main counter'},
+          {id:store,parent_id:one,kind:'SITE',state:'ACTIVE',label:'Other counter'}],
+        status:[{...workspace,synthetic:true,environment_kind:'DEMO',synthetic_scope:true,
+          production_allowed:false,outbound_allowed:false,operational_activation:false}],
+        duplicates:rows
+      };
+      const ops=Object.fromEntries(Object.keys(answers).map(k=>[k,{kind:'read',outcome:'SUPPORTED'}]));
+      ops.resolve_duplicate={kind:'command',outcome:'SUPPORTED',action:'ResolveDuplicate'};
+      window.commands=[]; window.after=[];
+      let closed=false, denied=false;
+      const other={...workspace,tenant_id:tenant.replace(/^1/,'9'),scope_id:scope.replace(/^2/,'9')};
+      window.connect=subject=>front.connect({subject,workspaces:[workspace,other],post:async (op,body)=>{
+        if (body.idempotency_key) commands.push([op,body.input.dedup_case_id]);
+        if (op==='catalog') return {status:200,body:{ops,screens:{duplicates:{ops:['resolve_duplicate']}},explore:{ops:{}}}};
+        if (op==='resolve_duplicate') return new Promise(resolve=>{
+          window.finish=refuse=>{
+            denied=refuse;
+            closed=true;
+            Object.assign(rows[0],{state:'RESOLVED',can_resolve:false,reason:'Original winner'});
+            resolve({status:422,body:{code:'refused_invalid',reason:'dedup_case_not_open'}});
+          };
+        });
+        if (op==='duplicates' && closed) {
+          after.push([subject,body.tenant_id,body.scope_id]);
+          if (denied) return {status:403,body:{code:'forbidden'}};
+        }
+        if (body.tenant_id===other.tenant_id) {
+          if (op==='status') return {status:200,body:{rows:[{...answers.status[0],...other}]}};
+          if (op==='hierarchy') return {status:200,body:{rows:[]}};
+        }
+        return {status:200,body:{rows:structuredClone(answers[op]??[])}};
+      }});
+      await front.setProfile('EN');
+      await connect('original');
+      return {tenant,scope,one,two,shop,store,a,b,other:other.tenant_id};
+    }""")
+    tenant,scope,a,b=[ids[x] for x in ('tenant','scope','a','b')]
+    business=origin+'#/b/'+ids['one']
+    base=(origin+'#/o/capture/B14/'+tenant if mode in ['return','stay','new-subject','other-tenant'] else
+          business+'/s/'+ids['shop']+'/capture/B14')+'/f/'
+    form=base+'resolve_duplicate/'
+    reason=p.locator('#ap-input-reason')
+    submit=p.locator('.ap-sheet button[type=submit]')
+    p.goto(form+a)
+    reason.fill('Synthetic case A')
+    p.check('#ap-input-confirm')
+    submit.click()
+    p.wait_for_function("typeof window.finish==='function'")
+    p.goto(form+b)
+    reason.fill('Keep case B')
+    if mode in ['return','site','denied','leave-again','new-session']:
+        p.goto(form+a)
+        expect(p.locator('.ap-sheet')).to_contain_text(words['ap.loading']['EN'])
+        expect(submit).to_have_count(0)
+    if mode=='new-session':
+        # Same subject and seat, but a new authenticated connection. The old
+        # reply must not redirect or populate this session.
+        p.evaluate("connect('original')")
+    elif mode not in ['return','site','denied']:
+        if mode=='leave-again': p.goto(form+b)
+        if mode=='other-tenant': p.goto(form.replace(tenant,ids['other'])+a)
+        if mode=='other-site': p.goto(form.replace(ids['shop'],ids['store'])+a)
+        if mode=='other-business': p.goto(origin+'#/b/'+ids['two']+'/capture/B14/f/resolve_duplicate/'+a)
+        if mode=='new-subject':
+            p.evaluate("connect('other')")
+            p.goto(form+a)
+        if mode!='stay': reason.fill('Keep other draft')
+        url=p.url
+        kept=reason.element_handle()
+        reason.focus()
+    p.evaluate("""async denied=>{
+      finish(denied);
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+    }""",mode=='denied')
+    if mode in ['return','site','denied']:
+        expect(p).to_have_url(base+'duplicates',timeout=2500)
+        expect(p.locator('#app')).to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+        if mode=='denied':
+            expect(p.locator('#app')).to_contain_text(words['ws.value.UNKNOWN']['EN'])
+            expect(p.locator('.ap-case')).to_have_count(0)
+        else:
+            winner=p.locator('.ap-case',has_text='Original winner')
+            expect(winner).to_have_attribute('data-state','RESOLVED')
+            expect(winner.locator('a')).to_have_count(0)
+            expect(p.locator('.ap-case a[href$="'+b+'"]')).to_have_count(1)
+        assert p.evaluate('after')==[['original',tenant,scope]]
+        p.goto(form+a)
+        expect(p.locator('#app')).to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+        expect(submit).to_have_count(0)
+    elif mode=='new-session':
+        expect(p).to_have_url(form+a)
+        expect(p.locator('.ap-sheet')).not_to_contain_text(words['ap.loading']['EN'],timeout=1500)
+        expect(p.locator('.ap-sheet [role=alert]')).to_contain_text(words['ap.mstate.VERIFICATION_FAILED']['EN'])
+        expect(submit).to_have_count(0)
+        expect(p.locator('#app')).not_to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+        assert p.evaluate('after')==[]
+    else:
+        assert p.url==url and kept.evaluate('node=>node===document.activeElement && node.isConnected')
+        expect(reason).to_have_value('Keep case B' if mode=='stay' else 'Keep other draft')
+        expect(reason).to_be_editable()
+        expect(p.locator('#app')).not_to_contain_text(words['ws.reason.dedup_case_not_open']['EN'])
+        assert p.evaluate('after')==[]
+    expect(p.locator('.ap-resolution')).to_have_count(0)
+    assert p.evaluate('commands')==[['resolve_duplicate',a]] and not errors,errors
+    browser.close()
+`,scenario],{stdio:'inherit'});
+  });
+}
