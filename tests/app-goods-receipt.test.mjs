@@ -498,6 +498,159 @@ async function exercise(socketDir,database) {
     const loose=undone.rows.find(r=>r.item_label==='Synthetic sugar'&&r.quantity==='0.5');wrong.movement_id=loose.movement_id;
     const extra={movement_id:loose.movement_id,reason:'Synthetic: not counted',evidence_id:loose.evidence_id,counted_at:seen},none=await askBack(extra);await quiet(async()=>refused(takenBack(extra,none.request.review_id),422,'stock_reversal_not_counted'));}
 
+    // #581: after the two reversals, the remaining flour can arrive at TWO on a corrected DN-2.
+    {
+      const there={business_id:bakery.id,site_id:two.id},bothSites={business_id:bakery.id};
+      const record='b04_record_receipt_evidence',flourId=items['Synthetic flour'];
+      const orderAt=async(who,site)=>{
+        const d=await read(who,'purchase_orders',{po_id:po},site.scope);
+        noMoney(d);
+        assert.deepEqual(d.places.map(p=>p.location_id),[site.place]);
+        assert.ok(d.notes.every(n=>n.site_id===site.id));
+        const row=d.rows.find(r=>r.po_line_id===flour);
+        return [d.state,row.ordered,row.received,row.remaining];
+      };
+      assert.deepEqual(await orderAt('shop',one),['PART_RECEIVED','100','60','40']);
+      assert.deepEqual(await shelf(),[['Synthetic flour','60'],['Synthetic sugar','3']]);
+      const original=(await read('shop','receipts',here,one.scope)).rows;
+      assert.deepEqual(original.filter(r=>r.item_id===flourId&&r.condition==='ACCEPTED').map(r=>[r.note_no,r.quantity,r.reversed_at!==null]),
+        [['DN-3','5',true],['DN-2','41',true],['DN-1','60',false]]);
+      const links=await admin`SELECT e.evidence_ref,m.id,m.qty::int AS qty,b.original_movement_id,b.qty=m.qty AND b.from_account_id=m.to_account_id AS full
+        FROM pur.receipt_evidence e JOIN pur.receipt_line l ON l.tenant_id=e.tenant_id AND l.parent_id=e.id
+        JOIN inv.movement m ON m.tenant_id=e.tenant_id AND m.occurrence_id=e.occurrence_id AND m.movement_slot='pur.receipt_line:'||l.line_no
+        LEFT JOIN inv.movement b ON b.tenant_id=m.tenant_id AND b.original_movement_id=m.id
+        WHERE e.tenant_id=${A.T} AND e.po_id=${po} AND l.po_line_id=${flour} AND l.condition='ACCEPTED' AND l.location_id=${one.place}
+        ORDER BY m.qty DESC`;
+      assert.deepEqual(links.map(r=>[r.evidence_ref,r.qty,r.original_movement_id,r.full]),
+        [[note1,60,null,null],[note2,41,target.movement_id,true],[note3,5,original.find(r=>r.note_no==='DN-3'&&r.quantity==='5').movement_id,true]]);
+
+      // Read the complete ordered rows before the bulk copies. Keep database precision for
+      // comparisons, including the unrelated tenant and the approval and count history.
+      const tables=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line',
+        'inv.stock_account','inv.movement','inv.movement_reversal','inv.count_session','inv.count_observation','inv.count_adjustment',
+        'fin.cost_layer','fin.journal','fin.journal_line','fin.open_item','fin.open_item_allocation','pay.tender',
+        'pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation','pur.invoice_match_resolution',
+        'pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.effect_enforcement',
+        'ops.evidence_intent','ops.evidence_artifact','ops.artifact_provenance','ops.artifact_typed_subject',
+        'ops.command_receipt','ops.occurrence','aud.audit_record'];
+      const capture=()=>admin.begin('isolation level repeatable read read only',async tx=>{
+        const state={};
+        for(const table of tables){
+          const rows=await tx`SELECT id,to_jsonb(t)::text AS data FROM ${tx(table)} t
+            WHERE tenant_id IN (${A.T},${B.T}) ORDER BY tenant_id,id`;
+          state[table]=rows.map(r=>[r.id,r.data]);
+        }
+        return state;
+      });
+      const unchanged=async(before,label)=>{
+        const after=await capture();
+        for(const table of tables)assert.deepEqual(after[table],before[table],label+' changed '+table);
+      };
+      const reject=async(who,site,input,status,code,reason)=>{
+        const before=await capture(),res=await send(who,record,input,site.scope,key('refusal'));
+        assert.equal(res.status,status,JSON.stringify(res.body));
+        assert.deepEqual(res.body,{code,effect_refs:[],...(reason?{reason}:{})});
+        await unchanged(before,who+' '+(reason??code));
+      };
+      await reject('head',one,kept,409,'conflict','receipt_note_already_used');
+
+      // Registering the two papers is legitimate work. Neither registration receives any goods.
+      const prior=await capture();
+      const standing=await note('shop2',two,'DN-1'),fresh=await note('shop2',two,'DN-2');
+      assert.equal(new Set([note1,note2,note3,standing,fresh]).size,5);
+      const papers=await admin`SELECT p.artifact_id,p.scope_id,c.actor_id,convert_from(a.object_bytes,'UTF8')::jsonb AS doc
+        FROM ops.artifact_provenance p JOIN ops.evidence_artifact a ON a.tenant_id=p.tenant_id AND a.id=p.artifact_id
+        JOIN ops.command_receipt c ON c.tenant_id=p.tenant_id AND c.id=p.producer_receipt_id AND c.scope_id=p.scope_id
+        WHERE p.tenant_id=${A.T} AND p.kind='GOODS_RECEIPT_NOTE' AND p.artifact_id IN (${standing},${fresh})
+        ORDER BY convert_from(a.object_bytes,'UTF8')::jsonb->>'note_no'`;
+      assert.deepEqual(papers.map(p=>[p.artifact_id,p.scope_id,p.actor_id,p.doc.po_id,p.doc.note_no]),
+        [[standing,two.scope,P.shop2,po,'DN-1'],[fresh,two.scope,P.shop2,po,'DN-2']]);
+      const ready=await capture();
+      for(const table of tables){
+        const old=prior[table],ids=new Set(old.map(([id])=>id));
+        const expected=table==='aud.audit_record'||table==='ops.occurrence'||table==='ops.command_receipt'?4:table.startsWith('ops.')?2:0;
+        assert.equal(ready[table].length-old.length,expected,'note registration '+table);
+        assert.deepEqual(ready[table].filter(([id])=>ids.has(id)),old,table);
+      }
+      const correction={po_id:po,note_id:fresh,actual_at:now(-10),receipt_lines:[got(flour,'40',{location_id:two.place})]};
+      await reject('shop2',two,{...correction,note_id:standing},409,'conflict','receipt_note_no_already_recorded');
+      await reject('shop',one,correction,403,'not_authorized');
+      await reject('outsider',two,correction,403,'not_authorized');
+      await reject('shop2',two,{...correction,receipt_lines:[got(flour,'40')]},422,'refused_invalid','receipt_location_unknown');
+
+      const ck=key('two'),accepted=await send('shop2',record,correction,two.scope,ck);
+      assert.deepEqual([accepted.status,accepted.body.status],[200,'COMMITTED'],JSON.stringify(accepted.body));
+      const committed=await capture(),added={};
+      const inserts={'pur.receipt_evidence':1,'pur.receipt_line':1,'inv.stock_account':1,'inv.movement':1,'fin.cost_layer':1,
+        'fin.journal':1,'fin.journal_line':2,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':1};
+      for(const table of tables){
+        const old=ready[table],ids=new Set(old.map(([id])=>id)),current=committed[table];
+        const existing=current.filter(([id])=>ids.has(id));
+        if(table==='pur.purchase_order'){
+          const order=rows=>JSON.parse(rows.find(([id])=>id===po)[1]);
+          const was=order(old),next=order(existing);
+          assert.equal(was.tenant_id,A.T);
+          assert.equal(was.state,'PART_RECEIVED');
+          assert.deepEqual(next,{...was,state:'RECEIVED',version:was.version+1,updated_at:next.updated_at});
+          assert.deepEqual(existing.filter(([id])=>id!==po),old.filter(([id])=>id!==po));
+        }else assert.deepEqual(existing,old,'correction changed '+table);
+        added[table]=current.filter(([id])=>!ids.has(id)).map(([,data])=>JSON.parse(data));
+        assert.equal(added[table].length,inserts[table]??0,table);
+        for(const row of added[table])assert.equal(row.tenant_id,A.T,table);
+      }
+      const [receipt]=added['pur.receipt_evidence'],[line]=added['pur.receipt_line'],[stock]=added['inv.stock_account'];
+      const [movement]=added['inv.movement'],[layer]=added['fin.cost_layer'],[journal]=added['fin.journal'];
+      const [occ]=added['ops.occurrence'],[cmd]=added['ops.command_receipt'],[audit]=added['aud.audit_record'];
+      const result=cmd.result_projection,proof=accepted.body.receipt;
+      assert.deepEqual([proof.result_id,proof.command_receipt_id,String(proof.audit_seq)],[receipt.id,cmd.id,String(audit.seq)]);
+      assert.deepEqual([receipt.po_id,receipt.evidence_ref,receipt.occurrence_id,receipt.state],[po,fresh,occ.id,'RECORDED']);
+      assert.deepEqual([line.parent_id,line.line_no,line.po_line_id,line.location_id,line.condition,line.qty_received,line.base_qty,line.uom_id],
+        [receipt.id,1,flour,two.place,'ACCEPTED',40,40,kg]);
+      assert.deepEqual([occ.actor_id,occ.origin_namespace,occ.origin_id,occ.state],[P.shop2,'pur.receipt_evidence',receipt.id,'RECORDED']);
+      assert.deepEqual([cmd.actor_id,cmd.scope_id,cmd.occurrence_id,cmd.action_key,cmd.idempotency_key,cmd.payload_hash,cmd.state],
+        [P.shop2,two.scope,occ.id,'RecordReceiptEvidence',ck,occ.payload_hash,'RECORDED']);
+      assert.deepEqual([audit.actor_id,audit.scope_id,audit.occurrence_id,audit.action_key,audit.subject_table,audit.subject_id],
+        [P.shop2,two.scope,occ.id,'RecordReceiptEvidence','pur.receipt_evidence',receipt.id]);
+      assert.deepEqual([result.po_id,result.site_id,result.receipt_id,result.order_state,result.movement_ids,result.journal_ids,
+        result.total,result.currency,result.above_order,result.approval_request_id],[po,two.id,receipt.id,'RECEIVED',[movement.id],[journal.id],'2000','XTS',[],null]);
+      assert.deepEqual([stock.location_id,stock.item_id,stock.title_entity_id,stock.status],[two.place,flourId,entity,'AVAILABLE']);
+      assert.deepEqual([movement.occurrence_id,movement.movement_slot,movement.from_account_id,movement.to_account_id,movement.qty,movement.uom_id,movement.original_movement_id],
+        [occ.id,'pur.receipt_line:1',null,stock.id,40,kg,null]);
+      assert.deepEqual([layer.entity_id,layer.movement_id,layer.qty,layer.base_value],[entity,movement.id,40,2000]);
+      assert.deepEqual([journal.entity_id,journal.occurrence_id,journal.effect_slot],[entity,occ.id,'inv.movement:'+movement.movement_slot]);
+      assert.deepEqual(added['fin.journal_line'].sort((a,b)=>b.debit_base-a.debit_base)
+        .map(l=>[l.journal_id,l.business_id,l.site_id,l.account_id,l.currency,l.debit_base,l.credit_base]),
+        [[journal.id,bakery.id,two.id,account['1300'],'XTS',2000,0],[journal.id,bakery.id,two.id,account['2100'],'XTS',0,2000]]);
+
+      const replay=await send('shop2',record,correction,two.scope,ck);
+      assert.deepEqual([replay.status,replay.body.status,replay.body.receipt],[200,'REPLAYED',proof]);
+      await unchanged(committed,'same key');
+      await reject('shop2',two,correction,409,'conflict','receipt_note_already_used');
+      for(const [who,site] of [['shop',one],['shop2',two]])assert.deepEqual(await orderAt(who,site),['RECEIVED','100','100','0']);
+      assert.deepEqual(await waiting('shop',one.scope),[]);
+      assert.deepEqual(await waiting('shop2',two.scope),[[standing,'DN-1','Synthetic TWO']]);
+      const oneReport=await read('shop','receipts',here,one.scope),twoReport=await read('shop2','receipts',there,two.scope);
+      const combined=await read('head','receipts',bothSites);
+      for(const report of [oneReport,twoReport,combined]){assert.ok(report.complete);noMoney(report);}
+      assert.deepEqual(oneReport.rows,original);
+      assert.deepEqual(twoReport.rows.map(r=>[r.receipt_id,r.movement_id,r.site_id,r.note_no,r.item_id,r.quantity,r.unit,r.location_code,r.reversed_at]),
+        [[receipt.id,movement.id,two.id,'DN-2',flourId,'40','kg','STORE-TWO',null]]);
+      assert.deepEqual(combined.rows,[...twoReport.rows,...original]);
+      await closed(['shop'],'receipts',there,one.scope);
+      await closed(['shop2'],'receipts',here,two.scope);
+      await closed(['outsider'],'receipts',there,two.scope);
+      const onHand=async where=>{
+        const report=await read('maker','stock_on_hand',where);
+        assert.ok(report.complete);noMoney(report);
+        return report.rows.map(r=>[r.site_id,r.item_id,r.quantity,r.unit]);
+      };
+      const atOne=[[one.id,flourId,'60','kg'],[one.id,items['Synthetic sugar'],'3','kg']],atTwo=[[two.id,flourId,'40','kg']];
+      assert.deepEqual(await onHand(here),atOne);
+      assert.deepEqual(await onHand(there),atTwo);
+      assert.deepEqual(await onHand(bothSites),[...atOne,...atTwo]);
+      await unchanged(committed,'scoped and combined reads');
+    }
+
     // ---- long lists: 1,100 more movements and receipts of one line, 130 more orders (copies of the real rows)
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       const copy=(table,from,changes)=>tx.unsafe(`INSERT INTO ${table} SELECT (jsonb_populate_record(x, ${changes})).* FROM ${table} x, bulk b WHERE ${from}`);
