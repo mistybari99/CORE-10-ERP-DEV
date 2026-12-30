@@ -1413,3 +1413,158 @@ with sync_playwright() as engine:
     browser.close()
 `],{stdio:['ignore','inherit','inherit']});
 });
+
+// Approval and receiver permission have separate deadlines.
+test('B18 approval must outlive the final receiver lookup on Save and recovery',()=>{
+  execFileSync('python3',['-B','-c',String.raw`
+import os,json
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+words=json.loads(Path('web/app-locales.json').read_text())['messages']
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as engine:
+    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    loc=page.locator
+    btn=lambda k:page.get_by_role('button',name=words[k]['EN'],exact=True)
+    failures=[]
+    for mode in ('stay','reopen','retry','redisplay','valid','consumed'):
+        page.goto('about:blank')
+        page.goto('https://receipt.invalid/#/o')
+        url=page.evaluate(r'''async mode=>{
+          const {mountApp}=await import('/app-main.js');
+          const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+          const [T,E,B,S,SS,PO,NOTE,LINE,A,REQ]=Array.from({length:10},(_,i)=>id(i+1));
+          const record='b04_record_receipt_evidence',action='RecordReceiptEvidence';
+          const writes={open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',
+            [record]:action,request_receipt_approval:action};
+          const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','receipts'];
+          const at='2026-12-24T10:00:00Z';
+          const row={po_line_id:LINE,line_no:1,item_id:id(20),item_label:'Flour',unit:'kg',uom_id:id(21),ordered:'10',remaining:'10',received:'0'};
+          const po={po_id:PO,order_code:'PO-5',state:'ORDERED',ordered_at:at,supplier_label:'Mill'};
+          const approval=receipt=>({request_id:REQ,receipt,site_id:S,note_no:'DN-5',mine:true,
+            asked_at:at,state:'APPROVED',valid_until:new Date(Date.now()+60000).toISOString()});
+          const d=window.data={writes:[],commands:[],effects:0,events:[],notes:[{note_id:NOTE,note_no:'DN-5',site_id:S,registered_at:at}]};
+          if (mode!=='stay') d.approval=approval({po_id:PO,note_id:NOTE,actual_at:at,
+            receipt_lines:[{po_line_id:LINE,uom_id:row.uom_id,location_id:A,qty_received:'12',condition:'ACCEPTED'}]});
+          const app=mountApp(document.querySelector('#app'));
+          await app.setProfile('EN');
+          await app.connect({subject:id(19),workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,body)=>{
+            const {scope_id,input}=body,ok=body=>({status:200,body});
+            if (op==='catalog') return ok({ops:Object.fromEntries([...reads,...Object.keys(writes)].map(x=>[x,{kind:writes[x]?'command':'read',outcome:'SUPPORTED',action:writes[x]}])),
+              screens:{b04_purchase:{ops:Object.keys(writes),authority:Object.values(writes)}},explore:{ops:{}}});
+            if (op==='hierarchy') return ok({rows:[{kind:'ENTITY',id:E,label:'Company',state:'ACTIVE',currency:'BDT'},
+              {kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
+              {kind:'SITE',id:S,parent_id:B,label:'North',state:'ACTIVE'}]});
+            if (op==='grant_places') return ok({rows:[{kind:'PLACE',scope_kind:'SITE',site_id:S,scope_id:SS,business_id:B,entity_id:E}]});
+            if (op==='status') return ok({rows:[{tenant_id:T,scope_id:T,synthetic:true,environment_kind:'DEMO',
+              synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]});
+            if (op==='purchase_orders') {
+              if (!input.po_id) return ok({rows:[po],next_after:null,requests:[]});
+              if (d.arm && input.po_id===PO && scope_id===SS && d.approval?.state==='APPROVED') {
+                d.arm=false;
+                d.deadline=Date.now()+(mode==='valid'?60000:1500);
+                d.approval.valid_until=new Date(d.deadline).toISOString();
+                d.events.push('approved PO');
+              }
+              return ok(structuredClone({...po,scope_id,rows:[row],places:[{location_id:A,location_code:'ROOM',location_kind:'STORE'}],
+                notes:d.notes,requests:d.approval?[d.approval]:[]}));
+            }
+            if (op==='my_authority') {
+              if (d.deadline && !d.entered && scope_id===SS && input.actions.length===1 && input.actions[0]===action) {
+                d.entered=Date.now();
+                d.events.push('authority');
+                // Only this reply is held. The page and server use real elapsed time.
+                if (mode!=='valid') await new Promise(resolve=>setTimeout(resolve,Math.max(0,d.deadline-Date.now())+30));
+                d.released=Date.now();
+                d.events.push('allowed');
+              }
+              return ok({rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'SCOPED_ALLOW_FACT',scope_id,tenant_id:T}))});
+            }
+            if (!writes[op]) return ok({rows:[]});
+            d.writes.push(op);
+            const done=extra=>ok({status:'COMMITTED',receipt:{command_receipt_id:id(30),result_id:id(31),...extra}});
+            if (op==='request_receipt_approval') {
+              const {valid_until,...receipt}=input;
+              d.approval=approval(structuredClone(receipt));
+              return done({state:'SUBMITTED',action_key:action,approval_request_id:REQ});
+            }
+            if (op!==record) throw Error('unexpected note write');
+            d.commands.push(structuredClone(body));
+            if (!d.approval && mode==='stay') return {status:409,body:{reason:'RECEIPT_ABOVE_ORDER_HELD'}};
+            if (d.commands.length===1 && ['retry','redisplay','consumed'].includes(mode)) {
+              if (mode==='consumed') {d.approval=null;d.notes=[];d.effects++;}
+              throw Error('lost response');
+            }
+            if (mode!=='consumed') d.effects++;
+            return done({});
+          }});
+          return 'https://receipt.invalid/#/b/'+B+'/s/'+S+'/stock/S07/f/'+record;
+        }''',mode)
+        page.goto(url)
+        loc('.ap-order').click()
+        if mode=='stay':
+            loc('#got-0-qty').fill('12')
+            loc('#got-0-place').select_option(label='ROOM')
+            btn('ap.desk.reviewReceipt').click()
+            btn('ap.desk.saveReceipt').click()
+            btn('ap.desk.ask').click()
+            expect(loc('.ap-desk')).to_contain_text(words['ap.desk.waitingWhy']['EN'])
+        else:
+            loc('.ap-desk-asked button').click()
+        expect(loc('.ap-buy-summary')).to_have_count(1)
+        if mode in ('retry','redisplay','consumed'):
+            btn('ap.desk.saveReceipt').click()
+            expect(loc('.ap-desk')).to_contain_text(words['ap.desk.unknown']['EN'])
+        if mode=='redisplay':
+            page.goto('https://receipt.invalid/#/o')
+            expect(loc('.ap-desk')).to_have_count(0)
+        before=page.evaluate('data.writes')
+        assert before.count('b04_record_receipt_evidence')==(0 if mode in ('reopen','valid') else 1)
+        page.evaluate("data.arm=true")
+        if mode=='redisplay': page.goto(url)
+        else: btn('ap.retry' if mode in ('retry','consumed') else 'ap.desk.saveReceipt').click()
+        if mode!='consumed':
+            page.wait_for_function('!!data.released')
+        expect(loc('.ap-desk [role=status]:not(.ap-desk-done)')).to_have_count(0)
+        d=page.evaluate('data')
+        if mode!='consumed':
+            assert d['events']==['approved PO','authority','allowed'] and d['entered']<d['deadline']
+            assert (d['released']>=d['deadline'])==(mode!='valid')
+            print(mode,'authority ms relative to expiry',d['entered']-d['deadline'],d['released']-d['deadline'],flush=True)
+        if mode in ('valid','consumed'):
+            expect(loc('.ap-desk-done')).to_be_visible()
+            assert d['effects']==1 and d['writes']==before+['b04_record_receipt_evidence']
+            if mode=='consumed': assert d['commands'][0]==d['commands'][1] and d['commands'][0]['idempotency_key']
+            continue
+        leaked=loc('.ap-buy-summary,#got-0-qty,.ap-desk-done').count()
+        print(mode,'writes',len(before),len(d['writes']),'receipts',len(d['commands']),'effects',d['effects'],'visible',leaked,flush=True)
+        if d['writes']!=before or d['effects'] or leaked or btn('ap.desk.saveReceipt').count():
+            failures.append(mode)
+            continue
+        expect(loc('.ap-desk')).to_contain_text(words['ap.no.changed']['EN'])
+        expect(loc('.ap-desk')).not_to_contain_text(words['ap.desk.unknown']['EN'])
+        if mode=='retry':
+            # A blocked retry must retain the original lock. A later read with no
+            # approval can restore the review but must not send or infer success.
+            page.evaluate('data.approval=null; data.notes=[]')
+            btn('ap.retry').click()
+            expect(loc('.ap-desk')).to_contain_text(words['ap.desk.unknown']['EN'])
+            assert page.evaluate('data.writes')==before and not loc('#got-0-qty,.ap-desk-done').count()
+            btn('ap.retry').click()
+            expect(loc('.ap-desk-done')).to_be_visible()
+            after=page.evaluate('data')
+            assert after['commands']==d['commands']*2 and after['effects']==1
+            assert after['writes']==before+['b04_record_receipt_evidence']
+    assert not errors,errors
+    browser.close()
+    assert not failures,failures
+`],{stdio:['ignore','inherit','inherit']});
+});

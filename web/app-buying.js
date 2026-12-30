@@ -1615,6 +1615,20 @@ export function deskPage(ctx) {
     },
     async approved(input,request,pending) {
       const {site,scope}=state,slot=receive.slot(input.po_id),retry=!!pending;
+      const {draft,review,order,request:binding}=state;
+      // Permission to receive can outlast this approval. Check the fresh PO again
+      // after the authority read and at the actual (deferred) transport callback.
+      const eligible=()=>{
+        if (!active() || offline() || slot!==receive.slot(input.po_id) || receive.pending(input.po_id)!==pending ||
+            state.draft!==draft || state.review!==review || state.order!==order || state.request!==binding ||
+            draft.site!==site || draft.scope!==scope || state.scope!==scope || draft.po!==input.po_id ||
+            draft.note!==input.note_id || !receive.sameReceipt(input,binding.receipt)) return false;
+        // Only a previously sent wire can be reconciled without a visible approval.
+        if (retry && state.recovery===pending && Array.isArray(order.requests) &&
+            !order.requests.some(x=>x.request_id===binding.request_id || x.receipt?.note_id===input.note_id)) return true;
+        const current=receive.candidate(order,binding);
+        return current?.state==='APPROVED' && (retry ? state.recovery===pending : current===request);
+      };
       // Recovery just checked authority in pick, before showing the saved details.
       if ((!pending && !await receive.authorized(site,scope)) || receive.pending(input.po_id)!==pending ||
           slot!==receive.slot(input.po_id) || offline() || !active()) {
@@ -1623,13 +1637,16 @@ export function deskPage(ctx) {
       }
       // Capture the wire request at the point of sending, including sendAttempt's key.
       // A retry is a real command, never a lookup. It must still own that very attempt.
-      if (pending && !receive.bound(pending)) {
+      if (!eligible() || (pending && !receive.bound(pending))) {
         state.error={word:'ap.no.changed',read:true};
         return null;
       }
       const step={};
       const reply=await sendAttempt(step,(op,body)=>{
-        if (!active() || offline() || slot!==receive.slot(input.po_id) || receive.pending(input.po_id)!==pending) return null;
+        if (!eligible()) {
+          state.error={word:'ap.no.changed',read:true};
+          return null;
+        }
         const wire=JSON.stringify(body);
         if (pending) {
           if (wire!==pending.wire || op!==pending.op) return null;
@@ -1756,6 +1773,7 @@ export function deskPage(ctx) {
         const {input}=JSON.parse(pending.wire),request=JSON.parse(pending.request);
         const related=body.requests?.filter(x=>x.request_id===request.request_id || x.receipt?.note_id===input.note_id);
         const notes=body.notes.filter(x=>x.note_id===input.note_id);
+        const visibleMatches=()=>!related.length || (related.length===1 && receive.matches(related[0],request));
         if (input.po_id!==po || !receive.fits(body,input) || !related ||
             !['ORDERED','PART_RECEIVED','RECEIVED'].includes(body.state) ||
             (body.tenant_id!==undefined && body.tenant_id!==ws.tenant_id) ||
@@ -1763,8 +1781,7 @@ export function deskPage(ctx) {
             (body.business_id!==undefined && body.business_id!==ctx.business) ||
             notes.length>1 || notes.some(x=>(x.site_id && x.site_id!==site) || (x.po_id && x.po_id!==po) ||
               (request.note_no && x.note_no!==request.note_no)) ||
-            related.length && (related.length!==1 || !receive.matches(related[0],request)) ||
-            !await receive.authorized(site,scope) || !receive.bound(pending)) {
+            !visibleMatches() || !await receive.authorized(site,scope) || !receive.bound(pending) || !visibleMatches()) {
           state.error={word:'ap.no.changed',read:true};
           return false;
         }
