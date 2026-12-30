@@ -1585,26 +1585,77 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B18, S07: goods arrive at one site
   const CONDITIONS=['ACCEPTED','DAMAGED','REJECTED','HOLD'];
   const receive={
+    reset(site) {
+      Object.assign(state,{draft:{site},order:null,review:null,request:null,once:{},error:null});
+    },
+    fits(order,input) {
+      return Array.isArray(input.receipt_lines) && input.receipt_lines.length>0 && input.receipt_lines.every(x=>
+        order.rows.some(y=>y.po_line_id===x.po_line_id && y.uom_id===x.uom_id) &&
+        order.places.some(p=>p.location_id===x.location_id));
+    },
+    requests(order) {
+      return openRequests(order.requests,'receipt').filter(x=>x.receipt.po_id===order.po_id &&
+        (!x.site_id || x.site_id===state.site) && receive.fits(order,x.receipt));
+    },
     async load() {
       const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
       Object.assign(state,{ready:true,site,scope:null,orders:[]});
-      if (!site) return;
+      if (!site || !ctx.sites.some(s=>s.id===site)) return;
       state.scope=await scopeOf('SITE',site);
       if (!state.scope) return;
       await orderList(state.scope);
       if (state.draft.po) await receive.pick(state.draft.po);
     },
     async pick(po) {
-      const body=await ask('purchase_orders',{po_id:po},state.scope);
-      if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
-      forGoods(body);
-      if (state.draft.po!==po) Object.assign(state.draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
-        note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,counted:false,actual:undefined,actualSet:false});
+      const {site,scope}=state,body=await ask('purchase_orders',{po_id:po},scope);
+      if (!active() || state.site!==site || state.scope!==scope) return false;
+      if (body.po_id!==po || (body.site_id && body.site_id!==site) || !Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places) ||
+          !body.rows.every(x=>uuid.test(x.po_line_id) && uuid.test(x.uom_id)) || new Set(body.rows.map(x=>x.po_line_id)).size!==body.rows.length) {
+        receive.reset(site);
+        state.error={word:'ap.no.changed'};
+        return false;
+      }
+      // The read is scoped to this site. A lost choice stays blank even if only one store remains.
+      body.places=body.places.filter(p=>p.location_kind==='STORE' && uuid.test(p.location_id) && (!p.site_id || p.site_id===site));
+      const stores=new Set(body.places.map(p=>p.location_id));
+      const fresh=state.draft.po!==po || state.draft.site!==site || state.draft.scope!==scope;
+      if (fresh) {
+        receive.reset(site);
+        Object.assign(state.draft,{po,scope,lines:[],note:body.notes.length===1?body.notes[0].note_id:'',noteNo:''});
+      }
+      const d=state.draft,kept=new Map();
+      for (const x of d.lines) {
+        if (!kept.has(x.line)) kept.set(x.line,[]);
+        kept.get(x.line).push(x);
+      }
+      d.lines=body.rows.flatMap(row=>{
+        const line=row.po_line_id,parts=kept.get(line);
+        if (!parts || parts[0].item!==row.item_id || parts[0].unit!==row.uom_id)
+          return [{line,item:row.item_id,unit:row.uom_id,condition:'ACCEPTED',place:!parts && body.places.length===1?body.places[0].location_id:''}];
+        kept.delete(line);
+        for (const x of parts) if (x.place && !stores.has(x.place)) x.place='';
+        return parts;
+      });
       state.order=body;
+      if (kept.size) state.error={word:'ap.no.changed'};
+      // Leaving the screen drops its review. Only an unanswered command needs that exact
+      // review back. A pending approval can otherwise be reopened from the scoped list.
+      if (d.retry) Object.assign(state,{review:d.retry.review,request:d.retry.request});
+      else if (!state.review && d.above) Object.assign(d,{above:false,asked:false,counted:false});
+      const request=state.request;
+      if (state.review && (kept.size || !receive.fits(body,state.review) || request && !receive.requests(body).some(x=>
+          x.request_id===request.request_id && (x.mine || x.state==='APPROVED' && x.can_finish===true) &&
+          JSON.stringify(x.receipt)===JSON.stringify(request.receipt)))) {
+        if (request) d.note='';
+        Object.assign(state,{review:null,request:null,once:{},error:{word:'ap.no.changed'}});
+        Object.assign(d,{retry:null,above:false,asked:false,counted:false});
+        return false;
+      }
+      return true;
     },
     view() {
       const siteField=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
-        id=>{ state.draft={site:id}; state.order=null; void work(()=>receive.load()); }));
+        id=>{ receive.reset(id); void work(()=>receive.load()); }));
       if (state.done) return done(state.doneWord,state.done,ctx.open({...r,op:undefined,record:undefined},t('ap.report.receipts')),
         button('ap.desk.another',()=>{ cache.delete(key); draw(); }));
       if (!state.site) return wrap(ctx.sites.length ? siteField : t('ap.sitesNone'));
@@ -1617,8 +1668,8 @@ export function deskPage(ctx) {
       }
       const {rows,notes,places}=state.order;
       const byLine=id=>rows.find(x=>x.po_line_id===id);
-      const back=button('ap.back',()=>{ state.order=null; state.error=null; state.draft={site:draft.site}; draw(); });
-      const above=openRequests(state.order.requests,'receipt').filter(x=>x.receipt.po_id===state.order.po_id);
+      const back=button('ap.back',()=>{ receive.reset(state.site); draw(); });
+      const above=receive.requests(state.order);
       const goods=x=>x.receipt.receipt_lines.map(z=>displayName(byLine(z.po_line_id)?.item_label)+' '+digits(z.qty_received)+' '+unitName(byLine(z.po_line_id)?.unit)).join(', ');
       const head=[siteField,el('h3',{className:'ap-h',text:code(state.order.order_code)+' · '+displayName(state.order.supplier_label,'ap.desk.supplier')})];
       if (!places.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
@@ -1631,7 +1682,7 @@ export function deskPage(ctx) {
         if (!used.length) return say('ap.desk.qtyNone');
         for (const x of used) {
           if (!validRequestQuantity(x.qty)) return say('ap.qtyRule');
-          if (!x.place) return say('ap.desk.storeRule');
+          if (!byLine(x.line) || !places.some(p=>p.location_id===x.place)) return say('ap.desk.storeRule');
           // Goods kept by lot come in under the lot written on them. What is sent back at the door may go without.
           const line=byLine(x.line), good=line.by_lot===true && x.condition==='ACCEPTED';
           if (line.by_lot===true && (good || x.lot || x.expiry) && !LOT_CODE.test(x.lot ?? '')) return say('ap.make.lotRule');
@@ -1640,20 +1691,41 @@ export function deskPage(ctx) {
         return {actual_at:at,receipt_lines:used.map(x=>({po_line_id:x.line,uom_id:byLine(x.line).uom_id,location_id:x.place,qty_received:x.qty,condition:x.condition,
           ...(byLine(x.line).by_lot===true && x.lot ? {lot_code:x.lot,...(x.expiry ? {expiry_date:x.expiry} : {})} : {})}))};
       };
-      // The paper first: the note is opened and registered for this order at this site, then the receipt names it.
-      const noteId=async()=>{
-        if (draft.note) return draft.note;
-        const note_no=draft.noteNo, stampNote=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
-        placeFor(stampNote);
-        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(clock()+3600000).toISOString()},state.scope)).intent_id;
-        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(clock()-5000).toISOString()},state.scope);
-        return draft.note=artifact_id;
-      };
       if (state.review) {
         const input=state.review;
+        // Each step may outlive the list it started with. Check again before writing, without
+        // rebuilding the reviewed lines or arrival time (both belong to the approval/retry).
+        const checked=async(op,body,scope)=>{
+          if (state.draft!==draft || state.review!==input || draft.site!==state.site || draft.scope!==state.scope ||
+              (draft.retry && draft.retry.op!==op) ||
+              !await receive.pick(draft.po) || state.review!==input) return null;
+          try {
+            const result=await send(op,body,scope);
+            draft.retry=null;
+            return result;
+          } catch (error) {
+            if (error.sent) draft.retry=!error.reply || error.reply.status>=500 ? {op,review:input,request:state.request} : null;
+            throw error;
+          }
+        };
+        const noteId=async()=>{
+          if (draft.note) return draft.note;
+          const note_no=draft.noteNo, paper=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
+          if (!draft.retry) placeFor(paper);
+          if (!paper.intent) {
+            const opened=await checked('open_delivery_note',{po_id:draft.po,note_no,expires_at:paper.expires ??= new Date(clock()+3600000).toISOString()},draft.scope);
+            if (!opened) return null;
+            paper.intent=opened.intent_id;
+          }
+          const registered=await checked('register_delivery_note',{intent_id:paper.intent,po_id:draft.po,note_no,captured_at:paper.at ??= new Date(clock()-5000).toISOString()},draft.scope);
+          if (!registered) return null;
+          return draft.note=registered.artifact_id;
+        };
         const save=()=>void work(async()=>{
-          const receipt={po_id:draft.po,note_id:await noteId(),...input};
-          try { state.done=await send('b04_record_receipt_evidence',receipt,state.scope); }
+          const note_id=await noteId();
+          if (!note_id) return;
+          const receipt={po_id:draft.po,note_id,...input};
+          try { state.done=await checked('b04_record_receipt_evidence',receipt,draft.scope); }
           catch (error) {
             const reason=error?.reply?.body?.reason;
             if (reason==='RECEIPT_ABOVE_ORDER_HELD') draft.above=true;
@@ -1662,6 +1734,7 @@ export function deskPage(ctx) {
             if (reason==='RECEIPT_BEFORE_COUNT_HELD') draft.counted=true;
             throw error;
           }
+          if (!state.done) return;
           // Only accepted goods stand as stock. The last sentence says what happened to these goods.
           const good=input.receipt_lines.filter(x=>x.condition==='ACCEPTED').length;
           state.doneWord='ap.desk.'+(good===input.receipt_lines.length ? 'receiptSaved' : good ? 'receiptPart' : 'receiptNone');
@@ -1672,11 +1745,11 @@ export function deskPage(ctx) {
             el('span',{text:digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit)}),el('small',{text:[t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code),lotText(x)].filter(Boolean).join(' · ')})))),
           draft.above ? el('section',{className:'ap-card'},el('strong',{text:t(draft.counted ? 'ap.desk.countedTitle' : 'ap.desk.aboveTitle')}),
             draft.counted ? el('p',{text:t('ap.desk.countedWhy')}) : null,
-            on('request_receipt_approval') && !draft.asked ? [until(),submit('ap.desk.ask',()=>{
+            on('request_receipt_approval') && !draft.asked && (!draft.retry || draft.retry.op==='request_receipt_approval') ? [until(),submit('ap.desk.ask',()=>{
               if (!later('until')) return say('ap.desk.untilRule');
               const body=once('ask',()=>({po_id:draft.po,note_id:draft.note,...input,valid_until:later('until')}));
               void work(async()=>{
-                try { await send('request_receipt_approval',body); }
+                try { if (!await checked('request_receipt_approval',body)) return; }
                 catch (error) {
                   if (error?.reply?.status===403) error.word='ap.desk.aboveWho';   // a grant for one site does not ask for the company
                   throw error;
@@ -1685,8 +1758,9 @@ export function deskPage(ctx) {
                 draft.asked=true;
               });
             })] : el('p',{text:t(state.request?.state==='APPROVED' ? 'ap.desk.approved' : 'ap.desk.waitingWhy')})) : null,
-          draft.above && state.request?.state!=='APPROVED' ? button('ap.desk.saveReceipt',save,{disabled:offline()}) : submit('ap.desk.saveReceipt',save),
-          draft.asked ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; Object.assign(draft,{above:false,counted:false}); draw(); }));
+          draft.retry?.op==='request_receipt_approval' ? null :
+            draft.above && state.request?.state!=='APPROVED' ? button('ap.desk.saveReceipt',save,{disabled:offline()}) : submit('ap.desk.saveReceipt',save),
+          draft.asked || draft.retry ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; state.once={}; Object.assign(draft,{above:false,counted:false}); draw(); }));
       }
       return wrap(...head,askedCards('ap.desk.receiptAsked',above,x=>[el('strong',{text:goods(x)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})],x=>{
           // Exactly what was asked, to the second: another moment of arrival would be another receipt.

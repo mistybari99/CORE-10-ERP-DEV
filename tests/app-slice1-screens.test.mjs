@@ -593,3 +593,227 @@ with sync_playwright() as p:
     browser.close()
 `],{stdio:['ignore','inherit','inherit']});
 });
+
+// #584: the real receipt form with controlled, changing scoped reads. The signed journey runs separately.
+for (const scenario of ['removed store','site switch','removed line','changed during review','order changed','note opened','note registered','approval','read denied','approval snapshot','approval replaced','lost reply','lost approval reply']) test('B18 receipt binding: '+scenario,()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,sys,re
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+case=sys.argv[1]
+words=json.loads(Path('web/app-locales.json').read_text())['messages']
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as engine:
+    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
+    page.set_default_timeout(6000)
+    errors=[]
+    page.on('pageerror',lambda error:errors.append(str(error)))
+    page.route('**/*',serve)
+    page.goto('https://receipt.invalid/#/o')
+    ids=page.evaluate(r'''async()=>{
+      const {mountApp}=await import('/app-main.js');
+      const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+      const [T,E,B,S,U,SS,UU,PO,LINE,KG,ITEM,A,Z,SAFE,NOTE,INTENT,OTHER]=Array.from({length:17},(_,i)=>id(i+1));
+      const sites=[[S,SS,'North'],[U,UU,'South']],at='2026-12-24T10:00:00Z';
+      const store=(location_id,location_code)=>({location_id,location_code,location_kind:'STORE'});
+      const a=store(A,'ROOM'),z=store(Z,'SHELF'),safe={...store(SAFE,'SAFE'),location_kind:'SAFE'};
+      const line={po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Flour',unit:'kg',uom_id:KG,ordered:'10',remaining:'10',received:'0',by_lot:true,expiry_required:true};
+      const po={po_id:PO,order_code:'PO-1',state:'ORDERED',ordered_at:at,supplier_label:'Mill'};
+      const data=window.data={stores:[a,z,safe],a,z,safe,line,sent:[],drop:false,denied:false};
+      const reads=['hierarchy','status','my_authority','grant_places','purchase_orders','receipts'];
+      const writes={open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',
+        b04_record_receipt_evidence:'RecordReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence'};
+      const app=window.front=mountApp(document.querySelector('#app'));
+      await app.setProfile('EN');
+      await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,body)=>{
+        const {scope_id,input}=body,ok=body=>({status:200,body});
+        if (op==='catalog') return ok({ops:Object.fromEntries([...reads,...Object.keys(writes)].map(x=>[x,{kind:writes[x]?'command':'read',outcome:'SUPPORTED',action:writes[x]}])),
+          screens:{b04_purchase:{ops:Object.keys(writes),authority:Object.values(writes)}},explore:{ops:{}}});
+        if (op==='hierarchy') return ok({rows:[{kind:'ENTITY',id:E,label:'Company',state:'ACTIVE',currency:'BDT'},
+          {kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},...sites.map(([id,,label])=>({kind:'SITE',id,parent_id:B,label,state:'ACTIVE'}))]});
+        if (op==='grant_places') return ok({rows:sites.map(([site_id,scope_id,label])=>({kind:'PLACE',scope_kind:'SITE',site_id,scope_id,label,business_id:B,entity_id:E}))});
+        if (op==='status') return ok({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]});
+        if (op==='my_authority') return ok({rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT'}))});
+        if (op==='purchase_orders') {
+          if (data.denied) return {status:403,body:{code:'not_authorized'}};
+          if (!input.po_id) return ok({rows:[po],next_after:null,requests:[]});
+          return ok(structuredClone({...po,po_id:data.wrongOrder?OTHER:PO,rows:[data.line],places:scope_id===SS?data.stores:[store(OTHER,'ROOM')],
+            notes:data.notes??[],requests:data.requests??[]}));
+        }
+        if (writes[op]) {
+          data.sent.push(structuredClone({op,...body}));
+          if (op===data.removeAfter) data.stores=[data.z];
+          if (op==='b04_record_receipt_evidence' && data.over) return {status:409,body:{code:'held',reason:'RECEIPT_ABOVE_ORDER_HELD'}};
+          if (data.drop===op) { data.drop=false; throw Error('lost reply'); }
+          const result=op==='open_delivery_note'?{intent_id:INTENT}:op==='register_delivery_note'?{artifact_id:NOTE}:{result_id:id(20)};
+          return ok({status:data.sent.filter(x=>x.idempotency_key===body.idempotency_key).length>1?'REPLAYED':'COMMITTED',receipt:{command_receipt_id:id(21),...result}});
+        }
+        return ok({rows:[]});
+      }});
+      return {T,B,S,U,SS,UU,PO,LINE,KG,A,Z,SAFE,OTHER,NOTE};
+    }''')
+    lang='EN'
+    loc=page.locator
+    def tap(key): page.get_by_role('button',name=words[key][lang],exact=True).click()
+    def sent(): return page.evaluate('data.sent')
+    def check_form(action):
+        for profile in ('BN','ENG_BNG','EN'):
+            page.evaluate('l=>front.setProfile(l)',profile)
+            expect(page.get_by_role('button',name=words[action][profile],exact=True)).to_be_visible()
+            for width in (320,360,390,411,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(profile,width)
+                sizes=page.locator('.ap-desk :is(button,a,select,input):visible').evaluate_all(
+                    'els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height]})')
+                assert sizes and min(min(pair) for pair in sizes)>=44,(profile,width,sizes)
+                assert not re.search(r'[a-f0-9]{8}-[a-f0-9]{4}-|undefined|NaN|ap\.',page.inner_text('#app')),(profile,width)
+        page.set_viewport_size(dict(width=390,height=844))
+    def visit():
+        page.goto(url)
+        expect(loc('#got-0-qty')).to_be_visible()
+    def leave():
+        page.goto('https://receipt.invalid/#/o')
+        expect(loc('.ap-desk')).to_have_count(0)
+    root='https://receipt.invalid/#/b/'+ids['B']
+    url=root+('/buying/B18' if case=='site switch' else '/s/'+ids['S']+'/stock/S07')+'/f/b04_record_receipt_evidence'
+    page.goto(url)
+    if case=='site switch': loc('#site').select_option(ids['S'])
+    loc('.ap-order').click()
+    loc('#noteNo').fill('DN-6')
+    loc('#got-0-qty').fill('4')
+    loc('#got-0-place').select_option(ids['A'])
+    loc('#got-0-lot').fill('BATCH-7')
+    loc('#got-0-expiry').fill('2030-01-01')
+    review='ap.desk.reviewReceipt'
+    save='ap.desk.saveReceipt'
+    if case=='site switch':
+        tap(review)
+        expect(loc('.ap-buy-summary')).to_contain_text('ROOM')
+        loc('#site').select_option(ids['U'])
+        loc('.ap-order').click()
+        expect(loc('.ap-desk')).to_be_visible()
+        assert not loc('.ap-buy-summary').count(), 'review from North survived choosing South'
+        expect(loc('#got-0-qty')).to_have_value('')
+        expect(loc('#got-0-place')).to_have_value(ids['OTHER'])
+        assert not sent()
+    elif case=='removed line':
+        leave()
+        page.evaluate("id=>data.line={...data.line,po_line_id:id,item_label:'Rice'}",ids['OTHER'])
+        visit()
+        expect(loc('#got-0-qty')).to_have_value('')
+        expect(loc('.ap-buy-line legend')).to_have_text('Rice')
+        tap(review)
+        assert not loc('.ap-buy-summary').count() and not sent()
+    elif case=='lost reply':
+        tap(review)
+        page.evaluate("data.drop='b04_record_receipt_evidence'")
+        tap(save)
+        expect(loc('.ap-desk')).to_contain_text(words['ap.desk.unknown'][lang])
+        leave()
+        page.goto(url)
+        expect(loc('.ap-buy-summary')).to_contain_text('ROOM')
+        tap(save)
+        expect(loc('.ap-desk-done')).to_contain_text(words['ap.desk.receiptSaved'][lang])
+        calls=sent()
+        assert [x['op'] for x in calls]==['open_delivery_note','register_delivery_note','b04_record_receipt_evidence','b04_record_receipt_evidence']
+        assert calls[-1]==calls[-2] and calls[-1]['idempotency_key']
+    elif case=='lost approval reply':
+        tap(review)
+        page.evaluate("data.over=true; data.drop='request_receipt_approval'")
+        tap(save)
+        tap('ap.desk.ask')
+        expect(loc('.ap-desk')).to_contain_text(words['ap.desk.unknown'][lang])
+        leave()
+        page.goto(url)
+        expect(loc('.ap-buy-summary')).to_contain_text('ROOM')
+        expect(page.get_by_role('button',name=words[save][lang],exact=True)).to_have_count(0)
+        tap('ap.desk.ask')
+        expect(loc('.ap-desk')).to_contain_text(words['ap.desk.waitingWhy'][lang])
+        calls=sent()
+        assert [x['op'] for x in calls]==['open_delivery_note','register_delivery_note','b04_record_receipt_evidence','request_receipt_approval','request_receipt_approval']
+        assert calls[-1]==calls[-2] and calls[-1]['idempotency_key'] and calls[-1]['scope_id']==ids['T']
+    elif case in ('approval snapshot','approval replaced'):
+        leave()
+        if case=='approval snapshot': page.evaluate('data.stores=[data.z]')
+        page.evaluate('''ids=>{data.requests=[{request_id:ids.OTHER,mine:true,state:'APPROVED',site_id:ids.S,
+          asked_at:'2026-12-24T10:00:00Z',valid_until:'2032-12-24T10:00:00Z',receipt:{po_id:ids.PO,note_id:ids.NOTE,actual_at:'2026-12-24T10:00:00Z',
+          receipt_lines:[{po_line_id:ids.LINE,uom_id:ids.KG,qty_received:'4',condition:'ACCEPTED',location_id:ids.A,lot_code:'BATCH-7',expiry_date:'2030-01-01'}]}}]}''',ids)
+        visit()
+        if case=='approval snapshot':
+            assert not loc('.ap-desk-asked button:enabled').count(), 'cannot finish an approval for a removed store'
+        else:
+            loc('.ap-desk-asked button').click()
+            expect(loc('.ap-buy-summary')).to_contain_text('ROOM')
+            page.evaluate('id=>data.requests[0].request_id=id',ids['SAFE'])
+            tap(save)
+            expect(loc('#got-0-qty')).to_be_visible()
+            assert not loc('.ap-buy-summary').count()
+        assert not sent()
+    elif case in ('changed during review','order changed','note opened','note registered','approval','read denied'):
+        tap(review)
+        page.evaluate({'changed during review':'data.stores=[data.z]','order changed':'data.wrongOrder=true',
+                       'note opened':"data.removeAfter='open_delivery_note'",'note registered':"data.removeAfter='register_delivery_note'",
+                       'approval':'data.over=true','read denied':'data.denied=true'}[case])
+        tap(save)
+        if case=='approval':
+            expect(loc('.ap-desk')).to_contain_text(words['ap.desk.aboveTitle'][lang])
+            page.evaluate('data.stores=[data.z]')
+            tap('ap.desk.ask')
+        expect(loc('.ap-desk [role=status]:not(.ap-desk-done)')).to_have_count(0)
+        allowed={'note opened':1,'note registered':2,'approval':3}.get(case,0)
+        actual=[x['op'] for x in sent()]
+        assert actual==['open_delivery_note','register_delivery_note','b04_record_receipt_evidence'][:allowed],actual
+        if case not in ('read denied','order changed'): expect(loc('#got-0-place')).to_have_value('')
+        assert not loc('.ap-buy-summary').count()
+    else:
+        tap('ap.lot.another')
+        loc('#got-1-condition').select_option('DAMAGED')
+        loc('#got-1-qty').fill('1')
+        loc('#got-1-place').select_option(ids['Z'])
+        leave()
+        page.evaluate('data.stores=[data.z,data.safe,data.a]')
+        visit()
+        expect(loc('#got-0-place')).to_have_value(ids['A'])
+        leave()
+        page.evaluate('ids=>data.stores=[{...data.z,location_code:"ROOM"},data.safe,{...data.a,site_id:ids.U}]',ids)
+        visit()
+        expect(loc('#got-0-place')).to_have_value('')
+        expect(loc('#got-1-place')).to_have_value(ids['Z'])
+        expect(loc('#got-0-qty')).to_have_value('4')
+        expect(loc('#got-0-lot')).to_have_value('BATCH-7')
+        expect(loc('#got-0-expiry')).to_have_value('2030-01-01')
+        expect(loc('#got-1-condition')).to_have_value('DAMAGED')
+        expect(loc('#got-1-qty')).to_have_value('1')
+        tap(review)
+        assert not loc('.ap-buy-summary').count(), 'removed store still reached review'
+        expect(loc('.ap-desk [role=alert]')).to_contain_text(words['ap.desk.storeRule'][lang])
+        leave()
+        visit()
+        check_form(review)
+        expect(loc('#got-0-place')).to_have_value('')
+        assert loc('#got-0-place option').evaluate_all('els=>els.map(x=>x.value)')==['',ids['Z']]
+        loc('#got-0-place').select_option(ids['Z'])
+        tap(review)
+        check_form(save)
+        tap('ap.buy.change')
+        expect(loc('#got-0-place')).to_have_value(ids['Z'])
+        assert not sent()
+        tap(review)
+        tap(save)
+        expect(loc('.ap-desk-done')).to_contain_text(words['ap.desk.receiptPart'][lang])
+        calls=sent()
+        assert [x['op'] for x in calls]==['open_delivery_note','register_delivery_note','b04_record_receipt_evidence']
+        assert all(x['tenant_id']==ids['T'] and x['scope_id']==ids['SS'] and x['input']['po_id']==ids['PO'] for x in calls)
+        line=dict(po_line_id=ids['LINE'],uom_id=ids['KG'],location_id=ids['Z'])
+        assert calls[-1]['input']['note_id']==ids['NOTE'] and calls[-1]['input']['receipt_lines']==[
+            dict(line,condition='ACCEPTED',qty_received='4',lot_code='BATCH-7',expiry_date='2030-01-01'),
+            dict(line,condition='DAMAGED',qty_received='1')]
+    assert not errors,errors
+    browser.close()
+`,scenario],{stdio:['ignore','inherit','inherit']});
+});
