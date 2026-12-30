@@ -421,6 +421,126 @@ async function exercise(socketDir,database) {
     await done('payer','b04_allocate_open_item',take(good,'15'),leaf);
     const after50=await desk(trader);assert.deepEqual([after50.advances.map(a=>a.open),after50.bills.some(b=>b.open_item_id===good)],[['35'],false]);
 
+    // #578: a bill can disagree with a receipt, but cannot take more than was accepted.
+    {
+      const match='b04_match_supplier_invoice',resolve='b04_resolve_invoice_match';
+      const po_id=await delivered(80,10,{ordered:100}),order=()=>bills('clerk',{po_id});
+      const initial=await order(),[item]=initial.rows,[lot]=initial.receipt_lines;
+      assert.deepEqual(initial.rows.map(r=>[r.ordered,r.unit,r.unit_price,r.billed]),[['100','kg','10','0']]);
+      assert.deepEqual(initial.receipt_lines.map(r=>[r.po_line_id,r.received,r.left,r.base_uom_id]),[[item.po_line_id,'80','80',kg]]);
+      const received=await admin`SELECT l.condition, trim_scale(l.qty_received)::text qty, trim_scale(m.qty)::text stock
+        FROM pur.receipt_evidence e JOIN pur.receipt_line l ON (l.tenant_id,l.parent_id)=(e.tenant_id,e.id)
+        JOIN inv.movement m ON (m.tenant_id,m.occurrence_id)=(e.tenant_id,e.occurrence_id) AND m.movement_slot='pur.receipt_line:'||l.line_no
+        WHERE e.tenant_id=${A.T} AND e.po_id=${po_id} AND e.id=${lot.receipt_id} AND l.id=${lot.receipt_line_id}
+          AND l.po_line_id=${item.po_line_id} AND l.location_id=${one.place} AND l.uom_id=${kg} AND m.to_account_id=${shelf}`;
+      assert.deepEqual([...received],[{condition:'ACCEPTED',qty:'80',stock:'80'}]);
+
+      // Keep full rows as database text for exact decimals and instants. Compare all old rows
+      // and allow only the named inserts, even if a stray effect uses another receipt or key.
+      const tables=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line',
+        'pur.invoice_match','pur.invoice_match_line','pur.invoice_match_resolution','pur.invoice_receipt_allocation',
+        'inv.stock_account','inv.movement','inv.movement_reversal','fin.cost_layer','fin.journal','fin.journal_line',
+        'fin.open_item','fin.open_item_allocation','ops.occurrence','ops.command_receipt','aud.audit_record','pol.effect_enforcement'];
+      const snapshot=async()=>Object.fromEntries(await Promise.all(tables.map(async table=>{
+        const rows=await admin`SELECT t.id,to_jsonb(t)::text AS contents FROM ${admin(table)} t
+          WHERE t.tenant_id IN (${A.T},${B.T}) ORDER BY t.tenant_id,t.id`;
+        return [table,new Map(rows.map(r=>[r.id,r.contents]))];
+      })));
+      let before=await snapshot();
+      const effects=async(label,expected={})=>{
+        const after=await snapshot(),added={};
+        for(const table of tables){
+          const old=before[table],current=[...after[table]];
+          assert.deepEqual(current.filter(([id])=>old.has(id)),[...old],label+' changed existing '+table);
+          const fresh=current.filter(([id])=>!old.has(id)).map(([,row])=>JSON.parse(row));
+          assert.equal(fresh.length,expected[table]??0,label+' inserts into '+table);
+          for(const row of fresh)assert.equal(row.tenant_id,A.T,table);
+          added[table]=fresh;
+        }
+        before=after;
+        return added;
+      };
+      const commit=async(who,op,input,k,state,inserts)=>{
+        const {status,body}=await send(who,op,input,leaf,k);
+        assert.deepEqual([status,body.status],[200,'COMMITTED'],JSON.stringify(body));
+        const rows=await effects(state,{'ops.occurrence':1,'ops.command_receipt':1,'aud.audit_record':1,...inserts});
+        const [occ]=rows['ops.occurrence'],[cmd]=rows['ops.command_receipt'],[audit]=rows['aud.audit_record'];
+        const actor=H.P[who],action=op===match?'MatchSupplierInvoice':'ResolveInvoiceMatch';
+        const table=op===match?'pur.invoice_match':'pur.invoice_match_resolution',[subject]=rows[table];
+        assert.deepEqual([occ.actor_id,occ.origin_namespace,occ.state,subject.occurrence_id],[actor,table,'RECORDED',occ.id]);
+        assert.deepEqual([cmd.actor_id,cmd.scope_id,cmd.action_key,cmd.idempotency_key,cmd.occurrence_id,cmd.payload_hash,cmd.state],
+          [actor,leaf,action,k,occ.id,occ.payload_hash,'RECORDED']);
+        assert.deepEqual([audit.actor_id,audit.scope_id,audit.action_key,audit.subject_table,audit.subject_id,audit.occurrence_id],
+          [actor,leaf,action,table,subject.id,occ.id]);
+        const result=cmd.result_projection;
+        assert.deepEqual([result.state,result[op===match?'match_id':'resolution_id']],[state,subject.id]);
+        assert.deepEqual([body.receipt.result_id,body.receipt.command_receipt_id,String(body.receipt.audit_seq)],[subject.id,cmd.id,String(audit.seq)]);
+        const replay=await send(who,op,input,leaf,k);
+        assert.deepEqual([replay.status,replay.body.status,replay.body.receipt],[200,'REPLAYED',body.receipt]);
+        await effects(state+' replay');
+        return {rows,subject,result};
+      };
+      const deny=async(who,op,input,k,status,code,reason)=>{
+        const response=await send(who,op,input,leaf,k);
+        assert.deepEqual([response.status,response.body.code,response.body.reason,response.body.effect_refs],[status,code,reason,[]]);
+        await effects(who+' '+(reason??code));
+      };
+      const allocation={receipt_line_id:lot.receipt_line_id,quantity:'80',uom_id:kg};
+      const checkBill=({rows,subject,result},number,qty,state,reason)=>{
+        const [line]=rows['pur.invoice_match_line'];
+        assert.deepEqual([subject.entity_id,subject.supplier_id,subject.invoice_number,subject.state,subject.hold_reason],
+          [entity,mill,number,state,reason]);
+        assert.deepEqual([result.po_id,result.invoice_number,result.hold_reason,result.totals.gross],[po_id,number,reason,String(qty*10)]);
+        assert.deepEqual([line.parent_id,line.po_line_id,line.qty,line.unit_price,line.receipt_line_ids],[subject.id,item.po_line_id,qty,10,[lot.receipt_line_id]]);
+      };
+      const billRows={'pur.invoice_match':1,'pur.invoice_match_line':1};
+      const mismatch=await billOf(po_id,'BOUNDARY-HOLD',{},{qty:'100',receipt_allocations:[allocation]}),hk=key('hold');
+      const pending=await commit('clerk',match,mismatch,hk,'HELD',billRows),mid=pending.subject.id;
+      checkBill(pending,mismatch.invoice_number,100,'HELD','supplier_invoice_allocation_mismatch: invoice_lines[1]');
+      const saved=pending.result.request;
+      assert.deepEqual([saved.receipt_ids,saved.invoice_lines[0].receipt_allocations,pending.result.journal_ids,pending.result.open_item_ids],
+        [[lot.receipt_id],[allocation],[],[]]);
+      const queue=await bills('checker');
+      assert.deepEqual(queue.rows.filter(r=>r.match_id===mid).map(r=>[r.hold_reason,r.mine,r.can_release,r.can_withdraw]),
+        [['supplier_invoice_allocation_mismatch',false,false,true]]);
+      await deny('rev1',match,mismatch,hk,409,'conflict','idempotency_key_reused_by_another_actor');
+      const excessive=await billOf(po_id,'BOUNDARY-OVER',{},{qty:'100'}),badKey=key('over');
+      assert.deepEqual(excessive.invoice_lines[0].receipt_allocations,[{...allocation,quantity:'100'}]);
+      for(let retry=0;retry<2;retry++)await deny('clerk',match,excessive,badKey,422,'refused_invalid','supplier_invoice_over_allocated');
+      const withdraw=answer(mid,'WITHDRAW');
+      await deny('clerk',resolve,withdraw,key('self'),403,'not_authorized',undefined);
+      await deny('checker',resolve,answer(mid,'RELEASE',{other_bill_ids:[posted.result_id]}),key('release'),409,'held','INVOICE_RELEASE_HELD');
+      const withdrawn=await commit('checker',resolve,withdraw,key('withdraw'),'WITHDRAWN',{'pur.invoice_match_resolution':1});
+      const resolution=withdrawn.subject;
+      assert.deepEqual([resolution.match_id,resolution.entered_by,resolution.resolved_by,resolution.decision,resolution.released_match_id],
+        [mid,H.P.clerk,H.P.checker,'WITHDRAW',null]);
+      const reviewed=await bills('checker');
+      assert.ok(!reviewed.rows.some(r=>r.match_id===mid));
+      assert.deepEqual(reviewed.answered.filter(r=>r.match_id===mid).map(r=>[r.decision,r.released_match_id]),[['WITHDRAW',null]]);
+      assert.deepEqual(await order(),initial);
+
+      const correct=await billOf(po_id,'BOUNDARY-CORRECT'),ck=key('correct');
+      const final=await commit('clerk',match,correct,ck,'MATCHED',{...billRows,'pur.invoice_receipt_allocation':1,
+        'fin.journal':1,'fin.journal_line':2,'fin.open_item':1});
+      checkBill(final,correct.invoice_number,80,'MATCHED',null);
+      const [part]=final.rows['pur.invoice_receipt_allocation'],[journal]=final.rows['fin.journal'],[due]=final.rows['fin.open_item'];
+      assert.deepEqual([part.invoice_line_id,part.receipt_line_id,part.base_qty,part.base_uom_id,part.occurrence_id],
+        [final.rows['pur.invoice_match_line'][0].id,lot.receipt_line_id,80,kg,final.subject.occurrence_id]);
+      assert.deepEqual([journal.entity_id,journal.occurrence_id,final.result.journal_ids,final.result.open_item_ids],
+        [entity,final.subject.occurrence_id,[journal.id],[due.id]]);
+      const lines=final.rows['fin.journal_line'].sort((a,b)=>b.debit_base-a.debit_base);
+      assert.deepEqual(lines.map(l=>[l.journal_id,l.business_id,l.site_id,l.account_id,l.debit_base,l.credit_base]),
+        [[journal.id,business,one.id,account['2100'],800,0],[journal.id,business,one.id,account['2000'],0,800]]);
+      assert.deepEqual([due.journal_line_id,due.entity_id,due.party_id,due.original_amount,due.currency,due.state],
+        [lines[1].id,entity,mill,800,'XTS','OPEN']);
+      await deny('rev1',match,correct,ck,409,'conflict','idempotency_key_reused_by_another_actor');
+      await deny('clerk',match,correct,key('duplicate'),409,'conflict','supplier_invoice_duplicate');
+      const billed=await order();
+      assert.deepEqual([billed.rows.map(r=>[r.po_line_id,r.billed]),billed.receipt_lines],[[[item.po_line_id,'80']],[]]);
+      assert.deepEqual((await desk(mill)).bills.filter(b=>b.bill_number===correct.invoice_number).map(b=>[b.open_item_id,b.open]),[[due.id,'800']]);
+      await effects('signed readback');
+    }
+
     // ---- more than a hundred bills wait: a page at a time, oldest first, each once
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`CREATE TEMP TABLE more ON COMMIT DROP AS SELECT gen_random_uuid() AS id,gen_random_uuid() AS occ,n FROM generate_series(1,130) n`;
