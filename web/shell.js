@@ -51,6 +51,7 @@ function trackPageBars(header, app) {
   globalThis.addEventListener('resize',fit);
 }
 let workspaceMount = null, workspaceSession = null;
+let appImportFailed = false;
 // Start only public static resources once the server confirms a workspace.
 // The app takes these promises on mount. Neither permissions nor API results are prefetched.
 let earlyAssets;
@@ -136,10 +137,17 @@ const mountFrontEnd = m => {
       overview: ({tenant_id, scope_id}) => postSettings('overview', {tenant_id, scope_id}),
       signOut: () => document.querySelector('#sign-out')?.click() });
   if (profile) void workspaceMount.setProfile(profile);
-  if (workspaceSession) workspaceMount.connect(workspaceSession);
+  if (workspaceSession) {
+    workspaceMount.connect(workspaceSession);
+    if (!consoleMode) render();
+  }
 };
 (consoleMode ? import('./workspace.js') : import('./app-main.js')).then(mountFrontEnd)
-  .catch(() => { /* screens unavailable: the section stays hidden */ });
+  .catch(() => {
+    if (consoleMode || workspaceMount) return;
+    appImportFailed = true;
+    if (workspaceSession) render();
+  });
 
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
@@ -224,7 +232,16 @@ function render() {
   // panel stays hidden there, and the access panel steps aside once the app has the signed-in session's workspaces.
   document.querySelector('#approval-settings').hidden=!consoleMode;
   if (!consoleMode) {
-    const inApp = stage==='signedIn' && workspaceCount > 0;
+    // A verified workspace can arrive before the app. Keep recovery and
+    // sign-out in the access panel until the mounted app takes over.
+    const ready = stage==='signedIn' && workspaceCount > 0;
+    const inApp = ready && workspaceMount !== null;
+    if (ready && !inApp) {
+      status.textContent = t(appImportFailed ? 'signedIn' : 'lcLoading');
+      document.querySelector('#explanation').textContent = appImportFailed ? SAFE_FAILURE[profile].detail : '';
+      retry.hidden = !appImportFailed;
+      retry.textContent = t('retry');
+    }
     for (const node of [document.querySelector('main > h1'), document.querySelector('section[aria-labelledby="access"]')]) if (node) node.hidden = inApp;
   }
   approvalSettings.render(lang);
@@ -429,7 +446,16 @@ signOut.addEventListener('click',async ()=>{
   } catch { stage='error'; }
   finally { authActionPending = false; if (signOutDuringAction) { signOutDuringAction = false; void checkAccess(); } else render(); }
 });
-retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
+retry.addEventListener('click',()=>{
+  // A failed module import can stay rejected for this document. Only an
+  // explicit retry starts a fresh document and its normal access check.
+  if (appImportFailed && workspaceSession && stage==='signedIn' && !document.hidden) {
+    retry.disabled = true;
+    location.reload();
+    return;
+  }
+  return catalogs ? checkAccess() : initialize();
+});
 // Both events can describe the same departure. Retire the view synchronously,
 // then consume that departure once regardless of visibility/pageshow ordering.
 function conceal() {
