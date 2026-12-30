@@ -26,6 +26,9 @@
 // SYNTHETIC principals, tenants and data in a throwaway database. Usage:
 //   node tests/b02-business-hierarchy-postgres.mjs local <unix-socket-dir> <database>
 import {createHash, randomUUID as uuid} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {SignJWT} from 'jose';
 import postgres from 'postgres';
 import {seedPlan,world} from './lib-settings-flow.mjs';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
@@ -541,6 +544,53 @@ await section('audit',async a=>{
     FROM ops.command_receipt c WHERE c.tenant_id IN (${A.T},${B.T}) AND c.action_key = ANY(${ACTIONS}::text[])`)[0].bad;
   a.actions=(await admin`SELECT array_agg(DISTINCT action_key ORDER BY action_key) a FROM aud.audit_record WHERE tenant_id=${A.T} AND action_key = ANY(${ACTIONS}::text[])`)[0].a;
 });
+
+// C-172 / FG-11: the public approval request is a different boundary from
+// publish_locale_policy's review checks. Keep the fixed hierarchy receipt intact.
+// Run last so the disposable provider key cannot change the earlier unbound cases.
+{
+  const action='PublishLocalePolicy',subject=S('owner');
+  const [facts]=await admin`SELECT iam.root_grant_fact(${subject},${A.T},${A.R},${action}) AS grant_fact,
+    pol.action_kind_in_force(${A.T},${A.R},${action}) AS kind, f.principal_id, f.fact
+    FROM iam.resolve_scope_fact(${subject},${A.T},${A.R},${action}) f`;
+  assert.deepEqual(facts,{grant_fact:'ROOT_ALLOW_FACT',kind:null,principal_id:P.owner,fact:'ACTION_NOT_REGISTERED'});
+  const [current]=await admin`SELECT p.version,p.language_profile_key,p.currency,p.jurisdiction
+    FROM org.locale_policy p JOIN org.legal_entity e ON (e.tenant_id,e.id)=(p.tenant_id,p.entity_id)
+    WHERE p.tenant_id=${A.T} AND p.scope_id=${biz.a1scope} AND p.business_id=${biz.a1} AND e.id=${ent.a1}
+      AND p.scope_id=org.current_business_scope(p.tenant_id,p.entity_id,p.business_id)
+      AND (p.currency,p.jurisdiction)=(e.base_currency,e.jurisdiction_key) ORDER BY p.version DESC LIMIT 1`;
+  assert.deepEqual([current.currency,current.jurisdiction],['XTS','XJ-SYNTH']);
+  const change={scope_id:biz.a1scope,mode:'DISPLAY_LOCALE',locale:current.language_profile_key==='BN'?'EN':'BN'};
+
+  // Same synthetic ES256 binding as the subject suite, with the existing owner's
+  // subject and restricted writer. No action registration or authority grant.
+  const issuer='https://synthetic-idp.invalid/auth/v1',audience='authenticated',kid=uuid();
+  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});
+  const {x,y}=publicKey.export({format:'jwk'});
+  await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
+    VALUES (${issuer},${audience},${kid},'ES256',${Buffer.from(x,'base64url')},${Buffer.from(y,'base64url')})`;
+  const token=await new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid})
+    .setIssuer(issuer).setAudience(audience).setSubject(subject).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+
+  // Compare complete rows in a stable order, not just totals or the latest version.
+  const tables=['org.locale_policy','org.legal_entity','org.business','org.business_entity','iam.scope_decision',
+    'pol.action_request','pol.review_intent_binding','pol.approval_stage_assignment','pol.review_decision',
+    'ops.occurrence','ops.command_receipt','aud.audit_record'];
+  const snapshot=async()=>Promise.all(tables.map(async table=>{
+    const [r]=await admin`SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id)::text AS rows FROM ${admin(table)} t`;
+    return r.rows;
+  }));
+  const before=await snapshot();
+  await assert.rejects(w.begin(async tx=>{
+    const [bound]=await tx`SELECT subject FROM api.bind_subject(${token})`;
+    assert.equal(bound.subject,subject);
+    return tx`SELECT * FROM api.request_action(${subject},${A.T}::uuid,${A.R}::uuid,${action},${tx.json(change)}::jsonb,
+      'Synthetic display language change',ARRAY[]::uuid[],${current.version}::bigint,${new Date(Date.now()+3600000)}::timestamptz,${key('locale-request')})`;
+  }),{code:'23514',message:'action_not_registered'});
+  const after=await snapshot();
+  for(const [i,table] of tables.entries())assert.ok(after[i]===before[i],`C-172 refusal changed ${table}`);
+  console.error('C-172: signed public request refused with 23514 action_not_registered, all effect snapshots unchanged');
+}
 } finally {
   await w.end();await w2.end();await w3.end();
   try{await admin.unsafe(`DROP OWNED BY ${W}`);await admin.unsafe(`DROP ROLE ${W}`);}catch{}
