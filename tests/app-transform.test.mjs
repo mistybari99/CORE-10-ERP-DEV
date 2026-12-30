@@ -224,15 +224,55 @@ async function exercise(socketDir,database) {
     await votes(false);assert.deepEqual(await mark(r8),['ASK_AGAIN',false,null]);await quiet(async()=>assert.notEqual((await change(last)).status,200));await votes(true);assert.deepEqual(await mark(r8),['APPROVED',true,null]);
 
     // ======================================================================== a hundred at a time, a safe is no place, a good that is set aside, a rule that ended
+    // The method interval is [from,to). Bind the cutoff to this approved document,
+    // retaining PostgreSQL timestamp precision across the setup and committed readback.
+    const r8Boundary=async db=>{
+      const rows=await db`SELECT e.at::text AS event_time, d.effective_from < e.at AS started,
+          d.effective_to IS NULL AS open, d.effective_to = e.at AS ends_at_event
+        FROM pol.action_request r JOIN pol.effect_subject x ON (x.tenant_id,x.request_id)=(r.tenant_id,r.id)
+        JOIN pol.registered_definition d ON d.tenant_id=x.tenant_id AND d.id=(x.document->>'method_version_id')::uuid
+        CROSS JOIN LATERAL (SELECT (x.document->>'actual_at')::timestamptz AS at) e
+        WHERE r.tenant_id=${A.T} AND r.id=${r8} AND r.scope_id=${A.R} AND r.action_key='TransformLot' AND r.state='APPROVED'
+          AND (x.document#>>'{cost_evidence_ids,0}')::uuid=${s6} AND e.at=${last.actual_at}::timestamptz
+          AND d.id=${rule} AND d.scope_id=${A.R} AND d.family_key='method_version_ref'
+          AND d.version_key='TransformLot/1' AND d.schema_version='c10.transform-method/1'`;
+      assert.equal(rows.length,1,'one approved r8 event and matching method version');
+      assert.equal(rows[0].started,true);
+      return rows[0];
+    };
+    const original=await r8Boundary(admin);
+    assert.equal(original.open,true);
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const cols=(await tx`SELECT attname FROM pg_attribute WHERE attrelid='mfg.transformation'::regclass AND attnum>0 AND NOT attisdropped`).map(c=>c.attname);
       const own={id:"md5(x.id::text||g)::uuid",occurrence_id:"md5('o'||g)::uuid",evidence_ref:"md5('e'||g)::uuid",sheet_no:"'OLD-'||g",approval_request_id:"md5('a'||g)::uuid",created_at:"x.created_at-make_interval(secs=>g)"};
       await tx.unsafe(`INSERT INTO mfg.transformation (${cols}) SELECT ${cols.map(c=>own[c]??'x.'+c)} FROM mfg.transformation x, generate_series(1,96) g WHERE x.id=$1`,[did.result_id]);
       await tx`INSERT INTO org.location SELECT (jsonb_populate_record(l,jsonb_build_object('id',${randomUUID()}::text,'location_code','SAFE-1','kind','SAFE'))).* FROM org.location l WHERE l.id=${one.place}`;
       await tx`UPDATE mdm.business_item_profile SET state='SUSPENDED' WHERE item_id=${items.curd} AND business_id=${bakery.id}`;
-      await tx`UPDATE pol.registered_definition SET effective_to=now()-interval '1 second' WHERE id=${rule}`;});
+      const updated=await tx`UPDATE pol.registered_definition SET effective_to=${original.event_time}::timestamptz
+        WHERE tenant_id=${A.T} AND id=${rule} AND effective_to IS NULL RETURNING id`;
+      assert.deepEqual(updated.map(row=>row.id),[rule]);
+    });
+    const expired=await r8Boundary(admin);
+    assert.equal(expired.event_time,original.event_time);
+    assert.equal(expired.ends_at_event,true);
     const p1=await list('maker',A.R),p2=await list('maker',A.R,{after_transformation_id:p1.next_after});
     assert.deepEqual([p1.changes.length,p1.next_after,p2.changes.length,p2.next_after,new Set([...p1.changes,...p2.changes].map(o=>o.transformation_id)).size],[100,p1.changes[99].transformation_id,1,null,101]);
     assert.deepEqual([p1.places.length,(await list('lead')).goods.map(g=>g.item_label.slice(10)),(await list('lead')).method,await mark(r8)],[3,['bread','flour','milk','mix','salt'],null,['APPROVED',false,'transform_method_not_in_force']]);
+    // Compare ordered full rows as well as the existing census, including in-place changes.
+    const effects=()=>admin.begin('isolation level repeatable read read only',async tx=>{
+      const rows={};
+      for(const table of ['pol.action_request','pol.effect_subject','pol.review_decision','pol.review_intent_consumption',
+        'pol.effect_enforcement','pol.registered_definition','iam.scope_decision','ops.command_receipt','ops.occurrence',
+        'aud.audit_record','inv.movement','inv.stock_lot','inv.stock_account','fin.cost_layer','fin.journal','fin.journal_line',
+        'mfg.transformation','mfg.transform_input_line','mfg.transform_output_line','mfg.transform_loss_line']){
+        rows[table]=(await tx`SELECT to_jsonb(t)::text COLLATE "C" AS body FROM ${tx(table)} t ORDER BY body`).map(r=>r.body);
+      }
+      return rows;
+    });
+    const beforeExpiryAttempt=await effects();
+    await quiet(()=>refused(change(last),422,'transform_method_not_in_force'));
+    const afterExpiryAttempt=await effects();
+    for(const table of Object.keys(beforeExpiryAttempt))
+      assert.deepEqual(afterExpiryAttempt[table],beforeExpiryAttempt[table],`expired r8 changed ${table}`);
     assert.deepEqual([(await list('lead',two)).changes,(await list('stranger',shop3)).changes],[[],[]]);await refused(call('lead','transformations',{after_transformation_id:did.result_id},two.scope),422,'transformation_unknown');
 
     // ---- without the live synthetic marker
