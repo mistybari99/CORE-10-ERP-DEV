@@ -69,6 +69,8 @@ def exercise(info,browser):
     page.goto('about:blank'); page.goto(money('reserve_headroom','/'+asked))
     facts=page.locator('.ap-sheet .ap-desk-facts')
     expect(facts).to_contain_text(said('ws.field.commitment_until'))
+    # The hour that was written is the hour that was approved: in Dhaka, whatever the phone's clock says.
+    expect(facts).to_contain_text('১৮:৩০')
     for name in ('budget_envelope_id','commitment_until','amount'): expect(f(name)).to_have_count(0)
     assert f('purpose_ref').input_value()==info['b04']['budget']
     shape(page,'do-reserve')

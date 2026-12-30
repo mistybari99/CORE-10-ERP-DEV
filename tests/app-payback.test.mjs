@@ -104,20 +104,29 @@ def journey(browser,info,server):
     assert [x['op'] for x in said]==['request_payment_back_approval']*2+['reverse_supplier_payment'] and plain(said[0])==plain(said[1])==plain(said[2]),said
     assert said[0]['scope_id']==said[1]['scope_id']==info['root'] and said[2]['scope_id']==info['leaf'],said
     # It was never paid, only written: no paper of the bank is asked for.
-    def whole(name,way,reason,stays):
+    def whole(name,way,reason,stays,drawer=None):
         page.goto(origin+'/#/b/'+info['business']); page.goto(base+'/f/payments_back'); page.reload(); card(name).click(); page.locator('#way').select_option(way)
-        says(w(stays)); expect(page.locator('#ref')).to_have_count(0); page.locator('#reason').fill(reason); shot('ask-'+way.lower())
+        says(w(stays)); expect(page.locator('#ref')).to_have_count(0); says(w('ap.payback.reasonHint.'+('CASH_BACK' if way=='MONEY_BACK' else way)))
+        if drawer: choose(drawer)
+        page.locator('#reason').fill(reason); shot('ask-'+way.lower())
         answer('request_payment_back_approval','ap.desk.ask'); says(w('ap.desk.waitingWhy')); tell('approve rev2'); tap('ap.desk.checkApproval'); says(w('ap.desk.approved'))
     whole('TXN-৩','WRITTEN_WRONG','একই টাকা দুবার লেখা হয়েছিল','ap.payback.stays.WRITTEN_WRONG'); answer('reverse_supplier_payment','ap.read.reverse_supplier_payment'); says(w('ap.payback.done'))
     tell('books',{'1000':'-200','1010':'-90','2000':'-220','1500':'90'})
     # Cash that came back goes into a drawer that is open. The drawer it was asked for closed meanwhile: said, and asked for again with the one that runs now.
-    whole(w('ap.cost.from.CASH'),'MONEY_BACK','দোকানি নগদ ফেরত দিয়েছে','ap.payback.stays.MONEY_BACK'); says(w('ap.cost.backTo')); says(w('ap.hand.amount')); expect(app).not_to_contain_text(w('ap.desk.paidAmount'))
+    # Two drawers of one shop, opened in the same minute: each says whose it is, and until one is chosen nothing goes out.
+    tell('two drawers'); clerk=w('ap.cost.drawerOf').replace('{who}',w('ap.home.who.CLERK'))
+    def choose(whose):
+        options=page.locator('#choice option'); texts=[x for x in options.all_inner_texts() if 'Synthetic shop' in x]
+        assert len(texts)==2 and len(set(texts))==2 and sum(clerk in x for x in texts)==1 and sum(w('ap.cost.aDrawer') in x for x in texts)==1,texts
+        before=len(sent); page.locator('#reason').fill('x'); tap('ap.desk.ask'); expect(app.locator('[role=alert]').first).to_contain_text(w('ap.payback.drawerRule')); assert len(sent)==before
+        page.locator('#choice').select_option(index=[whose in x for x in options.all_inner_texts()].index(True)); expect(page.locator('#choice option:checked')).to_contain_text(whose)
+    whole(w('ap.cost.from.CASH'),'MONEY_BACK','দোকানি নগদ ফেরত দিয়েছে','ap.payback.stays.MONEY_BACK',clerk); says(clerk); says(w('ap.cost.backTo')); says(w('ap.hand.amount')); expect(app).not_to_contain_text(w('ap.desk.paidAmount'))
     tell('new drawer'); tap('ap.desk.checkApproval'); says(w('ap.no.backChanged')); expect(take).to_have_count(0); shot('drawer-changed')
-    tap('ap.desk.askNew'); answer('request_payment_back_approval','ap.desk.ask'); tell('approve rev2'); tap('ap.desk.checkApproval'); answer('reverse_supplier_payment','ap.read.reverse_supplier_payment'); says(w('ap.payback.done'))
+    tap('ap.desk.askNew'); expect(page.locator('#choice option:checked')).to_contain_text(clerk); shot('two-drawers'); answer('request_payment_back_approval','ap.desk.ask'); tell('approve rev2'); tap('ap.desk.checkApproval'); answer('reverse_supplier_payment','ap.read.reverse_supplier_payment'); says(w('ap.payback.done'))
     tell('books',{'1000':'-200','1010':'0','2000':'-220','1500':'0'})
     page.goto(origin+'/#/b/'+info['business']); page.goto(base+'/f/payments_back'); page.reload()
     past=page.locator('.ap-rows li'); expect(past).to_have_count(3); expect(page.locator('.ap-cards .ap-order')).to_have_count(1); expect(page.locator('.ap-desk-asked')).to_have_count(0)
-    expect(past.filter(has_text='BACK-৭')).to_contain_text(w('ap.payback.case.MONEY_BACK')); expect(past.filter(has_text='TXN-৩')).to_contain_text(w('ap.payback.case.WRITTEN_WRONG')); shot('after')
+    expect(past.filter(has_text=clerk)).to_have_count(1); expect(past.filter(has_text='BACK-৭')).to_contain_text(w('ap.payback.case.MONEY_BACK')); expect(past.filter(has_text='TXN-৩')).to_contain_text(w('ap.payback.case.WRITTEN_WRONG')); shot('after')
     # Someone with the right at the legal entity only reads all of it, and is told who does it. Someone without the right is told that.
     other=person(info['readers']['buyer']); other.goto(base+'/f/payments_back')
     expect(other.locator('#app')).to_contain_text(w('ap.off.who')); expect(other.locator('#app')).to_contain_text('TXN-১'); expect(other.locator('.ap-cards .ap-order')).to_have_count(0); other.context.close()
@@ -165,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix='core10-payback-page-') as tmp:
 // Only the disposable, socket-only database created above.
 async function serve(socketDir,database) {
   let server;
-  const members=['boss','buyer','payer','owner','till',...ROUTE_MEMBERS], H=await uiHarness('pk',members,{socketDir,database}), {admin,w,verify,key,S,trust}=H;
+  const members=['boss','buyer','payer','owner','till','helper',...ROUTE_MEMBERS], H=await uiHarness('pk',members,{socketDir,database}), {admin,w,verify,key,S,trust}=H;
   try {
     const {A}=await H.setup({A:members});
     await H.normalMode();
@@ -198,7 +207,7 @@ async function serve(socketDir,database) {
     for (const action of ['OpenEvidenceIntent','RegisterBankPaymentEvidence','SwitchContext']) await grantAt('boss',action,leaf);
     for (const action of ['ReverseSupplierPayment','SwitchContext']) await grantAt('buyer',action,leaf);      // work_context names only the places a person may switch to
     for (const action of ['OpenEvidenceIntent','RegisterExpenseEvidence','RecordOperatingExpense','PaySupplierInCash']) await grantAt('buyer',action,shop);
-    for (const action of ['OpenEvidenceIntent','ManageCashShift','RegisterCashCountEvidence']) await grantAt('till',action,shop);
+    for (const who of ['till','helper']) for (const action of ['OpenEvidenceIntent','ManageCashShift','RegisterCashCountEvidence']) await grantAt(who,action,shop);
     for (const action of ['OpenEvidenceIntent','RegisterBankPaymentEvidence','RecordManualBankTender']) await grantAt('payer',action,leaf);
     await A.grant('buyer','RecordOperatingExpense'); await A.grant('buyer','PaySupplierInCash'); await A.grant('payer','RecordManualBankTender'); for (const who of ['rev1','rev2','payer']) await A.grant(who,'ReviewAction');
     await A.grant('owner','RegisterParty');
@@ -231,9 +240,9 @@ async function serve(socketDir,database) {
     // One payment on a bill, two that wait for a bill, and one out of a drawer whose bill it came off already.
     await byBank('TXN-1',supplier.landlord,'200',{allocations:[{open_item_id:rent,amount:'200'}]});
     await byBank('TXN-2',supplier.mills,'75',{allocations:[],site_id}); await byBank('TXN-3',supplier.landlord,'60',{allocations:[],site_id});
-    const till=(await admin`SELECT principal_id id FROM iam.membership WHERE id=${A.m.till}`)[0].id;
-    const count=async more=>{ const q={site_id,custodian_id:till,currency,...more}, {intent_id}=await done('till','open_cash_sheet',{...q,expires_at:now(3600000)},shop);
-      await done('till','b04_manage_cash_shift',{...q,sheet_id:(await done('till','register_cash_sheet',{...q,intent_id,captured_at:now()},shop)).artifact_id},shop); };
+    const person=async who=>(await admin`SELECT principal_id id FROM iam.membership WHERE id=${A.m[who]}`)[0].id, till=await person('till');
+    const count=async (more,who='till')=>{ const q={site_id,custodian_id:await person(who),currency,...more}, {intent_id}=await done(who,'open_cash_sheet',{...q,expires_at:now(3600000)},shop);
+      await done(who,'b04_manage_cash_shift',{...q,sheet_id:(await done(who,'register_cash_sheet',{...q,intent_id,captured_at:now()},shop)).artifact_id},shop); };
     await count({action:'OPEN',actual_at:now(-50),counted_amount:'500'}); await new Promise(resolve=>setTimeout(resolve,60));
     const cash={site_id,custodian_id:till,party_id:supplier.landlord,amount:'90',currency,actual_at:now(-5),allocations:[{open_item_id:water,amount:'90'}]}, {intent_id}=await done('buyer','open_supplier_voucher',{...cash,expires_at:now(3600000)},shop);
     const hand={...cash,voucher_id:(await done('buyer','register_supplier_voucher',{...cash,intent_id,captured_at:now(-1)},shop)).artifact_id};
@@ -251,6 +260,15 @@ async function serve(socketDir,database) {
       let said='done';
       if (message.startsWith('approve ')) await approve(message.slice(8));
       else if (message==='new drawer') { await count({action:'CLOSE',actual_at:now(-1),counted_amount:'410'}); await count({action:'OPEN',actual_at:now(-1),counted_amount:'410'}); }
+      else if (message==='two drawers') {
+        // A second cashier opens a drawer in the same shop, and the demo says what the first one does here. The option itself is tested in b04-eng-demo-members.
+        await count({action:'OPEN',actual_at:now(-1),counted_amount:'500'},'helper'); const [approver_id,checker_id]=[await person('owner'),await person('payer')];
+        await admin.begin(async tx=>{ await tx`SET LOCAL session_replication_role=replica`; const id=randomUUID();
+          const plain=(await tx`SELECT attname n FROM pg_attribute WHERE attrelid='ops.command_receipt'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''`).map(x=>x.n);
+          await tx`INSERT INTO ops.command_receipt ${tx(plain)} SELECT ${tx(plain.map(n=>'n.'+n))} FROM (SELECT x FROM ops.command_receipt x WHERE x.tenant_id=${A.T} ORDER BY x.created_at LIMIT 1) c
+            CROSS JOIN LATERAL jsonb_populate_record(c.x,jsonb_build_object('id',${id}::text,'occurrence_id',${id}::text,'action_key','SetDemoMembers','idempotency_key',${id}::text,'request_ref',NULL,
+              'result_projection',${tx.json({revision:'1',state:'ON',approver_id,clerk_id:till,registrar_id:null,checker_id})}::jsonb)) n`; });
+      }
       else if (message==='one more') await byBank('TXN-4',supplier.mills,'40',{allocations:[],site_id});
       else {
         assert.equal(message,'books');
