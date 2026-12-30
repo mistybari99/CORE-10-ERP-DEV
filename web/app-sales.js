@@ -886,7 +886,9 @@ export function salesPage(ctx) {
       if (!state.site) return;
       state.scope=await scopeOf('SITE',state.site);
       if (!state.scope) return;
-      const body=saw(await ask('shop_day',{business_id:r.business,site_id:state.site,...(draft.day?{day:draft.day}:{})},state.scope));
+      // A site change replaces the draft before this view's load runs.
+      const selected=state.draft.day;
+      const body=saw(await ask('shop_day',{business_id:r.business,site_id:state.site,...(selected?{day:selected}:{})},state.scope));
       if (!['drawers','sales','cash','stock','open'].every(k=>Array.isArray(body[k])) || !['SETTLED','OPEN','NO_DRAWER'].includes(body.state)) throw Error();
       // Who may not open the shipments is told of them without the way there. Only a refusal says so.
       state.shut=null;
@@ -899,7 +901,15 @@ export function salesPage(ctx) {
       const b=state.book, cur=b.currency;
       const part=(word,...rest)=>el('section',{className:'ap-card'},el('strong',{text:t(word)}),...rest);
       const quiet=word=>el('p',{className:'ap-card-note',text:t(word)});
-      const picked=field('day',t('ap.close.which'),el('input',{id:'day',type:'date',max:b.today,value:b.day,onchange:e=>{ if (!e.target.value || e.target.value>b.today) return; draft.day=e.target.value; void work(()=>day.load()); }}));
+      const picked=field('day',t('ap.close.which'),el('input',{id:'day',type:'date',max:b.today,value:b.day,onchange:e=>{
+        const input=e.target;
+        if (!input.value || input.value>b.today) {
+          input.value=b.day;
+          return;
+        }
+        state.draft.day=input.value;
+        void work(()=>day.load());
+      }}));
       const waits=b.open.map(x=>el('li',{className:'ap-report-row'},el('div',{},el('span',{text:t('ap.close.wait.'+x.kind,{n:num(x.count)})}),x.earlier ? el('small',{className:'ap-card-note',text:t('ap.close.earlier',{n:num(x.earlier)})}) : null),x.amount ? el('strong',{text:money(x.amount,cur)}) : null));
       const sold=x=>[el('p',{className:'ap-card-note',text:t('ap.sale.orders',{n:num(x.orders)})}),sums([['ap.desk.total',money(x.net,x.currency)],['ap.sale.discount',plus(x.discount,x.currency)],['ap.sale.received',money(x.received,x.currency)],['ap.desk.open',plus(x.owed,x.currency)],
         ['ap.sale.takenBack',plus(x.back_net,x.currency)],['ap.sale.did.GIVEN',plus(x.given_back,x.currency)],['ap.sale.kind.ADVANCE',plus(x.advance_in,x.currency)],['ap.sale.kind.ADVANCE_BACK',plus(x.advance_back,x.currency)],['ap.sale.kind.FROM_ADVANCE',plus(x.from_advance,x.currency)],
