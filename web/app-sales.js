@@ -269,7 +269,7 @@ export function salesPage(ctx) {
     const back=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'});
     const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
     reckon();
-    return [page==='counter' ? till : tillField(),field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
+    return [till,field('amount',t('ap.sale.amount')+' · '+sign(bill.currency),numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
       field('given',t('ap.sale.given'),numeric('given',draft.given,value=>{ draft.given=value; reckon(); }),t('ap.sale.givenHint')),back,
       submit(t('ap.sale.take'),()=>{
         if (!validMoney(draft.amount)) return say('ap.sale.amountRule');
@@ -277,11 +277,13 @@ export function salesPage(ctx) {
         if (whole(draft.amount)<=whole(bill.owed)) return pay(bill,draft.amount);
         if (page==='counter' && !draft.till) return say('ap.choose');
         if (!keeps(bill)) return say('ap.sale.no.more');
+        if (page==='money') return collect(bill,draft.amount);
         draft.keep=changeDue(draft.amount,bill.owed);
         draw();
       })];
   }
   const pay=(bill,amount,keep)=>{
+    if (page==='money') return collect(bill,amount,keep);
     draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,keep,change:draft.given ? changeDue(draft.given,amount) : null};
     const send=page==='counter' ? counterSend : go;
     send('b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,...(keep?{advance_amount:keep}:{})},state.scope);
@@ -332,16 +334,40 @@ export function salesPage(ctx) {
       const sumText=()=>{ const n=basketTotal(priced()); return n===null ? '' : t('ap.desk.total')+' '+money(n,currency); };
       const sum=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'}), reckon=()=>{ sum.textContent=sumText(); };
       const rows=el('div',{className:'ap-group'});
+      // A repeated product and the two step buttons edit the same item/unit.
+      // Never turn an unfinished draft into a starting quantity of zero.
+      const stepQuantity=(index,delta)=>{
+        const line=basket[index];
+        const current=validRequestQuantity(line.qty) ? whole(line.qty) : null;
+        const next=current===null ? null : current+delta;
+        if (next===null || (next>0n && !validRequestQuantity(plain(next)))) {
+          const qty=rows.querySelector('#line-'+index+'-qty');
+          const note=rows.querySelector('#line-'+index+'-rule');
+          note.hidden=false; note.textContent=t('ap.qtyRule');
+          qty.setAttribute('aria-describedby',note.id);
+          qty.focus();
+          qty.scrollIntoView({block:'center'});
+          return;
+        }
+        if (next<=0n) basket.splice(index,1);
+        else line.qty=plain(next);
+        drawBasket();
+      };
       const drawBasket=()=>{
         rows.replaceChildren(...(basket.length ? basket.map((x,i)=>{
           const line=byKey.get(x.key), id='line-'+i+'-', name=displayName(line.item_label);
-          const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
-          const move=n=>{ const now=whole(x.qty) ?? 0n, next=now+BigInt(n)*POINT; if (next<=0n) basket.splice(i,1); else x.qty=plain(next); drawBasket(); };
+          const note=el('div',{id:id+'rule',role:'alert',hidden:true});
+          const qty=numeric(id+'qty',x.qty,value=>{
+            note.hidden=true; note.replaceChildren();
+            qty.removeAttribute('aria-describedby');
+            x.qty=value;
+            reckon();
+          });
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:name}),
-            el('div',{className:'ap-group ap-step'},button('ap.sale.less',()=>move(-1),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
+            el('div',{className:'ap-group ap-step'},button('ap.sale.less',()=>stepQuantity(i,-POINT),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
               field(id+'qty',t('ws.field.qty')+' · '+unitName(line.unit)+' × '+money(line.unit_price,currency),qty),
-              button('ap.sale.more',()=>move(1),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
-            cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
+              button('ap.sale.more',()=>stepQuantity(i,POINT),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
+            note,cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
             button('ap.removeItem',()=>{ basket.splice(i,1); drawBasket(); }));
         }) : [el('p',{className:'ap-card-note',text:t('ap.sale.empty')})]));
         reckon();
@@ -351,9 +377,10 @@ export function salesPage(ctx) {
         const query=latinDigits((draft.find ?? '').trim().toLowerCase());
         const found=list.filter(x=>!query || latinDigits(displayName(x.item_label).toLowerCase()).includes(query));
         goods.replaceChildren(...(found.length ? found.slice(0,60).map(x=>el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{
-          const has=basket.find(b=>b.key===lineKey(x));
+          const index=basket.findIndex(b=>b.key===lineKey(x));
           state.done=null; state.gone=false; alert.replaceChildren();
-          if (has) has.qty=plain((whole(has.qty) ?? 0n)+POINT); else basket.push({key:lineKey(x),qty:'1'});
+          if (index!==-1) return stepQuantity(index,POINT);
+          basket.push({key:lineKey(x),qty:'1'});
           drawBasket();
         }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.item_label)}),
           el('small',{className:'ap-card-note',text:money(x.unit_price,currency)+' / '+unitName(x.unit)})))) : [el('p',{text:t('ap.empty')})]));
@@ -386,14 +413,86 @@ export function salesPage(ctx) {
     el('strong',{text:money(x.owed,x.currency)}));
 
   // ------------------------------------------------------------------ B40, S12: money for a bill that is still open
+  // Do not share the advance form's default drawer. A lost choice stays blank
+  // even if the next read offers just one replacement.
+  const billIdentity=bill=>JSON.stringify([ws.tenant_id,r.business,state.site,state.scope,bill.order_id,
+    bill.open_item_id,bill.customer_id,bill.named,bill.currency,bill.owed]);
+  const billChoices=bill=>counterChoices(openTills(state.book)).filter(([id])=>{
+    const matches=state.book.drawers.filter(d=>d.cash_shift_id===id);
+    return matches.length===1 && matches[0].currency===bill.currency;
+  });
+  function clearChoice() {
+    if (draft.collection) draft.collection.shift='';
+    delete draft.keep;
+  }
+  function billField(bill) {
+    const identity=billIdentity(bill), choices=billChoices(bill);
+    if (!draft.collection || draft.collection.order!==bill.order_id) {
+      draft.collection={order:bill.order_id,identity,shift:choices.length===1 && openTills(state.book).length===1 ? choices[0][0] : ''};
+    }
+    const choice=draft.collection;
+    if (choice.identity!==identity) {
+      clearChoice();
+      choice.identity=identity;
+      delete draft.amount;
+      delete draft.given;
+    }
+    if (!choices.some(([id])=>id===choice.shift)) clearChoice();
+    if (draft.keep && !keeps(bill)) delete draft.keep;
+    return field('till',t('ap.sale.drawer'),select('till',choices,choice.shift,id=>{ choice.shift=id; }));
+  }
+  // Revalidate both the review and the final click. Only new collections
+  // come here. An uncertain command stays on the original pending step.
+  function collect(bill,amount,keep) {
+    const {shift,identity}=draft.collection, scope=state.scope;
+    if (!shift) return say('ap.choose');
+    void work(async()=>{
+      await moneyPage.load();
+      if (!active() || !state.book || draft.pick!==bill.order_id) return;
+      const matches=state.book.unpaid.filter(x=>x.order_id===bill.order_id);
+      const now=matches[0];
+      if (matches.length!==1 || !now.customer_id || !now.currency || !validMoney(now.owed) ||
+          identity!==billIdentity(now) || shift!==draft.collection.shift ||
+          !billChoices(now).some(([id])=>id===shift) || !on('b04_record_cash_tender')) {
+        clearChoice();
+        return;
+      }
+      if (whole(amount)>whole(now.owed)) {
+        if (!keeps(now)) return clearChoice();
+        const extra=changeDue(amount,now.owed);
+        if (!keep) { draft.keep=extra; return; }
+        if (extra!==keep) return clearChoice();
+      } else if (keep) return clearChoice();
+      draft.bill={order_id:now.order_id,order_code:now.order_code,currency:now.currency,keep,
+        change:draft.given ? changeDue(draft.given,amount) : null};
+      await step('b04_record_cash_tender',{cash_shift_id:shift,order_id:now.order_id,amount,
+        currency:now.currency,...(keep?{advance_amount:keep}:{})},scope);
+    });
+  }
   const moneyPage={
-    load:()=>shopRead('sales_counter'),
+    async load() {
+      try {
+        await shopRead('sales_counter');
+        if (state.book && (state.book.site_id!==state.site || state.book.business_id!==r.business)) {
+          state.book=null;
+          throw {failure:{failed:403}};
+        }
+      } catch (error) {
+        clearChoice();
+        throw error;
+      }
+      if (!state.book) clearChoice();
+    },
     view() {
       const stop=noShop();
       if (stop) return stop;
       const {unpaid,unpaid_count}=state.book, bill=unpaid.find(x=>x.order_id===(draft.pick ??= r.record));
-      if (bill) return wrap(paidNote(),billFacts(bill),useAdvance(bill),noTill() ?? (on('b04_record_cash_tender') ? payForm(bill) : t('ap.denied')),
-        draft.keep ? null : button('ap.back',()=>{ draft.pick=''; for (const k of ['amount','given','keep']) delete draft[k]; state.error=state.done=null; draw(); }));
+      if (bill) {
+        const till=billField(bill);
+        return wrap(paidNote(),billFacts(bill),useAdvance(bill),noTill() ?? (on('b04_record_cash_tender') ? payForm(bill,till) : t('ap.denied')),
+          draft.keep ? null : button('ap.back',()=>{ draft.pick=''; for (const k of ['amount','given','keep']) delete draft[k]; state.error=state.done=null; draw(); }));
+      }
+      if (draft.pick) clearChoice();
       const kept=(state.book.advances ?? []).find(x=>x.id===draft.advance);
       if (kept) return wrap(advanceCard(kept),button('ap.back',()=>{ delete draft.advance; delete draft.asking; state.error=null; draw(); }));
       if (draft.leave) return leaveForm();
