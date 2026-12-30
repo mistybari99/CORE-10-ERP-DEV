@@ -330,16 +330,40 @@ export function salesPage(ctx) {
       const sumText=()=>{ const n=basketTotal(priced()); return n===null ? '' : t('ap.desk.total')+' '+money(n,currency); };
       const sum=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'}), reckon=()=>{ sum.textContent=sumText(); };
       const rows=el('div',{className:'ap-group'});
+      // A repeated product and the two step buttons edit the same item/unit.
+      // Never turn an unfinished draft into a starting quantity of zero.
+      const stepQuantity=(index,delta)=>{
+        const line=basket[index];
+        const current=validRequestQuantity(line.qty) ? whole(line.qty) : null;
+        const next=current===null ? null : current+delta;
+        if (next===null || (next>0n && !validRequestQuantity(plain(next)))) {
+          const qty=rows.querySelector('#line-'+index+'-qty');
+          const note=rows.querySelector('#line-'+index+'-rule');
+          note.hidden=false; note.textContent=t('ap.qtyRule');
+          qty.setAttribute('aria-describedby',note.id);
+          qty.focus();
+          qty.scrollIntoView({block:'center'});
+          return;
+        }
+        if (next<=0n) basket.splice(index,1);
+        else line.qty=plain(next);
+        drawBasket();
+      };
       const drawBasket=()=>{
         rows.replaceChildren(...(basket.length ? basket.map((x,i)=>{
           const line=byKey.get(x.key), id='line-'+i+'-', name=displayName(line.item_label);
-          const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
-          const move=n=>{ const now=whole(x.qty) ?? 0n, next=now+BigInt(n)*POINT; if (next<=0n) basket.splice(i,1); else x.qty=plain(next); drawBasket(); };
+          const note=el('div',{id:id+'rule',role:'alert',hidden:true});
+          const qty=numeric(id+'qty',x.qty,value=>{
+            note.hidden=true; note.replaceChildren();
+            qty.removeAttribute('aria-describedby');
+            x.qty=value;
+            reckon();
+          });
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:name}),
-            el('div',{className:'ap-group ap-step'},button('ap.sale.less',()=>move(-1),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
+            el('div',{className:'ap-group ap-step'},button('ap.sale.less',()=>stepQuantity(i,-POINT),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
               field(id+'qty',t('ws.field.qty')+' · '+unitName(line.unit)+' × '+money(line.unit_price,currency),qty),
-              button('ap.sale.more',()=>move(1),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
-            cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
+              button('ap.sale.more',()=>stepQuantity(i,POINT),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
+            note,cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
             button('ap.removeItem',()=>{ basket.splice(i,1); drawBasket(); }));
         }) : [el('p',{className:'ap-card-note',text:t('ap.sale.empty')})]));
         reckon();
@@ -349,9 +373,10 @@ export function salesPage(ctx) {
         const query=latinDigits((draft.find ?? '').trim().toLowerCase());
         const found=list.filter(x=>!query || latinDigits(displayName(x.item_label).toLowerCase()).includes(query));
         goods.replaceChildren(...(found.length ? found.slice(0,60).map(x=>el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{
-          const has=basket.find(b=>b.key===lineKey(x));
+          const index=basket.findIndex(b=>b.key===lineKey(x));
           state.done=null; state.gone=false; alert.replaceChildren();
-          if (has) has.qty=plain((whole(has.qty) ?? 0n)+POINT); else basket.push({key:lineKey(x),qty:'1'});
+          if (index!==-1) return stepQuantity(index,POINT);
+          basket.push({key:lineKey(x),qty:'1'});
           drawBasket();
         }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.item_label)}),
           el('small',{className:'ap-card-note',text:money(x.unit_price,currency)+' / '+unitName(x.unit)})))) : [el('p',{text:t('ap.empty')})]));
